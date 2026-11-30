@@ -429,6 +429,27 @@ export async function ticketStatusAction(ticket: string, status: string) {
 export async function ticketUpdateAction(ticket: string, patch: Record<string, string>) {
   return run(() => api(`/panel/tickets/${id(ticket)}`, { method: 'PUT', json: patch }), `/tickets/${ticket}`);
 }
+/** One ticket with its conversation, for the Ticket desk side panel. */
+export async function ticketGetAction(ticket: string) {
+  return run(() => api<TicketDetail>(`/panel/tickets/${id(ticket)}`));
+}
+export interface TicketDetail {
+  id: string;
+  no: string;
+  subject: string;
+  description: string;
+  status: string;
+  priority: string;
+  assignedTo: string | null;
+  category: string;
+  from: { name: string; email: string; phone?: string | null };
+  member: { id: string; segment: string } | null;
+  tags?: string[];
+  duplicateOf?: string;
+  createdAt: string;
+  conversation: { id: string; type: string; by: string; name: string | null; message: string; at: string }[];
+  history: { action: string; by: string; at: string }[];
+}
 export async function messageCreateAction(m: Record<string, unknown>) {
   return run(() => api<{ id: string }>('/panel/messages', { method: 'POST', json: m }), '/messages');
 }

@@ -94,8 +94,8 @@ export class MembersController {
   }
 
   /** Loads the member for a write and refuses teen records to admins without teen.read. */
-  private async guardTeen(p: Principal, brand: PanelCode, id: string, req: Request) {
-    const m = await this.panel.call<Row>(brand, p.id, 'GET', R.member(id));
+  private async guardTeen(p: Principal, brand: PanelCode, id: string, req: Request, full = false) {
+    const m = await this.panel.call<Row>(brand, p.id, 'GET', R.member(id), full ? { full: 1 } : undefined);
     if (m.segment === 'teen' && !hasOn(p, brand, ['teen.read']))
       await this.deny(req, brand, id, ['teen.read']);
     return m;
@@ -111,6 +111,7 @@ export class MembersController {
   ) {
     const brand = b as PanelCode;
     const teens = hasOn(p, brand, ['teen.read']);
+    const full = hasOn(p, brand, ['pii.view']);
     if (q.segment === 'teen' && !teens) await this.deny(req, brand, 'search', ['teen.read']);
     const types = await this.visibleTypeRules(p, brand);
     const keys = [...new Set(types.shown.flatMap((r) => r.questions))];
@@ -123,6 +124,7 @@ export class MembersController {
           ...panelQuery,
           ...sort,
           ...(teens ? {} : { noTeens: 1 }),
+          ...(full ? { full: 1 } : {}),
           ...(keys.length ? { typeQuestions: keys.join(',') } : {}),
         });
     if (!teens) data.items = data.items.filter((r) => r.segment !== 'teen');
@@ -139,6 +141,7 @@ export class MembersController {
         filters: Object.keys(q).filter((k) => q[k as keyof MemberSearch] !== undefined),
         total: data.total,
         page: data.page,
+        ...(full ? { fullContact: true } : {}),
         ...(keys.length ? { typeAnswers: keys, specialCategory: types.sensitive } : {}),
       },
     });
@@ -197,13 +200,16 @@ export class MembersController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const m = await this.guardTeen(p, brand, id, req);
+    // Admins with pii.view see the full e-mail and phone (Kunal, 30 Nov 2026); the audit entry says so.
+    const full = hasOn(p, brand, ['pii.view']);
+    const m = await this.guardTeen(p, brand, id, req, full);
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.view',
       panel: brand,
       targetType: 'member',
       targetId: id,
+      ...(full ? { metadata: { fullContact: true } } : {}),
     });
     return {
       ...m,

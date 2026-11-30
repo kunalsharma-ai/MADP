@@ -163,6 +163,26 @@ describe('super admin step 3b through the panel admin API', () => {
     expect((await audit('support.ticket.status'))[0].after).toEqual({ status: 'resolved' });
   });
 
+  it('tickets: full e-mail and phone only for pii.view (audited), tag and overdue filters pass through', async () => {
+    const l = await request(t.server).get('/api/v1/panel/tickets').set(bearer(agent, 'mfr')).expect(200);
+    expect(panel.seen.at(-1)!.path).not.toContain('full=1');
+    expect(l.body.canReply).toBe(true);
+    const s = await request(t.server)
+      .get('/api/v1/panel/tickets?status=overdue&tag=account_deletion')
+      .set(bearer(superToken, 'mfr'))
+      .expect(200);
+    const path = panel.seen.at(-1)!.path;
+    expect(path).toContain('full=1');
+    expect(path).toContain('tag=account_deletion');
+    expect(path).toContain('status=overdue');
+    expect(typeof s.body.me).toBe('string');
+    const [a] = await audit('support.tickets.search');
+    expect(a.metadata).toMatchObject({ fullContact: true, tag: 'account_deletion', status: 'overdue' });
+    await request(t.server).get('/api/v1/panel/tickets?tag=nope').set(bearer(superToken, 'mfr')).expect(400);
+    await request(t.server).get(`/api/v1/panel/tickets/${ADULT}`).set(bearer(superToken, 'mfr')).expect(200);
+    expect(panel.seen.at(-1)!.path).toContain('full=1');
+  });
+
   it('messages: need messages.send and a reason; a message reaching teens needs teen.read', async () => {
     await request(t.server)
       .post('/api/v1/panel/messages')

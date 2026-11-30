@@ -80,7 +80,12 @@ interface Toast {
   panel: string;
   added: number;
   segments: { key: string; count: number }[];
+  /** When it was shown; each popup hides on its own after TOAST_MS, so they never pile up over the page. */
+  at: number;
 }
+/** New-member popups are small and short-lived (Kunal, 30 Nov 2026: they covered the Ticket desk table). */
+const TOAST_MS = 6000;
+const TOAST_MAX = 2;
 
 interface Ctx {
   data: NewMembersView | null;
@@ -147,10 +152,10 @@ export function NewMembersProvider({ children }: { children: ReactNode }) {
       for (const p of next.panels) {
         const added = p.total - (before[p.panel] ?? 0);
         if (added > 0)
-          fresh.push({ id: ++toastId.current, panel: p.panel, added, segments: p.segments.slice(0, 4) });
+          fresh.push({ id: ++toastId.current, panel: p.panel, added, segments: p.segments.slice(0, 3), at: Date.now() });
       }
       if (fresh.length) {
-        setToasts((t) => [...t, ...fresh].slice(-4));
+        setToasts((t) => [...t, ...fresh].slice(-TOAST_MAX));
         if (soundRef.current && audio.current?.state === 'running') chime(audio.current);
       }
     }
@@ -209,7 +214,8 @@ export function NewMembersProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!toasts.length) return;
-    const t = window.setTimeout(() => setToasts((x) => x.slice(1)), 9000);
+    const due = Math.max(0, toasts[0].at + TOAST_MS - Date.now());
+    const t = window.setTimeout(() => setToasts((x) => x.filter((y) => y.at + TOAST_MS > Date.now() + 50)), due);
     return () => window.clearTimeout(t);
   }, [toasts]);
 
@@ -238,7 +244,7 @@ function Toasts({
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-stretch gap-2 sm:left-auto sm:right-6 sm:w-[22rem]"
+      className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-stretch gap-2 sm:left-auto sm:right-4 sm:w-[18rem]"
     >
       {toasts.map((t) => {
         const [a, b] = tone(t.panel);
@@ -249,9 +255,9 @@ function Toasts({
             className="rise pointer-events-auto overflow-hidden rounded-2xl border border-border bg-surface shadow-lift"
           >
             <div className="h-1.5" style={{ backgroundImage: `linear-gradient(90deg, ${a}, ${b})` }} aria-hidden />
-            <div className="flex items-start gap-3 p-3.5">
+            <div className="flex items-start gap-2.5 p-2.5">
               <div className="relative">
-                <BrandLogo panel={t.panel} label={panelShort(t.panel, panels)} size={40} />
+                <BrandLogo panel={t.panel} label={panelShort(t.panel, panels)} size={30} />
                 <span
                   className="absolute -right-2 -top-2 grid min-w-6 place-items-center rounded-full px-1.5 text-[12px] font-bold text-white shadow-md"
                   style={{ backgroundImage: `linear-gradient(135deg, ${a}, ${b})` }}

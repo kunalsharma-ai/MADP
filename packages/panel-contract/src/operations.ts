@@ -141,12 +141,14 @@ const ADMIN: Record<string, ResourceSpec> = {
       'order',
       'limit',
       'skip',
+      'full',
     ],
     answer: 'adminList',
   },
   member: {
     path: `${A}/members/{id}`,
     capability: 'admin.members',
+    query: ['full'],
     methods: { GET: 'One member (masked)', PUT: 'Change member fields' },
   },
   memberLedger: {
@@ -219,7 +221,7 @@ const ADMIN: Record<string, ResourceSpec> = {
     path: `${A}/members/duplicates`,
     capability: 'admin.members.duplicates',
     methods: { GET: 'Likely duplicate accounts' },
-    query: LIST,
+    query: [...LIST, 'by', 'full'],
     answer: 'adminList',
   },
   merge: {
@@ -516,12 +518,13 @@ const ADMIN: Record<string, ResourceSpec> = {
     path: `${A}/tickets`,
     capability: 'admin.tickets',
     methods: { GET: 'Ticket desk' },
-    query: LIST,
+    query: [...LIST, 'priority', 'assignedTo', 'page', 'noTeens', 'full', 'tag'],
     answer: 'adminList',
   },
   ticket: {
     path: `${A}/tickets/{id}`,
     capability: 'admin.tickets',
+    query: ['full'],
     methods: { GET: 'One ticket', PUT: 'Change a ticket' },
   },
   ticketReply: {
