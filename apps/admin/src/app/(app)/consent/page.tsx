@@ -1,6 +1,7 @@
 import { panelName, panelShort } from '@/lib/panel-names';
 import { getPanels } from '@/lib/panels';
 import type { Metadata } from 'next';
+import { Funnel3D } from '@/components/dashboard/charts-kit';
 import { type DataMode, type PanelCode, type SessionUser } from '@madp/contracts';
 import { api } from '@/lib/api';
 import { PANEL_TONES } from '@/lib/panel-tones';
@@ -103,6 +104,13 @@ export default async function ConsentPage() {
               title={panelName(p.panel, panelList)}
               hint="Who MADP may e-mail today, step by step"
             />
+            <div className="px-3 pt-3">
+              <Funnel3D
+                label={`Who MADP may e-mail on ${panelName(p.panel, panelList)}, step by step`}
+                rows={FUNNEL.map(([k, l]) => ({ label: l, value: p.contactable[k] }))}
+                tint={PANEL_TONES[p.panel] ?? ['#818cf8', '#6366f1']}
+              />
+            </div>
             <ol className="space-y-2 px-5 py-4 text-[13px]">
               {FUNNEL.map(([k, label], i) => {
                 const top = Math.max(1, p.contactable.memberships);

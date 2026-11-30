@@ -2,7 +2,19 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, btn, fmt, fmtDate } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  Table,
+  btn,
+  fmt,
+  fmtDate,
+} from '@/components/ui';
+import { Columns3D } from '@/components/dashboard/charts-kit';
 import { DecideButtons, ReleaseHold } from './points-actions';
 
 export const metadata: Metadata = { title: 'Points approvals' };
@@ -52,8 +64,48 @@ export default async function PointsPage({
           api<Adjustment[]>(`/panel/points/approvals?status=${status}`),
           api<Hold[]>('/panel/points/holds'),
         ]);
+        const net = rows.reduce((a, r) => a + r.points, 0);
+        const reasons = [...new Set(rows.map((r) => r.reasonCode))]
+          .map((k) => ({
+            label: k.replaceAll('_', ' '),
+            value: rows.filter((r) => r.reasonCode === k).reduce((a, r) => a + Math.abs(r.points), 0),
+          }))
+          .sort((a, b) => b.value - a.value)
+          .slice(0, 8);
         return (
           <div className="grid gap-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat
+                label={status === 'all' ? 'Adjustments' : `Adjustments ${status}`}
+                value={fmt(rows.length)}
+                tone="accent"
+              />
+              <Stat
+                label="Points added"
+                value={fmt(rows.filter((r) => r.points > 0).reduce((a, r) => a + r.points, 0))}
+                tone="teal"
+              />
+              <Stat
+                label="Points taken back"
+                value={fmt(rows.filter((r) => r.points < 0).reduce((a, r) => a - r.points, 0))}
+              />
+              <Stat
+                label="Holds waiting"
+                value={fmt(holds.length)}
+                hint={`Net change in this list: ${fmt(net)}`}
+              />
+            </div>
+            {reasons.length ? (
+              <Card>
+                <CardHeader
+                  title="Points by reason"
+                  hint="How many points the adjustments in this list move, per reason."
+                />
+                <div className="px-3 py-3">
+                  <Columns3D label="Points per adjustment reason" rows={reasons} height={220} />
+                </div>
+              </Card>
+            ) : null}
             <Card>
               <CardHeader
                 title={`${fmt(rows.length)} ${status === 'all' ? '' : `${status} `}adjustment${rows.length === 1 ? '' : 's'}`}
