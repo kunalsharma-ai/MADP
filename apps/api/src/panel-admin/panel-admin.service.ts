@@ -30,7 +30,7 @@ export class PanelAdminService {
     private readonly registry: ConnectorRegistry,
   ) {}
 
-  /** Whether the brand's admin API is configured (secret and base URL), on Panel connections or in env. */
+  /** Whether the brand's admin API is configured (an address with the sync token or an admin secret), on Panel connections or in env. */
   configured(panel: PanelCode): boolean {
     return this.registry.adminConfig(panel) !== null;
   }
@@ -40,15 +40,15 @@ export class PanelAdminService {
     if (!cfg)
       throw new ServiceUnavailableException({
         code: 'panel_admin_not_configured',
-        message: `The ${panel.toUpperCase()} panel admin API is not connected yet. Set its address and admin secret on Panel connections.`,
+        message: `The ${panel.toUpperCase()} panel admin API is not connected yet. Set the panel's address and token on Panel connections.`,
       });
-    const { baseUrl, secret } = cfg;
+    const { baseUrl, secret, token } = cfg;
     const row = await this.database.db.query.brandSettings.findFirst({
       where: eq(brandSettings.panel, panel),
     });
     const origin = row?.origins[0];
     if (!origin) throw new ServiceUnavailableException(`No hostname set for ${panel} in Brands & settings`);
-    return new PanelAdminClient(panel, { baseUrl, origin, secret });
+    return new PanelAdminClient(panel, { baseUrl, origin, ...(secret ? { secret } : { token }) });
   }
 
   async call<T>(

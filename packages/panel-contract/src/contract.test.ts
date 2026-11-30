@@ -46,14 +46,14 @@ describe('operations table', () => {
     expect(new Set(OPERATIONS.map((o) => `${o.method} ${o.path}`)).size).toBe(OPERATIONS.length);
   });
 
-  it('keeps every route under /api/v1, admin routes signed, and only GET as reads', () => {
+  it('keeps every route under /api/v1, admin routes signed or token (1.2.0), and only GET as reads', () => {
     for (const o of OPERATIONS) {
       expect(o.path.startsWith('/api/v1/')).toBe(true);
       expect(o.writes).toBe(o.method !== 'GET');
     }
     for (const o of ADMIN_OPERATIONS) {
       expect(o.path.startsWith('/api/v1/admin/')).toBe(true);
-      expect(o.auth).toBe('signed');
+      expect(o.auth).toBe('either');
     }
   });
 

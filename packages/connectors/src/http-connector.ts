@@ -304,7 +304,9 @@ export class PanelApiConnector implements PanelConnector {
         capabilities: [],
         unknown: [],
         missingCore: [],
-        problems: [status === 404 ? 'The panel does not serve GET /api/v1/contract yet (404)' : (e as Error).message],
+        problems: [
+          status === 404 ? 'The panel does not serve GET /api/v1/contract yet (404)' : (e as Error).message,
+        ],
         ...(status ? { httpStatus: status } : {}),
       };
     }
@@ -482,7 +484,8 @@ export const PANEL_ADMIN_ROUTES = {
   aboutYou: adm('aboutYou'),
   qbVersions: adm('qbVersions'),
   qbVersion: (n: number) => adm('qbVersion', { n }),
-  qbVersionAction: (n: number, action: 'review' | 'publish' | 'discard') => adm('qbVersionAction', { n, action }),
+  qbVersionAction: (n: number, action: 'review' | 'publish' | 'discard') =>
+    adm('qbVersionAction', { n, action }),
   questionTranslations: (name: string) => adm('questionTranslations', { name }),
   missingTranslations: adm('missingTranslations'),
   segments: adm('segments'),
@@ -525,7 +528,8 @@ export const PANEL_ADMIN_ROUTES = {
   // content and legal pages (MFR#64, turn2opinion#33, MHO#15: app/admin/content.js)
   content: adm('content'),
   contentPage: (id: string) => adm('contentPage', { id }),
-  contentAction: (id: string, action: 'review' | 'publish' | 'discard') => adm('contentAction', { id, action }),
+  contentAction: (id: string, action: 'review' | 'publish' | 'discard') =>
+    adm('contentAction', { id, action }),
   contentRevisions: (id: string) => adm('contentRevisions', { id }),
   contentRevision: (id: string, version: number) => adm('contentRevision', { id, version }),
   contentRestore: (id: string, version: number) => adm('contentRestore', { id, version }),
@@ -570,16 +574,24 @@ export const PANEL_ADMIN_ROUTES = {
   teenClose: (id: string) => adm('teenClose', { id }),
   // registration pipeline: all eleven statuses; approve (manual review), cancel, renew (expired) (MFR#55)
   teenRegistrations: adm('teenRegistrations'),
-  teenRegistrationAction: (id: string, action: 'approve' | 'cancel' | 'renew') => adm('teenRegistrationAction', { id, action }),
+  teenRegistrationAction: (id: string, action: 'approve' | 'cancel' | 'renew') =>
+    adm('teenRegistrationAction', { id, action }),
   dataRequests: adm('dataRequests'),
   dataRequest: (id: string) => adm('dataRequest', { id }),
-  dataRequestDecision: (id: string) => adm('dataRequestDecision', { id }),} as const;
+  dataRequestDecision: (id: string) => adm('dataRequestDecision', { id }),
+} as const;
 
 export interface PanelAdminConfig {
   baseUrl: string;
   /** The brand's hostname, as stored in `origin` on every record of that brand. */
   origin: string;
-  secret: string;
+  /** Shared secret: every request is signed (HMAC, nonce, timestamp). Takes precedence over `token`. */
+  secret?: string;
+  /**
+   * The panel's admin token (an integrated-app or admin token, the one MADP syncs with), sent as a Bearer token when
+   * no secret is set. The panel then acts for the token's own brand only.
+   */
+  token?: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
   now?: () => number;
@@ -634,18 +646,26 @@ export class PanelAdminClient {
       if (v !== undefined && v !== '') params.set(k, String(v));
     const full = params.size ? `${path}?${params}` : path;
     const raw = body === undefined ? '' : JSON.stringify(body);
-    const timestamp = String(Math.floor((this.cfg.now?.() ?? Date.now()) / 1000));
-    const { randomBytes } = await import('node:crypto');
-    const nonce = randomBytes(16).toString('hex');
-    const signature = await signPanelAdmin(this.cfg.secret, {
-      timestamp,
-      nonce,
-      method,
-      path: full,
-      origin: this.cfg.origin,
-      actor,
-      body: raw,
-    });
+    let auth: Record<string, string>;
+    if (this.cfg.secret) {
+      const timestamp = String(Math.floor((this.cfg.now?.() ?? Date.now()) / 1000));
+      const { randomBytes } = await import('node:crypto');
+      const nonce = randomBytes(16).toString('hex');
+      const signature = await signPanelAdmin(this.cfg.secret, {
+        timestamp,
+        nonce,
+        method,
+        path: full,
+        origin: this.cfg.origin,
+        actor,
+        body: raw,
+      });
+      auth = { 'x-madp-timestamp': timestamp, 'x-madp-nonce': nonce, 'x-madp-signature': signature };
+    } else if (this.cfg.token) {
+      auth = { authorization: `Bearer ${this.cfg.token}` };
+    } else {
+      throw new PanelAdminError(`${this.panel} admin API has no secret or token`, 503, 'not_configured');
+    }
     const doFetch = this.cfg.fetchImpl ?? fetch;
     let res: Response;
     try {
@@ -658,11 +678,9 @@ export class PanelAdminClient {
         headers: {
           accept: 'application/json',
           ...(raw ? { 'content-type': 'application/json' } : {}),
-          'x-madp-timestamp': timestamp,
-          'x-madp-nonce': nonce,
+          ...auth,
           'x-madp-origin': this.cfg.origin,
           'x-madp-actor': actor,
-          'x-madp-signature': signature,
           [CONTRACT_VERSION_HEADER]: PANEL_CONTRACT_VERSION,
         },
       });
@@ -689,7 +707,10 @@ export class PanelAdminClient {
   }
 
   /** Signed GET /api/v1/contract. A 404 means the panel has no discovery route yet. */
-  async discover(actor: string, opts: { requireCore?: boolean } = {}): Promise<DiscoveryCheck & { httpStatus?: number }> {
+  async discover(
+    actor: string,
+    opts: { requireCore?: boolean } = {},
+  ): Promise<DiscoveryCheck & { httpStatus?: number }> {
     try {
       return checkDiscovery(await this.call<unknown>(actor, 'GET', pathOf('sync', 'contract')), opts);
     } catch (e) {
@@ -699,7 +720,9 @@ export class PanelAdminClient {
         capabilities: [],
         unknown: [],
         missingCore: [],
-        problems: [status === 404 ? 'The panel does not serve GET /api/v1/contract yet (404)' : (e as Error).message],
+        problems: [
+          status === 404 ? 'The panel does not serve GET /api/v1/contract yet (404)' : (e as Error).message,
+        ],
         ...(status ? { httpStatus: status } : {}),
       };
     }

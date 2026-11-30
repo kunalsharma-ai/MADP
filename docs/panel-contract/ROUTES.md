@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.1.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.2.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -12,8 +12,8 @@ Which profiles a member must finish before surveys and the other profiles open, 
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/about-you` | signed |  |  | About You profiles per segment |
-| PUT | `/api/v1/admin/about-you` | signed | yes |  | Change the About You list with a reason |
+| GET | `/api/v1/admin/about-you` | either |  |  | About You profiles per segment |
+| PUT | `/api/v1/admin/about-you` | either | yes |  | Change the About You list with a reason |
 
 ## `admin.audiences` Audiences
 
@@ -21,11 +21,11 @@ Saved audiences and their counts.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| POST | `/api/v1/admin/audiences/count` | signed | yes |  | Count members for a filter (no ids) |
-| GET | `/api/v1/admin/audiences` | signed |  |  | Saved audiences |
-| POST | `/api/v1/admin/audiences` | signed | yes |  | Save an audience |
-| PUT | `/api/v1/admin/audiences/{id}` | signed | yes |  | Change an audience |
-| POST | `/api/v1/admin/audiences/{id}/count` | signed | yes |  | Count a saved audience again |
+| POST | `/api/v1/admin/audiences/count` | either | yes |  | Count members for a filter (no ids) |
+| GET | `/api/v1/admin/audiences` | either |  |  | Saved audiences |
+| POST | `/api/v1/admin/audiences` | either | yes |  | Save an audience |
+| PUT | `/api/v1/admin/audiences/{id}` | either | yes |  | Change an audience |
+| POST | `/api/v1/admin/audiences/{id}/count` | either | yes |  | Count a saved audience again |
 
 ## `admin.content` Content and legal pages
 
@@ -33,14 +33,14 @@ Pages with drafts, second-person review, revisions and restore.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/content` | signed |  |  | Content and legal pages |
-| POST | `/api/v1/admin/content` | signed | yes |  | Add a page |
-| GET | `/api/v1/admin/content/{id}` | signed |  |  | One page |
-| PUT | `/api/v1/admin/content/{id}` | signed | yes |  | Save a draft |
-| POST | `/api/v1/admin/content/{id}/{action}` | signed | yes |  | Review, publish or discard a draft (second person) |
-| GET | `/api/v1/admin/content/{id}/revisions` | signed |  |  | Revisions of a page |
-| GET | `/api/v1/admin/content/{id}/revisions/{version}` | signed |  |  | One revision |
-| POST | `/api/v1/admin/content/{id}/revisions/{version}/restore` | signed | yes |  | Restore a revision as a draft |
+| GET | `/api/v1/admin/content` | either |  |  | Content and legal pages |
+| POST | `/api/v1/admin/content` | either | yes |  | Add a page |
+| GET | `/api/v1/admin/content/{id}` | either |  |  | One page |
+| PUT | `/api/v1/admin/content/{id}` | either | yes |  | Save a draft |
+| POST | `/api/v1/admin/content/{id}/{action}` | either | yes |  | Review, publish or discard a draft (second person) |
+| GET | `/api/v1/admin/content/{id}/revisions` | either |  |  | Revisions of a page |
+| GET | `/api/v1/admin/content/{id}/revisions/{version}` | either |  |  | One revision |
+| POST | `/api/v1/admin/content/{id}/revisions/{version}/restore` | either | yes |  | Restore a revision as a draft |
 
 ## `admin.data_requests` Data requests
 
@@ -48,9 +48,9 @@ Member access and deletion requests.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/data-requests` | signed |  | yes | Access and deletion requests |
-| GET | `/api/v1/admin/data-requests/{id}` | signed |  | yes | One request |
-| POST | `/api/v1/admin/data-requests/{id}/decision` | signed | yes | yes | Decide on a request |
+| GET | `/api/v1/admin/data-requests` | either |  | yes | Access and deletion requests |
+| GET | `/api/v1/admin/data-requests/{id}` | either |  | yes | One request |
+| POST | `/api/v1/admin/data-requests/{id}/decision` | either | yes | yes | Decide on a request |
 
 ## `admin.draws` Lucky draws
 
@@ -58,10 +58,10 @@ Draws, run and cancel.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/draws` | signed |  |  | Lucky draws |
-| POST | `/api/v1/admin/draws` | signed | yes |  | Add a draw |
-| POST | `/api/v1/admin/draws/{id}/run` | signed | yes |  | Run a draw |
-| POST | `/api/v1/admin/draws/{id}/cancel` | signed | yes |  | Cancel a draw |
+| GET | `/api/v1/admin/draws` | either |  |  | Lucky draws |
+| POST | `/api/v1/admin/draws` | either | yes |  | Add a draw |
+| POST | `/api/v1/admin/draws/{id}/run` | either | yes |  | Run a draw |
+| POST | `/api/v1/admin/draws/{id}/cancel` | either | yes |  | Cancel a draw |
 
 ## `admin.engagement` Engagement studio
 
@@ -69,15 +69,15 @@ Tasks, ideas, stories and streaks.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/engagement/tasks` | signed |  |  | Tasks |
-| POST | `/api/v1/admin/engagement/tasks` | signed | yes |  | Add a task |
-| PUT | `/api/v1/admin/engagement/tasks/{id}` | signed | yes |  | Change a task |
-| GET | `/api/v1/admin/engagement/ideas` | signed |  |  | Member ideas |
-| POST | `/api/v1/admin/engagement/ideas/{id}` | signed | yes |  | Decide on an idea |
-| GET | `/api/v1/admin/engagement/stories` | signed |  |  | Stories |
-| POST | `/api/v1/admin/engagement/stories` | signed | yes |  | Add a story |
-| PUT | `/api/v1/admin/engagement/stories/{id}` | signed | yes |  | Change a story |
-| GET | `/api/v1/admin/engagement/streaks` | signed |  |  | Streak rules and counts |
+| GET | `/api/v1/admin/engagement/tasks` | either |  |  | Tasks |
+| POST | `/api/v1/admin/engagement/tasks` | either | yes |  | Add a task |
+| PUT | `/api/v1/admin/engagement/tasks/{id}` | either | yes |  | Change a task |
+| GET | `/api/v1/admin/engagement/ideas` | either |  |  | Member ideas |
+| POST | `/api/v1/admin/engagement/ideas/{id}` | either | yes |  | Decide on an idea |
+| GET | `/api/v1/admin/engagement/stories` | either |  |  | Stories |
+| POST | `/api/v1/admin/engagement/stories` | either | yes |  | Add a story |
+| PUT | `/api/v1/admin/engagement/stories/{id}` | either | yes |  | Change a story |
+| GET | `/api/v1/admin/engagement/streaks` | either |  |  | Streak rules and counts |
 
 ## `admin.experts` Expert verification
 
@@ -85,9 +85,9 @@ Review B2B and HCP verification requests.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/experts` | signed |  | yes | Expert verification requests |
-| GET | `/api/v1/admin/experts/{id}` | signed |  | yes | One request with its evidence |
-| POST | `/api/v1/admin/experts/{id}/decision` | signed | yes | yes | Approve or decline with a reason |
+| GET | `/api/v1/admin/experts` | either |  | yes | Expert verification requests |
+| GET | `/api/v1/admin/experts/{id}` | either |  | yes | One request with its evidence |
+| POST | `/api/v1/admin/experts/{id}/decision` | either | yes | yes | Approve or decline with a reason |
 
 ## `admin.help` Help centre
 
@@ -95,10 +95,10 @@ Help articles per brand.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/help` | signed |  |  | Help articles |
-| POST | `/api/v1/admin/help` | signed | yes |  | Add an article |
-| PUT | `/api/v1/admin/help/{id}` | signed | yes |  | Change an article |
-| POST | `/api/v1/admin/help/{id}/status` | signed | yes |  | Publish or unpublish an article |
+| GET | `/api/v1/admin/help` | either |  |  | Help articles |
+| POST | `/api/v1/admin/help` | either | yes |  | Add an article |
+| PUT | `/api/v1/admin/help/{id}` | either | yes |  | Change an article |
+| POST | `/api/v1/admin/help/{id}/status` | either | yes |  | Publish or unpublish an article |
 
 ## `admin.members` Member admin
 
@@ -106,13 +106,13 @@ Search, view and edit members, status, segment, ledger and unmasking with a reas
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/members` | signed |  | yes | Search members |
-| GET | `/api/v1/admin/members/{id}` | signed |  | yes | One member (masked) |
-| PUT | `/api/v1/admin/members/{id}` | signed | yes | yes | Change member fields |
-| GET | `/api/v1/admin/members/{id}/ledger` | signed |  | yes | Points ledger of a member |
-| POST | `/api/v1/admin/members/{id}/status` | signed | yes | yes | Set member status with a reason |
-| POST | `/api/v1/admin/members/{id}/segment` | signed | yes | yes | Move a member to another segment |
-| POST | `/api/v1/admin/members/{id}/unmask` | signed | yes | yes | Unmask contact details with a reason |
+| GET | `/api/v1/admin/members` | either |  | yes | Search members |
+| GET | `/api/v1/admin/members/{id}` | either |  | yes | One member (masked) |
+| PUT | `/api/v1/admin/members/{id}` | either | yes | yes | Change member fields |
+| GET | `/api/v1/admin/members/{id}/ledger` | either |  | yes | Points ledger of a member |
+| POST | `/api/v1/admin/members/{id}/status` | either | yes | yes | Set member status with a reason |
+| POST | `/api/v1/admin/members/{id}/segment` | either | yes | yes | Move a member to another segment |
+| POST | `/api/v1/admin/members/{id}/unmask` | either | yes | yes | Unmask contact details with a reason |
 
 ## `admin.members.actions` Member actions
 
@@ -120,11 +120,11 @@ Password reset and welcome e-mails, and “log in as member” with session trac
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| POST | `/api/v1/admin/members/{id}/reset-password` | signed | yes | yes | Send a password reset e-mail |
-| POST | `/api/v1/admin/members/{id}/resend-welcome` | signed | yes | yes | Send the welcome e-mail again |
-| POST | `/api/v1/admin/members/{id}/login-as` | signed | yes | yes | Start a “log in as member” session |
-| GET | `/api/v1/admin/members/{id}/admin-sessions` | signed |  | yes | Admin sessions on this member |
-| POST | `/api/v1/admin/members/{id}/admin-sessions/{sid}/end` | signed | yes | yes | End an admin session |
+| POST | `/api/v1/admin/members/{id}/reset-password` | either | yes | yes | Send a password reset e-mail |
+| POST | `/api/v1/admin/members/{id}/resend-welcome` | either | yes | yes | Send the welcome e-mail again |
+| POST | `/api/v1/admin/members/{id}/login-as` | either | yes | yes | Start a “log in as member” session |
+| GET | `/api/v1/admin/members/{id}/admin-sessions` | either |  | yes | Admin sessions on this member |
+| POST | `/api/v1/admin/members/{id}/admin-sessions/{sid}/end` | either | yes | yes | End an admin session |
 
 ## `admin.members.archive` Six-month check and archive
 
@@ -132,8 +132,8 @@ Archive inactive members and restore them.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| POST | `/api/v1/admin/members/archive-run` | signed | yes | yes | Six-month check: archive inactive members (dry run first) |
-| POST | `/api/v1/admin/members/restore` | signed | yes | yes | Restore archived members |
+| POST | `/api/v1/admin/members/archive-run` | either | yes | yes | Six-month check: archive inactive members (dry run first) |
+| POST | `/api/v1/admin/members/restore` | either | yes | yes | Restore archived members |
 
 ## `admin.members.duplicates` Duplicate accounts
 
@@ -141,10 +141,10 @@ Find, merge (dry run first) and undo merges of duplicate accounts.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/members/duplicates` | signed |  | yes | Likely duplicate accounts |
-| POST | `/api/v1/admin/members/merge` | signed | yes | yes | Merge accounts (dry run unless dryRun=0) |
-| GET | `/api/v1/admin/members/merges` | signed |  | yes | Past merges |
-| POST | `/api/v1/admin/members/merges/{id}/undo` | signed | yes | yes | Undo a merge |
+| GET | `/api/v1/admin/members/duplicates` | either |  | yes | Likely duplicate accounts |
+| POST | `/api/v1/admin/members/merge` | either | yes | yes | Merge accounts (dry run unless dryRun=0) |
+| GET | `/api/v1/admin/members/merges` | either |  | yes | Past merges |
+| POST | `/api/v1/admin/members/merges/{id}/undo` | either | yes | yes | Undo a merge |
 
 ## `admin.members.engagement` Member engagement view
 
@@ -152,10 +152,10 @@ What the member sees, survey history, alert channels and payout method.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/members/{id}/engagement` | signed |  | yes | What the member sees: streaks, alerts, payout method |
-| GET | `/api/v1/admin/members/{id}/responses` | signed |  | yes | Survey participation of a member |
-| PUT | `/api/v1/admin/members/{id}/alerts` | signed | yes | yes | Alert channels of a member |
-| POST | `/api/v1/admin/members/{id}/payout/clear` | signed | yes | yes | Clear the saved payout method |
+| GET | `/api/v1/admin/members/{id}/engagement` | either |  | yes | What the member sees: streaks, alerts, payout method |
+| GET | `/api/v1/admin/members/{id}/responses` | either |  | yes | Survey participation of a member |
+| PUT | `/api/v1/admin/members/{id}/alerts` | either | yes | yes | Alert channels of a member |
+| POST | `/api/v1/admin/members/{id}/payout/clear` | either | yes | yes | Clear the saved payout method |
 
 ## `admin.messages` Portal messages
 
@@ -163,13 +163,13 @@ Messages shown in the member portal.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/messages` | signed |  |  | Portal messages |
-| POST | `/api/v1/admin/messages` | signed | yes |  | Draft a message |
-| GET | `/api/v1/admin/messages/{id}` | signed |  |  | One message |
-| PUT | `/api/v1/admin/messages/{id}` | signed | yes |  | Change a draft |
-| POST | `/api/v1/admin/messages/{id}/preview` | signed | yes |  | Count and preview before sending |
-| POST | `/api/v1/admin/messages/{id}/send` | signed | yes |  | Send a message |
-| POST | `/api/v1/admin/messages/{id}/withdraw` | signed | yes |  | Withdraw a message |
+| GET | `/api/v1/admin/messages` | either |  |  | Portal messages |
+| POST | `/api/v1/admin/messages` | either | yes |  | Draft a message |
+| GET | `/api/v1/admin/messages/{id}` | either |  |  | One message |
+| PUT | `/api/v1/admin/messages/{id}` | either | yes |  | Change a draft |
+| POST | `/api/v1/admin/messages/{id}/preview` | either | yes |  | Count and preview before sending |
+| POST | `/api/v1/admin/messages/{id}/send` | either | yes |  | Send a message |
+| POST | `/api/v1/admin/messages/{id}/withdraw` | either | yes |  | Withdraw a message |
 
 ## `admin.offers` Offers
 
@@ -177,9 +177,9 @@ Bonus offers and ending them.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/offers` | signed |  |  | Offers |
-| POST | `/api/v1/admin/offers` | signed | yes |  | Add an offer |
-| POST | `/api/v1/admin/offers/{id}/end` | signed | yes |  | End an offer |
+| GET | `/api/v1/admin/offers` | either |  |  | Offers |
+| POST | `/api/v1/admin/offers` | either | yes |  | Add an offer |
+| POST | `/api/v1/admin/offers/{id}/end` | either | yes |  | End an offer |
 
 ## `admin.points` Points
 
@@ -187,12 +187,12 @@ Point adjustments with four-eyes approval, and holds.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| POST | `/api/v1/admin/members/{id}/points` | signed | yes | yes | Add or remove points (four eyes above the limit) |
-| GET | `/api/v1/admin/points/approvals` | signed |  | yes | Point changes waiting for a second admin |
-| POST | `/api/v1/admin/points/approvals/{id}` | signed | yes | yes | Approve or reject a point change |
-| GET | `/api/v1/admin/points/holds` | signed |  | yes | Points on hold |
-| POST | `/api/v1/admin/points/holds` | signed | yes | yes | Put points on hold |
-| POST | `/api/v1/admin/points/holds/{id}/release` | signed | yes | yes | Release a hold |
+| POST | `/api/v1/admin/members/{id}/points` | either | yes | yes | Add or remove points (four eyes above the limit) |
+| GET | `/api/v1/admin/points/approvals` | either |  | yes | Point changes waiting for a second admin |
+| POST | `/api/v1/admin/points/approvals/{id}` | either | yes | yes | Approve or reject a point change |
+| GET | `/api/v1/admin/points/holds` | either |  | yes | Points on hold |
+| POST | `/api/v1/admin/points/holds` | either | yes | yes | Put points on hold |
+| POST | `/api/v1/admin/points/holds/{id}/release` | either | yes | yes | Release a hold |
 
 ## `admin.prize_machines` Prize machines
 
@@ -200,9 +200,9 @@ One prize machine per segment.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/prize-machines` | signed |  |  | Prize machines per segment |
-| PUT | `/api/v1/admin/prize-machines/{segment}` | signed | yes |  | Set the machine of a segment |
-| GET | `/api/v1/admin/prize-machines/{segment}/plays` | signed |  |  | Plays of a machine |
+| GET | `/api/v1/admin/prize-machines` | either |  |  | Prize machines per segment |
+| PUT | `/api/v1/admin/prize-machines/{segment}` | either | yes |  | Set the machine of a segment |
+| GET | `/api/v1/admin/prize-machines/{segment}/plays` | either |  |  | Plays of a machine |
 
 ## `admin.profiles` Profiles
 
@@ -210,9 +210,9 @@ Profile questionnaires and completion rates.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/profiles` | signed |  |  | Profile questionnaires |
-| GET | `/api/v1/admin/profiles/completion` | signed |  |  | Completion per profile |
-| PUT | `/api/v1/admin/profiles/{id}` | signed | yes |  | Change a profile |
+| GET | `/api/v1/admin/profiles` | either |  |  | Profile questionnaires |
+| GET | `/api/v1/admin/profiles/completion` | either |  |  | Completion per profile |
+| PUT | `/api/v1/admin/profiles/{id}` | either | yes |  | Change a profile |
 
 ## `admin.quality` Quality and referral checks
 
@@ -220,11 +220,11 @@ Quality tiers, review queue, per-member quality and referral fraud.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/members/{id}/quality` | signed |  | yes | Quality history of a member |
-| POST | `/api/v1/admin/members/{id}/quality` | signed | yes | yes | Set a quality decision |
-| GET | `/api/v1/admin/quality/tiers` | signed |  | yes | Members per quality tier |
-| GET | `/api/v1/admin/quality/review` | signed |  | yes | Members to review |
-| GET | `/api/v1/admin/referrals/fraud` | signed |  | yes | Suspicious referral chains |
+| GET | `/api/v1/admin/members/{id}/quality` | either |  | yes | Quality history of a member |
+| POST | `/api/v1/admin/members/{id}/quality` | either | yes | yes | Set a quality decision |
+| GET | `/api/v1/admin/quality/tiers` | either |  | yes | Members per quality tier |
+| GET | `/api/v1/admin/quality/review` | either |  | yes | Members to review |
+| GET | `/api/v1/admin/referrals/fraud` | either |  | yes | Suspicious referral chains |
 
 ## `admin.question_bank` Question bank
 
@@ -232,20 +232,20 @@ Questions, options, translations, rules, Excel import and export, and versions w
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/qb/export` | signed |  |  | Export the question bank |
-| POST | `/api/v1/admin/qb/import` | signed | yes |  | Import questions (dry run first) |
-| GET | `/api/v1/admin/qb/rules/check` | signed |  |  | Check the skip and show rules |
-| GET | `/api/v1/admin/questions` | signed |  |  | Question bank list |
-| POST | `/api/v1/admin/questions` | signed | yes |  | Add a question |
-| GET | `/api/v1/admin/questions/{name}` | signed |  |  | One question |
-| PUT | `/api/v1/admin/questions/{name}` | signed | yes |  | Change a question |
-| PUT | `/api/v1/admin/questions/{name}/options` | signed | yes |  | Replace the options of a question |
-| PUT | `/api/v1/admin/questions/{name}/translations` | signed | yes |  | Translations of a question |
-| GET | `/api/v1/admin/qb/translations/missing` | signed |  |  | Questions missing a translation |
-| GET | `/api/v1/admin/qb/versions` | signed |  |  | Question bank versions |
-| POST | `/api/v1/admin/qb/versions` | signed | yes |  | Start a new version |
-| GET | `/api/v1/admin/qb/versions/{n}` | signed |  |  | One version with its changes |
-| POST | `/api/v1/admin/qb/versions/{n}/{action}` | signed | yes |  | Review, publish or discard a version (second person) |
+| GET | `/api/v1/admin/qb/export` | either |  |  | Export the question bank |
+| POST | `/api/v1/admin/qb/import` | either | yes |  | Import questions (dry run first) |
+| GET | `/api/v1/admin/qb/rules/check` | either |  |  | Check the skip and show rules |
+| GET | `/api/v1/admin/questions` | either |  |  | Question bank list |
+| POST | `/api/v1/admin/questions` | either | yes |  | Add a question |
+| GET | `/api/v1/admin/questions/{name}` | either |  |  | One question |
+| PUT | `/api/v1/admin/questions/{name}` | either | yes |  | Change a question |
+| PUT | `/api/v1/admin/questions/{name}/options` | either | yes |  | Replace the options of a question |
+| PUT | `/api/v1/admin/questions/{name}/translations` | either | yes |  | Translations of a question |
+| GET | `/api/v1/admin/qb/translations/missing` | either |  |  | Questions missing a translation |
+| GET | `/api/v1/admin/qb/versions` | either |  |  | Question bank versions |
+| POST | `/api/v1/admin/qb/versions` | either | yes |  | Start a new version |
+| GET | `/api/v1/admin/qb/versions/{n}` | either |  |  | One version with its changes |
+| POST | `/api/v1/admin/qb/versions/{n}/{action}` | either | yes |  | Review, publish or discard a version (second person) |
 
 ## `admin.reminders` Auto reminders and channels
 
@@ -253,13 +253,13 @@ Rule-based reminders and the WhatsApp and SMS provider settings.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/reminders` | signed |  |  | Reminder rules |
-| PUT | `/api/v1/admin/reminders` | signed | yes |  | Change reminder rules |
-| POST | `/api/v1/admin/reminders/preview` | signed | yes |  | Who would get a reminder now (nothing sent) |
-| GET | `/api/v1/admin/channels` | signed |  |  | WhatsApp and SMS providers (secrets never returned) |
-| PUT | `/api/v1/admin/channels/{channel}` | signed | yes |  | Set a provider |
-| POST | `/api/v1/admin/channels/{channel}/check` | signed | yes |  | Check a provider |
-| POST | `/api/v1/admin/channels/{channel}/remove` | signed | yes |  | Remove a provider |
+| GET | `/api/v1/admin/reminders` | either |  |  | Reminder rules |
+| PUT | `/api/v1/admin/reminders` | either | yes |  | Change reminder rules |
+| POST | `/api/v1/admin/reminders/preview` | either | yes |  | Who would get a reminder now (nothing sent) |
+| GET | `/api/v1/admin/channels` | either |  |  | WhatsApp and SMS providers (secrets never returned) |
+| PUT | `/api/v1/admin/channels/{channel}` | either | yes |  | Set a provider |
+| POST | `/api/v1/admin/channels/{channel}/check` | either | yes |  | Check a provider |
+| POST | `/api/v1/admin/channels/{channel}/remove` | either | yes |  | Remove a provider |
 
 ## `admin.reports` Reports
 
@@ -267,7 +267,7 @@ Aggregate counts per brand. No personal data.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/reports/{name}` | signed |  |  | One aggregate report |
+| GET | `/api/v1/admin/reports/{name}` | either |  |  | One aggregate report |
 
 ## `admin.rewards` Rewards and redemptions
 
@@ -275,12 +275,12 @@ Reward catalogue and the redemption queue.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/rewards/catalogue` | signed |  | yes | Reward catalogue |
-| POST | `/api/v1/admin/rewards/catalogue` | signed | yes | yes | Add a reward |
-| PUT | `/api/v1/admin/rewards/catalogue/{key}` | signed | yes | yes | Change a reward |
-| GET | `/api/v1/admin/redemptions` | signed |  | yes | Redemption queue |
-| GET | `/api/v1/admin/redemptions/{id}` | signed |  | yes | One redemption |
-| POST | `/api/v1/admin/redemptions/{id}/decision` | signed | yes | yes | Approve or reject with a reason |
+| GET | `/api/v1/admin/rewards/catalogue` | either |  | yes | Reward catalogue |
+| POST | `/api/v1/admin/rewards/catalogue` | either | yes | yes | Add a reward |
+| PUT | `/api/v1/admin/rewards/catalogue/{key}` | either | yes | yes | Change a reward |
+| GET | `/api/v1/admin/redemptions` | either |  | yes | Redemption queue |
+| GET | `/api/v1/admin/redemptions/{id}` | either |  | yes | One redemption |
+| POST | `/api/v1/admin/redemptions/{id}/decision` | either | yes | yes | Approve or reject with a reason |
 
 ## `admin.segments` Segments
 
@@ -288,8 +288,8 @@ Panel segments such as consumer, B2B, teens, HCP.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/segments` | signed |  |  | Segments of the brand |
-| PUT | `/api/v1/admin/segments/{name}` | signed | yes |  | Change a segment |
+| GET | `/api/v1/admin/segments` | either |  |  | Segments of the brand |
+| PUT | `/api/v1/admin/segments/{name}` | either | yes |  | Change a segment |
 
 ## `admin.surveys` Surveys
 
@@ -297,15 +297,15 @@ Surveys, feasibility, invitations, responses and reconciliation.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/surveys` | signed |  | yes | Surveys |
-| POST | `/api/v1/admin/surveys` | signed | yes | yes | Add a survey |
-| GET | `/api/v1/admin/surveys/{id}` | signed |  | yes | One survey |
-| PUT | `/api/v1/admin/surveys/{id}` | signed | yes | yes | Change a survey |
-| POST | `/api/v1/admin/surveys/{id}/status` | signed | yes | yes | Open, pause or close a survey |
-| POST | `/api/v1/admin/surveys/{id}/feasibility` | signed | yes | yes | How many members fit |
-| POST | `/api/v1/admin/surveys/{id}/invite` | signed | yes | yes | Invite members (dry run first) |
-| GET | `/api/v1/admin/surveys/{id}/responses` | signed |  | yes | Responses of a survey |
-| POST | `/api/v1/admin/surveys/{id}/reconcile` | signed | yes | yes | Reconcile completes with the client list |
+| GET | `/api/v1/admin/surveys` | either |  | yes | Surveys |
+| POST | `/api/v1/admin/surveys` | either | yes | yes | Add a survey |
+| GET | `/api/v1/admin/surveys/{id}` | either |  | yes | One survey |
+| PUT | `/api/v1/admin/surveys/{id}` | either | yes | yes | Change a survey |
+| POST | `/api/v1/admin/surveys/{id}/status` | either | yes | yes | Open, pause or close a survey |
+| POST | `/api/v1/admin/surveys/{id}/feasibility` | either | yes | yes | How many members fit |
+| POST | `/api/v1/admin/surveys/{id}/invite` | either | yes | yes | Invite members (dry run first) |
+| GET | `/api/v1/admin/surveys/{id}/responses` | either |  | yes | Responses of a survey |
+| POST | `/api/v1/admin/surveys/{id}/reconcile` | either | yes | yes | Reconcile completes with the client list |
 
 ## `admin.switches` Feature switches
 
@@ -313,8 +313,8 @@ Feature on/off per brand, segment and country.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/switches` | signed |  |  | Feature switches with their rules |
-| PUT | `/api/v1/admin/switches/{key}` | signed | yes |  | Set a switch rule with a reason |
+| GET | `/api/v1/admin/switches` | either |  |  | Feature switches with their rules |
+| PUT | `/api/v1/admin/switches/{key}` | either | yes |  | Set a switch rule with a reason |
 
 ## `admin.teens` Teens and guardians
 
@@ -322,13 +322,13 @@ Teen registrations, guardian links, turning 18.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/teens` | signed |  | yes | Teen members |
-| GET | `/api/v1/admin/teens/{id}` | signed |  | yes | One teen with guardian status |
-| POST | `/api/v1/admin/teens/{id}/revoke-links` | signed | yes | yes | Revoke guardian links |
-| POST | `/api/v1/admin/teens/{id}/graduate` | signed | yes | yes | Move a member who turned 18 to adult terms |
-| POST | `/api/v1/admin/teens/{id}/close` | signed | yes | yes | Close when adult terms were not accepted in time |
-| GET | `/api/v1/admin/teens/registrations` | signed |  | yes | Teen registration pipeline |
-| POST | `/api/v1/admin/teens/registrations/{id}/{action}` | signed | yes | yes | Approve, cancel or renew a registration |
+| GET | `/api/v1/admin/teens` | either |  | yes | Teen members |
+| GET | `/api/v1/admin/teens/{id}` | either |  | yes | One teen with guardian status |
+| POST | `/api/v1/admin/teens/{id}/revoke-links` | either | yes | yes | Revoke guardian links |
+| POST | `/api/v1/admin/teens/{id}/graduate` | either | yes | yes | Move a member who turned 18 to adult terms |
+| POST | `/api/v1/admin/teens/{id}/close` | either | yes | yes | Close when adult terms were not accepted in time |
+| GET | `/api/v1/admin/teens/registrations` | either |  | yes | Teen registration pipeline |
+| POST | `/api/v1/admin/teens/registrations/{id}/{action}` | either | yes | yes | Approve, cancel or renew a registration |
 
 ## `admin.tickets` Support tickets
 
@@ -336,11 +336,11 @@ Ticket desk with replies and notes.
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/tickets` | signed |  | yes | Ticket desk |
-| GET | `/api/v1/admin/tickets/{id}` | signed |  | yes | One ticket |
-| PUT | `/api/v1/admin/tickets/{id}` | signed | yes | yes | Change a ticket |
-| POST | `/api/v1/admin/tickets/{id}/reply` | signed | yes | yes | Reply or add an internal note |
-| POST | `/api/v1/admin/tickets/{id}/status` | signed | yes | yes | Change ticket status |
+| GET | `/api/v1/admin/tickets` | either |  | yes | Ticket desk |
+| GET | `/api/v1/admin/tickets/{id}` | either |  | yes | One ticket |
+| PUT | `/api/v1/admin/tickets/{id}` | either | yes | yes | Change a ticket |
+| POST | `/api/v1/admin/tickets/{id}/reply` | either | yes | yes | Reply or add an internal note |
+| POST | `/api/v1/admin/tickets/{id}/status` | either | yes | yes | Change ticket status |
 
 ## `answers.read` One member’s answers
 

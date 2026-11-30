@@ -144,6 +144,41 @@ describe('sync connector against the reference panel', () => {
   });
 });
 
+describe('admin client with the panel token (no secret) against the reference panel', () => {
+  it('sends the token as Bearer, acts for the named brand only, and needs no secret', async () => {
+    const fetchImpl = createReferencePanel({ brands: [ORIGIN], syncToken: TOKEN });
+    const seen: Record<string, string>[] = [];
+    const spy: typeof fetch = async (input, init) => {
+      const h: Record<string, string> = {};
+      new Headers(init?.headers).forEach((v, k) => (h[k] = v));
+      seen.push(h);
+      return fetchImpl(input, init);
+    };
+    const c = new PanelAdminClient('t2o', { baseUrl: BASE, origin: ORIGIN, token: TOKEN, fetchImpl: spy });
+    expect(await c.call('actor', 'GET', PANEL_ADMIN_ROUTES.members, { limit: 1 })).toEqual([]);
+    expect(seen[0]?.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(seen[0]?.['x-madp-signature']).toBeUndefined();
+    const other = new PanelAdminClient('t2o', {
+      baseUrl: BASE,
+      origin: 'www.other.example',
+      token: TOKEN,
+      fetchImpl,
+    });
+    await expect(other.call('actor', 'GET', PANEL_ADMIN_ROUTES.members)).rejects.toMatchObject({
+      httpStatus: 403,
+    });
+    const wrong = new PanelAdminClient('t2o', {
+      baseUrl: BASE,
+      origin: ORIGIN,
+      token: 'not-the-token',
+      fetchImpl,
+    });
+    await expect(wrong.call('actor', 'GET', PANEL_ADMIN_ROUTES.members)).rejects.toMatchObject({
+      httpStatus: 401,
+    });
+  });
+});
+
 describe('signed admin client against the reference panel', () => {
   it('discovers with a signed call and is refused for a brand the panel does not serve', async () => {
     const fetchImpl = createReferencePanel({ brands: [ORIGIN], syncToken: TOKEN, adminSecret: SECRET });

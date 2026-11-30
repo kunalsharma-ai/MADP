@@ -11,7 +11,12 @@ import { Ring } from '@/components/dashboard/fx';
 import { PANEL_TONES } from '@/lib/panel-tones';
 
 /** The required steps: address, token, a passing test, and live sync. The admin API is optional. */
-const steps = (c: PanelConnectionView) => [!!c.syncBaseUrl.value, c.syncToken.set, !!c.lastTest?.ok, c.liveApproved.value];
+const steps = (c: PanelConnectionView) => [
+  !!c.syncBaseUrl.value,
+  c.syncToken.set,
+  !!c.lastTest?.ok,
+  c.liveApproved.value,
+];
 
 export const metadata: Metadata = { title: 'Panel connections' };
 
@@ -21,7 +26,17 @@ const SOURCE: Record<string, string> = {
   none: 'not set',
 };
 
-function Step({ done, warn, title, children }: { done: boolean; warn?: boolean; title: string; children: ReactNode }) {
+function Step({
+  done,
+  warn,
+  title,
+  children,
+}: {
+  done: boolean;
+  warn?: boolean;
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <li className="flex gap-3 py-2">
       <span
@@ -30,7 +45,13 @@ function Step({ done, warn, title, children }: { done: boolean; warn?: boolean; 
         }`}
         aria-hidden
       >
-        {done ? <CheckCircle2 className="size-4" /> : warn ? <XCircle className="size-4" /> : <Circle className="size-4" />}
+        {done ? (
+          <CheckCircle2 className="size-4" />
+        ) : warn ? (
+          <XCircle className="size-4" />
+        ) : (
+          <Circle className="size-4" />
+        )}
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-semibold text-fg">
@@ -57,10 +78,10 @@ export default async function PanelConnectionsPage() {
           <>
             Connect each panel here: add its address and token, test it, then turn on live sync. A green tick
             means the step is done. Tokens are stored encrypted and only their last four characters are shown.
-            Each change needs your authenticator code and a reason, and waits for a second Super Admin when there
-            is one. Turning on live sync is your approval to read that panel&apos;s real member data. Every panel
-            talks to MADP through one API contract: &ldquo;Check contract&rdquo; reads what the panel offers, and
-            &ldquo;Run conformance&rdquo; tests it without changing anything.
+            Each change needs your authenticator code and a reason, and waits for a second Super Admin when
+            there is one. Turning on live sync is your approval to read that panel&apos;s real member data.
+            Every panel talks to MADP through one API contract: &ldquo;Check contract&rdquo; reads what the
+            panel offers, and &ldquo;Run conformance&rdquo; tests it without changing anything.
           </>
         }
       />
@@ -110,17 +131,45 @@ export default async function PanelConnectionsPage() {
                 <Src s={c.syncBaseUrl.source} />
               </Step>
               <Step done={c.syncToken.set} title="2. Sync token">
-                {c.syncToken.set ? <span className="font-mono text-[11.5px]">Set, ends {c.syncToken.hint}</span> : 'Not set'}
+                {c.syncToken.set ? (
+                  <span className="font-mono text-[11.5px]">Set, ends {c.syncToken.hint}</span>
+                ) : (
+                  'Not set'
+                )}
                 <Src s={c.syncToken.source} />
               </Step>
-              <Step done={!!c.adminBaseUrl.value && c.adminSecret.set} title="3. Admin API (optional, for panel admin screens)">
-                <span className="break-all font-mono text-[11.5px]">{c.adminBaseUrl.value ?? 'No address'}</span>
-                <Src s={c.adminBaseUrl.source} />
+              <Step
+                done={
+                  c.adminSecret.set
+                    ? !!c.adminBaseUrl.value
+                    : c.syncToken.set && !!(c.adminBaseUrl.value ?? c.syncBaseUrl.value)
+                }
+                title="3. Admin API (for Members, Question bank, Points and other panel screens)"
+              >
+                <span className="break-all font-mono text-[11.5px]">
+                  {c.adminBaseUrl.value ??
+                    (c.syncBaseUrl.value ? `${c.syncBaseUrl.value} (the sync address)` : 'No address')}
+                </span>
+                {c.adminBaseUrl.value ? <Src s={c.adminBaseUrl.source} /> : null}
                 {' · '}
-                {c.adminSecret.set ? <span className="font-mono text-[11.5px]">secret ends {c.adminSecret.hint}</span> : 'no secret'}
-                <Src s={c.adminSecret.source} />
+                {c.adminSecret.set ? (
+                  <>
+                    <span className="font-mono text-[11.5px]">
+                      signed with the secret ending {c.adminSecret.hint}
+                    </span>
+                    <Src s={c.adminSecret.source} />
+                  </>
+                ) : c.syncToken.set ? (
+                  'uses the sync token (no secret needed)'
+                ) : (
+                  'needs the sync token'
+                )}
               </Step>
-              <Step done={!!c.lastTest?.ok} warn={c.lastTest ? !c.lastTest.ok : false} title="4. Connection test">
+              <Step
+                done={!!c.lastTest?.ok}
+                warn={c.lastTest ? !c.lastTest.ok : false}
+                title="4. Connection test"
+              >
                 {c.lastTest ? (
                   <span className={c.lastTest.ok ? 'text-teal' : 'text-danger'}>
                     {c.lastTest.ok ? 'Reached' : 'Failed'}: {c.lastTest.message} ({fmtDate(c.lastTest.at)})
@@ -147,8 +196,8 @@ export default async function PanelConnectionsPage() {
                     {c.pending?.fields.includes('liveApproved')
                       ? 'Waiting for a second Super Admin to approve (see below). '
                       : ''}
-                    MADP fetches this panel&apos;s questions, answers and members with the sync token only once live sync
-                    is on. Until then every screen shows DEMO data.
+                    MADP fetches this panel&apos;s questions, answers and members with the sync token only
+                    once live sync is on. Until then every screen shows DEMO data.
                   </span>
                 ) : null}
               </Step>
