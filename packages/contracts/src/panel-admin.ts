@@ -8,7 +8,7 @@ const Reason = z.string().trim().min(5).max(500);
 const ObjectId = z.string().regex(/^[a-f0-9]{24}$/i, 'a member id');
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
 
-export const MemberStatus = z.enum(['active', 'suspended', 'banned', 'archived']);
+export const MemberStatus = z.enum(['active', 'suspended', 'banned', 'archived', 'closed', 'deleted']);
 export type MemberStatus = z.infer<typeof MemberStatus>;
 
 /** Columns of the Members table that can be sorted. */
@@ -138,6 +138,10 @@ export type MemberUpdate = z.infer<typeof MemberUpdate>;
 export const MemberAction = z.enum(['suspend', 'ban', 'reactivate', 'archive', 'restore']);
 export const MemberStatusChange = z.object({ action: MemberAction, reason: Reason });
 export type MemberStatusChange = z.infer<typeof MemberStatusChange>;
+
+/** Delete (soft, restorable for 30 days), restore, or permanent delete of a member: always with a reason. */
+export const MemberDeleteChange = z.object({ reason: Reason });
+export type MemberDeleteChange = z.infer<typeof MemberDeleteChange>;
 
 export const MemberSegmentChange = z.object({ category: z.string().trim().min(1).max(40), reason: Reason });
 export type MemberSegmentChange = z.infer<typeof MemberSegmentChange>;
@@ -1245,6 +1249,8 @@ const BulkIds = z.array(ObjectId).min(1).max(100);
 export const MemberBulkAction = z.discriminatedUnion('action', [
   z.object({ action: z.literal('tag_add'), ids: BulkIds, tag: MemberTag, reason: Reason }).strict(),
   z.object({ action: z.literal('tag_remove'), ids: BulkIds, tag: MemberTag, reason: Reason }).strict(),
+  /** Soft delete of the ticked members; Archive restores them for 30 days. Needs members.status. */
+  z.object({ action: z.literal('delete'), ids: BulkIds, reason: Reason }).strict(),
   z
     .object({
       action: z.literal('segment'),

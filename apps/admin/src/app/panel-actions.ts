@@ -28,6 +28,22 @@ export async function memberStatusAction(member: string, action: string, reason:
     `/members/${member}`,
   );
 }
+/** Delete (soft, restorable for 30 days from the Archive), restore, or permanent delete of a member. */
+export async function memberDeleteAction(member: string, step: 'delete' | 'undelete' | 'purge', reason: string) {
+  const r = await run(() =>
+    api<{ before: Record<string, unknown>; after: Record<string, unknown> }>(
+      `/panel/members/${id(member)}/${step}`,
+      { method: 'POST', json: { reason } },
+    ),
+  );
+  if (r.ok) {
+    revalidatePath('/members/archive');
+    revalidatePath('/members/duplicates');
+    revalidatePath('/members');
+    if (step !== 'purge') revalidatePath(`/members/${member}`);
+  }
+  return r;
+}
 export async function memberSegmentAction(member: string, category: string, reason: string) {
   return run(
     () => api(`/panel/members/${id(member)}/segment`, { method: 'POST', json: { category, reason } }),
@@ -171,7 +187,7 @@ export async function archiveRunAction(dryRun: boolean, reason?: string) {
   );
 }
 export async function restoreAction(ids: string[], reason: string) {
-  return run(
+  const r = await run(
     () =>
       api<{ asked: number; restored: number }>('/panel/members/restore', {
         method: 'POST',
@@ -179,6 +195,8 @@ export async function restoreAction(ids: string[], reason: string) {
       }),
     '/members',
   );
+  if (r.ok) revalidatePath('/members/archive');
+  return r;
 }
 
 export async function questionSaveAction(name: string, patch: Record<string, unknown>, isNew: boolean) {

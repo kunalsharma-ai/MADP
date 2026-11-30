@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -84,6 +84,10 @@
     {
       "name": "admin.members.duplicates",
       "description": "Duplicate accounts. Find, merge (dry run first) and undo merges of duplicate accounts."
+    },
+    {
+      "name": "admin.members.delete",
+      "description": "Delete and restore members. Delete an account (soft: hidden and signed out, data kept), restore it within 30 days, or remove it for good."
     },
     {
       "name": "admin.members.archive",
@@ -3862,6 +3866,309 @@
           "admin.members.duplicates"
         ],
         "x-madp-capability": "admin.members.duplicates",
+        "x-madp-writes": true,
+        "x-madp-personal-data": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/members/{id}/delete": {
+      "post": {
+        "operationId": "admin.memberDelete.post",
+        "summary": "Delete a member (soft, with a reason); restorable for 30 days",
+        "tags": [
+          "admin.members.delete"
+        ],
+        "x-madp-capability": "admin.members.delete",
+        "x-madp-writes": true,
+        "x-madp-personal-data": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/members/{id}/purge": {
+      "post": {
+        "operationId": "admin.memberPurge.post",
+        "summary": "Permanently delete a deleted member (second admin, cannot be undone)",
+        "tags": [
+          "admin.members.delete"
+        ],
+        "x-madp-capability": "admin.members.delete",
+        "x-madp-writes": true,
+        "x-madp-personal-data": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/members/{id}/undelete": {
+      "post": {
+        "operationId": "admin.memberUndelete.post",
+        "summary": "Restore a deleted member within 30 days",
+        "tags": [
+          "admin.members.delete"
+        ],
+        "x-madp-capability": "admin.members.delete",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
         "security": [

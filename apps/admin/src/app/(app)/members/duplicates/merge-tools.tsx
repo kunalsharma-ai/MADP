@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import {
+  memberDeleteAction,
   mergeAction,
   mergeStepAction,
   mergeUndoAction,
@@ -12,6 +13,7 @@ import {
 } from '@/app/panel-actions';
 import { Badge, Card, CardHeader, btn, fmt, input } from '@/components/ui';
 import type { MemberRow } from '../shared';
+import { DeleteMember } from '../delete-tools';
 
 const day = (d: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : '—');
 
@@ -48,6 +50,7 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
               'Status',
               'Signed up',
               'Last active',
+              '',
             ].map((h) => (
               <th key={h} scope="col" className="px-5 py-2 font-medium">
                 {h}
@@ -87,6 +90,9 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
               <td className="px-5 py-2">{m.status}</td>
               <td className="px-5 py-2">{day(m.signedUpAt)}</td>
               <td className="px-5 py-2">{day(m.lastActivityAt)}</td>
+              <td className="px-5 py-2">
+                <DeleteMember id={m.id} name={label(m)} compact />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -206,7 +212,7 @@ interface Pair {
   group: number;
   keep: MemberRow;
   dup: MemberRow;
-  state: 'waiting' | 'ready' | 'blocked' | 'merged' | 'failed';
+  state: 'waiting' | 'ready' | 'blocked' | 'merged' | 'deleted' | 'failed';
   note?: string;
 }
 
@@ -222,6 +228,7 @@ export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState('');
   const [sure, setSure] = useState(false);
+  const [del, setDel] = useState(false);
   const plan = (r: KeepRule): Pair[] =>
     groups.flatMap((members, i) => {
       const keep = keeper(members, r);
@@ -269,21 +276,48 @@ export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
     await refreshDuplicates();
   };
 
+  /** Delete instead of merge (Kunal, 30 Nov 2026): the duplicates are hidden, nothing moves; Archive restores. */
+  const deleteAll = async () => {
+    const list = pairs ?? plan(rule);
+    if (!pairs) setPairs(list);
+    setBusy(true);
+    let deleted = 0;
+    let failed = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i]!.state === 'merged' || list[i]!.state === 'deleted') continue;
+      const r = await memberDeleteAction(list[i]!.dup.id, 'delete', reason.trim());
+      if (r.ok) {
+        deleted++;
+        update(i, { state: 'deleted', note: undefined });
+      } else {
+        failed++;
+        update(i, { state: 'failed', note: r.error });
+      }
+    }
+    setBusy(false);
+    setDel(false);
+    if (deleted) toast.success(`${deleted} duplicate${deleted === 1 ? '' : 's'} deleted. Restore from Archive within 30 days.`);
+    if (failed) toast.error(`${failed} could not be deleted; see the list`);
+    await refreshDuplicates();
+  };
+
   const count = (s: Pair['state']) => pairs?.filter((p) => p.state === s).length ?? 0;
   const ready = count('ready');
   const total = plan(rule).length;
+  const toDelete = pairs ? pairs.filter((p) => p.state !== 'merged' && p.state !== 'deleted').length : total;
   const tone = {
     waiting: 'neutral',
     ready: 'teal',
     blocked: 'warn',
     merged: 'teal',
+    deleted: 'neutral',
     failed: 'danger',
   } as const;
 
   return (
     <Card>
       <CardHeader
-        title="Merge all groups at once"
+        title="Merge or delete all groups at once"
         hint={`${groups.length} group${groups.length === 1 ? '' : 's'} on this page, ${total} account${total === 1 ? '' : 's'} to close`}
       />
       <div className="grid gap-3 px-5 py-4 text-[13px]">
@@ -312,6 +346,7 @@ export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
           {pairs ? (
             <span className="text-fg-2">
               {ready} ready, {count('blocked')} blocked, {count('failed')} failed, {count('merged')} merged
+              {count('deleted') ? `, ${count('deleted')} deleted` : ''}
               {count('waiting') ? `, ${count('waiting')} still checking` : ''}
             </span>
           ) : (
@@ -372,6 +407,39 @@ export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
               onClick={() => void mergeAll()}
             >
               Merge {ready} now
+            </button>
+          </div>
+        ) : null}
+        {!busy && total > 0 ? (
+          <div className="grid gap-2 rounded-lg border border-dashed border-border p-3 md:grid-cols-[1fr_auto] md:items-end">
+            <div className="grid gap-1.5">
+              <p className="font-medium">Or delete the duplicates instead</p>
+              <p className="text-fg-2">
+                Deletes the {toDelete} account{toDelete === 1 ? '' : 's'} not kept, without moving points or history.
+                They go to Archive, where you can restore them within 30 days.
+              </p>
+              {!pairs || !(ready > 0) ? (
+                <label>
+                  Reason (saved with every delete)
+                  <input
+                    className={input}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="For example: fake duplicate sign-ups"
+                  />
+                </label>
+              ) : null}
+              <label className="inline-flex items-center gap-1.5 text-[12px]">
+                <input type="checkbox" checked={del} onChange={(e) => setDel(e.target.checked)} />
+                Delete {toDelete} duplicate account{toDelete === 1 ? '' : 's'}
+              </label>
+            </div>
+            <button
+              className={`${btn.secondary} text-danger`}
+              disabled={!del || reason.trim().length < 5 || toDelete === 0}
+              onClick={() => void deleteAll()}
+            >
+              Delete {toDelete} now
             </button>
           </div>
         ) : null}

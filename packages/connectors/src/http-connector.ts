@@ -466,6 +466,10 @@ export const PANEL_ADMIN_ROUTES = {
   memberAlerts: (id: string) => adm('memberAlerts', { id }),
   memberPayoutClear: (id: string) => adm('memberPayoutClear', { id }),
   // Duplicate accounts (MFR#68, Project/api/app/admin/merge.js): find, merge (dry run unless ?dryRun=0), list, undo
+  // Soft delete with a 30-day restore (contract 1.3.0): the member is hidden and signed out, nothing else moves
+  memberDelete: (id: string) => adm('memberDelete', { id }),
+  memberUndelete: (id: string) => adm('memberUndelete', { id }),
+  memberPurge: (id: string) => adm('memberPurge', { id }),
   duplicates: adm('duplicates'),
   merge: adm('merge'),
   merges: adm('merges'),

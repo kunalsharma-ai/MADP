@@ -123,6 +123,12 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  'admin.members.delete': {
+    title: 'Delete and restore members',
+    purpose: 'Delete an account (soft: hidden and signed out, data kept), restore it within 30 days, or remove it for good.',
+    surface: 'admin',
+    personal: true,
+  },
   'admin.members.archive': {
     title: 'Six-month check and archive',
     purpose: 'Archive inactive members and restore them.',

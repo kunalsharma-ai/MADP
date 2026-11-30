@@ -240,6 +240,21 @@ const ADMIN: Record<string, ResourceSpec> = {
     capability: 'admin.members.duplicates',
     methods: { POST: 'Undo a merge' },
   },
+  memberDelete: {
+    path: `${A}/members/{id}/delete`,
+    capability: 'admin.members.delete',
+    methods: { POST: 'Delete a member (soft, with a reason); restorable for 30 days' },
+  },
+  memberPurge: {
+    path: `${A}/members/{id}/purge`,
+    capability: 'admin.members.delete',
+    methods: { POST: 'Permanently delete a deleted member (second admin, cannot be undone)' },
+  },
+  memberUndelete: {
+    path: `${A}/members/{id}/undelete`,
+    capability: 'admin.members.delete',
+    methods: { POST: 'Restore a deleted member within 30 days' },
+  },
   archiveRun: {
     path: `${A}/members/archive-run`,
     capability: 'admin.members.archive',

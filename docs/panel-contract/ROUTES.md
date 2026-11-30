@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.2.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.3.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -134,6 +134,16 @@ Archive inactive members and restore them.
 |---|---|---|---|---|---|
 | POST | `/api/v1/admin/members/archive-run` | either | yes | yes | Six-month check: archive inactive members (dry run first) |
 | POST | `/api/v1/admin/members/restore` | either | yes | yes | Restore archived members |
+
+## `admin.members.delete` Delete and restore members
+
+Delete an account (soft: hidden and signed out, data kept), restore it within 30 days, or remove it for good.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| POST | `/api/v1/admin/members/{id}/delete` | either | yes | yes | Delete a member (soft, with a reason); restorable for 30 days |
+| POST | `/api/v1/admin/members/{id}/purge` | either | yes | yes | Permanently delete a deleted member (second admin, cannot be undone) |
+| POST | `/api/v1/admin/members/{id}/undelete` | either | yes | yes | Restore a deleted member within 30 days |
 
 ## `admin.members.duplicates` Duplicate accounts
 

@@ -133,7 +133,7 @@ declared. Unknown capability ids (from a newer minor version) are accepted and i
 (loyalty mirror), `special_category` (declares health answers, see section 8), `webhooks.push`.
 
 **Optional admin** (the super admin console): `admin.members`, `admin.members.actions`, `admin.members.engagement`,
-`admin.members.duplicates`, `admin.members.archive`, `admin.question_bank`, `admin.profiles`, `admin.about_you`,
+`admin.members.duplicates`, `admin.members.delete`, `admin.members.archive`, `admin.question_bank`, `admin.profiles`, `admin.about_you`,
 `admin.segments`,
 `admin.audiences`, `admin.surveys`, `admin.points`, `admin.quality`, `admin.experts`, `admin.tickets`,
 `admin.messages`, `admin.help`, `admin.content`, `admin.switches`, `admin.reminders`, `admin.prize_machines`,
@@ -201,6 +201,14 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.3.0** (2026-11-30): optional capability `admin.members.delete`, routes `POST /api/v1/admin/members/{id}/delete`
+  and `POST /api/v1/admin/members/{id}/undelete` (body `{reason}`). Delete is soft: the member status becomes `deleted`,
+  the member cannot sign in and drops out of duplicate searches, mailings and audiences, and nothing is erased or
+  moved. Undelete puts back the status the member had before, within 30 days of the delete; after that the panel
+  answers 409 `restore_window_over`. `POST /api/v1/admin/members/{id}/purge` (body `{reason}`) removes a deleted member
+  for good: the member record, profile answers, sign-in codes and teen registration go, the ledger keeps the id only,
+  and `member` and `answers` tombstones are written. Only a deleted member, and only another admin than the one who
+  deleted them (409 `four_eyes`). Reference implementation: kunalsharma-ai/MFR.
 - **1.2.0** (2026-11-30): admin routes also accept the panel's admin token as a Bearer token (section 4), so a panel
   needs no shared secret. Signed calls work as before. A 1.1 panel answers a token call with 401 or 404; set an admin
   secret for it. Reference implementation: kunalsharma-ai/MFR (admin API token sign-in).
