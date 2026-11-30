@@ -3,7 +3,20 @@ import Link from 'next/link';
 import type { SessionUser } from '@madp/contracts';
 import { api } from '@/lib/api';
 import type { AuditRow } from '@/lib/types';
-import { Badge, Card, PageHeader, PanelChip, Table, btn, fmtDate, input } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  PageHeader,
+  PanelChip,
+  Stat,
+  Table,
+  btn,
+  fmt,
+  fmtDate,
+  input,
+} from '@/components/ui';
+import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { VerifyChain } from './verify-chain';
 import { DownloadMenu } from '@/components/files';
 import { scopeText } from '@/lib/export-scope';
@@ -79,6 +92,7 @@ export default async function AuditPage({
           </div>
         }
       />
+      {data.items.length ? <AuditCharts items={data.items} /> : null}
       <Card className="mb-4">
         <form className="grid gap-3 px-5 py-4 md:grid-cols-4" method="get">
           <label className="text-[13px]">
@@ -163,5 +177,45 @@ export default async function AuditPage({
         ) : null}
       </Card>
     </>
+  );
+}
+
+/** Tiles and charts for the entries on this page: what was done most, and how it ended. */
+function AuditCharts({ items }: { items: AuditRow[] }) {
+  const group = (f: (e: AuditRow) => string) => {
+    const m = new Map<string, number>();
+    for (const e of items) m.set(f(e), (m.get(f(e)) ?? 0) + 1);
+    return [...m].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+  };
+  const actions = group((e) => e.action.split('.')[0] ?? e.action).slice(0, 8);
+  const outcomes = group((e) => e.outcome);
+  const admins = new Set(items.map((e) => e.actorId).filter(Boolean)).size;
+  const denied = items.filter((e) => e.outcome !== 'success').length;
+  return (
+    <div className="mb-4 grid gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Entries on this page" value={fmt(items.length)} tone="accent" />
+        <Stat label="Admins involved" value={fmt(admins)} />
+        <Stat label="Not a success" value={fmt(denied)} hint="Refused or failed" />
+        <Stat label="Kinds of action" value={fmt(actions.length)} tone="teal" />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <Card>
+          <CardHeader
+            title="What was done"
+            hint="Entries on this page by area (the first part of the action)."
+          />
+          <div className="px-3 py-3">
+            <Columns3D label="Audit entries by area" rows={actions} height={220} />
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="How it ended" />
+          <div className="px-5 py-4">
+            <Donut3D label="Audit entries by outcome" rows={outcomes} centre="entries" />
+          </div>
+        </Card>
+      </div>
+    </div>
   );
 }

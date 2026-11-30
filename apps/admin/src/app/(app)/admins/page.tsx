@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import type { RoleGrant } from '@madp/contracts';
 import { api } from '@/lib/api';
-import { Badge, Card, CardHeader, PageHeader, Table, fmtDate } from '@/components/ui';
+import { Badge, Card, CardHeader, PageHeader, Stat, Table, fmt, fmtDate } from '@/components/ui';
+import { Donut3D } from '@/components/dashboard/charts-kit';
 import { AdminRowActions, CreateAdmin, RoleEditor } from './admin-forms';
 import { DownloadMenu } from '@/components/files';
 
@@ -43,6 +44,28 @@ export default async function AdminsPage() {
         title="Admins & roles"
         description="Admin accounts are separate from panel members. A role is a list of permissions, granted brand by brand. Everyone signs in with an authenticator app and is signed out after 30 idle minutes. You can only grant what you hold yourself, and every change is audited with a reason."
       />
+      <div className="mb-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <div className="grid grid-cols-2 gap-3">
+          <Stat label="Admin accounts" value={fmt(admins.length)} tone="accent" />
+          <Stat label="Active" value={fmt(admins.filter((a) => a.isActive).length)} tone="teal" />
+          <Stat label="Two-factor on" value={fmt(admins.filter((a) => a.mfaEnabled).length)} />
+          <Stat
+            label="Locked right now"
+            value={fmt(admins.filter((a) => a.lockedUntil && new Date(a.lockedUntil).getTime() > now).length)}
+            hint="After too many wrong sign-ins"
+          />
+        </div>
+        <Card>
+          <CardHeader title="Who holds which role" hint="Admins per role; one admin can hold several." />
+          <div className="px-5 py-4">
+            <Donut3D
+              label="Admins per role"
+              centre="role grants"
+              rows={roles.filter((r) => r.holders > 0).map((r) => ({ label: r.name, value: r.holders }))}
+            />
+          </div>
+        </Card>
+      </div>
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
         <Card>
           <CardHeader
