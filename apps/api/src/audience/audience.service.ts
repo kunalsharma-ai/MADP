@@ -23,7 +23,7 @@ import { attributeDefinitions, sourceQuestionMappings } from '../db/schema.js';
 import { Mongo } from '../mongo/mongo.js';
 
 /** Age this calendar year from the person's birth year, as one of AGE_BANDS. */
-const AGE_BAND_SQL = sql.raw(`(case
+export const AGE_BAND_SQL = sql.raw(`(case
   when mp.birth_year is null then 'unknown'
   when extract(year from current_date)::int - mp.birth_year < 18 then 'under-18'
   when extract(year from current_date)::int - mp.birth_year < 25 then '18-24'

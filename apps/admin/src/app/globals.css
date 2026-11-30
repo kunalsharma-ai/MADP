@@ -521,11 +521,17 @@ body {
 }
 .grow-y { transform-origin: bottom; animation: grow-y 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .draw-line { stroke-dasharray: 400; animation: draw-line 1.4s ease-out both; }
+@keyframes slide-in {
+  from { transform: translateX(100%); opacity: 0.4; }
+  to { transform: translateX(0); opacity: 1; }
+}
 .flow-dash { stroke-dasharray: 6 6; animation: flow-dash 1.2s linear infinite; }
+.slide-in { animation: slide-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .grow-y,
   .draw-line,
-  .flow-dash {
+  .flow-dash,
+  .slide-in {
     animation: none;
   }
   .draw-line { stroke-dasharray: none; }

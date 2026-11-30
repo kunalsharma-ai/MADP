@@ -1027,3 +1027,20 @@ verified.
   current one, both at sync (`normaliseCountry`, `normaliseTimezone` in `packages/contracts/src/places.ts`) and when
   counting rows synced earlier; a country filter also matches those older rows.
 - Tests: `packages/contracts/src/places.test.ts`, `apps/api/test/audience-explorer.test.ts` (geography folding).
+
+## Panellist directory you can use at a glance (2026-11-30)
+
+- Six tiles that act as filters: people, verified e-mail, in 2+ panels, teens, under 18 but not in Teens, no location
+  (`GET /panellists/summary`, same filters as the list, plus the top countries folded by `normaliseCountry`).
+- Live chips for panel, segment, country (with flags and counts), age band, verified, teens, 2+ panels, membership and
+  guardian consent; the address updates so a view can be shared.
+- One search box: exact member id, ref or e-mail (by keyed hash), or the start of a member id, ref, city or state.
+  Names are encrypted and cannot be searched; the screen says so.
+- Readable cards ("MFR + T2O member, 43 years, London, United Kingdom") with an age avatar in the panel colour and a
+  verified tick, or a table with column sort (newest, age, country).
+- Needs-a-look chips per row (under 18 not in Teens, e-mail not verified, no location, no birth year) and an "only
+  these" filter (`issue=`).
+- Side panel per person with Open full profile (audited as before) and People like this (explorer link).
+- Tick people and download only them; Load more with "30 of 582" (keyset by id, offset for other sorts).
+- E-mails stay masked everywhere. Tests: `apps/api/test/audience-explorer.test.ts` (summary vs list on all three
+  panels, issue filters, prefix search, sort and offset paging).

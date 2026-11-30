@@ -180,8 +180,17 @@ export function openApiDocument() {
       '/panellists': {
         get: {
           security: secured,
-          summary: 'Panellist directory (masked, keyset paginated)',
+          summary:
+            'Panellist directory (masked; keyset paginated by id, offset for other sorts; smart search and needs-a-look filters)',
           responses: ok('Page'),
+        },
+      },
+      '/panellists/summary': {
+        get: {
+          security: secured,
+          summary:
+            'Directory totals for the same filters: people, verified, multi-panel, teens, issues, top countries',
+          responses: ok('Totals'),
         },
       },
       '/panellists/{id}': {

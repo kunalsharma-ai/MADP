@@ -135,6 +135,30 @@ export interface PanellistRow {
   memberships: { panel: PanelCode; status: string }[];
   minor: boolean;
   guardianConsent: 'granted' | 'unknown' | 'denied' | 'withdrawn' | null;
+  createdAt?: string;
+  /** Things that need a look: under18_not_teen, unverified_email, no_location, no_birth_year. */
+  issues?: PanellistIssue[];
+}
+
+export type PanellistIssue = 'under18_not_teen' | 'unverified_email' | 'no_location' | 'no_birth_year';
+
+export interface PanellistPage {
+  dataMode: DataMode;
+  items: PanellistRow[];
+  nextCursor: string | null;
+  nextOffset?: number | null;
+}
+
+export interface PanellistSummary {
+  dataMode: DataMode;
+  people: number;
+  verified: number;
+  multiPanel: number;
+  teens: number;
+  guardianWaiting: number;
+  under18NotTeen: number;
+  noLocation: number;
+  countries: { code: string; people: number }[];
 }
 
 export interface PanellistDetail {
