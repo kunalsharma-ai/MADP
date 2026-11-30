@@ -143,6 +143,33 @@ export type MemberStatusChange = z.infer<typeof MemberStatusChange>;
 export const MemberDeleteChange = z.object({ reason: Reason });
 export type MemberDeleteChange = z.infer<typeof MemberDeleteChange>;
 
+/** Console content that can go to the Archive (contract 1.3.0, admin.trash), and the permission each one needs. */
+export const TrashKind = z.enum([
+  'audience',
+  'survey',
+  'message',
+  'help',
+  'reward',
+  'offer',
+  'draw',
+  'task',
+  'story',
+]);
+export type TrashKind = z.infer<typeof TrashKind>;
+export const TRASH_KINDS: Record<TrashKind, { label: string; permission: string; href: string }> = {
+  audience: { label: 'Audience', permission: 'segments.manage', href: '/segments' },
+  survey: { label: 'Survey', permission: 'surveys.manage', href: '/surveys' },
+  message: { label: 'Portal message', permission: 'messages.send', href: '/messages' },
+  help: { label: 'Help article', permission: 'content.manage', href: '/help' },
+  reward: { label: 'Reward item', permission: 'rewards.manage', href: '/rewards' },
+  offer: { label: 'Bonus offer', permission: 'rewards.manage', href: '/rewards' },
+  draw: { label: 'Prize draw', permission: 'rewards.manage', href: '/rewards' },
+  task: { label: 'Engagement task', permission: 'content.manage', href: '/engagement' },
+  story: { label: 'Story', permission: 'content.manage', href: '/engagement' },
+};
+export const TrashQuery = z.object({ kind: TrashKind.optional() });
+export type TrashQuery = z.infer<typeof TrashQuery>;
+
 export const MemberSegmentChange = z.object({ category: z.string().trim().min(1).max(40), reason: Reason });
 export type MemberSegmentChange = z.infer<typeof MemberSegmentChange>;
 

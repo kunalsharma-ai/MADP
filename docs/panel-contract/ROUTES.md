@@ -352,6 +352,17 @@ Ticket desk with replies and notes.
 | POST | `/api/v1/admin/tickets/{id}/reply` | either | yes | yes | Reply or add an internal note |
 | POST | `/api/v1/admin/tickets/{id}/status` | either | yes | yes | Change ticket status |
 
+## `admin.trash` Archive of console content
+
+Delete audiences, surveys, messages, help articles, rewards, offers, draws, tasks and stories; restore them within 30 days or remove them for good.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/trash` | either |  |  | Deleted console content, newest first |
+| POST | `/api/v1/admin/trash/{kind}/{id}/delete` | either | yes |  | Delete (soft) an audience, survey, message, help article, reward, offer, draw, task or story |
+| POST | `/api/v1/admin/trash/{kind}/{id}/restore` | either | yes |  | Restore deleted content within 30 days |
+| POST | `/api/v1/admin/trash/{kind}/{id}/purge` | either | yes |  | Remove deleted content for good (second admin) |
+
 ## `answers.read` One member’s answers
 
 A full answer import for named members.

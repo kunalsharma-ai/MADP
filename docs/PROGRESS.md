@@ -931,4 +931,10 @@ verified.
   Delete permanently with typed DELETE) and Archived (inactive, Restore) tabs.
 - Panel side: kunalsharma-ai/MFR#136 (shared backend). T2O and MHO run their own backends without member status
   routes yet, so they answer 501 for delete until those are ported (their duplicates search is not ported either).
-- Tests: `apps/api/test/member-delete.test.ts` (3) and MFR `tests/admin.delete.test.mjs` (5).
+- Content Archive (`admin.trash`): Delete on saved audiences, surveys (not live), portal messages (not sent), help
+  articles, reward items, ended offers, cancelled draws, engagement tasks and stories. They go to the Archive's
+  **Deleted content** tab, with Restore (30 days) and Delete permanently (second admin). Each kind needs the permission
+  that manages it. Panel side: kunalsharma-ai/MFR `app/admin/trash.js`. Profile questions are not in it yet: they are
+  tied to answers and profile pages.
+- Tests: `apps/api/test/member-delete.test.ts` (3), `apps/api/test/trash.test.ts` (2), MFR `tests/admin.delete.test.mjs`
+  (5) and `tests/admin.trash.test.mjs` (5).

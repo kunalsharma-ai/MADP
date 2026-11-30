@@ -7,6 +7,7 @@ import { MessageComposer, MessageRowActions } from './message-forms';
 export const metadata: Metadata = { title: 'Portal messages' };
 
 import { DownloadMenu } from '@/components/files';
+import { DeleteContent } from '@/app/(app)/members/delete-tools';
 
 interface Msg {
   id: string;
@@ -91,7 +92,12 @@ export default async function MessagesPage() {
                       </td>
                       <td className="px-5 py-2.5">{fmtDate(m.sentAt)}</td>
                       <td className="px-5 py-2.5">
-                        <MessageRowActions id={m.id} status={m.status} audiences={audiences} />
+                        <div className="flex flex-wrap items-start gap-1">
+                          <MessageRowActions id={m.id} status={m.status} audiences={audiences} />
+                          {m.status === 'sent' ? null : (
+                            <DeleteContent kind="message" id={m.id} name={m.title} />
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

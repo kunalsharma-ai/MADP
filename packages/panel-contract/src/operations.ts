@@ -255,6 +255,29 @@ const ADMIN: Record<string, ResourceSpec> = {
     capability: 'admin.members.delete',
     methods: { POST: 'Restore a deleted member within 30 days' },
   },
+  trash: {
+    path: `${A}/trash`,
+    capability: 'admin.trash',
+    methods: { GET: 'Deleted console content, newest first' },
+    query: ['kind'],
+  },
+  trashDelete: {
+    path: `${A}/trash/{kind}/{id}/delete`,
+    capability: 'admin.trash',
+    methods: {
+      POST: 'Delete (soft) an audience, survey, message, help article, reward, offer, draw, task or story',
+    },
+  },
+  trashRestore: {
+    path: `${A}/trash/{kind}/{id}/restore`,
+    capability: 'admin.trash',
+    methods: { POST: 'Restore deleted content within 30 days' },
+  },
+  trashPurge: {
+    path: `${A}/trash/{kind}/{id}/purge`,
+    capability: 'admin.trash',
+    methods: { POST: 'Remove deleted content for good (second admin)' },
+  },
   archiveRun: {
     path: `${A}/members/archive-run`,
     capability: 'admin.members.archive',

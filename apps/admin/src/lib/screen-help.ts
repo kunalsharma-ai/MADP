@@ -106,6 +106,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Deleted: members deleted from the duplicates page, the members list or a member page. Restore works for 30 days after the delete.',
       'Permanent delete removes the member record and profile answers for good. It needs a reason, typing DELETE, the privacy permission, and a different admin from the one who deleted the member.',
       'Archived: members the six-month check archived for inactivity. Restore makes them active again.',
+      'Deleted content: audiences, surveys, messages, help articles, rewards, offers, draws, tasks and stories deleted from their screens. Restore or delete permanently the same way.',
     ],
   },
   '/question-bank': {

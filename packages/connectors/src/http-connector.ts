@@ -470,6 +470,11 @@ export const PANEL_ADMIN_ROUTES = {
   memberDelete: (id: string) => adm('memberDelete', { id }),
   memberUndelete: (id: string) => adm('memberUndelete', { id }),
   memberPurge: (id: string) => adm('memberPurge', { id }),
+  // Archive of console content (contract 1.3.0, admin.trash): kind is audience, survey, message, help, reward, ...
+  trash: adm('trash'),
+  trashDelete: (kind: string, id: string) => adm('trashDelete', { kind, id }),
+  trashRestore: (kind: string, id: string) => adm('trashRestore', { kind, id }),
+  trashPurge: (kind: string, id: string) => adm('trashPurge', { kind, id }),
   duplicates: adm('duplicates'),
   merge: adm('merge'),
   merges: adm('merges'),

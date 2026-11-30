@@ -29,7 +29,11 @@ export async function memberStatusAction(member: string, action: string, reason:
   );
 }
 /** Delete (soft, restorable for 30 days from the Archive), restore, or permanent delete of a member. */
-export async function memberDeleteAction(member: string, step: 'delete' | 'undelete' | 'purge', reason: string) {
+export async function memberDeleteAction(
+  member: string,
+  step: 'delete' | 'undelete' | 'purge',
+  reason: string,
+) {
   const r = await run(() =>
     api<{ before: Record<string, unknown>; after: Record<string, unknown> }>(
       `/panel/members/${id(member)}/${step}`,
@@ -42,6 +46,32 @@ export async function memberDeleteAction(member: string, step: 'delete' | 'undel
     revalidatePath('/members');
     if (step !== 'purge') revalidatePath(`/members/${member}`);
   }
+  return r;
+}
+/** Delete (soft), restore (30 days) or permanently delete console content: audiences, surveys, help articles... */
+export async function trashAction(
+  kind: string,
+  itemId: string,
+  step: 'delete' | 'restore' | 'purge',
+  reason: string,
+) {
+  const r = await run(() =>
+    api<{ before: Record<string, unknown>; after: Record<string, unknown>; label: string | null }>(
+      `/panel/trash/${id(kind)}/${id(itemId)}/${step}`,
+      { method: 'POST', json: { reason } },
+    ),
+  );
+  if (r.ok)
+    for (const p of [
+      '/members/archive',
+      '/segments',
+      '/surveys',
+      '/messages',
+      '/help',
+      '/rewards',
+      '/engagement',
+    ])
+      revalidatePath(p);
   return r;
 }
 export async function memberSegmentAction(member: string, category: string, reason: string) {

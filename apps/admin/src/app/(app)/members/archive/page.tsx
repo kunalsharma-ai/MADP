@@ -4,13 +4,15 @@ import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, btn, fmtDate } from '@/components/ui';
 import type { MemberRow } from '../shared';
-import { DeletedActions, RestoreArchived } from '../delete-tools';
+import { TRASH_KINDS, type TrashKind } from '@madp/contracts';
+import { DeletedActions, RestoreArchived, TrashActions } from '../delete-tools';
 
 export const metadata: Metadata = { title: 'Archive' };
 
 const TABS = [
   ['deleted', 'Deleted'],
   ['archived', 'Archived (inactive)'],
+  ['content', 'Deleted content'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -19,6 +21,33 @@ interface Page {
   total: number;
   page: number;
   pageSize: number;
+}
+
+interface TrashRow {
+  kind: TrashKind;
+  id: string;
+  label: string;
+  deletedAt: string | null;
+  restoreUntil: string | null;
+  reason: string | null;
+}
+
+function Tabs({ tab }: { tab: Tab }) {
+  return (
+    <div className="flex flex-wrap gap-2" role="tablist">
+      {TABS.map(([k, label]) => (
+        <Link
+          key={k}
+          role="tab"
+          aria-selected={k === tab}
+          href={`/members/archive?tab=${k}`}
+          className={k === tab ? btn.primary : btn.secondary}
+        >
+          {label}
+        </Link>
+      ))}
+    </div>
+  );
 }
 
 const name = (m: MemberRow) => m.name || m.memberId || m.id.slice(-6);
@@ -42,7 +71,7 @@ export default async function ArchivePage({
       <PageHeader
         eyebrow="Panel · Members"
         title="Archive"
-        description="Deleted members stay here for 30 days: restore them, or delete them permanently. A delete only hides the member and blocks sign-in; nothing is erased until a permanent delete. Archived members are the ones the six-month check found inactive."
+        description="Deleted members and content stay here for 30 days: restore them, or delete them permanently. A delete only hides the member and blocks sign-in; nothing is erased until a permanent delete. Archived members are the ones the six-month check found inactive."
         actions={
           <Link href="/members" className={btn.secondary}>
             Back to members
@@ -50,23 +79,59 @@ export default async function ArchivePage({
         }
       />
       {await withPanel(async () => {
+        if (tab === 'content') {
+          const trash = await api<{ items: TrashRow[]; kinds: TrashKind[] }>('/panel/trash');
+          return (
+            <div className="grid gap-4">
+              <Tabs tab={tab} />
+              <Card>
+                <CardHeader
+                  title="Deleted content"
+                  hint={`${trash.items.length} item${trash.items.length === 1 ? '' : 's'}: audiences, surveys, messages, help articles, rewards, offers, draws, tasks and stories you may manage`}
+                />
+                {trash.items.length === 0 ? (
+                  <EmptyState title="Nothing deleted">
+                    Content deleted from Segments, Surveys, Portal messages, Help centre, Rewards or
+                    Engagement shows up here.
+                  </EmptyState>
+                ) : (
+                  <Table head={['What', 'Name', 'Deleted', 'Restore until', 'Reason', '']}>
+                    {trash.items.map((t) => {
+                      const left = daysLeft(t.restoreUntil);
+                      return (
+                        <tr key={`${t.kind}-${t.id}`} className="align-top">
+                          <td className="px-5 py-2">
+                            <Badge>{TRASH_KINDS[t.kind]?.label ?? t.kind}</Badge>
+                          </td>
+                          <td className="px-5 py-2 font-medium">{t.label}</td>
+                          <td className="px-5 py-2">{fmtDate(t.deletedAt)}</td>
+                          <td className="px-5 py-2">
+                            {left > 0 ? (
+                              <Badge tone={left <= 5 ? 'warn' : 'teal'}>
+                                {left} day{left === 1 ? '' : 's'} left
+                              </Badge>
+                            ) : (
+                              <Badge tone="neutral">Restore window over</Badge>
+                            )}
+                          </td>
+                          <td className="max-w-64 px-5 py-2 text-fg-2">{t.reason ?? '—'}</td>
+                          <td className="px-5 py-2">
+                            <TrashActions kind={t.kind} id={t.id} name={t.label} canRestore={left > 0} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </Table>
+                )}
+              </Card>
+            </div>
+          );
+        }
         const data = await api<Page>(`/panel/members?status=${tab}&page=${page}`);
         const pages = Math.max(1, Math.ceil(data.total / (data.pageSize || 50)));
         return (
           <div className="grid gap-4">
-            <div className="flex flex-wrap gap-2" role="tablist">
-              {TABS.map(([k, label]) => (
-                <Link
-                  key={k}
-                  role="tab"
-                  aria-selected={k === tab}
-                  href={`/members/archive?tab=${k}`}
-                  className={k === tab ? btn.primary : btn.secondary}
-                >
-                  {label}
-                </Link>
-              ))}
-            </div>
+            <Tabs tab={tab} />
             <Card>
               <CardHeader
                 title={tab === 'deleted' ? 'Deleted members' : 'Archived members'}
