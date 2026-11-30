@@ -36,7 +36,7 @@ export type ReasonOp =
   | { op: 'teen-revoke'; id: string }
   | { op: 'teen-graduate'; id: string; segment?: 'b2c' | 'b2b' }
   | { op: 'teen-close'; id: string }
-  | { op: 'teen-registration'; id: string; action: 'approve' | 'cancel' | 'renew' }
+  | { op: 'teen-registration'; id: string; action: 'approve' | 'cancel' | 'renew' | 'remind' }
   | { op: 'data-request'; id: string; status: 'approved' | 'rejected' | 'done' };
 
 export async function reasonAction(o: ReasonOp, reason: string) {

@@ -1129,9 +1129,18 @@ export const TEEN_REGISTRATION_STATUSES = [
 ] as const;
 export const TeenRegistrationStatus = z.enum(TEEN_REGISTRATION_STATUSES);
 export type TeenRegistrationStatus = z.infer<typeof TeenRegistrationStatus>;
-export const TeenPipelineQuery = z.object({ status: TeenRegistrationStatus.optional() });
+export const TeenPipelineQuery = z.object({
+  status: TeenRegistrationStatus.optional(),
+  /** Guardian link ends within this many hours. */
+  expiring: z.coerce.number().int().min(1).max(720).optional(),
+  /** No change for this many days or more. */
+  stuckDays: z.coerce.number().int().min(1).max(365).optional(),
+  birthYear: z.coerce.number().int().min(1990).max(2100).optional(),
+  /** Reference, guardian e-mail or the teen's first name. */
+  q: z.string().trim().max(80).optional(),
+});
 export type TeenPipelineQuery = z.infer<typeof TeenPipelineQuery>;
-export const TeenRegistrationAction = z.enum(['approve', 'cancel', 'renew']);
+export const TeenRegistrationAction = z.enum(['approve', 'cancel', 'renew', 'remind']);
 export type TeenRegistrationAction = z.infer<typeof TeenRegistrationAction>;
 
 export const DataRequestList = z.object({
