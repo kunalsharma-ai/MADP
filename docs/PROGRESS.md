@@ -972,3 +972,15 @@ verified.
 - Panel side: kunalsharma-ai/MFR branch `claude/teen-pipeline-actions`. T2O and MHO need the same port.
 - Tests: `apps/api/test/panel-admin-step4.test.ts` (filters pass through, full only for pii.view, remind), MFR
   `tests/admin.step4b.test.mjs` (filters, to-do counts, timeline, remind behind the switch).
+
+## Profiles page you can act on (2026-11-30)
+
+- Kunal found the Profiles page hard to read and use. Now: segment tabs; summary tiles (profiles on, finish rate,
+  lowest finish, nobody started, no minutes set) that filter the list; one list with icon, name, questions, points,
+  minutes, finish-rate bar, the question where most stop (opens it in the Question bank) and an On/Off switch;
+  flags with quick fixes (estimate minutes from the number of questions); drag or arrows to reorder; tick rows to
+  switch on or off; every change collects in one Save bar with one reason for the audit log. A side panel shows the
+  funnel (members, started, finished), the five questions where most stop, and the settings. The About You lock shows,
+  per segment, what a member finishes first and how many profiles open after, and is changed by picking chips.
+- Panel side: kunalsharma-ai/MFR branch `claude/profile-stops` adds `stops` (top five stop questions) to the completion
+  report; without it the page shows the one drop-off question it had before.
