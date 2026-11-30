@@ -66,6 +66,10 @@ const CHECKED_IN_HANDLER = new Set([
   'PUT /alert-rules/:id',
   'POST /alert-rules/:id/mute',
   'POST /alert-rules/:id/remove',
+  // The Archive of console content: each kind needs the permission that manages it (TRASH_KINDS), checked per kind
+  // in the handler; the list shows only the kinds the admin may manage.
+  'GET /panel/trash',
+  'POST /panel/trash/:kind/:id/:step',
 ]);
 
 interface Route {
