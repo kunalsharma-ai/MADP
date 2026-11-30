@@ -135,7 +135,12 @@ export function createReferencePanel(opts: ReferencePanelOptions = {}): typeof f
       const signedTry = headers['x-madp-signature'] !== undefined;
       const bearerOk = Boolean(bearer && opts.syncToken && bearer === opts.syncToken);
       if ((op.auth === 'bearer' || op.auth === 'either') && bearerOk) {
-        /* fine */
+        // an admin route with the token acts for the brand it names (x-madp-origin), which must be one it serves
+        if (op.id.startsWith('admin.')) {
+          const o = headers['x-madp-origin'] ?? null;
+          if (!o || !brands.includes(o)) return err(403, 'admin_auth', 'Unknown or missing brand origin');
+          origin = o;
+        }
       } else if ((op.auth === 'signed' || op.auth === 'either') && signedTry && opts.adminSecret) {
         const v = verifySigned({
           secret: opts.adminSecret,

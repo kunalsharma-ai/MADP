@@ -799,7 +799,8 @@ function expand(specs: Record<string, ResourceSpec>, defaultAuth: Auth, prefix: 
 }
 
 export const SYNC_OPERATIONS: readonly Operation[] = expand(SYNC, 'bearer', '');
-export const ADMIN_OPERATIONS: readonly Operation[] = expand(ADMIN, 'signed', 'admin.');
+// Admin routes take a signed call or, since 1.2.0, the panel's admin token as a Bearer token (no shared secret).
+export const ADMIN_OPERATIONS: readonly Operation[] = expand(ADMIN, 'either', 'admin.');
 export const OPERATIONS: readonly Operation[] = [...SYNC_OPERATIONS, ...ADMIN_OPERATIONS];
 
 export type SyncResource = keyof typeof SYNC;

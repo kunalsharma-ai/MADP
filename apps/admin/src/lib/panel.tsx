@@ -31,14 +31,12 @@ export async function withPanel(
     if (e instanceof ApiError && e.status === 503 && /not connected yet/i.test(e.message))
       return (
         <Card>
-          <EmptyState title={`${brand.toUpperCase()} admin API is not set up yet`}>
-            This screen works through the panel&apos;s admin API, which is separate from the sync token. It
-            needs the admin API address and admin secret (step 3 on{' '}
+          <EmptyState title={`${brand.toUpperCase()} is not connected yet`}>
+            Add the panel&apos;s address and its admin token on{' '}
             <Link href="/panel-connections" className="font-semibold text-accent hover:underline">
               Panel connections
             </Link>
-            ), and the same secret set on the panel as MADP_ADMIN_API_SECRETS. The sync token alone is enough
-            for the Question registry, Audience and reports once live sync is on.
+            , then come back. The same token runs this screen; no separate secret is needed.
           </EmptyState>
         </Card>
       );
@@ -54,14 +52,15 @@ export async function withPanel(
           </EmptyState>
         </Card>
       );
-    // A panel answers 404 to its whole admin API until MADP_ADMIN_API_SECRETS is set, and to a record that is gone.
+    // A panel answers 404 to a record that is gone, and (on a panel without token sign-in) to its whole admin API
+    // until MADP_ADMIN_API_SECRETS is set.
     if (e instanceof ApiError && e.status === 404)
       return (
         <Card>
           <EmptyState title={`${brand.toUpperCase()} answered “not found”`}>
-            Either the record was removed, or the panel&apos;s admin API is switched off: it answers this to
-            every request until MADP&apos;s shared secret is set on the panel (MADP_ADMIN_API_SECRETS), which
-            is a deploy step for Kunal to approve.
+            Either the record was removed, or the panel runs an older backend that doesn&apos;t take the token
+            for its admin screens yet (it needs the update that adds token sign-in, a deploy step for Kunal to
+            approve).
           </EmptyState>
         </Card>
       );

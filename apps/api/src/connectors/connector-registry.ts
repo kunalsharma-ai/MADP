@@ -118,14 +118,23 @@ export class ConnectorRegistry implements OnModuleInit {
   /** The panel's contract capabilities: discovered when a check passed, otherwise the shared backend's. */
   contract(panel: PanelCode): PanelContractState {
     return (
-      this.contracts.get(panel) ?? { source: 'assumed', version: null, capabilities: [...SHARED_BACKEND_CAPABILITIES] }
+      this.contracts.get(panel) ?? {
+        source: 'assumed',
+        version: null,
+        capabilities: [...SHARED_BACKEND_CAPABILITIES],
+      }
     );
   }
 
-  /** Signed admin API settings for a brand, or null while its URL or secret is missing. */
-  adminConfig(panel: PanelCode): { baseUrl: string; secret: string } | null {
+  /**
+   * Admin API settings for a brand, or null while nothing is set. With an admin secret every call is signed; without
+   * one MADP uses the sync token (the panel's admin token) and, when no admin address is set, the sync address.
+   */
+  adminConfig(panel: PanelCode): { baseUrl: string; secret?: string; token?: string } | null {
     const c = this.connection(panel);
-    return c.adminBaseUrl && c.adminSecret ? { baseUrl: c.adminBaseUrl, secret: c.adminSecret } : null;
+    if (c.adminBaseUrl && c.adminSecret) return { baseUrl: c.adminBaseUrl, secret: c.adminSecret };
+    const baseUrl = c.adminBaseUrl ?? c.syncBaseUrl;
+    return baseUrl && c.syncToken ? { baseUrl, token: c.syncToken } : null;
   }
 
   /** Combines a console row with the environment. Exposed for the connection test. */

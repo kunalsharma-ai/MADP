@@ -75,7 +75,15 @@ MADP sends `x-madp-contract-version: 1.1.0` on every call. A panel may log it or
 `GET /api/v1/user` and the changes feeds must refuse a non-admin token with 403, not answer an empty list, so a wrong
 token fails loudly.
 
-**Signed admin routes** (`/api/v1/admin/*`), unchanged from the shared backend (MFR#44, MFR#62):
+**Admin routes** (`/api/v1/admin/*`) take either credential (since 1.2.0):
+
+- **The panel's admin token**, the same one MADP syncs with: `Authorization: Bearer <token>`, plus `x-madp-origin` (the
+  brand) and, optionally, `x-madp-actor`. The token must be an admin or integrated-app token, and it acts only for its
+  own brand: a token of one brand naming another brand in `x-madp-origin` gets 403. A member's token gets 403. This
+  is what MADP uses when no admin secret is set on Panel connections (the owner's decision, 2026-11-30: one token for
+  everything, no separate secret). A panel may switch it off (the shared backend: `MADP_ADMIN_API_TOKEN_AUTH=false`).
+- **A signed call** with the shared secret, unchanged from the shared backend (MFR#44, MFR#62). MADP signs when an admin
+  secret is set:
 
 | Header | Value |
 |---|---|
@@ -193,6 +201,9 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.2.0** (2026-11-30): admin routes also accept the panel's admin token as a Bearer token (section 4), so a panel
+  needs no shared secret. Signed calls work as before. A 1.1 panel answers a token call with 401 or 404; set an admin
+  secret for it. Reference implementation: kunalsharma-ai/MFR (admin API token sign-in).
 - **1.1.0** (2026-11-27): optional capability `admin.about_you`, routes `GET` and `PUT /api/v1/admin/about-you`: the
   list of About You profiles a member must finish before the panel opens any survey or other profile, per brand and
   per segment (`{groups, byCategory, reason}`; `groups: null` = the panel's default). The panel enforces the lock
