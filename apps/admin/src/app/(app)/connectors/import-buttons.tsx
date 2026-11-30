@@ -2,26 +2,37 @@
 
 import { useTransition } from 'react';
 import { toast } from 'sonner';
-import { retryDeadLetters, runImport, runSync } from '../../actions';
+import { importJob, refreshConnectors, retryDeadLetters, runImport, runSync } from '../../actions';
 import { btn } from '@/components/ui';
+
+/** How long the console keeps waiting for a background import before leaving it to the history table. */
+const WAIT_MS = 30 * 60_000;
 
 export function ImportButtons({ panel }: { panel: string }) {
   const [pending, start] = useTransition();
+  const name = panel.toUpperCase();
   const go = (dryRun: boolean) =>
     start(async () => {
-      try {
-        const res = await runImport(panel, dryRun);
-        if (!res.ok) return void toast.error(res.error);
-        const r = res.data;
-        const n = r.counts as Record<string, number>;
-        if (r.status === 'succeeded')
-          toast.success(
-            `${panel.toUpperCase()} ${dryRun ? 'dry run' : 'import'} finished: ${n.respondentsSeen} respondents, ${n.questions} questions${dryRun ? ' (nothing written)' : ''}`,
-          );
-        else toast.error(`${panel.toUpperCase()} import failed: ${r.error ?? 'unknown error'}`);
-      } catch (e) {
-        toast.error((e as Error).message);
+      const what = dryRun ? 'dry run' : 'import';
+      const res = await runImport(panel, dryRun);
+      if (!res.ok) return void toast.error(res.error);
+      if (res.data.status !== 'running') {
+        // An older API answers with the finished run.
+        return void report(name, what, dryRun, res.data);
       }
+      const id = toast.loading(`${name} ${what} started. It keeps running if you leave this page.`);
+      const until = Date.now() + WAIT_MS;
+      while (Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 5_000));
+        const job = await importJob(res.data.jobId);
+        if (!job.ok) continue;
+        if (job.data.status === 'running') continue;
+        toast.dismiss(id);
+        await refreshConnectors();
+        return void report(name, what, dryRun, job.data);
+      }
+      toast.dismiss(id);
+      toast.info(`${name} ${what} is still running. Its result will appear in the import history.`);
     });
   return (
     <div className="flex gap-2 pt-1">
@@ -33,6 +44,20 @@ export function ImportButtons({ panel }: { panel: string }) {
       </button>
     </div>
   );
+}
+
+function report(
+  name: string,
+  what: string,
+  dryRun: boolean,
+  r: { status: string; error?: string | null; counts?: Record<string, unknown> | null },
+) {
+  const n = (r.counts ?? {}) as Record<string, number>;
+  if (r.status === 'succeeded')
+    toast.success(
+      `${name} ${what} finished: ${n.respondentsSeen ?? 0} respondents, ${n.questions ?? 0} questions${dryRun ? ' (nothing written)' : ''}`,
+    );
+  else toast.error(`${name} ${what} failed: ${r.error ?? 'unknown error'}`);
 }
 
 export function RetryDeadLettersButton({ panel }: { panel: string }) {

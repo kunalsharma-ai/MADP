@@ -296,6 +296,22 @@ describe.each(BUILT_IN_PANEL_CODES)('automatic sync [%s]', (panel: PanelCode) =>
 });
 
 describe('sync permissions and scheduling', () => {
+  it('a background dry run answers at once with its job, which then finishes', async () => {
+    const started = await request(t.server)
+      .post('/api/v1/connectors/mho/import')
+      .set(bearer())
+      .send({ dryRun: true, background: true })
+      .expect(200);
+    expect(started.body).toMatchObject({ status: 'running' });
+    let job = { status: 'running' } as { status: string; dryRun?: boolean };
+    for (let i = 0; i < 100 && job.status === 'running'; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      job = (await request(t.server).get(`/api/v1/imports/${started.body.jobId}`).set(bearer()).expect(200))
+        .body;
+    }
+    expect(job).toMatchObject({ status: 'succeeded', dryRun: true });
+  });
+
   it('a dry run or sync while another run of the panel is going answers 409 with a clear message, not 500', async () => {
     const running = (t.app.get(IngestionService) as unknown as { running: Set<string> }).running;
     running.add('t2o');

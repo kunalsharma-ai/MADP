@@ -55,13 +55,27 @@ export async function signOut() {
 /** Returns the API's message on a refusal (a run already going: 409), since a thrown error is hidden in production. */
 export async function runImport(panel: string, dryRun: boolean) {
   return attempt(async () => {
-    const r = await api<{ status: string; jobId: string; error?: string; counts: Record<string, unknown> }>(
+    const r = await api<{ status: string; jobId: string; error?: string; counts?: Record<string, unknown> }>(
       `/connectors/${encodeURIComponent(panel)}/import`,
-      { method: 'POST', json: { dryRun } },
+      { method: 'POST', json: { dryRun, background: true } },
     );
     revalidatePath('/connectors');
     return r;
   });
+}
+
+/** One import job, read while the console waits for a background import to finish. */
+export async function importJob(id: string) {
+  return attempt(() =>
+    api<{ status: string; error: string | null; counts: Record<string, unknown> | null }>(
+      `/imports/${encodeURIComponent(id)}`,
+    ),
+  );
+}
+
+/** Refreshes the Connectors & sync page once a background import has finished. */
+export async function refreshConnectors() {
+  revalidatePath('/connectors');
 }
 
 export async function runSync(panel: string) {

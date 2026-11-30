@@ -195,7 +195,7 @@ covers the spec's Foundation. Everything runs on DEMO data; no panel was contact
   from the hostname, and the server refuses brands that were not granted. You can only grant what you hold, and the
   last Super Admin on every brand cannot be removed.
 - Two-factor is required for every admin (it can no longer be turned off in production). Server-side sessions end
-  after 30 idle minutes (`ADMIN_IDLE_MINUTES`) and on sign-out.
+  after 120 idle minutes (`ADMIN_IDLE_MINUTES`) and on sign-out.
 - The audit log is hash-chained. Each entry stores the previous entry's hash and a SHA-256 over all its own columns,
   computed in the database on insert. `GET /audit/verify` recomputes the chain, and a changed or deleted entry breaks
   it. Entries now hold brand, actor role, old and new values (personal data masked), reason and request id.

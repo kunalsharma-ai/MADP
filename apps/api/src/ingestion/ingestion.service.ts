@@ -134,6 +134,8 @@ export interface SyncOptions {
 export interface ImportOptions {
   dryRun?: boolean;
   requestedBy?: string | null;
+  /** Called once the job row exists (used to answer the console at once while the import keeps running). */
+  onStarted?: (job: { jobId: string; dataMode: DataMode }) => void;
 }
 
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -171,6 +173,26 @@ export class IngestionService {
   }
 
   /**
+   * Starts an import and answers as soon as its job exists; the import keeps running in the background and its
+   * result lands in the import history. A large panel takes longer than any browser or proxy waits for one request.
+   * A run already going still answers 409 at once.
+   */
+  startImport(panel: PanelCode, opts: Omit<ImportOptions, 'onStarted'> = {}) {
+    return new Promise<{ jobId: string; dataMode: DataMode; status: 'running' }>((resolve, reject) => {
+      this.runImport(panel, {
+        ...opts,
+        onStarted: ({ jobId, dataMode }) => resolve({ jobId, dataMode, status: 'running' }),
+      }).then(
+        () => undefined,
+        (e) => {
+          reject(e);
+          this.log.error(`Import of ${panel} failed to start: ${(e as Error).message}`);
+        },
+      );
+    });
+  }
+
+  /**
    * Initial backfill / reconciliation run for one panel: questionnaires -> question registry (versioned)
    * -> mapping review queue -> respondents -> identities/persons/memberships -> answers. Resumable from the
    * respondents checkpoint; idempotent (re-running with unchanged source data changes nothing).
@@ -192,8 +214,14 @@ export class IngestionService {
         requestedBy: opts.requestedBy ?? null,
         startedAt: new Date(),
       })
-      .returning();
+      .returning()
+      .catch((e: unknown) => {
+        // No job, no run: free the panel so the next click is not refused as "already running".
+        this.running.delete(panel);
+        throw e;
+      });
     const jobId = job!.id;
+    opts.onStarted?.({ jobId, dataMode });
     const counts: ImportCounts = {
       questionnaires: 0,
       questions: 0,

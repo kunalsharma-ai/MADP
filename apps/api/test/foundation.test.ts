@@ -135,11 +135,11 @@ describe('super admin foundation: roles per brand, sessions, hash-chained audit,
     expect(createdEntry.after.email).toBe('s***@example.invalid');
   });
 
-  it('ends a session after 30 idle minutes and on sign-out', async () => {
+  it('ends a session after the idle limit (120 minutes by default) and on sign-out', async () => {
     const { token } = await t.adminToken('read_only_analyst', 'analyst-idle@example.invalid');
     await request(t.server).get('/api/v1/auth/me').set(bearer(token)).expect(200);
     await sql.query(
-      `update admin_session set last_seen_at = now() - interval '31 minutes'
+      `update admin_session set last_seen_at = now() - interval '121 minutes'
          where admin_id = (select id from admin_user where email = 'analyst-idle@example.invalid')`,
     );
     await request(t.server).get('/api/v1/auth/me').set(bearer(token)).expect(401);

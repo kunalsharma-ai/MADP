@@ -115,7 +115,10 @@ export class ConnectorsController {
   @HttpCode(200)
   async runImport(
     @Param('panel', new ZodPipe(PanelCode)) panel: PanelCode,
-    @Body(new ZodPipe(z.object({ dryRun: z.boolean().default(true) }))) body: { dryRun: boolean },
+    @Body(
+      new ZodPipe(z.object({ dryRun: z.boolean().default(true), background: z.boolean().default(false) })),
+    )
+    body: { dryRun: boolean; background: boolean },
     @CurrentPrincipal() p: Principal,
     @Req() req: Request,
   ) {
@@ -128,6 +131,8 @@ export class ConnectorsController {
       metadata: { dryRun: body.dryRun, dataMode: this.registry.get(panel).dataMode },
       ip: req.ip ?? null,
     });
+    // The console asks for background: it gets the job at once and reads the result from the history.
+    if (body.background) return this.ingestion.startImport(panel, { dryRun: body.dryRun, requestedBy: p.id });
     return this.ingestion.runImport(panel, { dryRun: body.dryRun, requestedBy: p.id });
   }
 
@@ -272,6 +277,15 @@ export class ConnectorsController {
    * Reconciliation report for one import: what the source returned vs what MADP holds now, with explicit
    * checks. Counts only - no personal data.
    */
+  /** One import job: its status, counts and error (counts only). The console polls it after starting an import. */
+  @RequirePermissions('connectors.read')
+  @Get('imports/:id')
+  async job(@Param('id', new ZodPipe(z.string().uuid())) id: string) {
+    const job = await this.database.db.query.importJobs.findFirst({ where: eq(importJobs.id, id) });
+    if (!job) throw new NotFoundException('Import job not found');
+    return job;
+  }
+
   @RequirePermissions('connectors.read')
   @Get('imports/:id/reconciliation')
   async reconciliation(@Param('id', new ZodPipe(z.string().uuid())) id: string) {
