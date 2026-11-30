@@ -224,6 +224,10 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
   `POST /api/v1/admin/trash/{kind}/{id}/delete|restore|purge` (body `{reason}`) deletes, restores (30 days) and removes
   for good (another admin than the deleter) an `audience`, `survey` (not while live), `message` (not once sent),
   `help` article, `reward` item, `offer`, `draw` (not once drawn), `task` or `story`.
+  Query `full=1` on `GET /admin/members`, `/admin/members/{id}`, `/admin/members/duplicates`, `/admin/tickets` and
+  `/admin/tickets/{id}` returns the full e-mail and phone; MADP sends it only for admins with `pii.view` and logs the
+  read. Tickets also carry `preview`, `from.phone`, `tags` (`account_deletion`, `duplicate` with `duplicateOf`),
+  `overdue` and a `summary` (`overdue`, `resolvedToday`), and take `status=overdue` and `tag=`.
 - **1.2.0** (2026-11-30): admin routes also accept the panel's admin token as a Bearer token (section 4), so a panel
   needs no shared secret. Signed calls work as before. A 1.1 panel answers a token call with 401 or 404; set an admin
   secret for it. Reference implementation: kunalsharma-ai/MFR (admin API token sign-in).
