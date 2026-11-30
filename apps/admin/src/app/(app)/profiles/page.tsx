@@ -1,52 +1,98 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Clock3, Gauge, Layers, TrendingDown, UserX } from 'lucide-react';
 import type { AboutYouView } from '@madp/contracts';
 import { api, ApiError } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Card, CardHeader, EmptyState, PageHeader, Table, fmt, input, btn } from '@/components/ui';
-import { ProfileRows, type ProfileRow } from './profile-rows';
+import { Card, CardHeader, EmptyState, PageHeader, btn, fmt } from '@/components/ui';
+import { ProfileRows, type CompletionRow, type ProfileRow } from './profile-rows';
 import { AboutYouLock } from './about-you';
 import { DownloadMenu } from '@/components/files';
 
 export const metadata: Metadata = { title: 'Profiles' };
 
+const SEGMENTS = [
+  ['b2c', 'Consumer'],
+  ['b2b', 'Business Professional'],
+  ['b2c-minor', 'Teen'],
+] as const;
+const FILTERS = ['all', 'attention', 'off', 'low'] as const;
+type Filter = (typeof FILTERS)[number];
+
 interface Completion {
-  profiles: {
-    slug: string;
-    category: string;
-    isActive: boolean;
-    questions: number;
-    members: number;
-    started: number;
-    finished: number;
-    dropOff: { question: string; members: number } | null;
-  }[];
+  profiles: CompletionRow[];
 }
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+
+function Tile({
+  href,
+  active,
+  icon,
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  href: string;
+  active: boolean;
+  icon: ReactNode;
+  label: string;
+  value: ReactNode;
+  hint: string;
+  tone: string;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? 'true' : undefined}
+      className={`rise flex items-center gap-3 rounded-2xl border bg-surface px-4 py-3 shadow-soft transition hover:-translate-y-0.5 hover:shadow-md ${active ? 'border-accent ring-2 ring-accent/30' : 'border-border/80'}`}
+    >
+      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}>{icon}</span>
+      <span className="min-w-0">
+        <span className="block text-[12px] font-medium text-fg-3">{label}</span>
+        <span className="num block text-[22px] font-semibold leading-tight">{value}</span>
+        <span className="block text-[11px] leading-snug text-fg-3">{hint}</span>
+      </span>
+    </Link>
+  );
+}
 
 export default async function ProfilesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<{ category?: string; filter?: string }>;
 }) {
-  const { category = 'b2c' } = await searchParams;
+  const sp = await searchParams;
+  const category = sp.category || 'b2c';
+  const filter: Filter = (FILTERS as readonly string[]).includes(sp.filter ?? '')
+    ? (sp.filter as Filter)
+    : 'all';
+  const href = (o: { category?: string; filter?: string }) => {
+    const u = new URLSearchParams({ category: o.category ?? category });
+    if (o.filter && o.filter !== 'all') u.set('filter', o.filter);
+    return `/profiles?${u}`;
+  };
   return (
     <>
       <PageHeader
         eyebrow="Panel"
         title="Profiles"
-        description="Order, switch on or off and set the points for each profile of a segment. Points are paid when a member completes the profile; empty means the default of 50. Teen profiles keep the teen guardrails."
+        description="The profile surveys members fill in, for one segment at a time. See which ones members finish and where they stop, fix what is flagged, switch profiles on or off, set points and minutes, and drag rows to change the order. Changes collect in a Save bar and go into the audit log with one reason. Teen profiles keep the teen guardrails."
       />
-      <form method="get" className="mb-4 flex items-end gap-2 text-[13px]">
-        <label>
-          Segment
-          <select name="category" defaultValue={category} className={input}>
-            <option value="b2c">Consumer (b2c)</option>
-            <option value="b2b">Business Professional (b2b)</option>
-            <option value="b2c-minor">Teen (b2c-minor)</option>
-          </select>
-        </label>
-        <button className={btn.secondary}>Show</button>
-      </form>
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Segment">
+        {SEGMENTS.map(([k, label]) => (
+          <Link
+            key={k}
+            role="tab"
+            aria-selected={category === k}
+            href={href({ category: k, filter: 'all' })}
+            className={category === k ? btn.primary : btn.secondary}
+          >
+            {label}
+          </Link>
+        ))}
+      </div>
       {await withPanel(async () => {
         const q = `?category=${encodeURIComponent(category)}`;
         const [rows, completion, aboutYou] = await Promise.all([
@@ -58,15 +104,75 @@ export default async function ProfilesPage({
             throw e;
           }),
         ]);
+        const comp = completion.profiles.filter((c) => rows.some((r) => r.slug === c.slug));
+        const started = comp.reduce((s, c) => s + c.started, 0);
+        const finished = comp.reduce((s, c) => s + c.finished, 0);
+        const withRate = comp.filter((c) => c.started >= 5).map((c) => ({ c, r: c.finished / c.started }));
+        const worst = withRate.sort((a, b) => a.r - b.r)[0];
+        const on = rows.filter((r) => r.isActive).length;
+        const noMinutes = rows.filter((r) => r.questions && !r.estimatedMinutes).length;
+        const unstarted = rows.filter((r) => {
+          const c = comp.find((x) => x.slug === r.slug);
+          return r.isActive && r.questions && c && c.members > 0 && c.started === 0;
+        }).length;
+        const canEdit = aboutYou?.canEdit ?? true;
         return (
           <div className="grid gap-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+              <Tile
+                href={href({ filter: 'all' })}
+                active={filter === 'all'}
+                icon={<Layers className="size-5" aria-hidden />}
+                tone="bg-accent-soft text-accent"
+                label="Profiles on"
+                value={`${on} / ${rows.length}`}
+                hint="Shown to members of this segment"
+              />
+              <Tile
+                href={href({ filter: 'all' })}
+                active={false}
+                icon={<Gauge className="size-5" aria-hidden />}
+                tone="bg-[color-mix(in_oklab,var(--teal)_14%,transparent)] text-teal"
+                label="Finish rate"
+                value={pct(finished, started)}
+                hint={`${fmt(finished)} finishes of ${fmt(started)} starts`}
+              />
+              <Tile
+                href={href({ filter: 'low' })}
+                active={filter === 'low'}
+                icon={<TrendingDown className="size-5" aria-hidden />}
+                tone="bg-[color-mix(in_oklab,var(--danger)_12%,transparent)] text-danger"
+                label="Lowest finish"
+                value={worst ? `${Math.round(worst.r * 100)}%` : '—'}
+                hint={worst ? worst.c.slug : 'Not enough starts yet'}
+              />
+              <Tile
+                href={href({ filter: 'attention' })}
+                active={filter === 'attention'}
+                icon={<UserX className="size-5" aria-hidden />}
+                tone="bg-warn-soft text-warn"
+                label="Nobody started"
+                value={unstarted}
+                hint="On, with questions, but no answers"
+              />
+              <Tile
+                href={href({ filter: 'attention' })}
+                active={false}
+                icon={<Clock3 className="size-5" aria-hidden />}
+                tone="bg-warn-soft text-warn"
+                label="No minutes set"
+                value={noMinutes}
+                hint="Members don't see how long it takes"
+              />
+            </div>
+
             <Card>
               <CardHeader
                 title="About You lock"
-                hint="Surveys and the other profiles stay locked until a member finishes these. The panel checks it on every survey link and API call, for every segment of this brand."
+                hint="What a member must finish before surveys and the other profiles open. The panel checks it on every survey link and API call."
               />
               {aboutYou ? (
-                <AboutYouLock view={aboutYou} canEdit={aboutYou.canEdit} />
+                <AboutYouLock view={aboutYou} canEdit={aboutYou.canEdit} focus={category} />
               ) : (
                 <EmptyState title="This panel does not offer the About You lock yet">
                   The panel backend gets it with its next deploy. Until then only the member screen shows the
@@ -74,99 +180,72 @@ export default async function ProfilesPage({
                 </EmptyState>
               )}
             </Card>
+
             <Card>
               <CardHeader
                 title={`${rows.length} profiles`}
-                hint="Changes save one row at a time and go into the audit log."
+                hint="Click a name for its funnel and settings. Drag rows or use the arrows to change the order."
                 action={
                   <DownloadMenu
                     screen="profiles"
                     title={`Profiles (${category})`}
                     columns={[
+                      { key: 'order', label: 'Order', type: 'number' },
                       { key: 'name', label: 'Name' },
                       { key: 'slug', label: 'Slug' },
-                      { key: 'category', label: 'Segment' },
-                      { key: 'order', label: 'Order', type: 'number' },
                       { key: 'active', label: 'Active' },
                       { key: 'points', label: 'Points', type: 'number' },
                       { key: 'minutes', label: 'Minutes', type: 'number' },
-                      { key: 'questions', label: 'Questions', type: 'number' },
-                    ]}
-                    rows={rows.map((r) => ({
-                      name: r.name,
-                      slug: r.slug,
-                      category: r.category,
-                      order: r.sortOrder,
-                      active: r.isActive,
-                      points: r.points,
-                      minutes: r.estimatedMinutes,
-                      questions: r.questions,
-                    }))}
-                  />
-                }
-              />
-              {rows.length === 0 ? (
-                <EmptyState title="No profiles in this segment" />
-              ) : (
-                <ProfileRows rows={rows} />
-              )}
-            </Card>
-            <Card>
-              <CardHeader
-                title="Completion"
-                hint="Members of the segment who answered at least one question (started) or all of them (finished), and the question where most starters stop."
-                action={
-                  <DownloadMenu
-                    screen="profiles"
-                    title={`Profile completion (${category})`}
-                    columns={[
-                      { key: 'slug', label: 'Profile' },
                       { key: 'questions', label: 'Questions', type: 'number' },
                       { key: 'members', label: 'Members', type: 'number' },
                       { key: 'started', label: 'Started', type: 'number' },
                       { key: 'finished', label: 'Finished', type: 'number' },
                       { key: 'rate', label: 'Finish rate' },
                       { key: 'drop', label: 'Drop-off question' },
-                      { key: 'dropMembers', label: 'Stopped there', type: 'number' },
                     ]}
-                    rows={completion.profiles.map((p) => ({
-                      slug: p.slug,
-                      questions: p.questions,
-                      members: p.members,
-                      started: p.started,
-                      finished: p.finished,
-                      rate: pct(p.finished, p.started),
-                      drop: p.dropOff?.question ?? '',
-                      dropMembers: p.dropOff?.members ?? null,
-                    }))}
+                    rows={rows.map((r) => {
+                      const c = comp.find((x) => x.slug === r.slug);
+                      return {
+                        order: r.sortOrder,
+                        name: r.name,
+                        slug: r.slug,
+                        active: r.isActive,
+                        points: r.points,
+                        minutes: r.estimatedMinutes,
+                        questions: r.questions,
+                        members: c?.members ?? null,
+                        started: c?.started ?? null,
+                        finished: c?.finished ?? null,
+                        rate: c ? pct(c.finished, c.started) : '',
+                        drop: c?.dropOff?.question ?? '',
+                      };
+                    })}
                   />
                 }
               />
-              <Table
-                head={[
-                  'Profile',
-                  'Questions',
-                  'Members',
-                  'Started',
-                  'Finished',
-                  'Finish rate',
-                  'Drop-off question',
-                ]}
-              >
-                {completion.profiles.map((p) => (
-                  <tr key={p.slug}>
-                    <td className="px-5 py-2 font-mono">{p.slug}</td>
-                    <td className="num px-5 py-2">{fmt(p.questions)}</td>
-                    <td className="num px-5 py-2">{fmt(p.members)}</td>
-                    <td className="num px-5 py-2">{fmt(p.started)}</td>
-                    <td className="num px-5 py-2">{fmt(p.finished)}</td>
-                    <td className="num px-5 py-2">{pct(p.finished, p.started)}</td>
-                    <td className="px-5 py-2 font-mono text-fg-2">
-                      {p.dropOff ? `${p.dropOff.question} (${fmt(p.dropOff.members)})` : '—'}
-                    </td>
-                  </tr>
+              <div className="flex flex-wrap gap-2 px-5 pb-3">
+                {(
+                  [
+                    ['all', 'All'],
+                    ['attention', 'Needs attention'],
+                    ['low', 'Low finish or not started'],
+                    ['off', 'Switched off'],
+                  ] as const
+                ).map(([k, label]) => (
+                  <Link
+                    key={k}
+                    href={href({ filter: k })}
+                    className={`rounded-full border px-3 py-1 text-[12px] font-medium ${filter === k ? 'border-accent bg-accent text-white' : 'border-border bg-surface text-fg-2 hover:border-accent/50'}`}
+                  >
+                    {label}
+                  </Link>
                 ))}
-              </Table>
+              </div>
+              {rows.length === 0 ? (
+                <EmptyState title="No profiles in this segment" />
+              ) : (
+                <ProfileRows rows={rows} completion={comp} canEdit={canEdit} filter={filter} />
+              )}
             </Card>
           </div>
         );
