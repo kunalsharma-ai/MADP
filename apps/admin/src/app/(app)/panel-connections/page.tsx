@@ -142,6 +142,15 @@ export default async function PanelConnectionsPage() {
                   · Automatic sync{' '}
                   {c.syncIntervalMinutes.value ? `every ${c.syncIntervalMinutes.value} min` : 'off'}
                 </span>
+                {!c.liveApproved.value ? (
+                  <span className="mt-1 block text-[12px] text-fg-2">
+                    {c.pending?.fields.includes('liveApproved')
+                      ? 'Waiting for a second Super Admin to approve (see below). '
+                      : ''}
+                    MADP fetches this panel&apos;s questions, answers and members with the sync token only once live sync
+                    is on. Until then every screen shows DEMO data.
+                  </span>
+                ) : null}
               </Step>
             </ol>
             <ContractCard connection={c} />
