@@ -950,3 +950,18 @@ verified.
   per segment, what a member finishes first and how many profiles open after, and is changed by picking chips.
 - Panel side: kunalsharma-ai/MFR branch `claude/profile-stops` adds `stops` (top five stop questions) to the completion
   report; without it the page shows the one drop-off question it had before.
+
+## Audience explorer you can click through (2026-11-30)
+
+- Kunal found the explorer hard to use. Now the count changes as you click (no Count button) and shows how much it
+  moved; a chip line shows every filter with × to remove it; countries are picked by name with flags (several at
+  once); age group and gender chips; every bar (panel, segment, age, gender, country) is also a filter. New visuals:
+  people in more than one panel, age columns, gender donut, and the globe beside the countries. Save search keeps the
+  filters for the team (never a list of people), Download gives the breakdown numbers, and Draft a message makes a
+  campaign draft in the Engagement studio (nothing is sent; it still needs approval and dry runs). Recent searches are
+  kept on the device. The feasibility helper was left out at Kunal's request.
+- API (MADP only, no panel contract change): `ageBands` and `genders` on counts, geo and overlap; `byAge` and
+  `byGender` on counts (from `master_person.birth_year` and `gender`, folded to female, male, other, not given);
+  `GET/POST /audience/saved` and `DELETE /audience/saved/:id` (author or Super Admin, audited); new table
+  `saved_audience` (filters only, so no `data_mode`).
+- Tests: `apps/api/test/audience-explorer.test.ts`.

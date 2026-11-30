@@ -26,6 +26,7 @@ export const FILE_FORMAT_LABEL: Record<FileFormat, string> = {
 export const EXPORT_SCREENS = {
   activity: { title: 'Live activity', pii: true, needs: 'members.read' },
   admins: { title: 'Admins', pii: true, needs: 'admins.manage' },
+  audience: { title: 'Audience explorer', pii: false, needs: 'audience.counts.read' },
   audience_segments: { title: 'Audience segments', pii: false, needs: null },
   audit: { title: 'Audit log', pii: true, needs: 'audit.read' },
   automations: { title: 'Automations', pii: false, needs: null },
