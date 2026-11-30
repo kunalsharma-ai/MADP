@@ -142,6 +142,18 @@ export async function mergeAction(keep: string, duplicate: string, apply: boolea
     apply ? '/members/duplicates' : undefined,
   );
 }
+/** One merge of a bulk run: like mergeAction, but the page refreshes once at the end (refreshDuplicates), not per merge. */
+export async function mergeStepAction(keep: string, duplicate: string, apply: boolean, reason?: string) {
+  return run(() =>
+    api<MergeReport>('/panel/duplicates/merge', {
+      method: 'POST',
+      json: { keep, duplicate, apply, ...(reason ? { reason } : {}) },
+    }),
+  );
+}
+export async function refreshDuplicates() {
+  revalidatePath('/members/duplicates');
+}
 export async function mergeUndoAction(mergeId: string, reason: string) {
   return run(
     () => api(`/panel/duplicates/merges/${id(mergeId)}/undo`, { method: 'POST', json: { reason } }),
