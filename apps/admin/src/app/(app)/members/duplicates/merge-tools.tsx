@@ -37,66 +37,68 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
   return (
     <Card>
       <CardHeader title={`Group ${n}`} hint={`${members.length} accounts`} />
-      <table className="w-full text-left text-[13px]">
-        <thead>
-          <tr className="border-b border-border text-[11px] uppercase tracking-wider text-fg-3">
-            {[
-              'Keep',
-              'Close',
-              'Member',
-              'E-mail',
-              'Phone',
-              'Segment',
-              'Status',
-              'Signed up',
-              'Last active',
-              '',
-            ].map((h) => (
-              <th key={h} scope="col" className="px-5 py-2 font-medium">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {members.map((m) => (
-            <tr key={m.id} className="border-b border-border/60">
-              <td className="px-5 py-2">
-                <input
-                  type="radio"
-                  name={`keep-${n}`}
-                  aria-label={`Keep ${m.name}`}
-                  checked={keep === m.id}
-                  onChange={() => pick(setKeep)(m.id)}
-                />
-              </td>
-              <td className="px-5 py-2">
-                <input
-                  type="radio"
-                  name={`dup-${n}`}
-                  aria-label={`Close ${m.name}`}
-                  checked={dup === m.id}
-                  onChange={() => pick(setDup)(m.id)}
-                />
-              </td>
-              <td className="px-5 py-2">
-                <Link className="text-accent" href={`/members/${m.id}`}>
-                  {m.name || m.memberId || m.id.slice(-6)}
-                </Link>
-              </td>
-              <td className="px-5 py-2">{m.email ?? '—'}</td>
-              <td className="px-5 py-2">{m.phone ?? '—'}</td>
-              <td className="px-5 py-2">{m.segment}</td>
-              <td className="px-5 py-2">{m.status}</td>
-              <td className="px-5 py-2">{day(m.signedUpAt)}</td>
-              <td className="px-5 py-2">{day(m.lastActivityAt)}</td>
-              <td className="px-5 py-2">
-                <DeleteMember id={m.id} name={label(m)} compact />
-              </td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead>
+            <tr className="border-b border-border text-[11px] uppercase tracking-wider text-fg-3">
+              {[
+                'Keep',
+                'Close',
+                'Member',
+                'E-mail',
+                'Phone',
+                'Segment',
+                'Status',
+                'Signed up',
+                'Last active',
+                '',
+              ].map((h) => (
+                <th key={h} scope="col" className="px-5 py-2 font-medium">
+                  {h}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {members.map((m) => (
+              <tr key={m.id} className="border-b border-border/60">
+                <td className="px-5 py-2">
+                  <input
+                    type="radio"
+                    name={`keep-${n}`}
+                    aria-label={`Keep ${m.name}`}
+                    checked={keep === m.id}
+                    onChange={() => pick(setKeep)(m.id)}
+                  />
+                </td>
+                <td className="px-5 py-2">
+                  <input
+                    type="radio"
+                    name={`dup-${n}`}
+                    aria-label={`Close ${m.name}`}
+                    checked={dup === m.id}
+                    onChange={() => pick(setDup)(m.id)}
+                  />
+                </td>
+                <td className="px-5 py-2">
+                  <Link className="text-accent" href={`/members/${m.id}`}>
+                    {m.name || m.memberId || m.id.slice(-6)}
+                  </Link>
+                </td>
+                <td className="px-5 py-2">{m.email ?? '—'}</td>
+                <td className="px-5 py-2">{m.phone ?? '—'}</td>
+                <td className="px-5 py-2">{m.segment}</td>
+                <td className="px-5 py-2">{m.status}</td>
+                <td className="px-5 py-2">{day(m.signedUpAt)}</td>
+                <td className="px-5 py-2">{day(m.lastActivityAt)}</td>
+                <td className="px-5 py-2 align-top">
+                  <DeleteMember id={m.id} name={label(m)} compact />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <div className="grid gap-3 px-5 py-4 text-[13px]">
         {done ? (
           <p className="font-medium">
@@ -296,7 +298,10 @@ export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
     }
     setBusy(false);
     setDel(false);
-    if (deleted) toast.success(`${deleted} duplicate${deleted === 1 ? '' : 's'} deleted. Restore from Archive within 30 days.`);
+    if (deleted)
+      toast.success(
+        `${deleted} duplicate${deleted === 1 ? '' : 's'} deleted. Restore from Archive within 30 days.`,
+      );
     if (failed) toast.error(`${failed} could not be deleted; see the list`);
     await refreshDuplicates();
   };
@@ -415,8 +420,8 @@ export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
             <div className="grid gap-1.5">
               <p className="font-medium">Or delete the duplicates instead</p>
               <p className="text-fg-2">
-                Deletes the {toDelete} account{toDelete === 1 ? '' : 's'} not kept, without moving points or history.
-                They go to Archive, where you can restore them within 30 days.
+                Deletes the {toDelete} account{toDelete === 1 ? '' : 's'} not kept, without moving points or
+                history. They go to Archive, where you can restore them within 30 days.
               </p>
               {!pairs || !(ready > 0) ? (
                 <label>

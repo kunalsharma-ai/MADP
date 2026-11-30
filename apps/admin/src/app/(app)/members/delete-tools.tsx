@@ -27,7 +27,7 @@ export function DeleteMember({ id, name, compact = false }: { id: string; name: 
       </button>
     );
   return (
-    <div className="grid min-w-64 gap-1.5 text-[12px]">
+    <div className={`grid gap-1.5 text-[12px] ${compact ? 'w-56' : 'min-w-64'}`}>
       <input
         className={input}
         value={reason}
@@ -95,8 +95,8 @@ export function DeletedActions({ id, name, canRestore }: { id: string; name: str
       {purge ? (
         <>
           <p className="text-danger">
-            This removes {name}&apos;s account and profile answers for good. It cannot be undone. A different admin
-            from the one who deleted the member must do it.
+            This removes {name}&apos;s account and profile answers for good. It cannot be undone. A different
+            admin from the one who deleted the member must do it.
           </p>
           <input
             className={input}

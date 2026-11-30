@@ -29,7 +29,11 @@ const daysLeft = (until: string | null | undefined) =>
  * The Archive (Kunal, 30 Nov 2026): members deleted from MADP, restorable for 30 days or removable for good, and
  * members the six-month check archived for inactivity. One brand at a time, the one picked at the top.
  */
-export default async function ArchivePage({ searchParams }: { searchParams: Promise<{ tab?: string; page?: string }> }) {
+export default async function ArchivePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string; page?: string }>;
+}) {
   const sp = await searchParams;
   const tab: Tab = TABS.some(([k]) => k === sp.tab) ? (sp.tab as Tab) : 'deleted';
   const page = Math.max(1, Number(sp.page) || 1);
