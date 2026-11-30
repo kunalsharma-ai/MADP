@@ -1,8 +1,20 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  pill,
+  Table,
+  fmt,
+  fmtDate,
+} from '@/components/ui';
 import { ReasonAction } from '@/components/reason-action';
+import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { Graduate } from './graduate';
 
 export const metadata: Metadata = { title: 'Teen Panel' };
@@ -55,7 +67,7 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
             key={x.key}
             href={x.key === 'turning' ? '/teens' : `/teens?view=${x.key}`}
             aria-current={x.key === view ? 'page' : undefined}
-            className={`rounded-full border px-3 py-1 text-[12.5px] ${x.key === view ? 'border-accent bg-accent-soft text-accent' : 'border-border text-fg-2'}`}
+            className={pill(x.key === view)}
           >
             {x.label}
           </a>
@@ -65,9 +77,16 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
         const r = await api<{ total: number; due: number; items: Teen[] }>(
           `/panel/teens${VIEWS.find((x) => x.key === view)!.query}`,
         );
+        const ages = [...new Set(r.items.map((t) => t.age).filter((a): a is number => a !== null))]
+          .sort((a, b) => a - b)
+          .map((a) => ({ label: `${a} yrs`, value: r.items.filter((t) => t.age === a).length }));
+        const stages = [...new Set(r.items.map((t) => t.adultMove?.stage ?? 'Not started'))].map((k) => ({
+          label: k.replaceAll('_', ' '),
+          value: r.items.filter((t) => (t.adultMove?.stage ?? 'Not started') === k).length,
+        }));
         return (
           <div className="grid gap-4">
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid gap-3 grid-cols-2 md:grid-cols-3">
               <Stat label={VIEWS.find((x) => x.key === view)!.label} value={fmt(r.total)} />
               <Stat
                 label="Already 18"
@@ -76,6 +95,25 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
                 hint={all ? undefined : 'Paused until they accept the adult terms'}
               />
             </div>
+            {r.items.length ? (
+              <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+                <Card>
+                  <CardHeader title="Teens by age" hint="Teens on this list, by age today." />
+                  <div className="px-3 py-3">
+                    <Columns3D label="Teens by age" rows={ages} height={220} />
+                  </div>
+                </Card>
+                <Card>
+                  <CardHeader
+                    title="Move to adult terms"
+                    hint="Where each teen on this list is in the move."
+                  />
+                  <div className="px-5 py-4">
+                    <Donut3D label="Teens by adult-terms step" rows={stages} centre="teens" />
+                  </div>
+                </Card>
+              </div>
+            ) : null}
             <Card>
               <CardHeader
                 title="Teens"

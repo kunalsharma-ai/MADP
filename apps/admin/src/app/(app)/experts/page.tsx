@@ -2,7 +2,19 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, fmtDate } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  pill,
+  Table,
+  fmt,
+  fmtDate,
+} from '@/components/ui';
+import { Donut3D } from '@/components/dashboard/charts-kit';
 import { ExpertDecision } from '@/components/expert-decision';
 
 export const metadata: Metadata = { title: 'Expert verification' };
@@ -64,15 +76,40 @@ export default async function ExpertsPage({
           sp.id && /^[a-f0-9]{24}$/i.test(sp.id) ? await api<Detail>(`/panel/experts/${sp.id}`) : null;
         return (
           <div className="flex flex-col gap-5">
+            <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+              <div className="grid grid-cols-2 gap-3">
+                <Stat label="Waiting for a check" value={fmt(r.counts.requested ?? 0)} tone="accent" />
+                <Stat label="Verified experts" value={fmt(r.counts.verified ?? 0)} tone="teal" />
+                <Stat label="Declined" value={fmt(r.counts.declined ?? 0)} />
+                <Stat
+                  label="Verified share"
+                  value={(() => {
+                    const done = (r.counts.verified ?? 0) + (r.counts.declined ?? 0);
+                    return done ? `${Math.round(((r.counts.verified ?? 0) / done) * 100)}%` : '—';
+                  })()}
+                  hint="Of the requests already decided"
+                />
+              </div>
+              <Card>
+                <CardHeader title="Requests by result" />
+                <div className="px-5 py-4">
+                  <Donut3D
+                    label="Expert requests by result"
+                    centre="requests"
+                    rows={[
+                      { label: 'Waiting', value: r.counts.requested ?? 0 },
+                      { label: 'Verified', value: r.counts.verified ?? 0 },
+                      { label: 'Declined', value: r.counts.declined ?? 0 },
+                    ].filter((x) => x.value > 0)}
+                  />
+                </div>
+              </Card>
+            </div>
             <div className="flex flex-wrap gap-2">
               {TABS.map(([k, label]) => (
-                <Link
-                  key={k}
-                  href={`/experts?status=${k}`}
-                  className={`rounded-full border px-3 py-1 text-[12.5px] ${k === status ? 'border-accent bg-accent-soft text-accent' : 'border-border text-fg-2 hover:bg-surface-2'}`}
-                >
+                <Link key={k} href={`/experts?status=${k}`} className={pill(k === status)}>
                   {label}
-                  {k !== 'all' ? <span className="ml-1.5 text-fg-3">{r.counts[k] ?? 0}</span> : null}
+                  {k !== 'all' ? <span className="ml-1 opacity-70">{r.counts[k] ?? 0}</span> : null}
                 </Link>
               ))}
             </div>

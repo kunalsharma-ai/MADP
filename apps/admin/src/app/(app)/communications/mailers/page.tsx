@@ -11,10 +11,10 @@ import {
   CategoryChip,
   EmptyState,
   PageHeader,
+  pill,
   PanelChip,
   Table,
 } from '@/components/ui';
-import { cn } from '@/lib/cn';
 import { DownloadMenu } from '@/components/files';
 
 export const metadata: Metadata = { title: 'Mailer library' };
@@ -50,27 +50,13 @@ export default async function MailersPage({
       />
       <nav aria-label="Filter" className="mb-4 flex flex-wrap gap-1.5 text-[13px]">
         {[undefined, ...panelList.map((x) => x.code)].map((p) => (
-          <Link
-            key={p ?? 'all'}
-            href={keep({ panel: p })}
-            className={cn(
-              'rounded-full border border-border px-3 py-1',
-              panel === p && 'border-accent bg-accent-soft text-accent',
-            )}
-          >
+          <Link key={p ?? 'all'} href={keep({ panel: p })} className={pill(panel === p)}>
             {p ? panelShort(p, panelList) : 'Every panel'}
           </Link>
         ))}
         <span className="mx-2 text-fg-3">·</span>
         {([undefined, 'madp', 'panel'] as const).map((s) => (
-          <Link
-            key={s ?? 'any'}
-            href={keep({ sent: s })}
-            className={cn(
-              'rounded-full border border-border px-3 py-1',
-              sent === s && 'border-accent bg-accent-soft text-accent',
-            )}
-          >
+          <Link key={s ?? 'any'} href={keep({ sent: s })} className={pill(sent === s)}>
             {s === 'madp'
               ? 'Usable for MADP campaigns'
               : s === 'panel'
