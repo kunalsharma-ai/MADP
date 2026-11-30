@@ -128,11 +128,13 @@ export class ConnectorRegistry implements OnModuleInit {
 
   /**
    * Admin API settings for a brand, or null while nothing is set. With an admin secret every call is signed; without
-   * one MADP uses the sync token (the panel's admin token) and, when no admin address is set, the sync address.
+   * one MADP uses the sync token (the panel's admin token) and, when no admin address is set, the sync address. When
+   * both are set the token comes along too, so a stale or wrong secret falls back to the token (Kunal, 2026-11-30).
    */
   adminConfig(panel: PanelCode): { baseUrl: string; secret?: string; token?: string } | null {
     const c = this.connection(panel);
-    if (c.adminBaseUrl && c.adminSecret) return { baseUrl: c.adminBaseUrl, secret: c.adminSecret };
+    if (c.adminBaseUrl && c.adminSecret)
+      return { baseUrl: c.adminBaseUrl, secret: c.adminSecret, ...(c.syncToken ? { token: c.syncToken } : {}) };
     const baseUrl = c.adminBaseUrl ?? c.syncBaseUrl;
     return baseUrl && c.syncToken ? { baseUrl, token: c.syncToken } : null;
   }

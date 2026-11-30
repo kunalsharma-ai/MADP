@@ -35,7 +35,14 @@ export class PanelAdminService {
     return this.registry.adminConfig(panel) !== null;
   }
 
-  async client(panel: PanelCode): Promise<PanelAdminClient> {
+  /** Brands whose saved secret the panel refused while the token worked; later calls go straight to the token. */
+  private readonly tokenFirst = new Set<PanelCode>();
+
+  /**
+   * The clients to try, in order: the signed one when a secret is saved, then the token one. A secret the panel
+   * refuses (an old or mistyped value) then no longer blocks the screens while the token works.
+   */
+  private async clients(panel: PanelCode): Promise<PanelAdminClient[]> {
     const cfg = this.registry.adminConfig(panel);
     if (!cfg)
       throw new ServiceUnavailableException({
@@ -48,7 +55,16 @@ export class PanelAdminService {
     });
     const origin = row?.origins[0];
     if (!origin) throw new ServiceUnavailableException(`No hostname set for ${panel} in Brands & settings`);
-    return new PanelAdminClient(panel, { baseUrl, origin, ...(secret ? { secret } : { token }) });
+    const list: PanelAdminClient[] = [];
+    if (secret) list.push(new PanelAdminClient(panel, { baseUrl, origin, secret }));
+    if (token) list.push(new PanelAdminClient(panel, { baseUrl, origin, token }));
+    if (list.length === 2 && this.tokenFirst.has(panel)) list.reverse();
+    return list;
+  }
+
+  /** A refusal of the credential (401/403) or an admin API that is off for signed calls (404 on the old backend). */
+  private static credentialRefused(e: unknown): boolean {
+    return e instanceof PanelAdminError && [401, 403, 404].includes(e.httpStatus);
   }
 
   async call<T>(
@@ -60,9 +76,18 @@ export class PanelAdminService {
     body?: unknown,
   ): Promise<T> {
     this.requireCapability(panel, method, path);
-    const c = await this.client(panel);
+    const [first, second] = await this.clients(panel);
     try {
-      return await c.call<T>(actor, method, path, query, body);
+      try {
+        return await first!.call<T>(actor, method, path, query, body);
+      } catch (e) {
+        if (!second || !PanelAdminService.credentialRefused(e)) throw e;
+        const result = await second.call<T>(actor, method, path, query, body);
+        // The second credential worked, so it goes first next time.
+        if (this.tokenFirst.has(panel)) this.tokenFirst.delete(panel);
+        else this.tokenFirst.add(panel);
+        return result;
+      }
     } catch (e) {
       if (!(e instanceof PanelAdminError)) throw e;
       const payload = { code: e.code, message: e.message };
