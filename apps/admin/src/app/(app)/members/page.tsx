@@ -181,6 +181,7 @@ export default async function MembersPage({
               canEdit={!!me?.permissions.includes('members.edit')}
               canSegment={!!me?.permissions.includes('members.edit') && !!me?.permissions.includes('segments.manage')}
               canExport={!!me?.permissions.includes('export.read')}
+              canDelete={!!me?.permissions.includes('members.edit') && !!me?.permissions.includes('members.status')}
               total={data.total}
             />
             <Card>

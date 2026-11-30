@@ -7,6 +7,7 @@ import { NewSurvey } from './new-survey';
 import { SURVEY_TONE, type SurveyRow } from './shared';
 import { DownloadMenu } from '@/components/files';
 import { scopeText } from '@/lib/export-scope';
+import { DeleteContent } from '@/app/(app)/members/delete-tools';
 
 export const metadata: Metadata = { title: 'Surveys' };
 
@@ -108,6 +109,7 @@ export default async function SurveysPage({
                     'Complete',
                     'Screened out',
                     'Rejected',
+                    '',
                   ]}
                 >
                   {rows.map((s) => {
@@ -134,6 +136,11 @@ export default async function SurveysPage({
                         <td className="num px-5 py-2.5">{fmt(c.complete ?? 0)}</td>
                         <td className="num px-5 py-2.5">{fmt((c.terminate ?? 0) + (c.overquota ?? 0))}</td>
                         <td className="num px-5 py-2.5">{fmt(c.rejected ?? 0)}</td>
+                        <td className="px-5 py-2.5">
+                          {s.status === 'active' ? null : (
+                            <DeleteContent kind="survey" id={s.id} name={s.name} />
+                          )}
+                        </td>
                       </tr>
                     );
                   })}

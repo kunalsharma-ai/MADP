@@ -69,6 +69,8 @@ export class MemberBulkController {
     const brand = b as PanelCode;
     if (body.action === 'segment' && !hasOn(p, brand, ['segments.manage']))
       throw new ForbiddenException('Changing segments needs the segments.manage permission');
+    if (body.action === 'delete' && !hasOn(p, brand, ['members.status']))
+      throw new ForbiddenException('Deleting members needs the members.status permission');
     const teens = hasOn(p, brand, ['teen.read']);
     const ids = [...new Set(body.ids)];
     const skipped: MemberBulkResult['skipped'] = [];
@@ -85,7 +87,27 @@ export class MemberBulkController {
         continue;
       }
       try {
-        if (body.action === 'segment') {
+        if (body.action === 'delete') {
+          const r = await this.panel.call<{ before: Record<string, unknown>; after: Record<string, unknown> }>(
+            brand,
+            p.id,
+            'POST',
+            R.memberDelete(id),
+            undefined,
+            { reason: body.reason },
+          );
+          await this.audit.record({
+            ...AuditService.fromRequest(req),
+            action: 'members.delete',
+            panel: brand,
+            targetType: 'member',
+            targetId: id,
+            before: r.before,
+            after: r.after,
+            reason: body.reason,
+            metadata: { bulk: true },
+          });
+        } else if (body.action === 'segment') {
           const r = await this.panel.call<{
             before: Record<string, unknown>;
             after: Record<string, unknown>;
@@ -123,7 +145,11 @@ export class MemberBulkController {
       reason: body.reason,
       metadata: {
         action: body.action,
-        ...(body.action === 'segment' ? { category: body.category } : { tag: body.tag }),
+        ...(body.action === 'segment'
+          ? { category: body.category }
+          : body.action === 'delete'
+            ? {}
+            : { tag: body.tag }),
         asked: ids.length,
         done,
         skipped: skipped.length,

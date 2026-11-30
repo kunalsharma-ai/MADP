@@ -7,6 +7,7 @@ import { HelpEditor, HelpImport, HelpStatusButtons } from './help-forms';
 export const metadata: Metadata = { title: 'Help centre' };
 
 import { DownloadMenu } from '@/components/files';
+import { DeleteContent } from '@/app/(app)/members/delete-tools';
 
 interface Entry {
   id: string;
@@ -91,7 +92,10 @@ export default async function HelpCentrePage() {
                       </td>
                       <td className="px-5 py-2.5">{fmtDate(e.updatedAt)}</td>
                       <td className="px-5 py-2.5">
-                        <HelpStatusButtons id={e.id} status={e.status} />
+                        <div className="flex flex-wrap items-start gap-1">
+                          <HelpStatusButtons id={e.id} status={e.status} />
+                          <DeleteContent kind="help" id={e.id} name={e.title} />
+                        </div>
                       </td>
                     </tr>
                   ))}

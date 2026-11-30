@@ -6,7 +6,7 @@ export interface MemberRow {
   phone: string | null;
   category: string;
   segment: string;
-  status: 'active' | 'suspended' | 'banned' | 'archived';
+  status: 'active' | 'suspended' | 'banned' | 'archived' | 'closed' | 'deleted';
   country: string | null;
   birthYear: number | null;
   /** From the panel since MFR#103; older panel builds leave these out. */
@@ -23,6 +23,11 @@ export interface MemberRow {
   lastActivityAt: string | null;
   /** Marketing e-mail opt-in from the panel (MFR#54). Older panel builds leave it out: show it as not asked. */
   marketingOptIn?: { granted: boolean; at: string | null; source: string | null; asked: boolean };
+  /** Deleted members only (contract 1.3.0): when, until when a restore works, and why. */
+  deletedAt?: string | null;
+  restoreUntil?: string | null;
+  statusReason?: string | null;
+  archivedAt?: string | null;
 }
 
 /** "Send me news and offers": only an explicit tick counts as marketing consent. */
@@ -37,6 +42,8 @@ export const STATUS_TONE = {
   suspended: 'warn',
   banned: 'danger',
   archived: 'neutral',
+  closed: 'neutral',
+  deleted: 'danger',
 } as const;
 
 export const GENDER_TONE: Record<string, string> = { Female: '#ec4899', Male: '#3b82f6', Other: '#a855f7' };

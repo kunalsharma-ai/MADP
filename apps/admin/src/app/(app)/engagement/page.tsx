@@ -4,6 +4,7 @@ import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate } from '@/components/ui';
 import { IdeaButtons, PollForm, PublishToggle, StoryForm } from './forms';
 import { DownloadMenu } from '@/components/files';
+import { DeleteContent } from '@/app/(app)/members/delete-tools';
 
 export const metadata: Metadata = { title: 'Engagement' };
 
@@ -139,7 +140,7 @@ export default async function EngagementPage() {
                   Daily polls come from the built-in rotation until you schedule one.
                 </EmptyState>
               ) : (
-                <Table head={['Task', 'Kind', 'For', 'When', 'Points', 'Answers', '']}>
+                <Table head={['Task', 'Kind', 'For', 'When', 'Points', 'Answers', '', '']}>
                   {tasks.map((t) => (
                     <tr key={t.id}>
                       <td className="px-5 py-2.5 font-medium">{t.title}</td>
@@ -153,6 +154,9 @@ export default async function EngagementPage() {
                       </td>
                       <td className="px-5 py-2.5">
                         {t.active ? <Badge tone="teal">Live</Badge> : <Badge>Off</Badge>}
+                      </td>
+                      <td className="px-5 py-2.5">
+                        <DeleteContent kind="task" id={t.id} name={t.title} />
                       </td>
                     </tr>
                   ))}
@@ -204,7 +208,10 @@ export default async function EngagementPage() {
                         )}
                       </td>
                       <td className="px-5 py-2.5">
-                        <PublishToggle id={s.id} published={s.published} />
+                        <div className="flex flex-wrap items-start gap-1">
+                          <PublishToggle id={s.id} published={s.published} />
+                          <DeleteContent kind="story" id={s.id} name={s.title} />
+                        </div>
                       </td>
                     </tr>
                   ))}

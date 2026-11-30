@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import {
+  memberDeleteAction,
   memberEditAction,
   memberSegmentAction,
   memberStatusAction,
@@ -43,6 +45,7 @@ export function MemberActions({
   const [reason, setReason] = useState('');
   const [shown, setShown] = useState<Record<string, unknown> | null>(null);
   const [fields, setFields] = useState<string[]>(['email']);
+  const [armed, setArmed] = useState(false);
   const ok = reason.trim().length >= 5;
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>, msg: string) =>
     start(async () => {
@@ -79,7 +82,42 @@ export function MemberActions({
                 {a[0]!.toUpperCase() + a.slice(1)}
               </button>
             ))}
+            {member.status === 'deleted' ? (
+              <>
+                <button
+                  className={btn.secondary}
+                  disabled={pending || !ok}
+                  onClick={() => act(() => memberDeleteAction(member.id, 'undelete', reason), 'Member restored')}
+                >
+                  Restore
+                </button>
+                <Link className={btn.ghost} href="/members/archive">
+                  Open Archive
+                </Link>
+              </>
+            ) : member.status !== 'closed' ? (
+              <button
+                className={`${btn.secondary} text-danger`}
+                disabled={pending || !ok}
+                onClick={() => {
+                  if (!armed) return setArmed(true);
+                  setArmed(false);
+                  act(
+                    () => memberDeleteAction(member.id, 'delete', reason),
+                    'Member deleted. Restore from Archive within 30 days.',
+                  );
+                }}
+                onBlur={() => setArmed(false)}
+              >
+                {armed ? 'Click again to delete' : 'Delete'}
+              </button>
+            ) : null}
           </div>
+          {member.status !== 'deleted' && member.status !== 'closed' ? (
+            <p className="mt-1.5 text-[12px] text-fg-3">
+              Delete hides the member and blocks sign-in. It can be restored from Archive for 30 days.
+            </p>
+          ) : null}
         </div>
         <div>
           <p className="mb-1.5 text-fg-3">Verification</p>

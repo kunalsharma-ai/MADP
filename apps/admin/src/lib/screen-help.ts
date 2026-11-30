@@ -99,6 +99,16 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Open the member to see points, profiles and history, or to make an audited change.',
     ],
   },
+  '/members/archive': {
+    why: 'Bring back a member who was deleted or archived by mistake, or remove a deleted member for good.',
+    where: 'The panel of the brand picked at the top, through its admin API. A delete only hides the member; nothing is erased until a permanent delete.',
+    how: [
+      'Deleted: members deleted from the duplicates page, the members list or a member page. Restore works for 30 days after the delete.',
+      'Permanent delete removes the member record and profile answers for good. It needs a reason, typing DELETE, the privacy permission, and a different admin from the one who deleted the member.',
+      'Archived: members the six-month check archived for inactivity. Restore makes them active again.',
+      'Deleted content: audiences, surveys, messages, help articles, rewards, offers, draws, tasks and stories deleted from their screens. Restore or delete permanently the same way.',
+    ],
+  },
   '/question-bank': {
     why: 'Keep the brand’s question library: wording, options and rules.',
     where: 'The panel’s question bank, through its admin API. Teen guardrails are enforced by the panel.',

@@ -8,6 +8,7 @@ import { CatalogueForm, OfferForm } from './forms';
 export const metadata: Metadata = { title: 'Rewards' };
 
 import { DownloadMenu } from '@/components/files';
+import { DeleteContent } from '@/app/(app)/members/delete-tools';
 
 interface Redemption {
   id: string;
@@ -21,6 +22,8 @@ interface Redemption {
 }
 interface Item {
   key: string;
+  /** Since the Archive (MFR, admin.trash); older panel builds leave it out. */
+  id?: string;
   kind: string;
   title: string;
   points: number;
@@ -229,7 +232,7 @@ export default async function RewardsPage() {
               {items.length === 0 ? (
                 <EmptyState title="No rewards yet" />
               ) : (
-                <Table head={['Reward', 'Kind', 'Points', 'For', '']}>
+                <Table head={['Reward', 'Kind', 'Points', 'For', '', '']}>
                   {items.map((i) => (
                     <tr key={i.key}>
                       <td className="px-5 py-2.5">
@@ -243,6 +246,9 @@ export default async function RewardsPage() {
                       </td>
                       <td className="px-5 py-2.5">
                         {i.active ? <Badge tone="teal">Live</Badge> : <Badge>Retired</Badge>}
+                      </td>
+                      <td className="px-5 py-2.5">
+                        {i.id ? <DeleteContent kind="reward" id={i.id} name={i.title} /> : null}
                       </td>
                     </tr>
                   ))}
@@ -321,6 +327,8 @@ export default async function RewardsPage() {
                               danger
                             />
                           </div>
+                        ) : d.status === 'cancelled' ? (
+                          <DeleteContent kind="draw" id={d.id} name={d.title} />
                         ) : null}
                       </td>
                     </tr>
@@ -373,7 +381,10 @@ export default async function RewardsPage() {
                             danger
                           />
                         ) : (
-                          <Badge>Ended</Badge>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <Badge>Ended</Badge>
+                            <DeleteContent kind="offer" id={o.id} name={o.title} />
+                          </div>
                         )}
                       </td>
                     </tr>

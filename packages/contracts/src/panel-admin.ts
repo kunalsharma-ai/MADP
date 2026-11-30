@@ -8,7 +8,7 @@ const Reason = z.string().trim().min(5).max(500);
 const ObjectId = z.string().regex(/^[a-f0-9]{24}$/i, 'a member id');
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
 
-export const MemberStatus = z.enum(['active', 'suspended', 'banned', 'archived']);
+export const MemberStatus = z.enum(['active', 'suspended', 'banned', 'archived', 'closed', 'deleted']);
 export type MemberStatus = z.infer<typeof MemberStatus>;
 
 /** Columns of the Members table that can be sorted. */
@@ -138,6 +138,37 @@ export type MemberUpdate = z.infer<typeof MemberUpdate>;
 export const MemberAction = z.enum(['suspend', 'ban', 'reactivate', 'archive', 'restore']);
 export const MemberStatusChange = z.object({ action: MemberAction, reason: Reason });
 export type MemberStatusChange = z.infer<typeof MemberStatusChange>;
+
+/** Delete (soft, restorable for 30 days), restore, or permanent delete of a member: always with a reason. */
+export const MemberDeleteChange = z.object({ reason: Reason });
+export type MemberDeleteChange = z.infer<typeof MemberDeleteChange>;
+
+/** Console content that can go to the Archive (contract 1.3.0, admin.trash), and the permission each one needs. */
+export const TrashKind = z.enum([
+  'audience',
+  'survey',
+  'message',
+  'help',
+  'reward',
+  'offer',
+  'draw',
+  'task',
+  'story',
+]);
+export type TrashKind = z.infer<typeof TrashKind>;
+export const TRASH_KINDS: Record<TrashKind, { label: string; permission: string; href: string }> = {
+  audience: { label: 'Audience', permission: 'segments.manage', href: '/segments' },
+  survey: { label: 'Survey', permission: 'surveys.manage', href: '/surveys' },
+  message: { label: 'Portal message', permission: 'messages.send', href: '/messages' },
+  help: { label: 'Help article', permission: 'content.manage', href: '/help' },
+  reward: { label: 'Reward item', permission: 'rewards.manage', href: '/rewards' },
+  offer: { label: 'Bonus offer', permission: 'rewards.manage', href: '/rewards' },
+  draw: { label: 'Prize draw', permission: 'rewards.manage', href: '/rewards' },
+  task: { label: 'Engagement task', permission: 'content.manage', href: '/engagement' },
+  story: { label: 'Story', permission: 'content.manage', href: '/engagement' },
+};
+export const TrashQuery = z.object({ kind: TrashKind.optional() });
+export type TrashQuery = z.infer<typeof TrashQuery>;
 
 export const MemberSegmentChange = z.object({ category: z.string().trim().min(1).max(40), reason: Reason });
 export type MemberSegmentChange = z.infer<typeof MemberSegmentChange>;
@@ -1245,6 +1276,8 @@ const BulkIds = z.array(ObjectId).min(1).max(100);
 export const MemberBulkAction = z.discriminatedUnion('action', [
   z.object({ action: z.literal('tag_add'), ids: BulkIds, tag: MemberTag, reason: Reason }).strict(),
   z.object({ action: z.literal('tag_remove'), ids: BulkIds, tag: MemberTag, reason: Reason }).strict(),
+  /** Soft delete of the ticked members; Archive restores them for 30 days. Needs members.status. */
+  z.object({ action: z.literal('delete'), ids: BulkIds, reason: Reason }).strict(),
   z
     .object({
       action: z.literal('segment'),

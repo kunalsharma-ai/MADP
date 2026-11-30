@@ -4,6 +4,7 @@ import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, fmt, fmtDate } from '@/components/ui';
 import { AudienceBuilder, SegmentEditor, type Segment } from './segment-forms';
 import { DownloadMenu } from '@/components/files';
+import { DeleteContent } from '@/app/(app)/members/delete-tools';
 
 export const metadata: Metadata = { title: 'Segments & audiences' };
 
@@ -146,7 +147,7 @@ export default async function SegmentsPage() {
                   Build a filter above, check the count, then save it.
                 </EmptyState>
               ) : (
-                <Table head={['Audience', 'Filter', 'Members', 'Counted']}>
+                <Table head={['Audience', 'Filter', 'Members', 'Counted', '']}>
                   {audiences.map((a) => (
                     <tr key={a.id}>
                       <td className="px-5 py-2.5">
@@ -156,6 +157,9 @@ export default async function SegmentsPage() {
                       <td className="px-5 py-2.5 text-[12px] text-fg-2">{describe(a.filter)}</td>
                       <td className="num px-5 py-2.5">{fmt(a.lastCount)}</td>
                       <td className="px-5 py-2.5">{fmtDate(a.lastCountAt)}</td>
+                      <td className="px-5 py-2.5">
+                        <DeleteContent kind="audience" id={a.id} name={a.name} />
+                      </td>
                     </tr>
                   ))}
                 </Table>

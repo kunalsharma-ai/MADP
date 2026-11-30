@@ -3,13 +3,14 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import { Download, FileSpreadsheet, FileText, Layers, ListChecks, Tag, Tags, X } from 'lucide-react';
+import Link from 'next/link';
+import { Download, FileSpreadsheet, FileText, Layers, ListChecks, Tag, Tags, Trash2, X } from 'lucide-react';
 import { memberBulkAction } from '@/app/member-views-actions';
 import { TopicInfo } from '@/components/screen-info';
 import type { PanelCategory } from './shared';
 
 const BOX = 'input[data-bulk-member]';
-type Mode = null | 'tag_add' | 'tag_remove' | 'segment' | 'export';
+type Mode = null | 'tag_add' | 'tag_remove' | 'segment' | 'delete' | 'export';
 
 /** The ticked member ids in the table (checkboxes are plain inputs in the server-rendered rows). */
 const picked = () => [...document.querySelectorAll<HTMLInputElement>(`${BOX}:checked`)].map((b) => b.value);
@@ -25,6 +26,7 @@ export function BulkBar({
   canEdit,
   canSegment,
   canExport,
+  canDelete = false,
   total,
 }: {
   filters: Record<string, string>;
@@ -33,6 +35,7 @@ export function BulkBar({
   canEdit: boolean;
   canSegment: boolean;
   canExport: boolean;
+  canDelete?: boolean;
   total: number;
 }) {
   const router = useRouter();
@@ -84,12 +87,19 @@ export function BulkBar({
         const input =
           mode === 'segment'
             ? { action: mode, ids, category: value, reason: reason.trim() }
-            : { action: mode, ids, tag: value.trim().toLowerCase(), reason: reason.trim() };
+            : mode === 'delete'
+              ? { action: mode, ids, reason: reason.trim() }
+              : { action: mode, ids, tag: value.trim().toLowerCase(), reason: reason.trim() };
         const r = await memberBulkAction(input);
         if (!r.ok) return void toast.error(r.error);
         const { done, skipped } = r.data;
         if (skipped.length) toast.warning(`${done} done, ${skipped.length} skipped: ${skipped.slice(0, 3).map((s) => s.why).join('; ')}`);
-        else toast.success(`${done} member${done === 1 ? '' : 's'} updated`);
+        else
+          toast.success(
+            mode === 'delete'
+              ? `${done} member${done === 1 ? '' : 's'} deleted. Restore from Archive within 30 days.`
+              : `${done} member${done === 1 ? '' : 's'} updated`,
+          );
         clear();
         router.refresh();
       }
@@ -136,6 +146,11 @@ export function BulkBar({
               <Layers className="size-3.5" aria-hidden /> Change segment
             </button>
           ) : null}
+          {canDelete ? (
+            <button type="button" disabled={!count} onClick={() => open('delete')} className={`${chip} border border-danger/40 bg-surface text-danger`}>
+              <Trash2 className="size-3.5" aria-hidden /> Delete
+            </button>
+          ) : null}
           {canExport ? (
             <button type="button" onClick={() => open('export')} className={`${chip} bg-gradient-to-r from-[#6366f1] to-[#a855f7] text-white`} title="Download as Excel or CSV">
               <Download className="size-3.5" aria-hidden /> Download
@@ -178,6 +193,14 @@ export function BulkBar({
                 </select>
               </div>
             </div>
+          ) : mode === 'delete' ? (
+            <p className="text-[12px] text-fg-2">
+              Deletes {count} ticked member{count === 1 ? '' : 's'}: hidden and signed out, nothing erased.{' '}
+              <Link className="text-accent" href="/members/archive">
+                Archive
+              </Link>{' '}
+              restores them for 30 days.
+            </p>
           ) : mode === 'segment' ? (
             <label className="grid gap-1">
               <span className="text-[12px] text-fg-3">New segment</span>
@@ -213,11 +236,11 @@ export function BulkBar({
           </label>
           <div className="flex gap-2">
             <button
-              disabled={pending || !okReason || (mode !== 'export' && !value.trim())}
+              disabled={pending || !okReason || (mode !== 'export' && mode !== 'delete' && !value.trim())}
               className="inline-flex items-center gap-1 rounded-xl bg-accent px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50"
             >
               {mode === 'export' ? <Download className="size-3.5" aria-hidden /> : null}
-              {pending ? 'Working…' : mode === 'export' ? 'Download' : `Apply to ${count}`}
+              {pending ? 'Working…' : mode === 'export' ? 'Download' : mode === 'delete' ? `Delete ${count}` : `Apply to ${count}`}
             </button>
             <button type="button" onClick={() => setMode(null)} className="rounded-xl px-2 py-1.5 text-fg-3 hover:bg-surface-2" aria-label="Cancel">
               <X className="size-4" aria-hidden />

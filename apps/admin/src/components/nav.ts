@@ -41,6 +41,7 @@ export const NAV: NavGroup[] = [
     label: 'Panel',
     items: [
       { href: '/members', label: 'Members', icon: 'IdCard', permission: 'members.read', brandScoped: true },
+      { href: '/members/archive', label: 'Archive', icon: 'Archive', permission: 'members.read', brandScoped: true },
       {
         href: '/question-bank',
         label: 'Question bank',

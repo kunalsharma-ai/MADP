@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   ArchiveRun,
   MemberActionReason,
+  MemberDeleteChange,
   MemberAlertsChange,
   MemberResponsesQuery,
   type MemberAdminSessions,
@@ -280,6 +281,68 @@ export class MembersController {
       before: r.before,
       after: r.after,
       reason: body.reason,
+    });
+    return r;
+  }
+
+  /**
+   * Delete (soft): the panel hides the member and blocks sign-in; nothing is erased. Restorable for 30 days from the
+   * Archive page. Needs the panel's admin.members.delete capability (contract 1.3.0).
+   */
+  @RequirePermissions('members.status')
+  @Post(':id/delete')
+  async remove(
+    @Param('id', new ZodPipe(MemberId)) id: string,
+    @Body(new ZodPipe(MemberDeleteChange)) body: MemberDeleteChange,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    return this.deleteStep(p, b as PanelCode, id, req, 'delete', body.reason);
+  }
+
+  @RequirePermissions('members.status')
+  @Post(':id/undelete')
+  async undelete(
+    @Param('id', new ZodPipe(MemberId)) id: string,
+    @Body(new ZodPipe(MemberDeleteChange)) body: MemberDeleteChange,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    return this.deleteStep(p, b as PanelCode, id, req, 'undelete', body.reason);
+  }
+
+  /**
+   * Permanent delete from the Archive. Cannot be undone: it needs privacy.execute as well, and the panel refuses the
+   * admin who deleted the member (four eyes).
+   */
+  @RequirePermissions('members.status', 'privacy.execute')
+  @Post(':id/purge')
+  async purge(
+    @Param('id', new ZodPipe(MemberId)) id: string,
+    @Body(new ZodPipe(MemberDeleteChange)) body: MemberDeleteChange,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    return this.deleteStep(p, b as PanelCode, id, req, 'purge', body.reason);
+  }
+
+  private async deleteStep(p: Principal, brand: PanelCode, id: string, req: Request, step: 'delete' | 'undelete' | 'purge', reason: string) {
+    await this.guardTeen(p, brand, id, req);
+    const route = step === 'delete' ? R.memberDelete(id) : step === 'undelete' ? R.memberUndelete(id) : R.memberPurge(id);
+    const r = await this.panel.call<Change & { removed?: Record<string, number> }>(brand, p.id, 'POST', route, undefined, { reason });
+    await this.audit.record({
+      ...AuditService.fromRequest(req),
+      action: `members.${step}`,
+      panel: brand,
+      targetType: 'member',
+      targetId: id,
+      before: r.before,
+      after: r.after,
+      reason,
+      ...(r.removed ? { metadata: { removed: r.removed } } : {}),
     });
     return r;
   }
