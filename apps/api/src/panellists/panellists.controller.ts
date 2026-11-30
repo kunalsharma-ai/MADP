@@ -1,7 +1,15 @@
 import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query, Req } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { AudienceCategory, HealthAccessPurpose, PanelCode } from '@madp/contracts';
+import {
+  AgeBand,
+  AudienceCategory,
+  HealthAccessPurpose,
+  PanelCode,
+  countryAliases,
+  normaliseCountry,
+} from '@madp/contracts';
+import { AGE_BAND_SQL } from '../audience/audience.service.js';
 import type { Request } from 'express';
 import { CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
 import type { Principal } from '../auth/auth.types.js';
@@ -27,7 +35,39 @@ const ListQuery = z.object({
   /** Guardian consent status (teens): granted, unknown (not decided yet), denied or withdrawn. */
   guardian: z.enum(['granted', 'unknown', 'denied', 'withdrawn']).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
+  /** One box: exact member id, ref or e-mail, or the start of a member id, ref, city or state. */
+  q: z.string().trim().max(200).optional(),
+  age: AgeBand.optional(),
+  verified: z.enum(['true', 'false']).optional(),
+  /** In two or more panels. */
+  multi: z.enum(['true']).optional(),
+  /** Rows that need a look. */
+  issue: z.enum(['under18_not_teen', 'unverified_email', 'no_location', 'no_birth_year']).optional(),
+  sort: z.enum(['id', 'newest', 'oldest_born', 'youngest_born', 'country']).default('id'),
+  /** Row offset for sorts other than id (id uses the keyset cursor). */
+  offset: z.coerce.number().int().min(0).max(10_000).optional(),
 });
+type ListQuery = z.infer<typeof ListQuery>;
+
+/** Born in a year that makes them under 18 now, but in no minors segment on any panel. */
+const UNDER18_NOT_TEEN = (t: 'mp' | 'p') =>
+  sql.raw(`(${t}.birth_year is not null and extract(year from current_date)::int - ${t}.birth_year < 18
+    and not exists (select 1 from category_membership cm where cm.master_person_id = ${t}.id and cm.is_minor))`);
+
+function issuesOf(r: {
+  birth_year: number | null;
+  minor: boolean;
+  verified: boolean;
+  country: string | null;
+}) {
+  const out: string[] = [];
+  if (r.birth_year !== null && new Date().getFullYear() - r.birth_year < 18 && !r.minor)
+    out.push('under18_not_teen');
+  if (!r.verified) out.push('unverified_email');
+  if (!r.country) out.push('no_location');
+  if (r.birth_year === null) out.push('no_birth_year');
+  return out;
+}
 
 @Controller('panellists')
 export class PanellistsController {
@@ -41,11 +81,150 @@ export class PanellistsController {
 
   @RequirePermissions('panellists.read')
   @Get()
-  async list(@Query(new ZodPipe(ListQuery)) q: z.infer<typeof ListQuery>) {
+  async list(@Query(new ZodPipe(ListQuery)) q: ListQuery) {
     const mode = this.audience.defaultMode();
+    const conds = this.conditions(q, mode);
+    if (q.after && q.sort === 'id') conds.push(sql`mp.id > ${q.after}`);
+    const order =
+      q.sort === 'newest'
+        ? sql`mp.created_at desc, mp.id`
+        : q.sort === 'oldest_born'
+          ? sql`mp.birth_year asc nulls last, mp.id`
+          : q.sort === 'youngest_born'
+            ? sql`mp.birth_year desc nulls last, mp.id`
+            : q.sort === 'country'
+              ? sql`mp.country asc nulls last, mp.id`
+              : sql`mp.id`;
+    const offset = q.sort === 'id' ? 0 : (q.offset ?? 0);
+    const rows = await this.database.db.execute<{
+      id: string;
+      country: string | null;
+      state: string | null;
+      city: string | null;
+      birth_year: number | null;
+      gender: string | null;
+      created_at: Date;
+      panels: string[];
+      categories: string[];
+      email_masked: string | null;
+      verified: boolean;
+      memberships: { panel: string; status: string }[] | null;
+      minor: boolean;
+      guardian: string | null;
+    }>(sql`
+      select mp.id, mp.country, mp.state, mp.city, mp.birth_year, mp.gender, mp.created_at,
+        (select array_agg(distinct pm.panel::text) from panel_membership pm where pm.master_person_id = mp.id) as panels,
+        (select array_agg(distinct cm.category::text) from category_membership cm where cm.master_person_id = mp.id) as categories,
+        (select si.email_masked from source_identity si where si.master_person_id = mp.id order by si.created_at limit 1) as email_masked,
+        exists (select 1 from source_identity si where si.master_person_id = mp.id and si.email_verification = 'verified') as verified,
+        (select json_agg(json_build_object('panel', pm.panel, 'status', pm.status) order by pm.panel) from panel_membership pm where pm.master_person_id = mp.id) as memberships,
+        exists (select 1 from category_membership cm where cm.master_person_id = mp.id and cm.is_minor) as minor,
+        (select cr.status::text from consent_record cr where cr.master_person_id = mp.id and cr.purpose = 'guardian_consent' order by cr.created_at desc limit 1) as guardian
+      from master_person mp
+      where ${sql.join(conds, sql` and `)}
+      order by ${order}
+      limit ${q.limit + 1} offset ${offset}`);
+    const items = rows.rows.slice(0, q.limit);
+    return {
+      dataMode: mode,
+      items: items.map((r) => ({
+        id: r.id,
+        country: r.country,
+        state: r.state,
+        city: r.city,
+        birthYear: r.birth_year,
+        gender: r.gender,
+        panels: r.panels ?? [],
+        categories: r.categories ?? [],
+        emailMasked: r.email_masked,
+        emailVerified: r.verified,
+        memberships: r.memberships ?? [],
+        minor: r.minor,
+        guardianConsent: r.guardian,
+        createdAt: r.created_at,
+        issues: issuesOf(r),
+      })),
+      nextCursor: q.sort === 'id' && rows.rows.length > q.limit ? (items.at(-1)?.id ?? null) : null,
+      nextOffset: q.sort !== 'id' && rows.rows.length > q.limit ? offset + q.limit : null,
+    };
+  }
+
+  /** Totals for the filters on screen: people, verified, multi-panel, teens waiting for a guardian, issues. */
+  @RequirePermissions('panellists.read')
+  @Get('summary')
+  async summary(@Query(new ZodPipe(ListQuery)) q: ListQuery) {
+    const mode = this.audience.defaultMode();
+    const where = sql.join(this.conditions(q, mode), sql` and `);
+    const [r] = (
+      await this.database.db.execute<Record<string, string>>(sql`
+        with p as (select mp.id, mp.birth_year, mp.country from master_person mp where ${where})
+        select count(*) as people,
+          count(*) filter (where exists (select 1 from source_identity si where si.master_person_id = p.id and si.email_verification = 'verified')) as verified,
+          count(*) filter (where (select count(distinct pm.panel) from panel_membership pm where pm.master_person_id = p.id) > 1) as multi,
+          count(*) filter (where exists (select 1 from category_membership cm where cm.master_person_id = p.id and cm.is_minor)) as teens,
+          count(*) filter (where exists (select 1 from category_membership cm where cm.master_person_id = p.id and cm.is_minor)
+            and coalesce((select cr.status::text from consent_record cr where cr.master_person_id = p.id and cr.purpose = 'guardian_consent' order by cr.created_at desc limit 1), 'unknown') = 'unknown') as guardian_waiting,
+          count(*) filter (where ${UNDER18_NOT_TEEN('p')}) as under18_not_teen,
+          count(*) filter (where coalesce(p.country, '') = '') as no_location
+        from p`)
+    ).rows;
+    const n = (k: string) => Number(r?.[k] ?? 0);
+    // Countries for the chip row, folded so "India", "IN" and "in" count as one.
+    const byCountry = new Map<string, number>();
+    for (const c of (
+      await this.database.db.execute<{ country: string; n: string }>(sql`
+        select mp.country, count(*) as n from master_person mp
+        where ${where} and coalesce(mp.country, '') <> '' group by mp.country`)
+    ).rows) {
+      const k = normaliseCountry(c.country);
+      if (k) byCountry.set(k, (byCountry.get(k) ?? 0) + Number(c.n));
+    }
+    return {
+      dataMode: mode,
+      people: n('people'),
+      verified: n('verified'),
+      multiPanel: n('multi'),
+      teens: n('teens'),
+      guardianWaiting: n('guardian_waiting'),
+      under18NotTeen: n('under18_not_teen'),
+      noLocation: n('no_location'),
+      countries: [...byCountry]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 12)
+        .map(([code, people]) => ({ code, people })),
+    };
+  }
+
+  private conditions(q: ListQuery, mode: string) {
     const conds = [sql`mp.data_mode = ${mode}`, sql`mp.status <> 'merged'`];
-    if (q.after) conds.push(sql`mp.id > ${q.after}`);
-    if (q.country) conds.push(sql`mp.country = ${q.country.toLowerCase()}`);
+    if (q.country) {
+      const wanted = [q.country.toLowerCase(), ...countryAliases(q.country)];
+      conds.push(
+        sql`lower(trim(mp.country)) in (${sql.join(
+          wanted.map((c) => sql`${c}`),
+          sql`, `,
+        )})`,
+      );
+    }
+    if (q.multi)
+      conds.push(
+        sql`(select count(distinct x.panel) from panel_membership x where x.master_person_id = mp.id) > 1`,
+      );
+    if (q.age) conds.push(sql`${AGE_BAND_SQL} = ${q.age}`);
+    const verifiedExists = sql`exists (select 1 from source_identity x where x.master_person_id = mp.id and x.email_verification = 'verified')`;
+    if (q.verified === 'true') conds.push(verifiedExists);
+    if (q.verified === 'false' || q.issue === 'unverified_email') conds.push(sql`not ${verifiedExists}`);
+    if (q.issue === 'under18_not_teen') conds.push(UNDER18_NOT_TEEN('mp'));
+    if (q.issue === 'no_location') conds.push(sql`coalesce(mp.country, '') = ''`);
+    if (q.issue === 'no_birth_year') conds.push(sql`mp.birth_year is null`);
+    if (q.q) {
+      const t = q.q;
+      const h = this.crypto.emailHash(t);
+      const like = `${t.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      conds.push(sql`(exists (select 1 from source_identity x where x.master_person_id = mp.id and (x.source_member_id = ${t}
+        or x.source_respondent_ref = ${t} or x.source_member_id ilike ${like} or x.source_respondent_ref ilike ${like}
+        ${h ? sql`or x.email_hash = ${h}` : sql``})) or mp.city ilike ${like} or mp.state ilike ${like})`);
+    }
     if (q.panel)
       conds.push(
         sql`exists (select 1 from panel_membership x where x.master_person_id = mp.id and x.panel = ${q.panel})`,
@@ -73,55 +252,7 @@ export class PanellistsController {
         sql`exists (select 1 from source_identity x where x.master_person_id = mp.id and (x.source_member_id = ${q.search} or x.source_respondent_ref = ${q.search} ${h ? sql`or x.email_hash = ${h}` : sql``}))`,
       );
     }
-    const rows = await this.database.db.execute<{
-      id: string;
-      country: string | null;
-      state: string | null;
-      city: string | null;
-      birth_year: number | null;
-      gender: string | null;
-      created_at: Date;
-      panels: string[];
-      categories: string[];
-      email_masked: string | null;
-      verified: boolean;
-      memberships: { panel: string; status: string }[] | null;
-      minor: boolean;
-      guardian: string | null;
-    }>(sql`
-      select mp.id, mp.country, mp.state, mp.city, mp.birth_year, mp.gender, mp.created_at,
-        (select array_agg(distinct pm.panel::text) from panel_membership pm where pm.master_person_id = mp.id) as panels,
-        (select array_agg(distinct cm.category::text) from category_membership cm where cm.master_person_id = mp.id) as categories,
-        (select si.email_masked from source_identity si where si.master_person_id = mp.id order by si.created_at limit 1) as email_masked,
-        exists (select 1 from source_identity si where si.master_person_id = mp.id and si.email_verification = 'verified') as verified,
-        (select json_agg(json_build_object('panel', pm.panel, 'status', pm.status) order by pm.panel) from panel_membership pm where pm.master_person_id = mp.id) as memberships,
-        exists (select 1 from category_membership cm where cm.master_person_id = mp.id and cm.is_minor) as minor,
-        (select cr.status::text from consent_record cr where cr.master_person_id = mp.id and cr.purpose = 'guardian_consent' order by cr.created_at desc limit 1) as guardian
-      from master_person mp
-      where ${sql.join(conds, sql` and `)}
-      order by mp.id
-      limit ${q.limit + 1}`);
-    const items = rows.rows.slice(0, q.limit);
-    return {
-      dataMode: mode,
-      items: items.map((r) => ({
-        id: r.id,
-        country: r.country,
-        state: r.state,
-        city: r.city,
-        birthYear: r.birth_year,
-        gender: r.gender,
-        panels: r.panels ?? [],
-        categories: r.categories ?? [],
-        emailMasked: r.email_masked,
-        emailVerified: r.verified,
-        memberships: r.memberships ?? [],
-        minor: r.minor,
-        guardianConsent: r.guardian,
-        createdAt: r.created_at,
-      })),
-      nextCursor: rows.rows.length > q.limit ? (items.at(-1)?.id ?? null) : null,
-    };
+    return conds;
   }
 
   /**
@@ -211,7 +342,8 @@ export class PanellistsController {
         pii: canPii,
         healthSensitive: canHealth,
         /** The viewer may see health answers but has to say why first. */
-        healthPurposeRequired: mayHealth && !purpose && answers.some((a) => a.sensitivity === 'special_category'),
+        healthPurposeRequired:
+          mayHealth && !purpose && answers.some((a) => a.sensitivity === 'special_category'),
         purpose: purpose ?? null,
       },
       identities: identities.map((i) => ({
@@ -255,18 +387,16 @@ export class PanellistsController {
         status: c.status,
         createdAt: c.createdAt,
       })),
-      answers: answers
-        .filter(showAnswer)
-        .map((a) => ({
-          panel: a.panel,
-          sourceQuestionId: a.sourceQuestionId,
-          label: labels.get(`${a.panel}|${a.sourceQuestionId}|${a.questionVersion}`) ?? null,
-          questionVersion: a.questionVersion,
-          values: a.values,
-          sensitivity: a.sensitivity,
-          sourceUpdatedAt: a.sourceUpdatedAt,
-          ingestedAt: a.ingestedAt,
-        })),
+      answers: answers.filter(showAnswer).map((a) => ({
+        panel: a.panel,
+        sourceQuestionId: a.sourceQuestionId,
+        label: labels.get(`${a.panel}|${a.sourceQuestionId}|${a.questionVersion}`) ?? null,
+        questionVersion: a.questionVersion,
+        values: a.values,
+        sensitivity: a.sensitivity,
+        sourceUpdatedAt: a.sourceUpdatedAt,
+        ingestedAt: a.ingestedAt,
+      })),
       hiddenSensitiveAnswers: hiddenSensitive,
       /** Of those, hidden because the member is a minor without granted guardian consent on that panel. */
       hiddenMinorAnswers: hiddenMinor,
