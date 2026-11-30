@@ -193,6 +193,7 @@ export class ConnectorRegistry implements OnModuleInit {
       baseUrl: url,
       tenantHost: new URL(url).host,
       bearerToken: token,
+      timeoutMs: this.env.PANEL_REQUEST_TIMEOUT_SECONDS * 1000,
       ...(c?.source === 'discovered' ? { declaredCapabilities: c.capabilities } : {}),
     });
   }

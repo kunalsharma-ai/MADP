@@ -82,9 +82,12 @@ export const ApiEnv = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
-  AUTH_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(60),
-  /** An admin session ends after this many minutes without a request (super admin spec: 30). */
-  ADMIN_IDLE_MINUTES: z.coerce.number().int().min(5).max(240).default(30),
+  /** How long one sign-in lasts (Kunal, 2026-11-30: longer, so a long import does not sign the admin out). */
+  AUTH_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(720),
+  /** An admin session ends after this many minutes without a request (was 30; raised 2026-11-30 at Kunal's ask). */
+  ADMIN_IDLE_MINUTES: z.coerce.number().int().min(5).max(720).default(120),
+  /** How long MADP waits for one panel request before retrying it. A full member list on a big panel is slow. */
+  PANEL_REQUEST_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(900).default(120),
   /** Allowed browser origin for the admin app. */
   ADMIN_ORIGIN: z.string().url().default('http://localhost:3000'),
   /**

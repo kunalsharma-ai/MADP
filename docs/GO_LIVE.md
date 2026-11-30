@@ -48,7 +48,8 @@ Generate each secret fresh for each environment. Production must not reuse a dev
 | `FIELD_ENCRYPTION_KEYS`, `FIELD_ENCRYPTION_ACTIVE_KEY` | empty and `k1` at first | Only for rotation (RUNBOOKS section 4) |
 | `PII_HASH_KEY` | secret, `openssl rand -hex 32` | Never change it after go-live: it links the same person across panels |
 | `REQUIRE_MFA` | `true` | |
-| `AUTH_TOKEN_TTL_MINUTES`, `ADMIN_IDLE_MINUTES` | defaults 60 and 30 | |
+| `AUTH_TOKEN_TTL_MINUTES`, `ADMIN_IDLE_MINUTES` | defaults 720 and 120 | |
+| `PANEL_REQUEST_TIMEOUT_SECONDS` | default 120 | how long one panel request may take before it is retried |
 | `ADMIN_ORIGIN` | the admin app's https address | CORS and cookies |
 | `RATE_LIMIT_PER_MINUTE` | default 300 | Raise only in a load test environment |
 | `ABUSE_MAX_FAILURES` | default 20 | Blocks an address after this many bad signatures |
