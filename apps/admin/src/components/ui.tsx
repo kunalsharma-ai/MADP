@@ -9,13 +9,14 @@ import {
 import { Sparkles } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { ScreenInfo } from './screen-info';
-import { ScreenIcon, ShortDescription } from './page-header-parts';
+import { PageHero, ScreenIcon, ShortDescription } from './page-header-parts';
+import { CountUp, TiltCard } from './dashboard/fx';
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <section
       className={cn(
-        'rise rounded-2xl border border-border/80 bg-surface shadow-soft',
+        'card-sheen rise rounded-2xl border border-border/80 bg-surface shadow-soft transition-shadow duration-300 hover:shadow-lift',
         className,
       )}
     >
@@ -24,12 +25,23 @@ export function Card({ className, children }: { className?: string; children: Re
   );
 }
 
-export function CardHeader({ title, hint, action }: { title: ReactNode; hint?: ReactNode; action?: ReactNode }) {
+export function CardHeader({
+  title,
+  hint,
+  action,
+}: {
+  title: ReactNode;
+  hint?: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border px-5 py-3.5">
       <div className="min-w-0">
-        <h2 className="text-sm font-semibold tracking-tight text-fg">{title}</h2>
-        {hint ? <p className="mt-0.5 text-xs text-fg-3">{hint}</p> : null}
+        <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-fg">
+          <span className="bead size-2.5 shrink-0 rounded-full" aria-hidden />
+          <span className="min-w-0">{title}</span>
+        </h2>
+        {hint ? <p className="mt-0.5 pl-[18px] text-xs text-fg-3">{hint}</p> : null}
       </div>
       {action}
     </header>
@@ -48,22 +60,27 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 items-start gap-4">
-        <ScreenIcon />
-        <div className="min-w-0">
-          {eyebrow ? (
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">{eyebrow}</p>
-          ) : null}
-          <h1 className="mt-1 flex items-center text-[26px] font-bold tracking-tight text-fg">
-            {title}
-            <ScreenInfo />
-          </h1>
-          {description ? <ShortDescription>{description}</ShortDescription> : null}
+    <PageHero>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-5">
+          <ScreenIcon />
+          <div className="min-w-0">
+            {eyebrow ? (
+              <p className="hero-eyebrow inline-flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.16em] shadow-sm dark:bg-white/10">
+                <span className="ping-dot relative size-1.5 rounded-full" aria-hidden />
+                {eyebrow}
+              </p>
+            ) : null}
+            <h1 className="mt-1.5 flex items-center text-[26px] font-bold tracking-tight text-fg sm:text-[28px]">
+              <span className="min-w-0 break-words">{title}</span>
+              <ScreenInfo />
+            </h1>
+            {description ? <ShortDescription>{description}</ShortDescription> : null}
+          </div>
         </div>
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-    </div>
+    </PageHero>
   );
 }
 
@@ -137,6 +154,26 @@ export function DemoBanner({ mode }: { mode: DataMode }) {
   );
 }
 
+const STAT_TINTS: [string, string][] = [
+  ['#6366f1', '#8b5cf6'],
+  ['#ec4899', '#f43f5e'],
+  ['#f97316', '#f59e0b'],
+  ['#10b981', '#14b8a6'],
+  ['#0ea5e9', '#3b82f6'],
+  ['#a855f7', '#d946ef'],
+  ['#06b6d4', '#10b981'],
+];
+/** A stable colour pair for a tile, picked from its label, so the same tile keeps its colour on every visit. */
+function tintOf(label: string): [string, string] {
+  let h = 0;
+  for (const ch of label) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return STAT_TINTS[h % STAT_TINTS.length]!;
+}
+
+/**
+ * A headline number on a 3D card that leans toward the pointer. Plain whole numbers (as fmt() writes them) count up
+ * when the card appears; anything else is shown as it is.
+ */
 export function Stat({
   label,
   value,
@@ -148,18 +185,46 @@ export function Stat({
   hint?: ReactNode;
   tone?: 'accent' | 'teal';
 }) {
+  const [from, to] = tintOf(label);
+  const n =
+    typeof value === 'string' && /^\d{1,3}(,\d{2,3})*$|^\d+$/.test(value)
+      ? Number(value.replaceAll(',', ''))
+      : null;
   return (
-    <div className="rise rounded-2xl border border-border/80 bg-surface px-5 py-4 shadow-soft">
-      <p className="text-xs font-medium text-fg-3">{label}</p>
-      <p
-        className={cn(
-          'num mt-1.5 text-[28px] font-semibold leading-none tracking-tight',
-          tone === 'accent' ? 'text-accent' : tone === 'teal' ? 'text-teal' : 'text-fg',
-        )}
-      >
-        {value}
-      </p>
-      {hint ? <p className="mt-2 text-xs text-fg-3">{hint}</p> : null}
+    // The entry animation sits on a wrapper: an animation's end state would otherwise override the tilt transform.
+    <div className="rise">
+      <TiltCard className="h-full overflow-hidden rounded-2xl border border-border/80 bg-surface px-5 py-4 shadow-soft">
+        <span
+          className="absolute inset-x-0 top-0 h-1"
+          style={{ backgroundImage: `linear-gradient(90deg, ${from}, ${to})` }}
+          aria-hidden
+        />
+        <span
+          className="float-a pointer-events-none absolute -right-8 -top-8 size-24 rounded-full opacity-20 blur-xl"
+          style={{ background: `radial-gradient(circle at 30% 30%, ${from}, ${to})` }}
+          aria-hidden
+        />
+        <p className="relative flex items-center gap-2 text-xs font-medium text-fg-3">
+          <span
+            className="size-2 shrink-0 rounded-full"
+            style={{
+              backgroundImage: `linear-gradient(135deg, ${from}, ${to})`,
+              boxShadow: `0 0 0 3px ${from}22`,
+            }}
+            aria-hidden
+          />
+          {label}
+        </p>
+        <p
+          className={cn(
+            'num relative mt-1.5 text-[28px] font-semibold leading-none tracking-tight',
+            tone === 'accent' ? 'text-accent' : tone === 'teal' ? 'text-teal' : 'text-fg',
+          )}
+        >
+          {n !== null ? <CountUp value={n} duration={1100} /> : value}
+        </p>
+        {hint ? <p className="relative mt-2 text-xs text-fg-3">{hint}</p> : null}
+      </TiltCard>
     </div>
   );
 }
@@ -167,8 +232,12 @@ export function Stat({
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="px-6 py-14 text-center">
-      <span className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[#e0e7ff] to-[#fce7f3] text-[#8b5cf6] dark:from-[#1e2550] dark:to-[#3a1a35]" aria-hidden>
-        <Sparkles className="size-6" />
+      <span className="relative mx-auto mb-4 block size-14" aria-hidden>
+        <span className="ping-soft absolute inset-0 rounded-2xl bg-[#a78bfa]/30" />
+        <span className="float-icon icon-3d relative grid size-full place-items-center rounded-2xl bg-gradient-to-br from-[#818cf8] via-[#a855f7] to-[#ec4899] text-white shadow-[0_16px_28px_-14px_#a855f7]">
+          <span className="absolute inset-x-1.5 top-1 h-1/2 rounded-t-xl bg-gradient-to-b from-white/45 to-transparent" />
+          <Sparkles className="relative size-6" />
+        </span>
       </span>
       <p className="text-sm font-semibold text-fg">{title}</p>
       {children ? <div className="mx-auto mt-1.5 max-w-md text-sm text-fg-3">{children}</div> : null}
@@ -178,7 +247,7 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
 
 export const btn = {
   primary:
-    'inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] px-3.5 py-2 text-sm font-medium text-white shadow-[0_6px_16px_-8px_rgba(99,102,241,0.8)] transition hover:-translate-y-px hover:brightness-110 disabled:opacity-50',
+    'btn-shine inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] px-3.5 py-2 text-sm font-medium text-white shadow-[0_6px_16px_-8px_rgba(99,102,241,0.8)] transition hover:-translate-y-px hover:brightness-110 disabled:opacity-50',
   secondary:
     'inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-fg shadow-soft transition hover:-translate-y-px hover:bg-surface-2 disabled:opacity-50',
   ghost:
@@ -208,7 +277,7 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
     <div className="overflow-x-auto">
       <table className="w-full text-left text-[13px]">
         <thead>
-          <tr className="border-b border-border bg-surface-2/50 text-[11px] uppercase tracking-wider text-fg-3">
+          <tr className="table-head border-b border-border text-[11px] uppercase tracking-wider text-fg-3">
             {head.map((h, i) => (
               <th key={i} scope="col" className="px-5 py-3 font-semibold">
                 {h}
@@ -216,7 +285,9 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border [&>tr]:transition-colors [&>tr:hover]:bg-accent-soft/40">{children}</tbody>
+        <tbody className="divide-y divide-border [&>tr]:transition-colors [&>tr:hover]:bg-accent-soft/40">
+          {children}
+        </tbody>
       </table>
     </div>
   );
@@ -239,15 +310,22 @@ export function Pager({
   const pages = Math.max(1, Math.ceil(total / size));
   if (pages <= 1) return null;
   const href = (n: number) => {
-    const q = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1] && e[0] !== 'page'));
+    const q = new URLSearchParams(
+      Object.entries(params).filter((e): e is [string, string] => !!e[1] && e[0] !== 'page'),
+    );
     if (n > 1) q.set('page', String(n));
     const s = q.toString();
     return s ? `${path}?${s}` : path;
   };
-  const near = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+  const near = [...new Set([1, page - 1, page, page + 1, pages])]
+    .filter((n) => n >= 1 && n <= pages)
+    .sort((a, b) => a - b);
   const cell = 'grid h-9 min-w-9 place-items-center rounded-xl px-3 text-[13px] font-semibold transition';
   return (
-    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">
+    <nav
+      aria-label="Pages"
+      className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3"
+    >
       <p className="text-[13px] text-fg-3">
         Showing {fmt((page - 1) * size + 1)}–{fmt(Math.min(total, page * size))} of {fmt(total)}
       </p>
@@ -302,7 +380,9 @@ export function ChipCheck({
   return (
     <label className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-fg-2 transition hover:border-accent/50 has-[:checked]:border-transparent has-[:checked]:bg-gradient-to-r has-[:checked]:from-[#4f5bd5] has-[:checked]:to-[#8b5cf6] has-[:checked]:text-white has-[:checked]:shadow-soft has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent">
       <input type="checkbox" name={name} value={value} defaultChecked={defaultChecked} className="sr-only" />
-      {dot ? <span className="size-2 rounded-full ring-2 ring-white/60" style={{ background: dot }} aria-hidden /> : null}
+      {dot ? (
+        <span className="size-2 rounded-full ring-2 ring-white/60" style={{ background: dot }} aria-hidden />
+      ) : null}
       {label}
     </label>
   );
@@ -325,7 +405,9 @@ export function BarList({
         <li key={r.key} className="text-[13px]">
           <div className="flex items-center justify-between gap-2">
             <span className="min-w-0 truncate text-fg">{r.label}</span>
-            <span className="num font-semibold text-fg">{r.suppressed ? <Badge>too few to show</Badge> : fmt(r.value)}</span>
+            <span className="num font-semibold text-fg">
+              {r.suppressed ? <Badge>too few to show</Badge> : fmt(r.value)}
+            </span>
           </div>
           <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-2">
             <div
