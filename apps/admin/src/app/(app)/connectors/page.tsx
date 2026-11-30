@@ -25,12 +25,13 @@ export default async function ConnectorsPage() {
   const [rows, jobs, dead, sync] = await Promise.all([
     api<ConnectorRow[]>('/connectors'),
     api<ImportJob[]>('/imports'),
-    api<{ panel: string; memberCount: number }[]>('/dead-letters?status=open'),
+    api<{ panel: string; memberCount: number; errorKind: string }[]>('/dead-letters?status=open'),
     api<SyncStatus>('/sync-status'),
   ]);
   const syncByPanel = new Map(sync.panels.map((p) => [p.panel, p]));
   const deadByPanel = new Map<string, { batches: number; members: number }>();
-  for (const d of dead) {
+  // Answers parked until their member arrives are shown in the sync box below; only real failures count here.
+  for (const d of dead.filter((x) => x.errorKind !== 'member_not_synced')) {
     const cur = deadByPanel.get(d.panel) ?? { batches: 0, members: 0 };
     deadByPanel.set(d.panel, { batches: cur.batches + 1, members: cur.members + d.memberCount });
   }
@@ -124,14 +125,14 @@ export default async function ConnectorsPage() {
                     <div className="flex items-center justify-between">
                       <span className="font-medium">Automatic sync</span>
                       <Badge tone={st.scheduled ? 'teal' : 'neutral'}>
-                        {st.scheduled ? `every ${sync.intervalMinutes} min` : 'on request'}
+                        {st.scheduled ? `every ${st.intervalMinutes} min` : 'on request'}
                       </Badge>
                     </div>
                     <p className="text-xs text-fg-3">
                       {st.scheduled
                         ? 'Reads only what changed since the last run: members and consent, answers, deletions.'
                         : st.dataMode === 'live'
-                          ? 'Set SYNC_INTERVAL_MINUTES to run it on a schedule.'
+                          ? 'Set a sync interval on Panel connections to run it on a schedule.'
                           : 'Runs on a schedule only for live panels. On DEMO data it runs when asked.'}
                     </p>
                     <div className="flex items-center justify-between">

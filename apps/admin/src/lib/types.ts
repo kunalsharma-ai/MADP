@@ -46,6 +46,7 @@ export interface SyncStatus {
     panel: PanelCode;
     dataMode: DataMode;
     scheduled: boolean;
+    intervalMinutes: number;
     feedFinding: { capability: string; status: string; evidence: string } | null;
     lastRun: {
       id: string;
