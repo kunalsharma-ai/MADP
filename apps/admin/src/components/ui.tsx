@@ -253,6 +253,15 @@ export const btn = {
   ghost:
     'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-medium text-fg-2 transition hover:bg-surface-2 hover:text-fg',
 };
+/** A filter or view tab drawn as a pill. The picked one lights up in the console's gradient and lifts a little. */
+export const pill = (active: boolean) =>
+  cn(
+    'inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[12.5px] font-medium transition hover:-translate-y-px',
+    active
+      ? 'border-transparent bg-gradient-to-r from-[#4f5bd5] via-[#8b5cf6] to-[#ec4899] text-white shadow-[0_8px_18px_-10px_rgba(139,92,246,0.9)]'
+      : 'border-border bg-surface text-fg-2 shadow-soft hover:border-accent/40 hover:text-fg',
+  );
+
 export const input =
   'w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-3 transition focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_18%,transparent)]';
 

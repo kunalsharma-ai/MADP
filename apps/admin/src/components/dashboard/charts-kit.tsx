@@ -50,7 +50,7 @@ export function Columns3D({
           hideOverlap: true,
         },
       },
-      yAxis: { type: 'value', ...axis(dark) },
+      yAxis: { type: 'value', minInterval: 1, ...axis(dark) },
       series: [
         {
           type: 'custom',
