@@ -161,3 +161,44 @@ export interface SavedAudienceInfo {
   createdAt: string;
   mine: boolean;
 }
+
+/** One segment at a glance on the Audience segments screen. Counts are unique people; small cells are hidden. */
+export interface SegmentInsight {
+  key: string;
+  people: number;
+  byPanel: CountCell[];
+  byAge: CountCell[];
+  byGender: CountCell[];
+  topCountries: CountCell[];
+  /** People who joined their panel in each of the last 12 weeks, oldest first. */
+  weekly: number[];
+  joinedLast30Days: number;
+}
+export interface SegmentInsightsResponse {
+  dataMode: DataMode;
+  minimumCellSize: number;
+  segments: SegmentInsight[];
+  /** People in both segments (diagonal: in the segment). */
+  overlap: { a: string; b: string; people: number | null; suppressed: boolean }[];
+  /** Panel category values members have that no active rule turns into a segment, so they join none. */
+  unmatched: { panel: string; sourceValue: string; members: number }[];
+  /** Latest segment and rule changes with their reasons; empty without audit.read. */
+  history: { segment: string; at: string; action: string; reason: string | null; by: string | null }[];
+  computedAt: string;
+}
+
+/** What a rule would do before it is saved, archived or deleted. */
+export const SegmentRulePreviewQuery = z.object({
+  panel: z.string().min(1).max(40),
+  sourceValue: z.string().trim().toLowerCase().min(1).max(80),
+  segment: z.string().min(1).max(60),
+});
+export type SegmentRulePreviewQuery = z.infer<typeof SegmentRulePreviewQuery>;
+export interface SegmentRulePreview {
+  /** Panel accounts that have this category value today. */
+  accounts: number;
+  /** Of those, people already in the segment (through any rule). */
+  alreadyIn: number;
+  /** People in the segment through exactly this panel and value: who an archive or delete stops adding. */
+  viaThisRule: number;
+}

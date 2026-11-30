@@ -12,6 +12,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   Req,
 } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
@@ -21,7 +22,10 @@ import {
   AudienceSegmentUpdate,
   PanelReason,
   SegmentRuleCreate,
+  SegmentRulePreviewQuery,
   type AudienceSegmentInfo,
+  type SegmentInsightsResponse,
+  type SegmentRulePreview,
   type SegmentRuleInfo,
 } from '@madp/contracts';
 import type { Request } from 'express';
@@ -33,6 +37,7 @@ import { audienceSegments, segmentRules } from '../db/schema.js';
 import { AuditService } from '../audit/audit.service.js';
 import { PanelDirectory } from '../panels/panel-directory.js';
 import { SegmentDirectory } from './segment-directory.js';
+import { AudienceService } from '../audience/audience.service.js';
 
 /**
  * Audience segments screen. MADP's segments (Consumers, Business Professionals, Healthcare Professionals, Patients,
@@ -47,6 +52,7 @@ export class AudienceSegmentsController {
     private readonly directory: SegmentDirectory,
     private readonly panels: PanelDirectory,
     private readonly audit: AuditService,
+    private readonly audience: AudienceService,
   ) {}
 
   /** Every signed-in admin sees the segments (filters need the labels). Archived ones and rules need connectors.read. */
@@ -112,7 +118,9 @@ export class AudienceSegmentsController {
     if (patch.minors !== undefined && patch.minors !== cur.minors) {
       if (key === 'teen') throw new BadRequestException('Teens always stays a minors segment');
       if (await this.hasMembers(key))
-        throw new ConflictException('This segment already has members, so whether it holds minors stays as it is');
+        throw new ConflictException(
+          'This segment already has members, so whether it holds minors stays as it is',
+        );
     }
     if (
       patch.label &&
@@ -126,7 +134,10 @@ export class AudienceSegmentsController {
       .set({ ...set, updatedAt: new Date() })
       .where(eq(audienceSegments.key, key));
     if (patch.minors === true)
-      await this.database.db.update(segmentRules).set({ minor: true, updatedAt: new Date() }).where(eq(segmentRules.segment, key));
+      await this.database.db
+        .update(segmentRules)
+        .set({ minor: true, updatedAt: new Date() })
+        .where(eq(segmentRules.segment, key));
     await this.directory.reload();
     const before = Object.fromEntries(
       Object.keys(set).map((k) => [k, (cur as unknown as Record<string, unknown>)[k]]),
@@ -204,13 +215,18 @@ export class AudienceSegmentsController {
         await tx.delete(audienceSegments).where(eq(audienceSegments.key, key));
       });
     } catch (e) {
-      const code = (e as { code?: string; cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code;
+      const code =
+        (e as { code?: string; cause?: { code?: string } }).cause?.code ?? (e as { code?: string }).code;
       if (code === '23503')
-        throw new ConflictException('Other records still refer to this segment (for example an attribute). Archive it instead.');
+        throw new ConflictException(
+          'Other records still refer to this segment (for example an attribute). Archive it instead.',
+        );
       throw e;
     }
     await this.directory.reload();
-    await this.record(req, key, 'segments.delete', body.reason, { before: { label: cur.label, status: cur.status } });
+    await this.record(req, key, 'segments.delete', body.reason, {
+      before: { label: cur.label, status: cur.status },
+    });
     return { deleted: key };
   }
 
@@ -226,7 +242,8 @@ export class AudienceSegmentsController {
   ) {
     await this.requireSuperAdmin(p, req, body.segment);
     const seg = this.mustGet(body.segment);
-    if (seg.status !== 'active') throw new BadRequestException('Restore the segment before adding rules to it');
+    if (seg.status !== 'active')
+      throw new BadRequestException('Restore the segment before adding rules to it');
     if (!this.panels.isActive(body.panel)) throw new BadRequestException('That panel is archived');
     const minor = seg.minors || body.minor;
     const [row] = await this.database.db
@@ -293,6 +310,138 @@ export class AudienceSegmentsController {
     return { deleted: id };
   }
 
+  // ---- insights: counts, trend, profile, overlap, gaps and history for the screen ----------------------------------
+
+  @RequirePermissions('connectors.read', 'audience.counts.read')
+  @Get('insights')
+  async insights(@CurrentPrincipal() p: Principal): Promise<SegmentInsightsResponse> {
+    await this.directory.reload();
+    const db = this.database.db;
+    const mode = this.audience.defaultMode();
+    const keys = this.directory.all().map((s) => s.key);
+    const segments = await Promise.all(
+      keys.map(async (key) => {
+        const c = await this.audience.counts({ categories: [key] }, mode);
+        return { key, c };
+      }),
+    );
+    const min = segments[0]?.c.minimumCellSize ?? 0;
+    // Weekly joins per segment: the date the member joined their panel (or when MADP first saw them).
+    const weeks = (
+      await db.execute<{ category: string; wk: number; n: string }>(sql`
+        select cm.category, floor(extract(epoch from (now() - coalesce(pm.joined_at, pm.created_at))) / 604800)::int as wk,
+          count(distinct cm.master_person_id) as n
+        from category_membership cm
+        join panel_membership pm on pm.master_person_id = cm.master_person_id and pm.panel = cm.panel and pm.status = 'active'
+        where cm.data_mode = ${mode} and coalesce(pm.joined_at, pm.created_at) > now() - interval '84 days'
+        group by 1, 2`)
+    ).rows;
+    const recent = (
+      await db.execute<{ category: string; n: string }>(sql`
+        select cm.category, count(distinct cm.master_person_id) as n
+        from category_membership cm
+        join panel_membership pm on pm.master_person_id = cm.master_person_id and pm.panel = cm.panel and pm.status = 'active'
+        where cm.data_mode = ${mode} and coalesce(pm.joined_at, pm.created_at) > now() - interval '30 days'
+        group by 1`)
+    ).rows;
+    const overlap = await this.audience.overlap({}, mode);
+    // Category values members carry that no active rule turns into a segment.
+    const values = (
+      await db.execute<{ panel: string; v: string; n: string }>(sql`
+        select si.panel, lower(trim(si.source_category)) as v, count(*) as n
+        from source_identity si
+        join panel_membership pm on pm.source_identity_id = si.id and pm.status = 'active'
+        where si.data_mode = ${mode} and coalesce(trim(si.source_category), '') <> ''
+        group by 1, 2 order by 3 desc`)
+    ).rows;
+    const live = new Set(
+      this.directory
+        .rules()
+        .filter((r) => r.status === 'active' && this.directory.get(r.segment)?.status === 'active')
+        .map((r) => `${r.panel}|${r.sourceValue}`),
+    );
+    const unmatched = values
+      .filter((v) => !live.has(`${v.panel}|${v.v}`))
+      .map((v) => ({ panel: v.panel, sourceValue: v.v, members: Number(v.n) }));
+    let history: SegmentInsightsResponse['history'] = [];
+    if (p.permissions.includes('audit.read')) {
+      const rows = (
+        await db.execute<{
+          target_id: string;
+          at: Date;
+          action: string;
+          reason: string | null;
+          by: string | null;
+        }>(sql`
+          select ae.target_id, ae.at, ae.action, ae.reason, au.display_name as by
+          from audit_event ae left join admin_user au on au.id = ae.actor_id
+          where ae.target_type = 'audience_segment' and ae.outcome = 'success' and ae.action like 'segments.%'
+          order by ae.at desc limit 60`)
+      ).rows;
+      history = rows.map((r) => ({
+        segment: r.target_id,
+        at: new Date(r.at).toISOString(),
+        action: r.action,
+        reason: r.reason,
+        by: r.by,
+      }));
+    }
+    const hide = (n: number) => n > 0 && n < min;
+    return {
+      dataMode: mode,
+      minimumCellSize: min,
+      segments: segments.map(({ key, c }) => {
+        const weekly = Array.from({ length: 12 }, (_, i) => {
+          const wk = 11 - i;
+          const n = Number(weeks.find((w) => w.category === key && Number(w.wk) === wk)?.n ?? 0);
+          return hide(n) ? 0 : n;
+        });
+        const j = Number(recent.find((r) => r.category === key)?.n ?? 0);
+        return {
+          key,
+          people: c.uniquePeople,
+          byPanel: c.byPanel,
+          byAge: c.byAge ?? [],
+          byGender: c.byGender ?? [],
+          topCountries: c.byCountry.slice(0, 5),
+          weekly,
+          joinedLast30Days: hide(j) ? 0 : j,
+        };
+      }),
+      overlap: overlap.categoryMatrix,
+      unmatched,
+      history,
+      computedAt: new Date().toISOString(),
+    };
+  }
+
+  /** Before a rule is added, archived or deleted: how many accounts carry the value, and who it brings in today. */
+  @RequirePermissions('connectors.read')
+  @Get('rules/preview')
+  async preview(
+    @Query(new ZodPipe(SegmentRulePreviewQuery)) q: SegmentRulePreviewQuery,
+  ): Promise<SegmentRulePreview> {
+    const mode = this.audience.defaultMode();
+    const [r] = (
+      await this.database.db.execute<{ accounts: string; already: string; via: string }>(sql`
+        with acc as (
+          select si.master_person_id from source_identity si
+          join panel_membership pm on pm.source_identity_id = si.id and pm.status = 'active'
+          where si.data_mode = ${mode} and si.panel = ${q.panel} and lower(trim(si.source_category)) = ${q.sourceValue})
+        select (select count(*) from acc) as accounts,
+          (select count(distinct cm.master_person_id) from category_membership cm
+            where cm.data_mode = ${mode} and cm.category = ${q.segment} and cm.master_person_id in (select master_person_id from acc)) as already,
+          (select count(distinct cm.master_person_id) from category_membership cm
+            where cm.data_mode = ${mode} and cm.category = ${q.segment} and cm.panel = ${q.panel}
+              and lower(trim(split_part(cm.basis, ':', 2))) = ${q.sourceValue}) as via`)
+    ).rows;
+    return {
+      accounts: Number(r?.accounts ?? 0),
+      alreadyIn: Number(r?.already ?? 0),
+      viaThisRule: Number(r?.via ?? 0),
+    };
+  }
+
   // ---- helpers ------------------------------------------------------------------------------------------------------
 
   private mustGet(key: string): AudienceSegmentInfo {
@@ -308,7 +457,9 @@ export class AudienceSegmentsController {
   }
 
   private async hasMembers(key: string) {
-    const r = await this.database.db.execute(sql`select 1 from category_membership where category = ${key} limit 1`);
+    const r = await this.database.db.execute(
+      sql`select 1 from category_membership where category = ${key} limit 1`,
+    );
     return r.rows.length > 0;
   }
 

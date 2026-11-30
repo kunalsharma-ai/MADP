@@ -10,6 +10,7 @@ import type {
   SourceConsent,
   SourceDeletion,
 } from '@madp/contracts';
+import { normaliseCountry, normaliseTimezone } from '@madp/contracts';
 
 /** Shapes returned by the shared Express/Mongoose panel backend (`{status, message, data}` envelope). */
 export interface RawQuestion {
@@ -231,10 +232,10 @@ export function mapUser(panel: PanelCode, u: RawUser): SourceRespondent {
     lastName: s(u.name?.last),
     gender: s(u.gender),
     dateOfBirth: u.dob ? (iso(u.dob)?.slice(0, 10) ?? null) : null,
-    country: s(addr.country)?.toLowerCase() ?? null,
+    country: normaliseCountry(s(addr.country)),
     state: s(addr.state),
     city: s(addr.city),
-    timezone: s(u.timezone),
+    timezone: s(u.timezone) ? normaliseTimezone(s(u.timezone)!) : null,
     emailVerification: ver(u.isVerified?.email),
     phoneVerification: ver(u.isVerified?.phone),
     qualityScore: typeof u.qualityScore === 'number' ? u.qualityScore : null,

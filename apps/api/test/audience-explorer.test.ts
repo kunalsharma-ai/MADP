@@ -1,3 +1,4 @@
+import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestApp } from './helpers.js';
@@ -92,5 +93,94 @@ describe('audience explorer: saved searches', () => {
 
     const audit = await request(t.server).get('/api/v1/audit?action=audience.saved').set(auth(token));
     if (audit.status === 200) expect(JSON.stringify(audit.body)).toContain('audience.saved');
+  });
+});
+
+describe('audience segments: insights and rule preview', () => {
+  it('gives each segment its people, panels, profile and trend, plus overlap, gaps and history', async () => {
+    const r = await request(t.server).get('/api/v1/audience-segments/insights').set(auth(token)).expect(200);
+    const body = r.body;
+    expect(body.dataMode).toBe('demo');
+    const keys = body.segments.map((s: { key: string }) => s.key);
+    expect(keys).toEqual(expect.arrayContaining(['consumer', 'patient', 'teen']));
+    for (const s of body.segments) {
+      // Same number as the explorer for that segment.
+      const c = (await post('counts', { categories: [s.key] }).expect(200)).body;
+      expect(s.people).toBe(c.uniquePeople);
+      expect(sum(s.byAge)).toBe(s.people);
+      expect(s.weekly).toHaveLength(12);
+      expect(s.topCountries.length).toBeLessThanOrEqual(5);
+    }
+    // Every panel feeds some segment.
+    for (const panel of ['t2o', 'mfr', 'mho'])
+      expect(body.segments.some((s: { byPanel: Cell[] }) => s.byPanel.some((b) => b.key === panel && (b.value ?? 0) > 0))).toBe(true);
+    expect(body.overlap.some((o: { a: string; b: string }) => o.a === o.b)).toBe(true);
+    expect(Array.isArray(body.unmatched)).toBe(true);
+
+    // A rule change shows up in the history with its reason.
+    const seg = await request(t.server)
+      .post('/api/v1/audience-segments')
+      .set(auth(token))
+      .send({ key: 'gamer', label: 'Gamers', minors: false, reason: 'Testing the history' })
+      .expect(201);
+    expect(seg.body.key).toBe('gamer');
+    const again = (await request(t.server).get('/api/v1/audience-segments/insights').set(auth(token)).expect(200)).body;
+    expect(again.history[0]).toMatchObject({ segment: 'gamer', action: 'segments.create', reason: 'Testing the history' });
+    expect(again.segments.find((s: { key: string }) => s.key === 'gamer').people).toBe(0);
+
+    // The analyst can't read connector settings, so no insights.
+    await request(t.server).get('/api/v1/audience-segments/insights').set(auth(analyst)).expect(403);
+  });
+
+  it('previews what a rule does before it is added or removed', async () => {
+    const { rules } = (await request(t.server).get('/api/v1/audience-segments').set(auth(token)).expect(200)).body;
+    for (const panel of ['t2o', 'mfr', 'mho']) {
+      const rule = rules.find((x: { panel: string; status: string }) => x.panel === panel && x.status === 'active');
+      const q = { panel, sourceValue: rule.sourceValue, segment: rule.segment };
+      const p = (await request(t.server).get('/api/v1/audience-segments/rules/preview').query(q).set(auth(token)).expect(200)).body;
+      expect(p.accounts).toBeGreaterThanOrEqual(0);
+      // An active rule already brought its accounts in.
+      expect(p.alreadyIn).toBeLessThanOrEqual(p.accounts);
+      expect(p.viaThisRule).toBeGreaterThanOrEqual(0);
+    }
+    const none = (
+      await request(t.server)
+        .get('/api/v1/audience-segments/rules/preview')
+        .query({ panel: 'mfr', sourceValue: 'no-such-value', segment: 'consumer' })
+        .set(auth(token))
+        .expect(200)
+    ).body;
+    expect(none).toEqual({ accounts: 0, alreadyIn: 0, viaThisRule: 0 });
+    await request(t.server).get('/api/v1/audience-segments/rules/preview').query({ panel: 'mfr' }).set(auth(token)).expect(400);
+  });
+});
+
+describe('geography: one row per country and time zone', () => {
+  it('folds country names into their code and old time zone names into the current one', async () => {
+    const before = (await post('geo', {}).expect(200)).body;
+    const india = before.rows.find((r: { key: string }) => r.key === 'in')?.uniquePeople ?? 0;
+    // Rows synced before names were folded: a person stored as "India" and an identity on Asia/Calcutta.
+    const db = new pg.Client({ connectionString: t.dbUrl });
+    await db.connect();
+    try {
+      const { rows } = await db.query(
+        `select mp.id, si.id as si from master_person mp join source_identity si on si.master_person_id = mp.id
+         join panel_membership pm on pm.source_identity_id = si.id and pm.status = 'active'
+         where mp.data_mode = 'demo' and mp.country <> 'in' limit 1`,
+      );
+      await db.query(`update master_person set country = 'India' where id = $1`, [rows[0].id]);
+      await db.query(`update source_identity set timezone = 'Asia/Calcutta' where id = $1`, [rows[0].si]);
+    } finally {
+      await db.end();
+    }
+    const after = (await post('geo', {}).expect(200)).body;
+    expect(after.rows.some((r: { key: string }) => r.key === 'India' || r.key === 'india')).toBe(false);
+    expect(after.rows.find((r: { key: string }) => r.key === 'in').uniquePeople).toBe(india + 1);
+    expect(after.timezones.some((z: { key: string }) => z.key === 'Asia/Calcutta')).toBe(false);
+    // Filtering on the code finds the folded row too, on counts and geo.
+    const inCount = (await post('counts', { countries: ['in'] }).expect(200)).body;
+    expect(inCount.uniquePeople).toBe(india + 1);
+    expect(inCount.byCountry).toEqual([expect.objectContaining({ key: 'in' })]);
+    expect((await post('geo', { country: 'IN' }).expect(200)).body.uniquePeople).toBe(india + 1);
   });
 });

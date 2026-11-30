@@ -4,6 +4,9 @@ import type { ApiEnv } from '@madp/config';
 import {
   AGE_BANDS,
   AUDIENCE_GENDERS,
+  countryAliases,
+  normaliseCountry,
+  TZ_ALIASES,
   type AttributeFilter,
   type CountCell,
   type CountsRequest,
@@ -35,6 +38,49 @@ const GENDER_SQL = sql.raw(`(case lower(trim(coalesce(mp.gender, '')))
   when 'female' then 'female' when 'f' then 'female' when 'woman' then 'female'
   when 'male' then 'male' when 'm' then 'male' when 'man' then 'male'
   else 'other' end)`);
+
+/** Folds rows whose keys mean the same place (a person has one country, so the counts add up). */
+function mergeRows<T extends { key: string; n: string }>(rows: T[], norm: (k: string) => string): T[] {
+  const out = new Map<string, T>();
+  for (const r of rows) {
+    const key = norm(r.key);
+    const cur = out.get(key);
+    out.set(key, cur ? { ...cur, n: String(Number(cur.n) + Number(r.n)) } : { ...r, key });
+  }
+  return [...out.values()];
+}
+
+/** Old IANA names folded to today's (Asia/Calcutta is Asia/Kolkata), in SQL so each person counts once. */
+const TZ_SQL = sql.raw(
+  `(case coalesce(nullif(si.timezone, ''), 'unknown') ${Object.entries(TZ_ALIASES)
+    .map(([a, b]) => `when '${a}' then '${b}'`)
+    .join(' ')} else coalesce(nullif(si.timezone, ''), 'unknown') end)`,
+);
+
+/** Country rows stored as names ("india") join their code's row; each person has one country, so numbers add. */
+function mergeGeo<T extends { key: string; people: string; t2o: string; mfr: string; mho: string }>(
+  rows: T[],
+): T[] {
+  const out = new Map<string, T>();
+  for (const r of rows) {
+    const key = r.key === 'unknown' ? r.key : (normaliseCountry(r.key) ?? 'unknown');
+    const c = out.get(key);
+    const add = (a: string, b: string) => String(Number(a) + Number(b));
+    out.set(
+      key,
+      c
+        ? {
+            ...c,
+            people: add(c.people, r.people),
+            t2o: add(c.t2o, r.t2o),
+            mfr: add(c.mfr, r.mfr),
+            mho: add(c.mho, r.mho),
+          }
+        : { ...r, key },
+    );
+  }
+  return [...out.values()].sort((a, b) => Number(b.people) - Number(a.people) || a.key.localeCompare(b.key));
+}
 
 type ResolvedFilter = NonNullable<CountsResponse['attributeFilters']>[number];
 
@@ -141,13 +187,16 @@ export class AudienceService {
           sql`, `,
         )})`,
       );
-    if (f.countries?.length)
+    if (f.countries?.length) {
+      // Rows synced before country names were folded to codes ("india") still match their code.
+      const wanted = [...new Set(f.countries.flatMap((c) => [c.toLowerCase(), ...countryAliases(c)]))];
       parts.push(
-        sql`mp.country in (${sql.join(
-          f.countries.map((c) => sql`${c.toLowerCase()}`),
+        sql`lower(trim(mp.country)) in (${sql.join(
+          wanted.map((c) => sql`${c}`),
           sql`, `,
         )})`,
       );
+    }
     if (f.verifiedEmailOnly) parts.push(sql`si.email_verification = 'verified'`);
     if (f.ageBands?.length)
       parts.push(
@@ -215,7 +264,9 @@ export class AudienceService {
     const part = (kind: string) => rows.filter((r) => r.kind === kind);
     const byKey = (a: { key: string }, b: { key: string }) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
     const byPanel = part('panel').sort(byKey);
-    const byCountry = part('country').sort((a, b) => Number(b.n) - Number(a.n) || byKey(a, b));
+    const byCountry = mergeRows(part('country'), (k) =>
+      k === 'unknown' ? k : (normaliseCountry(k) ?? 'unknown'),
+    ).sort((a, b) => Number(b.n) - Number(a.n) || byKey(a, b));
     const byCategory = part('category').sort(byKey);
     const order = (keys: readonly string[]) => (a: { key: string }, b: { key: string }) =>
       keys.indexOf(a.key) - keys.indexOf(b.key);
@@ -264,7 +315,11 @@ export class AudienceService {
   }
 
   /** Country, then state or province, then city. Unique people per place, split by panel, small cells hidden. */
-  async geo(f: GeoRequest, mode: DataMode = this.defaultMode(), caller?: CountsCaller): Promise<GeoResponse & { attributeFilters: unknown[] }> {
+  async geo(
+    f: GeoRequest,
+    mode: DataMode = this.defaultMode(),
+    caller?: CountsCaller,
+  ): Promise<GeoResponse & { attributeFilters: unknown[] }> {
     const db = this.database.db;
     const s = await this.scope(f, mode, this.env.MIN_CELL_SIZE, caller);
     const level = f.state ? 'city' : f.country ? 'state' : 'country';
@@ -282,14 +337,16 @@ export class AudienceService {
           count(distinct pm.master_person_id) filter (where pm.panel = 'mho') as mho
         ${base} group by 1 order by 2 desc, 1`)
     ).rows;
-    const [total] = (await db.execute<{ n: string }>(sql`select count(distinct pm.master_person_id) as n ${base}`)).rows;
+    const [total] = (
+      await db.execute<{ n: string }>(sql`select count(distinct pm.master_person_id) as n ${base}`)
+    ).rows;
     const tz =
       level === 'city'
         ? []
         : (
             await db.execute<{ key: string; n: string }>(sql`
-            select coalesce(nullif(si.timezone, ''), 'unknown') as key, count(distinct pm.master_person_id) as n
-            ${base} group by 1 order by 2 desc, 1 limit 8`)
+            select ${TZ_SQL} as key, count(distinct pm.master_person_id) as n
+            ${base} group by 1 order by 2 desc, 1 limit 12`)
           ).rows;
     const v = (x: string) => (s.hide(Number(x)) ? null : Number(x));
     return {
@@ -298,7 +355,7 @@ export class AudienceService {
       country: f.country ?? null,
       state: f.state ?? null,
       uniquePeople: Number(total?.n ?? 0),
-      rows: rows.map((r) => ({
+      rows: (level === 'country' ? mergeGeo(rows) : rows).map((r) => ({
         key: r.key,
         uniquePeople: v(r.people),
         byPanel: { t2o: v(r.t2o), mfr: v(r.mfr), mho: v(r.mho) },
@@ -312,7 +369,11 @@ export class AudienceService {
   }
 
   /** Which panel combinations people hold, and how the five categories overlap. Never adds memberships. */
-  async overlap(f: CountsRequest, mode: DataMode = this.defaultMode(), caller?: CountsCaller): Promise<OverlapResponse & { attributeFilters: unknown[] }> {
+  async overlap(
+    f: CountsRequest,
+    mode: DataMode = this.defaultMode(),
+    caller?: CountsCaller,
+  ): Promise<OverlapResponse & { attributeFilters: unknown[] }> {
     const db = this.database.db;
     const s = await this.scope(f, mode, this.env.MIN_CELL_SIZE, caller);
     const w = this.where(mode, f, s.ids);
@@ -332,8 +393,13 @@ export class AudienceService {
             where pm.master_person_id = cm.master_person_id and pm.panel = cm.panel and ${w}))
         select a.cat as a, b.cat as b, count(*) as n from c a join c b on a.id = b.id group by 1, 2 order by 1, 2`)
     ).rows;
-    const [total] = (await db.execute<{ n: string }>(sql`select count(distinct pm.master_person_id) as n ${base}`)).rows;
-    const cell = (n: string) => ({ people: s.hide(Number(n)) ? null : Number(n), suppressed: s.hide(Number(n)) });
+    const [total] = (
+      await db.execute<{ n: string }>(sql`select count(distinct pm.master_person_id) as n ${base}`)
+    ).rows;
+    const cell = (n: string) => ({
+      people: s.hide(Number(n)) ? null : Number(n),
+      suppressed: s.hide(Number(n)),
+    });
     return {
       dataMode: mode,
       uniquePeople: Number(total?.n ?? 0),
