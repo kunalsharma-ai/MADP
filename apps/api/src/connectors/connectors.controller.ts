@@ -60,7 +60,7 @@ export class ConnectorsController {
     const db = this.database.db;
     return Promise.all(
       this.registry.all().map(async (slot) => {
-        const [health, lastJob, checkpoint] = await Promise.all([
+        const [health, lastJob, checkpoint, lastSync] = await Promise.all([
           slot.connector.health(),
           db.query.importJobs.findFirst({
             where: eq(importJobs.panel, slot.panel),
@@ -70,7 +70,22 @@ export class ConnectorsController {
             where: (c, { and, eq }) =>
               and(eq(c.panel, slot.panel), eq(c.dataMode, slot.dataMode), eq(c.stream, 'respondents')),
           }),
+          db.query.importJobs.findFirst({
+            where: and(
+              eq(importJobs.panel, slot.panel),
+              eq(importJobs.dataMode, slot.dataMode),
+              eq(importJobs.kind, 'sync'),
+              eq(importJobs.status, 'succeeded'),
+            ),
+            orderBy: [desc(importJobs.createdAt)],
+          }),
         ]);
+        // The last full import or the last automatic sync, whichever is newer: a panel that only syncs changes
+        // still shows when it last succeeded.
+        const lastSuccessAt =
+          [checkpoint?.lastSuccessAt, lastSync?.finishedAt]
+            .filter((d): d is Date => d instanceof Date)
+            .sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
         return {
           panel: slot.panel,
           name: this.panels.name(slot.panel),
@@ -82,7 +97,7 @@ export class ConnectorsController {
           health,
           capabilities: slot.connector.capabilities(),
           lastJob: lastJob ?? null,
-          lastSuccessAt: checkpoint?.lastSuccessAt ?? null,
+          lastSuccessAt,
           pendingCursor: checkpoint?.cursor ?? null,
         };
       }),
@@ -193,6 +208,8 @@ export class ConnectorsController {
             panel: slot.panel,
             dataMode: slot.dataMode,
             scheduled: scheduled.has(slot.panel),
+            // The panel's own interval (Panel connections, else SYNC_INTERVAL_MINUTES), not the env default.
+            intervalMinutes: this.scheduler.intervalFor(slot.panel),
             feedFinding: supported ?? null,
             lastRun: lastRun
               ? {

@@ -220,7 +220,13 @@ describe.each(BUILT_IN_PANEL_CODES)('automatic sync [%s]', (panel: PanelCode) =>
       const status1 = await request(t.server).get('/api/v1/sync-status').set(bearer()).expect(200);
       const mine = status1.body.panels.find((p: { panel: string }) => p.panel === panel);
       expect(mine).toMatchObject({ dataMode: 'demo', scheduled: false, parkedAnswerBatches: 1 });
+      expect(typeof mine.intervalMinutes).toBe('number');
       expect(mine.lastRun.status).toBe('succeeded');
+
+      // A panel that only syncs changes still shows its last successful sync on Connectors & sync.
+      const connectors = await request(t.server).get('/api/v1/connectors').set(bearer()).expect(200);
+      const card = connectors.body.find((p: { panel: string }) => p.panel === panel);
+      expect(card.lastSuccessAt).not.toBeNull();
 
       // Next run: the late member arrives; its parked answers are read and stored. Nothing else is re-read.
       members.pages.push([late]);
