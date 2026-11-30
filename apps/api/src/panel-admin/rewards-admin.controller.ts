@@ -673,7 +673,11 @@ export class RewardsAdminController {
     return r;
   }
 
-  /** Registration pipeline: counts for the eleven statuses and the open registrations (guardians masked). */
+  /**
+   * Registration pipeline: counts for the eleven statuses, a to-do summary and the open registrations, with filters
+   * (link expiring, stuck for days, birth year, search). Guardian e-mails are masked unless the admin holds pii.view
+   * (Kunal, 30 Nov 2026), and then the audit entry says so.
+   */
   @RequirePermissions('teen.read')
   @Get('teens/registrations')
   async teenPipeline(
@@ -683,20 +687,27 @@ export class RewardsAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
+    const full = hasOn(p, brand, ['pii.view']);
     const r = await this.panel.call<{ counts: Record<string, number>; items: unknown[] }>(
       brand,
       p.id,
       'GET',
       R.teenRegistrations,
-      q,
+      { ...q, ...(full ? { full: 1 } : {}) },
     );
     await this.log(req, brand, 'teens.registrations.search', 'teen_registration', undefined, {
-      metadata: { status: q.status ?? 'open', shown: r.items.length },
+      metadata: {
+        status: q.status ?? 'open',
+        shown: r.items.length,
+        ...(q.expiring ? { expiring: q.expiring } : {}),
+        ...(q.stuckDays ? { stuckDays: q.stuckDays } : {}),
+        ...(full ? { fullContact: true } : {}),
+      },
     });
-    return r;
+    return { ...r, canReview: hasOn(p, brand, ['teen.review']), canOpenMember: hasOn(p, brand, ['members.read']) };
   }
 
-  /** approve (manual review), cancel or renew (expired invitation), each with a reason. */
+  /** approve (manual review), cancel, renew (expired invitation) or remind (fresh guardian link by e-mail), each with a reason. */
   @RequirePermissions('teen.review')
   @Post('teens/registrations/:id/:action')
   async teenRegistrationAction(

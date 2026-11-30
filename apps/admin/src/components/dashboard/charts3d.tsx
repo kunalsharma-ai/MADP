@@ -3,7 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts/core';
 import { BarChart, CustomChart, LineChart, PieChart } from 'echarts/charts';
-import { AriaComponent, GridComponent, LegendComponent, PolarComponent, TooltipComponent } from 'echarts/components';
+import {
+  AriaComponent,
+  GridComponent,
+  LegendComponent,
+  PolarComponent,
+  TooltipComponent,
+} from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import type { CustomSeriesRenderItemAPI } from 'echarts';
 import { useTheme } from 'next-themes';
@@ -33,7 +39,7 @@ const tone = (p: string, i: number) => PANEL_TONES[p] ?? EXTRA[i % EXTRA.length]
 const reducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function useChart(option: (dark: boolean) => echarts.EChartsCoreOption, deps: unknown[]) {
+export function useChart(option: (dark: boolean) => echarts.EChartsCoreOption, deps: unknown[]) {
   const ref = useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
   useEffect(() => {
@@ -52,13 +58,13 @@ function useChart(option: (dark: boolean) => echarts.EChartsCoreOption, deps: un
   return ref;
 }
 
-const axis = (dark: boolean) => ({
+export const axis = (dark: boolean) => ({
   axisLine: { show: false },
   axisTick: { show: false },
   axisLabel: { color: dark ? '#7d89a6' : '#8a93ab', fontSize: 11 },
   splitLine: { lineStyle: { color: dark ? '#17213b' : '#edf0f8', type: 'dashed' as const } },
 });
-const tooltip = (dark: boolean) => ({
+export const tooltip = (dark: boolean) => ({
   backgroundColor: dark ? 'rgba(14,22,41,0.95)' : 'rgba(255,255,255,0.97)',
   borderColor: dark ? '#26314f' : '#e6eaf5',
   textStyle: { color: dark ? '#e8edf8' : '#1f2937', fontSize: 12 },
@@ -149,7 +155,13 @@ export function RegistrationsStudio({ rows, label }: { rows: Row[]; label: strin
             symbolSize: 7,
             showSymbol: false,
             emphasis: { focus: 'series' },
-            lineStyle: { width: 3, color: tone(p, i)[1], shadowBlur: 12, shadowColor: `${tone(p, i)[1]}88`, shadowOffsetY: 6 },
+            lineStyle: {
+              width: 3,
+              color: tone(p, i)[1],
+              shadowBlur: 12,
+              shadowColor: `${tone(p, i)[1]}88`,
+              shadowOffsetY: 6,
+            },
             itemStyle: { color: tone(p, i)[1], borderColor: '#fff', borderWidth: 2 },
             areaStyle: {
               color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -210,7 +222,14 @@ export function RegistrationsStudio({ rows, label }: { rows: Row[]; label: strin
                 children: [
                   {
                     type: 'polygon',
-                    shape: { points: [[l, y1], [r, y1], [r, y0], [l, y0]] },
+                    shape: {
+                      points: [
+                        [l, y1],
+                        [r, y1],
+                        [r, y0],
+                        [l, y0],
+                      ],
+                    },
                     style: {
                       fill: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
                         { offset: 0, color: light },
@@ -220,12 +239,26 @@ export function RegistrationsStudio({ rows, label }: { rows: Row[]; label: strin
                   },
                   {
                     type: 'polygon',
-                    shape: { points: [[r, y1], [r + d, y1 - d * 0.6], [r + d, y0 - d * 0.6], [r, y0]] },
+                    shape: {
+                      points: [
+                        [r, y1],
+                        [r + d, y1 - d * 0.6],
+                        [r + d, y0 - d * 0.6],
+                        [r, y0],
+                      ],
+                    },
                     style: { fill: deep, opacity: 0.78 },
                   },
                   {
                     type: 'polygon',
-                    shape: { points: [[l, y1], [l + d, y1 - d * 0.6], [r + d, y1 - d * 0.6], [r, y1]] },
+                    shape: {
+                      points: [
+                        [l, y1],
+                        [l + d, y1 - d * 0.6],
+                        [r + d, y1 - d * 0.6],
+                        [r, y1],
+                      ],
+                    },
                     style: { fill: light, opacity: top ? 1 : 0.9 },
                   },
                 ],
@@ -240,7 +273,11 @@ export function RegistrationsStudio({ rows, label }: { rows: Row[]; label: strin
   );
   return (
     <div>
-      <div role="tablist" aria-label="Chart view" className="mb-2 inline-flex gap-1 rounded-xl bg-surface-2 p-1">
+      <div
+        role="tablist"
+        aria-label="Chart view"
+        className="mb-2 inline-flex gap-1 rounded-xl bg-surface-2 p-1"
+      >
         {VIEWS.map(({ key: k, label: l, Icon }) => (
           <button
             key={k}
@@ -264,7 +301,7 @@ export function RegistrationsStudio({ rows, label }: { rows: Row[]; label: strin
   );
 }
 
-const CAT_TONES: [string, string][] = [
+export const CAT_TONES: [string, string][] = [
   ['#818cf8', '#4f46e5'],
   ['#f9a8d4', '#db2777'],
   ['#fdba74', '#ea580c'],
@@ -275,7 +312,11 @@ const CAT_TONES: [string, string][] = [
 ];
 
 /** Audience segments as a radial bar swirl. Suppressed cells draw as zero and say so in the tooltip. */
-export function SegmentSwirl({ rows }: { rows: { label: string; value: number | null; suppressed: boolean }[] }) {
+export function SegmentSwirl({
+  rows,
+}: {
+  rows: { label: string; value: number | null; suppressed: boolean }[];
+}) {
   const key = rows.map((r) => `${r.label}:${r.value}`).join();
   const ref = useChart(
     (dark) => ({
@@ -319,13 +360,20 @@ export function SegmentSwirl({ rows }: { rows: { label: string; value: number | 
   );
   return (
     <div className="grid items-center gap-2 sm:grid-cols-[1fr_1fr]">
-      <div ref={ref} className="h-[230px] w-full" role="img" aria-label="Radial bars of people per audience segment" />
+      <div
+        ref={ref}
+        className="h-[230px] w-full"
+        role="img"
+        aria-label="Radial bars of people per audience segment"
+      />
       <ul className="space-y-2 pr-2 text-[13px]">
         {rows.map((r, i) => (
           <li key={r.label} className="flex items-center gap-2">
             <span
               className="size-2.5 shrink-0 rounded-full"
-              style={{ background: `linear-gradient(135deg, ${CAT_TONES[i % CAT_TONES.length]![0]}, ${CAT_TONES[i % CAT_TONES.length]![1]})` }}
+              style={{
+                background: `linear-gradient(135deg, ${CAT_TONES[i % CAT_TONES.length]![0]}, ${CAT_TONES[i % CAT_TONES.length]![1]})`,
+              }}
               aria-hidden
             />
             <span className="min-w-0 flex-1 truncate text-fg-2">{r.label}</span>

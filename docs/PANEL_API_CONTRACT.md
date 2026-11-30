@@ -201,6 +201,17 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.4.0** (2026-11-30): optional query parameters, all additive. `full=1` on `GET /api/v1/admin/members`,
+  `/members/{id}`, `/members/duplicates`, `/tickets`, `/tickets/{id}` and `/teens/registrations` returns the unmasked
+  e-mail and phone; MADP sends it only for admins with `pii.view` and audits it. Tickets: `status=overdue` (new or open
+  for 48 hours or more) and `tag=account_deletion|duplicate`; ticket rows may carry `preview`, `tags`, `overdue`,
+  `duplicateOf` and `from.phone`, and the list a `summary {overdue, resolvedToday, accountDeletion, overdueHours}`.
+  Teen registrations: `expiring` (hours), `stuckDays`, `birthYear` and `q` (reference, guardian e-mail, teen's first
+  name); the answer may carry `todo {manualReview, expiringSoon, stuck, expired, stuckDays, expiringHours}` and each
+  item `daysWaiting` and `timeline`. New action `POST /api/v1/admin/teens/registrations/{id}/remind` (body `{reason}`):
+  a fresh guardian link by e-mail while the registration waits on the guardian; the old link stops working. It is sent
+  only while the brand's console e-mail switch is on, otherwise 409 `email_off`. Reference implementation:
+  kunalsharma-ai/MFR.
 - **1.3.0** (2026-11-30): optional capability `admin.members.delete`, routes `POST /api/v1/admin/members/{id}/delete`
   and `POST /api/v1/admin/members/{id}/undelete` (body `{reason}`). Delete is soft: the member status becomes `deleted`,
   the member cannot sign in and drops out of duplicate searches, mailings and audiences, and nothing is erased or

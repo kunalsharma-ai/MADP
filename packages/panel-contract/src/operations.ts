@@ -792,14 +792,14 @@ const ADMIN: Record<string, ResourceSpec> = {
     path: `${A}/teens/registrations`,
     capability: 'admin.teens',
     methods: { GET: 'Teen registration pipeline' },
-    query: LIST,
+    query: [...LIST, 'expiring', 'stuckDays', 'birthYear', 'full'],
     answer: 'adminList',
   },
   teenRegistrationAction: {
     path: `${A}/teens/registrations/{id}/{action}`,
     capability: 'admin.teens',
-    methods: { POST: 'Approve, cancel or renew a registration' },
-    enums: { action: ['approve', 'cancel', 'renew'] },
+    methods: { POST: 'Approve, cancel, renew or remind (fresh guardian link by e-mail) a registration' },
+    enums: { action: ['approve', 'cancel', 'renew', 'remind'] },
   },
   // data requests
   dataRequests: {
