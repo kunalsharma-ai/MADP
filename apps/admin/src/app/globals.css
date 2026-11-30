@@ -254,3 +254,27 @@ body {
   position: relative;
   z-index: 40;
 }
+
+/* ---- Audience screens: columns rising, lines drawing, flowing links ---- */
+@keyframes grow-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes draw-line {
+  from { stroke-dashoffset: 400; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes flow-dash {
+  to { stroke-dashoffset: -24; }
+}
+.grow-y { transform-origin: bottom; animation: grow-y 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.draw-line { stroke-dasharray: 400; animation: draw-line 1.4s ease-out both; }
+.flow-dash { stroke-dasharray: 6 6; animation: flow-dash 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .grow-y,
+  .draw-line,
+  .flow-dash {
+    animation: none;
+  }
+  .draw-line { stroke-dasharray: none; }
+}

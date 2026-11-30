@@ -8,22 +8,6 @@ import {
 } from '@madp/contracts';
 
 /** Shared by the page (reading the address) and the explorer (writing it back), so a link opens the same search. */
-export const AGE_LABEL: Record<AgeBand, string> = {
-  'under-18': 'Under 18',
-  '18-24': '18–24',
-  '25-34': '25–34',
-  '35-44': '35–44',
-  '45-54': '45–54',
-  '55-64': '55–64',
-  '65+': '65+',
-  unknown: 'Age not given',
-};
-export const GENDER_LABEL: Record<AudienceGender, string> = {
-  female: 'Female',
-  male: 'Male',
-  other: 'Other',
-  unknown: 'Not given',
-};
 
 type SP = Record<string, string | string[] | undefined>;
 const arr = (v: string | string[] | undefined) => (v === undefined ? [] : ([] as string[]).concat(v));

@@ -965,3 +965,18 @@ verified.
   `GET/POST /audience/saved` and `DELETE /audience/saved/:id` (author or Super Admin, audited); new table
   `saved_audience` (filters only, so no `data_mode`).
 - Tests: `apps/api/test/audience-explorer.test.ts`.
+
+## Audience segments you can understand at a glance (2026-11-30)
+
+- Kunal found the segments table hard to follow. Now: tiles (active segments, memberships, joined in 30 days, things
+  to check); a "Needs a look" list (panel values that join no segment with Add a rule, empty segments, segments with
+  no active rule); panel tabs and search; one 3D card per segment with people, a 12-week trend, a panel split bar and
+  "Comes from" chips; an animated flow from panel values to segments; a grid of who is in two segments. A side panel
+  per segment has Overview (trend, panels, age, gender, top countries; clicks open the explorer), Rules (with how many
+  people came in through each, technical details folded away), Overlap and History (audit log with reasons). Edit,
+  Archive, Restore and Delete sit in a ⋯ menu and each asks for a reason and says what will happen. Add a rule is a
+  three-step panel with a live preview; Add a segment has templates (Students, IT decision makers, Small business
+  owners, Parents, Gamers).
+- API: `GET /audience-segments/insights` (connectors.read and audience.counts.read; history only with audit.read) and
+  `GET /audience-segments/rules/preview`. No panel contract change.
+- Tests: `apps/api/test/audience-explorer.test.ts` (insights and preview on all three panels).

@@ -94,3 +94,62 @@ describe('audience explorer: saved searches', () => {
     if (audit.status === 200) expect(JSON.stringify(audit.body)).toContain('audience.saved');
   });
 });
+
+describe('audience segments: insights and rule preview', () => {
+  it('gives each segment its people, panels, profile and trend, plus overlap, gaps and history', async () => {
+    const r = await request(t.server).get('/api/v1/audience-segments/insights').set(auth(token)).expect(200);
+    const body = r.body;
+    expect(body.dataMode).toBe('demo');
+    const keys = body.segments.map((s: { key: string }) => s.key);
+    expect(keys).toEqual(expect.arrayContaining(['consumer', 'patient', 'teen']));
+    for (const s of body.segments) {
+      // Same number as the explorer for that segment.
+      const c = (await post('counts', { categories: [s.key] }).expect(200)).body;
+      expect(s.people).toBe(c.uniquePeople);
+      expect(sum(s.byAge)).toBe(s.people);
+      expect(s.weekly).toHaveLength(12);
+      expect(s.topCountries.length).toBeLessThanOrEqual(5);
+    }
+    // Every panel feeds some segment.
+    for (const panel of ['t2o', 'mfr', 'mho'])
+      expect(body.segments.some((s: { byPanel: Cell[] }) => s.byPanel.some((b) => b.key === panel && (b.value ?? 0) > 0))).toBe(true);
+    expect(body.overlap.some((o: { a: string; b: string }) => o.a === o.b)).toBe(true);
+    expect(Array.isArray(body.unmatched)).toBe(true);
+
+    // A rule change shows up in the history with its reason.
+    const seg = await request(t.server)
+      .post('/api/v1/audience-segments')
+      .set(auth(token))
+      .send({ key: 'gamer', label: 'Gamers', minors: false, reason: 'Testing the history' })
+      .expect(201);
+    expect(seg.body.key).toBe('gamer');
+    const again = (await request(t.server).get('/api/v1/audience-segments/insights').set(auth(token)).expect(200)).body;
+    expect(again.history[0]).toMatchObject({ segment: 'gamer', action: 'segments.create', reason: 'Testing the history' });
+    expect(again.segments.find((s: { key: string }) => s.key === 'gamer').people).toBe(0);
+
+    // The analyst can't read connector settings, so no insights.
+    await request(t.server).get('/api/v1/audience-segments/insights').set(auth(analyst)).expect(403);
+  });
+
+  it('previews what a rule does before it is added or removed', async () => {
+    const { rules } = (await request(t.server).get('/api/v1/audience-segments').set(auth(token)).expect(200)).body;
+    for (const panel of ['t2o', 'mfr', 'mho']) {
+      const rule = rules.find((x: { panel: string; status: string }) => x.panel === panel && x.status === 'active');
+      const q = { panel, sourceValue: rule.sourceValue, segment: rule.segment };
+      const p = (await request(t.server).get('/api/v1/audience-segments/rules/preview').query(q).set(auth(token)).expect(200)).body;
+      expect(p.accounts).toBeGreaterThanOrEqual(0);
+      // An active rule already brought its accounts in.
+      expect(p.alreadyIn).toBeLessThanOrEqual(p.accounts);
+      expect(p.viaThisRule).toBeGreaterThanOrEqual(0);
+    }
+    const none = (
+      await request(t.server)
+        .get('/api/v1/audience-segments/rules/preview')
+        .query({ panel: 'mfr', sourceValue: 'no-such-value', segment: 'consumer' })
+        .set(auth(token))
+        .expect(200)
+    ).body;
+    expect(none).toEqual({ accounts: 0, alreadyIn: 0, viaThisRule: 0 });
+    await request(t.server).get('/api/v1/audience-segments/rules/preview').query({ panel: 'mfr' }).set(auth(token)).expect(400);
+  });
+});
