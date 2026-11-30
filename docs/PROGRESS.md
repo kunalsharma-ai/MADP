@@ -938,3 +938,20 @@ verified.
   tied to answers and profile pages.
 - Tests: `apps/api/test/member-delete.test.ts` (3), `apps/api/test/trash.test.ts` (2), MFR `tests/admin.delete.test.mjs`
   (5) and `tests/admin.trash.test.mjs` (5).
+
+## Ticket desk with quick actions, full contact for pii.view (2026-11-30)
+
+- Kunal asked for a more usable Ticket desk with immediate actions, and for the full e-mail and phone instead of masked
+  values. Contract (no version change, optional query): `full=1` on members, member, duplicates, tickets and ticket;
+  `tag` (`account_deletion`, `duplicate`) and `status=overdue` on tickets. MADP sends `full=1` only for admins with
+  `pii.view` (Super Admin by default) and the audit entry records `fullContact: true`; other roles still see masked
+  values.
+- Console: summary tiles (New, Open, Pending, Overdue, Account deletion, Resolved today) that are also filters, status
+  and tag chips, search on subject, ticket no., name or e-mail. Rows show a preview, tags, age in red when overdue, and
+  Reply / Take / Resolve / Close duplicate. Ticked rows take bulk assign, pending, resolve and priority. A side panel
+  shows the contact with copy buttons, the conversation, ready replies, status, priority and assignment, and Delete for
+  account-deletion requests. New-member popups are smaller, at most two, and hide after 6 seconds.
+- Panel side: kunalsharma-ai/MFR branch `claude/ticket-desk-full-contact` (shared backend). T2O and MHO need the same
+  port; until then they ignore `full` and `tag`.
+- Tests: `apps/api/test/panel-admin-step3b.test.ts` (full only for pii.view, filters pass through, audit), MFR
+  `tests/admin.step3b.test.mjs` and `tests/admin.members.test.mjs`.
