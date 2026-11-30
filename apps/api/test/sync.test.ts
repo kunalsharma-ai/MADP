@@ -1,12 +1,18 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { BUILT_IN_PANEL_CODES, type PanelCode, type SourceAnswer, type SourceRespondent } from '@madp/contracts';
+import {
+  BUILT_IN_PANEL_CODES,
+  type PanelCode,
+  type SourceAnswer,
+  type SourceRespondent,
+} from '@madp/contracts';
 import { ConnectorError, type PanelConnector } from '@madp/connectors';
 import { ConnectorRegistry } from '../src/connectors/connector-registry.js';
 import { Database } from '../src/db/database.js';
 import { Mongo } from '../src/mongo/mongo.js';
 import { SyncScheduler } from '../src/ingestion/sync-scheduler.js';
+import { IngestionService } from '../src/ingestion/ingestion.service.js';
 import { startTestApp } from './helpers.js';
 
 /**
@@ -290,6 +296,24 @@ describe.each(BUILT_IN_PANEL_CODES)('automatic sync [%s]', (panel: PanelCode) =>
 });
 
 describe('sync permissions and scheduling', () => {
+  it('a dry run or sync while another run of the panel is going answers 409 with a clear message, not 500', async () => {
+    const running = (t.app.get(IngestionService) as unknown as { running: Set<string> }).running;
+    running.add('t2o');
+    try {
+      const dry = await request(t.server)
+        .post('/api/v1/connectors/t2o/import')
+        .set(bearer())
+        .send({ dryRun: true })
+        .expect(409);
+      expect(dry.body).toMatchObject({ code: 'import_running' });
+      expect(dry.body.message).toMatch(/already running/);
+      const sync = await request(t.server).post('/api/v1/connectors/t2o/sync').set(bearer()).expect(409);
+      expect(sync.body.code).toBe('import_running');
+    } finally {
+      running.delete('t2o');
+    }
+  });
+
   it('only operators can start a sync; data stewards can only read its status', async () => {
     const viewer = await t.adminToken('data_steward', 'sync-steward@example.invalid');
     await request(t.server)

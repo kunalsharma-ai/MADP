@@ -156,7 +156,6 @@ export class ConnectorsController {
     try {
       res = await this.scheduler.runLocked(panel, p.id);
     } catch (e) {
-      if (/already running/.test((e as Error).message)) throw new ConflictException((e as Error).message);
       throw e;
     }
     if (!res) throw new ConflictException(`A sync of ${panel} is already running`);

@@ -10,7 +10,9 @@ export function ImportButtons({ panel }: { panel: string }) {
   const go = (dryRun: boolean) =>
     start(async () => {
       try {
-        const r = await runImport(panel, dryRun);
+        const res = await runImport(panel, dryRun);
+        if (!res.ok) return void toast.error(res.error);
+        const r = res.data;
         const n = r.counts as Record<string, number>;
         if (r.status === 'succeeded')
           toast.success(
@@ -65,7 +67,9 @@ export function SyncNowButton({ panel }: { panel: string }) {
       onClick={() =>
         start(async () => {
           try {
-            const r = await runSync(panel);
+            const res = await runSync(panel);
+            if (!res.ok) return void toast.error(res.error);
+            const r = res.data;
             const n = (r.counts ?? {}) as Record<string, number>;
             if (r.status === 'succeeded')
               toast.success(

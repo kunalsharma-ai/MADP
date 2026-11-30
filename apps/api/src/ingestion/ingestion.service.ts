@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type {
   ChangeQuery,
@@ -118,6 +118,13 @@ const SINCE_OVERLAP_MS = 10 * 60_000;
 /** Dead-letter kind for answers that arrived before their member. */
 export const MEMBER_NOT_SYNCED = 'member_not_synced';
 
+/** An import or sync of the panel is still running. */
+const ImportBusy = (panel: PanelCode) =>
+  new ConflictException({
+    code: 'import_running',
+    message: `An import or sync of ${panel.toUpperCase()} is already running. Try again when it has finished.`,
+  });
+
 export interface SyncOptions {
   requestedBy?: string | null;
   /** Most pages per feed in this run (default 100). */
@@ -151,7 +158,15 @@ export class IngestionService {
       return await this.loyalty.sync(panel, jobId, { fromStart });
     } catch (e) {
       this.log.error(`Loyalty mirror for ${panel} (job ${jobId}): ${(e as Error).message}`);
-      return { status: 'failed', rewardsSeen: 0, responsesSeen: 0, linesWritten: 0, unmatchedMembers: 0, unknownStatuses: 0, message: (e as Error).message };
+      return {
+        status: 'failed',
+        rewardsSeen: 0,
+        responsesSeen: 0,
+        linesWritten: 0,
+        unmatchedMembers: 0,
+        unknownStatuses: 0,
+        message: (e as Error).message,
+      };
     }
   }
 
@@ -161,7 +176,8 @@ export class IngestionService {
    * respondents checkpoint; idempotent (re-running with unchanged source data changes nothing).
    */
   async runImport(panel: PanelCode, opts: ImportOptions = {}) {
-    if (this.running.has(panel)) throw new Error(`An import for ${panel} is already running`);
+    // An import and the automatic sync of a panel never run together; a click while one runs gets a clear 409.
+    if (this.running.has(panel)) throw ImportBusy(panel);
     this.running.add(panel);
     const { connector, dataMode } = this.registry.get(panel);
     const db = this.database.db;
@@ -329,7 +345,7 @@ export class IngestionService {
         status: 'not_supported' as const,
         error: `${panel} connector has no changes feed`,
       };
-    if (this.running.has(panel)) throw new Error(`An import or sync for ${panel} is already running`);
+    if (this.running.has(panel)) throw ImportBusy(panel);
     this.running.add(panel);
     const db = this.database.db;
     const maxPages = opts.maxPages ?? 100;
@@ -712,7 +728,10 @@ export class IngestionService {
         .where(
           inArray(
             verificationEvidence.panelMembershipId,
-            tx.select({ id: panelMemberships.id }).from(panelMemberships).where(eq(panelMemberships.sourceIdentityId, identity.id)),
+            tx
+              .select({ id: panelMemberships.id })
+              .from(panelMemberships)
+              .where(eq(panelMemberships.sourceIdentityId, identity.id)),
           ),
         );
       await tx
@@ -772,7 +791,13 @@ export class IngestionService {
     const rows = await this.database.db
       .select({ m: erasureHolds.sourceMemberId })
       .from(erasureHolds)
-      .where(and(eq(erasureHolds.dataMode, dataMode), eq(erasureHolds.panel, panel), inArray(erasureHolds.sourceMemberId, ids)));
+      .where(
+        and(
+          eq(erasureHolds.dataMode, dataMode),
+          eq(erasureHolds.panel, panel),
+          inArray(erasureHolds.sourceMemberId, ids),
+        ),
+      );
     return new Set(rows.map((r) => r.m));
   }
 
@@ -1029,8 +1054,13 @@ export class IngestionService {
     counts: ImportCounts,
   ) {
     const personByMember = new Map<string, string>();
-    const held = await this.heldMembers(panel, dataMode, items.map((r) => r.sourceMemberId));
-    if (held.size) counts.erasureHeld = (counts.erasureHeld ?? 0) + items.filter((r) => held.has(r.sourceMemberId)).length;
+    const held = await this.heldMembers(
+      panel,
+      dataMode,
+      items.map((r) => r.sourceMemberId),
+    );
+    if (held.size)
+      counts.erasureHeld = (counts.erasureHeld ?? 0) + items.filter((r) => held.has(r.sourceMemberId)).length;
     await this.database.db.transaction(async (tx) => {
       for (const r of items) {
         if (held.has(r.sourceMemberId)) continue;
