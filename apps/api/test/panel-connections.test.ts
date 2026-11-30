@@ -165,6 +165,18 @@ describe('panel connections', () => {
       .set('authorization', `Bearer ${boss.token}`)
       .send({ decision: 'approve', reason: 'approving my own', code: await code(boss.totp) })
       .expect(403);
+    // The screen tells the proposer it is their own change (they can only withdraw it), and the other admin it is not.
+    const pendingFor = async (token: string) =>
+      (
+        (
+          await request(t.server)
+            .get('/api/v1/panel-connections')
+            .set('authorization', `Bearer ${token}`)
+            .expect(200)
+        ).body.panels as { panel: string; pending: { mine: boolean } | null }[]
+      ).find((x) => x.panel === 'mfr')!.pending;
+    expect((await pendingFor(boss.token))?.mine).toBe(true);
+    expect((await pendingFor(other.token))?.mine).toBe(false);
     const ok = await request(t.server)
       .post('/api/v1/panel-connections/mfr/decision')
       .set('authorization', `Bearer ${other.token}`)

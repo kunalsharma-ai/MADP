@@ -214,7 +214,13 @@ export function PendingDecision({ connection: c }: { connection: PanelConnection
               reason: str(f, 'reason'),
               code: str(f, 'code'),
             }));
-            toast.success(decision === 'approve' ? 'Approved. MADP uses the new settings now.' : 'Rejected');
+            toast.success(
+              decision === 'approve'
+                ? 'Approved. MADP uses the new settings now.'
+                : p.mine
+                  ? 'Withdrawn. Nothing was changed.'
+                  : 'Rejected',
+            );
           } catch (e) {
             toast.error((e as Error).message);
           }
@@ -222,10 +228,36 @@ export function PendingDecision({ connection: c }: { connection: PanelConnection
       }
     >
       <p>
-        <strong>Waiting for approval:</strong> {p.byName ?? 'An admin'} wants to change the{' '}
+        <strong>Waiting for approval:</strong> {p.mine ? 'You want' : `${p.byName ?? 'An admin'} wants`} to change the{' '}
         {p.fields.map((f) => FIELD_LABEL[f] ?? f).join(', ')}. Reason: {p.reason}
       </p>
-      {c.canChange ? (
+      <p className="text-[12.5px] text-fg-2">
+        {p.mine
+          ? 'This brand has another Super Admin, so the change needs their approval (four eyes) before MADP uses it. Ask them to open Panel connections and approve it with their authenticator code. You can only withdraw it.'
+          : 'A second Super Admin checks every change to a panel connection before MADP uses it (four eyes). Check the change, then approve or reject it with your authenticator code.'}{' '}
+        {p.fields.includes('liveApproved') || p.fields.includes('syncToken') || p.fields.includes('syncBaseUrl')
+          ? 'Until then MADP keeps the old settings, so this panel’s questions, answers and members are not fetched with the new token.'
+          : null}
+      </p>
+      {c.canChange && p.mine ? (
+        <>
+          <input name="reason" required minLength={5} placeholder="Why you withdraw it" className={input} />
+          <input
+            name="code"
+            required
+            inputMode="numeric"
+            pattern="\d{6}"
+            maxLength={6}
+            placeholder="Authenticator code"
+            className={input}
+          />
+          <div className="flex gap-2">
+            <button name="decision" value="reject" className={btn.secondary} disabled={pending}>
+              Withdraw my change
+            </button>
+          </div>
+        </>
+      ) : c.canChange ? (
         <>
           <input name="reason" required minLength={5} placeholder="Your reason" className={input} />
           <input

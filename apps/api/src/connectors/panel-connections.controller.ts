@@ -446,6 +446,7 @@ export class PanelConnectionsController {
               byName: names.get(row.pendingBy) ?? null,
               at: row.pendingAt.toISOString(),
               reason: row.pendingReason,
+              mine: row.pendingBy === p.id,
             }
           : null,
       lastTest: row?.lastTestAt

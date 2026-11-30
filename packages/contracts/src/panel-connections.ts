@@ -74,7 +74,15 @@ export interface PanelConnectionView {
   liveApproved: { value: boolean; source: ConfigSource; by: string | null; at: string | null };
   dataMode: 'demo' | 'live';
   reason: string;
-  pending: { fields: string[]; by: string; byName: string | null; at: string; reason: string | null } | null;
+  /** A change waiting for a second Super Admin. `mine` is true when the caller proposed it (they can only withdraw it). */
+  pending: {
+    fields: string[];
+    by: string;
+    byName: string | null;
+    at: string;
+    reason: string | null;
+    mine: boolean;
+  } | null;
   lastTest: { at: string; ok: boolean; message: string | null } | null;
   /** The MADP Panel API Contract: what the panel offers, and its last conformance run. */
   contract: PanelContractView;
