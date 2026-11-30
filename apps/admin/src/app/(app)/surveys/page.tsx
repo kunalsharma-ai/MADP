@@ -2,7 +2,19 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, btn, fmt, input } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  Table,
+  btn,
+  fmt,
+  input,
+} from '@/components/ui';
+import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { NewSurvey } from './new-survey';
 import { SURVEY_TONE, type SurveyRow } from './shared';
 import { DownloadMenu } from '@/components/files';
@@ -28,8 +40,60 @@ export default async function SurveysPage({
       />
       {await withPanel(async () => {
         const rows = await api<SurveyRow[]>(`/panel/surveys?${qs}`);
+        const sum = (f: (c: Record<string, number>) => number) =>
+          rows.reduce((a, r) => a + f(r.counts ?? {}), 0);
+        const invited = sum((c) => Object.values(c).reduce((a, b) => a + b, 0));
+        const complete = sum((c) => c.complete ?? 0);
+        const top = [...rows]
+          .map((r) => ({
+            label: r.name.length > 18 ? `${r.name.slice(0, 17)}…` : r.name,
+            value: r.counts?.complete ?? 0,
+          }))
+          .filter((r) => r.value > 0)
+          .sort((a, b) => b.value - a.value)
+          .slice(0, 8);
+        const byStatus = (['active', 'paused', 'draft', 'closed'] as const)
+          .map((k) => ({
+            label: k === 'active' ? 'Live' : k[0]!.toUpperCase() + k.slice(1),
+            value: rows.filter((r) => r.status === k).length,
+          }))
+          .filter((r) => r.value > 0);
         return (
           <div className="grid gap-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat
+                label="Live surveys"
+                value={fmt(rows.filter((r) => r.status === 'active').length)}
+                tone="teal"
+              />
+              <Stat label="Members invited" value={fmt(invited)} hint="On the surveys listed below" />
+              <Stat label="Completes" value={fmt(complete)} tone="accent" />
+              <Stat
+                label="Complete rate"
+                value={invited ? `${Math.round((complete / invited) * 100)}%` : '—'}
+                hint="Completes out of invited"
+              />
+            </div>
+            {rows.length ? (
+              <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+                <Card>
+                  <CardHeader title="Most completes" hint="The surveys with the most finished interviews." />
+                  <div className="px-3 py-3">
+                    {top.length ? (
+                      <Columns3D label="Completes per survey" rows={top} />
+                    ) : (
+                      <EmptyState title="No completes yet" />
+                    )}
+                  </div>
+                </Card>
+                <Card>
+                  <CardHeader title="Surveys by status" />
+                  <div className="px-5 py-4">
+                    <Donut3D label="Surveys by status" rows={byStatus} centre="surveys" />
+                  </div>
+                </Card>
+              </div>
+            ) : null}
             <Card>
               <form className="flex flex-wrap items-end gap-3 px-5 py-4 text-[13px]" method="get">
                 <label>

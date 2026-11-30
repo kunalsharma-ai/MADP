@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
+import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate } from '@/components/ui';
 import { ReasonAction } from '@/components/reason-action';
 import { CatalogueForm, OfferForm } from './forms';
@@ -90,6 +91,14 @@ function Actions({ r }: { r: Redemption }) {
   );
 }
 
+const STEP_LABEL: Record<string, string> = {
+  requested: 'Waiting',
+  approved: 'Approved',
+  guardian_pending: 'Guardian',
+  fulfilled: 'Paid',
+  rejected: 'Declined',
+};
+
 export default async function RewardsPage() {
   return (
     <>
@@ -113,7 +122,7 @@ export default async function RewardsPage() {
         const c = (s: string) => q.counts[s]?.n ?? 0;
         return (
           <div className="grid gap-4">
-            <div className="grid gap-3 md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Stat label="Waiting for a decision" value={fmt(c('requested'))} tone="accent" />
               <Stat label="Approved, not yet paid" value={fmt(c('approved'))} />
               <Stat label="Waiting for a guardian" value={fmt(c('guardian_pending'))} />
@@ -124,6 +133,39 @@ export default async function RewardsPage() {
                 tone={q.switches.redemptions ? 'teal' : undefined}
               />
             </div>
+            {Object.keys(q.counts).length ? (
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Card>
+                  <CardHeader
+                    title="Requests in the queue"
+                    hint="How many redemption requests are at each step."
+                  />
+                  <div className="px-5 py-4">
+                    <Donut3D
+                      label="Redemption requests by step"
+                      centre="requests"
+                      rows={Object.entries(q.counts).map(([k, v]) => ({
+                        label: STEP_LABEL[k] ?? k,
+                        value: v.n,
+                      }))}
+                    />
+                  </div>
+                </Card>
+                <Card>
+                  <CardHeader title="Points at each step" hint="The points those requests would pay out." />
+                  <div className="px-3 py-3">
+                    <Columns3D
+                      label="Points per redemption step"
+                      height={220}
+                      rows={Object.entries(q.counts).map(([k, v]) => ({
+                        label: STEP_LABEL[k] ?? k,
+                        value: v.points,
+                      }))}
+                    />
+                  </div>
+                </Card>
+              </div>
+            ) : null}
             <Card>
               <CardHeader
                 title="Redemption queue"

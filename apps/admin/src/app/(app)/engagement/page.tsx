@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Donut3D, Wave } from '@/components/dashboard/charts-kit';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate } from '@/components/ui';
@@ -60,7 +61,7 @@ export default async function EngagementPage() {
         const today = streaks.perDay.at(-1)?.members ?? 0;
         return (
           <div className="grid gap-4">
-            <div className="grid gap-3 md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Stat
                 label="Active today"
                 value={fmt(today)}
@@ -74,6 +75,35 @@ export default async function EngagementPage() {
                 value={fmt(streaks.currentStreaks['30+'])}
                 tone="teal"
               />
+            </div>
+            <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+              <Card>
+                <CardHeader
+                  title={`Members on a streak, last ${streaks.days} days`}
+                  hint="How many members kept their daily streak going each day."
+                />
+                <div className="px-3 py-3">
+                  <Wave
+                    label="Members with a streak day, per day"
+                    rows={streaks.perDay.map((d) => ({ label: d.day.slice(5), value: d.members }))}
+                    tint={['#fdba74', '#f97316']}
+                  />
+                </div>
+              </Card>
+              <Card>
+                <CardHeader title="Streak lengths now" hint="Members by how long their current streak is." />
+                <div className="px-5 py-4">
+                  <Donut3D
+                    label="Current streaks by length"
+                    centre="on a streak"
+                    rows={[
+                      { label: '1 to 6 days', value: streaks.currentStreaks['1-6'] },
+                      { label: '7 to 29 days', value: streaks.currentStreaks['7-29'] },
+                      { label: '30 days or more', value: streaks.currentStreaks['30+'] },
+                    ]}
+                  />
+                </div>
+              </Card>
             </div>
             <Card>
               <CardHeader
