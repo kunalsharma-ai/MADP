@@ -583,7 +583,7 @@ export const PANEL_ADMIN_ROUTES = {
   teenClose: (id: string) => adm('teenClose', { id }),
   // registration pipeline: all eleven statuses; approve (manual review), cancel, renew (expired) (MFR#55)
   teenRegistrations: adm('teenRegistrations'),
-  teenRegistrationAction: (id: string, action: 'approve' | 'cancel' | 'renew') =>
+  teenRegistrationAction: (id: string, action: 'approve' | 'cancel' | 'renew' | 'remind') =>
     adm('teenRegistrationAction', { id, action }),
   dataRequests: adm('dataRequests'),
   dataRequest: (id: string) => adm('dataRequest', { id }),

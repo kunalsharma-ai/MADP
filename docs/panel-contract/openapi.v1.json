@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -16244,6 +16244,38 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "expiring",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stuckDays",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "birthYear",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "full",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16329,7 +16361,7 @@
     "/api/v1/admin/teens/registrations/{id}/{action}": {
       "post": {
         "operationId": "admin.teenRegistrationAction.post",
-        "summary": "Approve, cancel or renew a registration",
+        "summary": "Approve, cancel, renew or remind (fresh guardian link by e-mail) a registration",
         "tags": [
           "admin.teens"
         ],
@@ -16362,7 +16394,8 @@
               "enum": [
                 "approve",
                 "cancel",
-                "renew"
+                "renew",
+                "remind"
               ]
             }
           }

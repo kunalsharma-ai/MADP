@@ -955,3 +955,20 @@ verified.
   port; until then they ignore `full` and `tag`.
 - Tests: `apps/api/test/panel-admin-step3b.test.ts` (full only for pii.view, filters pass through, audit), MFR
   `tests/admin.step3b.test.mjs` and `tests/admin.members.test.mjs`.
+
+## Teen registrations you can act on (2026-11-30)
+
+- Kunal asked for the Teen registrations page to be one he can act on, not only read. Contract 1.4.0 (also covers the
+  Ticket desk query parameters above): `GET /admin/teens/registrations` takes `expiring`, `stuckDays`, `birthYear`, `q`
+  and `full`, and answers with a `todo` summary and each item's `daysWaiting` and `timeline`. New action `remind`: a
+  fresh guardian link by e-mail, only while the brand's console e-mail switch (`email_admin_actions`) is on, otherwise
+  409 `email_off`.
+- Console: a To do today box (manual review, links ending within 48 h, stuck 3+ days, expired links), the pipeline
+  as a flow with the share that went on from each step, search and filters, rows with Approve / Reject (manual review),
+  Remind guardian, Renew link, Cancel and Profile, bulk remind, renew and cancel with one reason, and a side panel with
+  the timeline and the guardian's contact. Guardian e-mails are full only for `pii.view`, audited.
+- Not built: "copy link". A guardian link opened by anyone marks the guardian's e-mail as verified, so handing it to
+  an admin would weaken the consent check. Remind sends it to the guardian instead.
+- Panel side: kunalsharma-ai/MFR branch `claude/teen-pipeline-actions`. T2O and MHO need the same port.
+- Tests: `apps/api/test/panel-admin-step4.test.ts` (filters pass through, full only for pii.view, remind), MFR
+  `tests/admin.step4b.test.mjs` (filters, to-do counts, timeline, remind behind the switch).

@@ -446,6 +446,25 @@ describe('super admin step 4 through the panel admin API', () => {
       .send({ reason: 'Spoke to the mother on the phone' })
       .expect(201);
     expect(ok.body.status).toBe('pending_consent');
+    // filters pass through; the guardian e-mail is unmasked only for pii.view, and the audit says so
+    const masked = await request(t.server)
+      .get('/api/v1/panel/teens/registrations?expiring=48&stuckDays=3&birthYear=2011&q=TR-DEMO')
+      .set(bearer(safeguard, 'mfr'))
+      .expect(200);
+    expect(masked.body.canReview).toBe(true);
+    const seen = panel.seen.at(-1)!.path;
+    for (const part of ['expiring=48', 'stuckDays=3', 'birthYear=2011', 'q=TR-DEMO']) expect(seen).toContain(part);
+    expect(seen).not.toContain('full=1');
+    await request(t.server).get('/api/v1/panel/teens/registrations').set(bearer(superToken, 'mfr')).expect(200);
+    expect(panel.seen.at(-1)!.path).toContain('full=1');
+    const [search] = await audit('teens.registrations.search');
+    expect(search.metadata).toMatchObject({ fullContact: true });
+    await request(t.server)
+      .post(`/api/v1/panel/teens/registrations/${RED}/remind`)
+      .set(bearer(safeguard, 'mfr'))
+      .send({ reason: 'Guardian asked for the link again' })
+      .expect(201);
+    expect(panel.seen.at(-1)!.path).toContain(`/teens/registrations/${RED}/remind`);
     const [a] = await audit('teen.registration.approve');
     expect(a.after).toEqual({ status: 'pending_consent' });
     await request(t.server)

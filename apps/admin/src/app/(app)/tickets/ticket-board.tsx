@@ -147,13 +147,25 @@ export function TicketBoard({ items, me, canReply }: { items: TicketRow[]; me: s
       {ticked.length > 0 && canReply ? (
         <div className="sticky top-16 z-20 mx-5 mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-accent/40 bg-[color-mix(in_oklab,var(--accent)_8%,var(--surface))] px-4 py-2 text-[13px] shadow-soft backdrop-blur">
           <span className="font-semibold">{ticked.length} ticked</span>
-          <button className={btn.secondary} disabled={pending} onClick={() => bulk('Assigned to you', (id) => ticketUpdateAction(id, { assignedTo: me }))}>
+          <button
+            className={btn.secondary}
+            disabled={pending}
+            onClick={() => bulk('Assigned to you', (id) => ticketUpdateAction(id, { assignedTo: me }))}
+          >
             <Hand className="size-3.5" aria-hidden /> Assign to me
           </button>
-          <button className={btn.secondary} disabled={pending} onClick={() => bulk('Marked pending', (id) => ticketStatusAction(id, 'pending'))}>
+          <button
+            className={btn.secondary}
+            disabled={pending}
+            onClick={() => bulk('Marked pending', (id) => ticketStatusAction(id, 'pending'))}
+          >
             <Clock3 className="size-3.5" aria-hidden /> Pending
           </button>
-          <button className={btn.secondary} disabled={pending} onClick={() => bulk('Resolved', (id) => ticketStatusAction(id, 'resolved'))}>
+          <button
+            className={btn.secondary}
+            disabled={pending}
+            onClick={() => bulk('Resolved', (id) => ticketStatusAction(id, 'resolved'))}
+          >
             <CheckCheck className="size-3.5" aria-hidden /> Resolve
           </button>
           <select
@@ -172,7 +184,11 @@ export function TicketBoard({ items, me, canReply }: { items: TicketRow[]; me: s
               <option key={p}>{p}</option>
             ))}
           </select>
-          <button className="ml-auto rounded-lg p-1.5 text-fg-3 hover:bg-surface-2" onClick={() => setTicked([])} aria-label="Untick all">
+          <button
+            className="ml-auto rounded-lg p-1.5 text-fg-3 hover:bg-surface-2"
+            onClick={() => setTicked([])}
+            aria-label="Untick all"
+          >
             <X className="size-4" aria-hidden />
           </button>
         </div>
@@ -221,7 +237,9 @@ export function TicketBoard({ items, me, canReply }: { items: TicketRow[]; me: s
                   >
                     {t.subject || '(no subject)'}
                   </button>
-                  {t.preview ? <p className="mt-0.5 line-clamp-1 text-[12px] text-fg-3">{t.preview}</p> : null}
+                  {t.preview ? (
+                    <p className="mt-0.5 line-clamp-1 text-[12px] text-fg-3">{t.preview}</p>
+                  ) : null}
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <span className="font-mono text-[11px] text-fg-3">{t.no}</span>
                     {t.priority !== 'normal' ? (
@@ -248,7 +266,9 @@ export function TicketBoard({ items, me, canReply }: { items: TicketRow[]; me: s
                   </p>
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap">
-                  <span className={t.overdue ? 'font-semibold text-danger' : t.ageHours >= 24 ? 'text-warn' : ''}>
+                  <span
+                    className={t.overdue ? 'font-semibold text-danger' : t.ageHours >= 24 ? 'text-warn' : ''}
+                  >
                     {age(t.ageHours)}
                   </span>
                   <p className="text-[11px] text-fg-3">{fmtDate(t.createdAt).split(',')[0]}</p>
@@ -263,7 +283,9 @@ export function TicketBoard({ items, me, canReply }: { items: TicketRow[]; me: s
                         <button
                           className={btn.ghost}
                           disabled={pending}
-                          onClick={() => act(() => ticketUpdateAction(t.id, { assignedTo: me }), `${t.no} assigned to you`)}
+                          onClick={() =>
+                            act(() => ticketUpdateAction(t.id, { assignedTo: me }), `${t.no} assigned to you`)
+                          }
                         >
                           <Hand className="size-3.5" aria-hidden /> Take
                         </button>
@@ -283,7 +305,11 @@ export function TicketBoard({ items, me, canReply }: { items: TicketRow[]; me: s
                           disabled={pending}
                           onClick={() =>
                             act(async () => {
-                              const n = await ticketReplyAction(t.id, `Duplicate of ${t.duplicateOf}; closed from the desk.`, true);
+                              const n = await ticketReplyAction(
+                                t.id,
+                                `Duplicate of ${t.duplicateOf}; closed from the desk.`,
+                                true,
+                              );
                               if (!n.ok) return n;
                               return ticketStatusAction(t.id, 'closed');
                             }, `${t.no} closed as a duplicate`)
@@ -362,12 +388,18 @@ function TicketPanel({
   // A portal, so the panel sits over the whole window and not inside an animated (transformed) card.
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Ticket">
-      <button className="absolute inset-0 bg-black/20 backdrop-blur-[1px]" onClick={onClose} aria-label="Close" />
+      <button
+        className="absolute inset-0 bg-black/20 backdrop-blur-[1px]"
+        onClick={onClose}
+        aria-label="Close"
+      />
       <aside className="rise relative flex h-full w-full max-w-xl flex-col overflow-hidden border-l border-border bg-surface shadow-2xl">
         <header className="flex items-start gap-3 border-b border-border px-5 py-4">
           <div className="min-w-0 flex-1">
             <p className="font-mono text-[11px] text-fg-3">{t?.no ?? '…'}</p>
-            <h2 className="line-clamp-2 text-base font-semibold">{t ? t.subject || '(no subject)' : 'Loading…'}</h2>
+            <h2 className="line-clamp-2 text-base font-semibold">
+              {t ? t.subject || '(no subject)' : 'Loading…'}
+            </h2>
             {t ? (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <Badge tone={STATUS_TONE[t.status] ?? 'neutral'}>{t.status}</Badge>
@@ -392,13 +424,21 @@ function TicketPanel({
             <section className="grid gap-1 border-b border-border px-5 py-3 text-[13px]">
               <p className="font-medium">{t.from.name}</p>
               {t.from.email ? (
-                <button className="inline-flex items-center gap-1.5 text-left font-mono text-[12px] text-fg-2 hover:text-fg" onClick={() => copy(t.from.email)}>
-                  <Mail className="size-3.5" aria-hidden /> {t.from.email} <Copy className="size-3" aria-hidden />
+                <button
+                  className="inline-flex items-center gap-1.5 text-left font-mono text-[12px] text-fg-2 hover:text-fg"
+                  onClick={() => copy(t.from.email)}
+                >
+                  <Mail className="size-3.5" aria-hidden /> {t.from.email}{' '}
+                  <Copy className="size-3" aria-hidden />
                 </button>
               ) : null}
               {t.from.phone ? (
-                <button className="inline-flex items-center gap-1.5 text-left font-mono text-[12px] text-fg-2 hover:text-fg" onClick={() => copy(t.from.phone!)}>
-                  <Phone className="size-3.5" aria-hidden /> {t.from.phone} <Copy className="size-3" aria-hidden />
+                <button
+                  className="inline-flex items-center gap-1.5 text-left font-mono text-[12px] text-fg-2 hover:text-fg"
+                  onClick={() => copy(t.from.phone!)}
+                >
+                  <Phone className="size-3.5" aria-hidden /> {t.from.phone}{' '}
+                  <Copy className="size-3" aria-hidden />
                 </button>
               ) : null}
               <div className="mt-1 flex flex-wrap gap-2">
@@ -435,8 +475,12 @@ function TicketPanel({
                   className={`rounded-xl border p-3 ${c.type === 'note' ? 'border-warn/30 bg-warn-soft' : c.by === 'member' ? 'border-border' : 'ml-6 border-accent/30 bg-accent-soft'}`}
                 >
                   <p className="mb-1 text-[11px] text-fg-3">
-                    {c.type === 'note' ? 'Internal note' : c.by === 'member' ? t.from.name : (c.name ?? 'Support team')} ·{' '}
-                    {fmtDate(c.at)}
+                    {c.type === 'note'
+                      ? 'Internal note'
+                      : c.by === 'member'
+                        ? t.from.name
+                        : (c.name ?? 'Support team')}{' '}
+                    · {fmtDate(c.at)}
                   </p>
                   <p className="whitespace-pre-wrap">{plain(c.message)}</p>
                 </div>
@@ -444,7 +488,9 @@ function TicketPanel({
             </section>
           </div>
         ) : (
-          <div className="flex-1 animate-pulse px-5 py-6 text-[13px] text-fg-3">Loading the conversation…</div>
+          <div className="flex-1 animate-pulse px-5 py-6 text-[13px] text-fg-3">
+            Loading the conversation…
+          </div>
         )}
         {t && canReply ? (
           <footer className="grid gap-2 border-t border-border bg-surface-2/40 px-5 py-3 text-[13px]">
@@ -469,7 +515,13 @@ function TicketPanel({
               <button
                 className={btn.primary}
                 disabled={pending || text.trim().length < 2}
-                onClick={() => act(() => ticketReplyAction(t.id, text, false), 'Reply posted to the member portal', () => setText(''))}
+                onClick={() =>
+                  act(
+                    () => ticketReplyAction(t.id, text, false),
+                    'Reply posted to the member portal',
+                    () => setText(''),
+                  )
+                }
               >
                 <Send className="size-3.5" aria-hidden /> Reply
               </button>
@@ -492,7 +544,13 @@ function TicketPanel({
               <button
                 className={btn.ghost}
                 disabled={pending || text.trim().length < 2}
-                onClick={() => act(() => ticketReplyAction(t.id, text, true), 'Internal note added', () => setText(''))}
+                onClick={() =>
+                  act(
+                    () => ticketReplyAction(t.id, text, true),
+                    'Internal note added',
+                    () => setText(''),
+                  )
+                }
               >
                 <StickyNote className="size-3.5" aria-hidden /> Note
               </button>
@@ -503,7 +561,9 @@ function TicketPanel({
                 value={t.status}
                 aria-label="Status"
                 disabled={pending}
-                onChange={(e) => act(() => ticketStatusAction(t.id, e.target.value), `Status: ${e.target.value}`)}
+                onChange={(e) =>
+                  act(() => ticketStatusAction(t.id, e.target.value), `Status: ${e.target.value}`)
+                }
               >
                 {['new', 'open', 'pending', 'resolved', 'closed'].map((s) => (
                   <option key={s}>{s}</option>
@@ -514,7 +574,12 @@ function TicketPanel({
                 value={t.priority}
                 aria-label="Priority"
                 disabled={pending}
-                onChange={(e) => act(() => ticketUpdateAction(t.id, { priority: e.target.value }), `Priority: ${e.target.value}`)}
+                onChange={(e) =>
+                  act(
+                    () => ticketUpdateAction(t.id, { priority: e.target.value }),
+                    `Priority: ${e.target.value}`,
+                  )
+                }
               >
                 {['low', 'normal', 'high', 'urgent'].map((s) => (
                   <option key={s}>{s}</option>
@@ -523,11 +588,17 @@ function TicketPanel({
               {t.assignedTo === me ? (
                 <span className="text-fg-3">Assigned to you</span>
               ) : (
-                <button className={btn.ghost} disabled={pending} onClick={() => act(() => ticketUpdateAction(t.id, { assignedTo: me }), 'Assigned to you')}>
+                <button
+                  className={btn.ghost}
+                  disabled={pending}
+                  onClick={() => act(() => ticketUpdateAction(t.id, { assignedTo: me }), 'Assigned to you')}
+                >
                   <Hand className="size-3.5" aria-hidden /> Assign to me
                 </button>
               )}
-              <span className="ml-auto text-fg-3">No e-mail is sent; the member sees it in their portal.</span>
+              <span className="ml-auto text-fg-3">
+                No e-mail is sent; the member sees it in their portal.
+              </span>
             </div>
           </footer>
         ) : null}

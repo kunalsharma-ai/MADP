@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.3.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.4.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -338,7 +338,7 @@ Teen registrations, guardian links, turning 18.
 | POST | `/api/v1/admin/teens/{id}/graduate` | either | yes | yes | Move a member who turned 18 to adult terms |
 | POST | `/api/v1/admin/teens/{id}/close` | either | yes | yes | Close when adult terms were not accepted in time |
 | GET | `/api/v1/admin/teens/registrations` | either |  | yes | Teen registration pipeline |
-| POST | `/api/v1/admin/teens/registrations/{id}/{action}` | either | yes | yes | Approve, cancel or renew a registration |
+| POST | `/api/v1/admin/teens/registrations/{id}/{action}` | either | yes | yes | Approve, cancel, renew or remind (fresh guardian link by e-mail) a registration |
 
 ## `admin.tickets` Support tickets
 

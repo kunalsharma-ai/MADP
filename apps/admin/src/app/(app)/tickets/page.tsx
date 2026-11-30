@@ -49,7 +49,9 @@ function Tile({
       <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${TONE[tone]}`}>{icon}</span>
       <span className="min-w-0">
         <span className="block text-[12px] font-medium text-fg-3">{label}</span>
-        <span className={`num block text-[22px] font-semibold leading-tight ${value && tone !== 'neutral' && tone !== 'teal' ? TONE[tone].split(' ')[0] : 'text-fg'}`}>
+        <span
+          className={`num block text-[22px] font-semibold leading-tight ${value && tone !== 'neutral' && tone !== 'teal' ? TONE[tone].split(' ')[0] : 'text-fg'}`}
+        >
           {fmt(value)}
         </span>
         <span className="block text-[11px] leading-snug text-fg-3">{hint}</span>
@@ -114,15 +116,67 @@ export default async function TicketsPage({
         return (
           <div className="grid gap-4">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
-              <Tile href={link({ status: 'new' })} active={status === 'new' && !tag} label="New" value={c('new')} hint="Not picked up yet" icon={<Inbox className="size-5" aria-hidden />} tone="accent" />
-              <Tile href={link({ status: 'open' })} active={status === 'open' && !tag} label="Open" value={c('open')} hint="Being worked on" icon={<MessagesSquare className="size-5" aria-hidden />} tone="accent" />
-              <Tile href={link({ status: 'pending' })} active={status === 'pending' && !tag} label="Pending" value={c('pending')} hint="Waiting on the member" icon={<Clock3 className="size-5" aria-hidden />} tone="warn" />
-              <Tile href={link({ status: 'overdue' })} active={status === 'overdue'} label="Overdue" value={s?.overdue ?? 0} hint={`New or open over ${s?.overdueHours ?? 48} h`} icon={<AlarmClock className="size-5" aria-hidden />} tone="danger" />
-              <Tile href={link({ status: 'open_all', tag: 'account_deletion' })} active={tag === 'account_deletion'} label="Account deletion" value={s?.accountDeletion ?? 0} hint="Asks to close an account" icon={<UserX className="size-5" aria-hidden />} tone="danger" />
-              <Tile href={link({ status: 'resolved' })} active={status === 'resolved' && !tag} label="Resolved today" value={s?.resolvedToday ?? 0} hint={`${fmt(c('resolved'))} resolved in all`} icon={<CheckCircle2 className="size-5" aria-hidden />} tone="teal" />
+              <Tile
+                href={link({ status: 'new' })}
+                active={status === 'new' && !tag}
+                label="New"
+                value={c('new')}
+                hint="Not picked up yet"
+                icon={<Inbox className="size-5" aria-hidden />}
+                tone="accent"
+              />
+              <Tile
+                href={link({ status: 'open' })}
+                active={status === 'open' && !tag}
+                label="Open"
+                value={c('open')}
+                hint="Being worked on"
+                icon={<MessagesSquare className="size-5" aria-hidden />}
+                tone="accent"
+              />
+              <Tile
+                href={link({ status: 'pending' })}
+                active={status === 'pending' && !tag}
+                label="Pending"
+                value={c('pending')}
+                hint="Waiting on the member"
+                icon={<Clock3 className="size-5" aria-hidden />}
+                tone="warn"
+              />
+              <Tile
+                href={link({ status: 'overdue' })}
+                active={status === 'overdue'}
+                label="Overdue"
+                value={s?.overdue ?? 0}
+                hint={`New or open over ${s?.overdueHours ?? 48} h`}
+                icon={<AlarmClock className="size-5" aria-hidden />}
+                tone="danger"
+              />
+              <Tile
+                href={link({ status: 'open_all', tag: 'account_deletion' })}
+                active={tag === 'account_deletion'}
+                label="Account deletion"
+                value={s?.accountDeletion ?? 0}
+                hint="Asks to close an account"
+                icon={<UserX className="size-5" aria-hidden />}
+                tone="danger"
+              />
+              <Tile
+                href={link({ status: 'resolved' })}
+                active={status === 'resolved' && !tag}
+                label="Resolved today"
+                value={s?.resolvedToday ?? 0}
+                hint={`${fmt(c('resolved'))} resolved in all`}
+                icon={<CheckCircle2 className="size-5" aria-hidden />}
+                tone="teal"
+              />
             </div>
             <Card>
-              <div className="flex flex-wrap items-center gap-2 px-5 pt-4" role="tablist" aria-label="Ticket status">
+              <div
+                className="flex flex-wrap items-center gap-2 px-5 pt-4"
+                role="tablist"
+                aria-label="Ticket status"
+              >
                 {chips.map(([k, label, n]) => (
                   <Link
                     key={k}
@@ -174,7 +228,12 @@ export default async function TicketsPage({
                 </label>
                 <label>
                   <span className="sr-only">Priority</span>
-                  <select name="priority" defaultValue={sp.priority ?? ''} className={input} aria-label="Priority">
+                  <select
+                    name="priority"
+                    defaultValue={sp.priority ?? ''}
+                    className={input}
+                    aria-label="Priority"
+                  >
                     <option value="">Any priority</option>
                     {['urgent', 'high', 'normal', 'low'].map((p) => (
                       <option key={p} value={p}>
@@ -244,7 +303,9 @@ export default async function TicketsPage({
               />
               {d.items.length === 0 ? (
                 <EmptyState title="No tickets here">
-                  {status === 'overdue' ? 'Nothing is waiting too long. Well done.' : 'Try another status or clear the search.'}
+                  {status === 'overdue'
+                    ? 'Nothing is waiting too long. Well done.'
+                    : 'Try another status or clear the search.'}
                 </EmptyState>
               ) : (
                 <TicketBoard items={d.items} me={d.me} canReply={d.canReply} />
