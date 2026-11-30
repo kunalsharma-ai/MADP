@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, btn, fmtDate } from '@/components/ui';
 import type { MemberRow } from '../shared';
-import { MergeGroup, UndoMerge } from './merge-tools';
+import { BulkMerge, MergeGroup, UndoMerge } from './merge-tools';
 import { DownloadMenu } from '@/components/files';
 
 export const metadata: Metadata = { title: 'Duplicate members' };
@@ -90,9 +90,15 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
                 <EmptyState title="No duplicates found">Try another rule above.</EmptyState>
               </Card>
             ) : (
-              found.items.map((g, i) => (
-                <MergeGroup key={g.members.map((m) => m.id).join('-')} n={i + 1} members={g.members} />
-              ))
+              <>
+                <BulkMerge
+                  key={found.items.map((g) => g.members.map((m) => m.id).join('-')).join('|')}
+                  groups={found.items.map((g) => g.members)}
+                />
+                {found.items.map((g, i) => (
+                  <MergeGroup key={g.members.map((m) => m.id).join('-')} n={i + 1} members={g.members} />
+                ))}
+              </>
             )}
             <Card>
               <CardHeader

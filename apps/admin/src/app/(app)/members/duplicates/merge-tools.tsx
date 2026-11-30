@@ -3,7 +3,13 @@
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import { mergeAction, mergeUndoAction, type MergeReport } from '@/app/panel-actions';
+import {
+  mergeAction,
+  mergeStepAction,
+  mergeUndoAction,
+  refreshDuplicates,
+  type MergeReport,
+} from '@/app/panel-actions';
 import { Badge, Card, CardHeader, btn, fmt, input } from '@/components/ui';
 import type { MemberRow } from '../shared';
 
@@ -32,7 +38,17 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
       <table className="w-full text-left text-[13px]">
         <thead>
           <tr className="border-b border-border text-[11px] uppercase tracking-wider text-fg-3">
-            {['Keep', 'Close', 'Member', 'E-mail', 'Phone', 'Segment', 'Status', 'Signed up', 'Last active'].map((h) => (
+            {[
+              'Keep',
+              'Close',
+              'Member',
+              'E-mail',
+              'Phone',
+              'Segment',
+              'Status',
+              'Signed up',
+              'Last active',
+            ].map((h) => (
               <th key={h} scope="col" className="px-5 py-2 font-medium">
                 {h}
               </th>
@@ -43,10 +59,22 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
           {members.map((m) => (
             <tr key={m.id} className="border-b border-border/60">
               <td className="px-5 py-2">
-                <input type="radio" name={`keep-${n}`} aria-label={`Keep ${m.name}`} checked={keep === m.id} onChange={() => pick(setKeep)(m.id)} />
+                <input
+                  type="radio"
+                  name={`keep-${n}`}
+                  aria-label={`Keep ${m.name}`}
+                  checked={keep === m.id}
+                  onChange={() => pick(setKeep)(m.id)}
+                />
               </td>
               <td className="px-5 py-2">
-                <input type="radio" name={`dup-${n}`} aria-label={`Close ${m.name}`} checked={dup === m.id} onChange={() => pick(setDup)(m.id)} />
+                <input
+                  type="radio"
+                  name={`dup-${n}`}
+                  aria-label={`Close ${m.name}`}
+                  checked={dup === m.id}
+                  onChange={() => pick(setDup)(m.id)}
+                />
               </td>
               <td className="px-5 py-2">
                 <Link className="text-accent" href={`/members/${m.id}`}>
@@ -65,7 +93,9 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
       </table>
       <div className="grid gap-3 px-5 py-4 text-[13px]">
         {done ? (
-          <p className="font-medium">Merged. The duplicate is closed; undo it from the Merges list below if needed.</p>
+          <p className="font-medium">
+            Merged. The duplicate is closed; undo it from the Merges list below if needed.
+          </p>
         ) : (
           <>
             <div className="flex flex-wrap gap-2">
@@ -108,8 +138,14 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
                       </Badge>
                     </li>
                   ))}
-                  {forPair.referrals ? <li><Badge>Referrals: {forPair.referrals} move</Badge></li> : null}
-                  {Object.keys(forPair.collections).length === 0 && !forPair.referrals ? <li className="text-fg-3">Nothing to move.</li> : null}
+                  {forPair.referrals ? (
+                    <li>
+                      <Badge>Referrals: {forPair.referrals} move</Badge>
+                    </li>
+                  ) : null}
+                  {Object.keys(forPair.collections).length === 0 && !forPair.referrals ? (
+                    <li className="text-fg-3">Nothing to move.</li>
+                  ) : null}
                 </ul>
                 {forPair.blockers.length === 0 ? (
                   <div className="grid gap-2 md:grid-cols-[1fr_auto] md:items-end">
@@ -147,6 +183,203 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
   );
 }
 
+type KeepRule = 'oldest' | 'newest' | 'active';
+const KEEP_RULES: [KeepRule, string][] = [
+  ['oldest', 'the oldest account'],
+  ['active', 'the most recently active account'],
+  ['newest', 'the newest account'],
+];
+const time = (d: string | null) => (d ? new Date(d).getTime() : 0);
+function keeper(members: MemberRow[], rule: KeepRule): MemberRow {
+  const by = [...members].sort((a, b) =>
+    rule === 'oldest'
+      ? time(a.signedUpAt) - time(b.signedUpAt)
+      : rule === 'newest'
+        ? time(b.signedUpAt) - time(a.signedUpAt)
+        : time(b.lastActivityAt) - time(a.lastActivityAt),
+  );
+  return by[0]!;
+}
+const label = (m: MemberRow) => m.name || m.memberId || m.id.slice(-6);
+
+interface Pair {
+  group: number;
+  keep: MemberRow;
+  dup: MemberRow;
+  state: 'waiting' | 'ready' | 'blocked' | 'merged' | 'failed';
+  note?: string;
+}
+
+/**
+ * Merge every group on the page in one go (Kunal, 30 Nov 2026). One rule picks the account to keep in each group; the
+ * others in that group are merged into it. It works like the per-group tool, pair by pair: a dry run of every pair
+ * first, then, with one reason and a confirmation, the merge of every pair the dry run found ready. Each merge is its
+ * own audited call and can be undone from the Merges list. Pairs with blockers (teen accounts, for one) are skipped.
+ */
+export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
+  const [rule, setRule] = useState<KeepRule>('oldest');
+  const [pairs, setPairs] = useState<Pair[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState('');
+  const [sure, setSure] = useState(false);
+  const plan = (r: KeepRule): Pair[] =>
+    groups.flatMap((members, i) => {
+      const keep = keeper(members, r);
+      return members
+        .filter((m) => m.id !== keep.id)
+        .map((dup) => ({ group: i + 1, keep, dup, state: 'waiting' as const }));
+    });
+  const update = (i: number, p: Partial<Pair>) =>
+    setPairs((cur) => cur && cur.map((x, j) => (j === i ? { ...x, ...p } : x)));
+
+  const dryRun = async () => {
+    const list = plan(rule);
+    setPairs(list);
+    setSure(false);
+    setBusy(true);
+    for (let i = 0; i < list.length; i++) {
+      const r = await mergeStepAction(list[i]!.keep.id, list[i]!.dup.id, false);
+      if (!r.ok) update(i, { state: 'failed', note: r.error });
+      else if (r.data.blockers.length)
+        update(i, { state: 'blocked', note: r.data.blockers.map((b) => b.message).join('; ') });
+      else update(i, { state: 'ready', note: r.data.warnings.join('; ') || undefined });
+    }
+    setBusy(false);
+  };
+
+  const mergeAll = async () => {
+    if (!pairs) return;
+    setBusy(true);
+    let merged = 0;
+    let failed = 0;
+    for (let i = 0; i < pairs.length; i++) {
+      if (pairs[i]!.state !== 'ready') continue;
+      const r = await mergeStepAction(pairs[i]!.keep.id, pairs[i]!.dup.id, true, reason.trim());
+      if (r.ok) {
+        merged++;
+        update(i, { state: 'merged', note: undefined });
+      } else {
+        failed++;
+        update(i, { state: 'failed', note: r.error });
+      }
+    }
+    setBusy(false);
+    if (merged) toast.success(`${merged} account${merged === 1 ? '' : 's'} merged`);
+    if (failed) toast.error(`${failed} could not be merged; see the list`);
+    await refreshDuplicates();
+  };
+
+  const count = (s: Pair['state']) => pairs?.filter((p) => p.state === s).length ?? 0;
+  const ready = count('ready');
+  const total = plan(rule).length;
+  const tone = {
+    waiting: 'neutral',
+    ready: 'teal',
+    blocked: 'warn',
+    merged: 'teal',
+    failed: 'danger',
+  } as const;
+
+  return (
+    <Card>
+      <CardHeader
+        title="Merge all groups at once"
+        hint={`${groups.length} group${groups.length === 1 ? '' : 's'} on this page, ${total} account${total === 1 ? '' : 's'} to close`}
+      />
+      <div className="grid gap-3 px-5 py-4 text-[13px]">
+        <label className="grid gap-1 md:max-w-md">
+          In each group, keep
+          <select
+            className={input}
+            value={rule}
+            disabled={busy}
+            onChange={(e) => {
+              setRule(e.target.value as KeepRule);
+              setPairs(null);
+            }}
+          >
+            {KEEP_RULES.map(([k, t]) => (
+              <option key={k} value={k}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <button className={btn.secondary} disabled={busy || total === 0} onClick={() => void dryRun()}>
+            {busy && pairs?.some((p) => p.state === 'waiting') ? 'Checking…' : 'Dry run all'}
+          </button>
+          {pairs ? (
+            <span className="text-fg-2">
+              {ready} ready, {count('blocked')} blocked, {count('failed')} failed, {count('merged')} merged
+              {count('waiting') ? `, ${count('waiting')} still checking` : ''}
+            </span>
+          ) : (
+            <span className="text-fg-3">
+              Nothing changes until you merge. The dry run shows what each merge would do.
+            </span>
+          )}
+        </div>
+        {pairs ? (
+          <div className="max-h-80 overflow-auto rounded-lg border border-border">
+            <table className="w-full text-left text-[12px]">
+              <thead className="sticky top-0 bg-surface">
+                <tr className="border-b border-border text-[11px] uppercase tracking-wider text-fg-3">
+                  {['Group', 'Keep', 'Close', 'Result'].map((h) => (
+                    <th key={h} scope="col" className="px-3 py-1.5 font-medium">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {pairs.map((p) => (
+                  <tr key={`${p.keep.id}-${p.dup.id}`} className="border-b border-border/60">
+                    <td className="px-3 py-1.5">{p.group}</td>
+                    <td className="px-3 py-1.5">{label(p.keep)}</td>
+                    <td className="px-3 py-1.5">{label(p.dup)}</td>
+                    <td className="px-3 py-1.5">
+                      <Badge tone={tone[p.state]}>{p.state}</Badge>{' '}
+                      {p.note ? <span className="text-fg-2">{p.note}</span> : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {pairs && ready > 0 && !busy ? (
+          <div className="grid gap-2 md:grid-cols-[1fr_auto] md:items-end">
+            <div className="grid gap-1.5">
+              <label>
+                Reason (saved with every merge)
+                <input
+                  className={input}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="For example: same e-mail, duplicate sign-ups cleaned up"
+                />
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-[12px]">
+                <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
+                Merge {ready} account{ready === 1 ? '' : 's'} into the kept ones and close them (each can be
+                undone)
+              </label>
+            </div>
+            <button
+              className={btn.primary}
+              disabled={!sure || reason.trim().length < 5}
+              onClick={() => void mergeAll()}
+            >
+              Merge {ready} now
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
 /** Undo one merge: asks for a reason and a second click to confirm. */
 export function UndoMerge({ id }: { id: string }) {
   const [pending, start] = useTransition();
@@ -161,7 +394,13 @@ export function UndoMerge({ id }: { id: string }) {
     );
   return (
     <div className="grid min-w-64 gap-1.5">
-      <input className={input} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for undoing" aria-label="Reason for undoing" />
+      <input
+        className={input}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Reason for undoing"
+        aria-label="Reason for undoing"
+      />
       <label className="inline-flex items-center gap-1.5 text-[12px]">
         <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
         Move everything back and reopen the duplicate
