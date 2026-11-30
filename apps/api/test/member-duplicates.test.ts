@@ -107,7 +107,7 @@ describe('duplicate members through the panel admin API', () => {
     for (const brand of ['t2o', 'mfr', 'mho'] as const) {
       const found = await request(t.server).get('/api/v1/panel/duplicates?by=phone').set(bearer(tok.super!, brand)).expect(200);
       expect(found.body.items[0].members.map((m: { id: string }) => m.id)).toEqual([A, B]);
-      expect((await audit('members.duplicates.search', brand)).metadata).toEqual({ by: 'phone', groups: 1, more: false });
+      expect((await audit('members.duplicates.search', brand)).metadata).toEqual({ by: 'phone', groups: 1, more: false, fullContact: true }); // super admin holds pii.view;
 
       const dry = await request(t.server).post('/api/v1/panel/duplicates/merge').set(bearer(tok.super!, brand)).send({ keep: A, duplicate: B }).expect(201);
       expect(dry.body).toMatchObject({ dryRun: true, blockers: [] });
