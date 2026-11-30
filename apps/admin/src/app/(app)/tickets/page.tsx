@@ -1,52 +1,69 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AlarmClock, CheckCircle2, Clock3, Inbox, MessagesSquare, UserX } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import {
-  Badge,
-  Card,
-  CardHeader,
-  EmptyState,
-  PageHeader,
-  Table,
-  btn,
-  fmt,
-  fmtDate,
-  input,
-} from '@/components/ui';
-
+import { Card, CardHeader, EmptyState, PageHeader, Pager, btn, fmt, input } from '@/components/ui';
 import { DownloadMenu } from '@/components/files';
 import { scopeText } from '@/lib/export-scope';
+import { TicketBoard, type TicketRow } from './ticket-board';
 
 export const metadata: Metadata = { title: 'Ticket desk' };
 
-interface TicketRow {
-  id: string;
-  no: string;
-  subject: string;
-  category: string;
-  priority: string;
-  status: string;
-  assignedTo: string | null;
-  from: { name: string; email: string };
-  member: { id: string; segment: string } | null;
-  createdAt: string;
-  ageHours: number;
+type Tone = 'accent' | 'warn' | 'danger' | 'teal' | 'neutral';
+const TONE: Record<Tone, string> = {
+  accent: 'text-accent bg-[color-mix(in_oklab,var(--accent)_12%,transparent)]',
+  warn: 'text-warn bg-[color-mix(in_oklab,var(--warn)_14%,transparent)]',
+  danger: 'text-danger bg-[color-mix(in_oklab,var(--danger)_12%,transparent)]',
+  teal: 'text-teal bg-[color-mix(in_oklab,var(--teal)_12%,transparent)]',
+  neutral: 'text-fg-2 bg-surface-2',
+};
+
+/** One summary tile: a count that is also a filter. */
+function Tile({
+  href,
+  label,
+  value,
+  hint,
+  icon,
+  tone,
+  active,
+}: {
+  href: string;
+  label: string;
+  value: number;
+  hint: string;
+  icon: ReactNode;
+  tone: Tone;
+  active: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? 'true' : undefined}
+      className={`rise group flex items-center gap-3 rounded-2xl border bg-surface px-4 py-3 shadow-soft transition hover:-translate-y-0.5 hover:shadow-md ${
+        active ? 'border-accent ring-2 ring-accent/30' : 'border-border/80'
+      }`}
+    >
+      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${TONE[tone]}`}>{icon}</span>
+      <span className="min-w-0">
+        <span className="block text-[12px] font-medium text-fg-3">{label}</span>
+        <span className={`num block text-[22px] font-semibold leading-tight ${value && tone !== 'neutral' && tone !== 'teal' ? TONE[tone].split(' ')[0] : 'text-fg'}`}>
+          {fmt(value)}
+        </span>
+        <span className="block text-[11px] leading-snug text-fg-3">{hint}</span>
+      </span>
+    </Link>
+  );
 }
-const TICKET_TONE: Record<string, 'neutral' | 'accent' | 'teal' | 'warn' | 'danger'> = {
-  new: 'accent',
-  open: 'accent',
-  pending: 'warn',
-  resolved: 'teal',
-  closed: 'neutral',
-};
-const PRIORITY_TONE: Record<string, 'neutral' | 'warn' | 'danger'> = {
-  low: 'neutral',
-  normal: 'neutral',
-  high: 'warn',
-  urgent: 'danger',
-};
-const age = (h: number) => (h < 24 ? `${h} h` : `${Math.floor(h / 24)} d`);
+
+interface Summary {
+  overdue: number;
+  resolvedToday: number;
+  accountDeletion?: number;
+  overdueHours: number;
+}
 
 export default async function TicketsPage({
   searchParams,
@@ -56,70 +73,133 @@ export default async function TicketsPage({
   const sp = await searchParams;
   const qs = new URLSearchParams();
   qs.set('status', sp.status ?? 'open_all');
-  for (const k of ['priority', 'q', 'page'] as const) if (sp[k]) qs.set(k, sp[k]!);
+  for (const k of ['priority', 'q', 'page', 'tag'] as const) if (sp[k]) qs.set(k, sp[k]!);
+  const status = qs.get('status')!;
+  const tag = sp.tag;
+  const link = (o: Record<string, string | undefined>) => {
+    const u = new URLSearchParams();
+    for (const [k, v] of Object.entries(o)) if (v) u.set(k, v);
+    return `/tickets${u.size ? `?${u}` : ''}`;
+  };
   return (
     <>
       <PageHeader
         eyebrow="Support"
         title="Ticket desk"
-        description="Member queries for the brand picked at the top. Replies show in the member's Support and Messages pages; nothing is e-mailed while the e-mail switches are off. Internal notes are never shown to the member."
+        description="Member queries for the brand picked at the top. Click a ticket to read it and reply in a side panel; tick rows to act on many at once. Replies show in the member's Support and Messages pages; nothing is e-mailed while the e-mail switches are off. Internal notes are never shown to the member."
       />
       {await withPanel(async () => {
         const d = await api<{
           items: TicketRow[];
           total: number;
+          page: number;
+          pageSize?: number;
           counts: Record<string, number>;
+          summary?: Summary;
           teensHidden: boolean;
+          me: string;
+          canReply: boolean;
         }>(`/panel/tickets?${qs}`);
-        const status = qs.get('status');
+        const c = (k: string) => d.counts[k] ?? 0;
+        const s = d.summary;
+        const chips: [string, string, number | null][] = [
+          ['open_all', 'Not resolved', c('new') + c('open') + c('pending')],
+          ['new', 'New', c('new')],
+          ['open', 'Open', c('open')],
+          ['pending', 'Pending', c('pending')],
+          ['overdue', 'Overdue', s?.overdue ?? null],
+          ['resolved', 'Resolved', c('resolved')],
+          ['closed', 'Closed', c('closed')],
+        ];
         return (
           <div className="grid gap-4">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+              <Tile href={link({ status: 'new' })} active={status === 'new' && !tag} label="New" value={c('new')} hint="Not picked up yet" icon={<Inbox className="size-5" aria-hidden />} tone="accent" />
+              <Tile href={link({ status: 'open' })} active={status === 'open' && !tag} label="Open" value={c('open')} hint="Being worked on" icon={<MessagesSquare className="size-5" aria-hidden />} tone="accent" />
+              <Tile href={link({ status: 'pending' })} active={status === 'pending' && !tag} label="Pending" value={c('pending')} hint="Waiting on the member" icon={<Clock3 className="size-5" aria-hidden />} tone="warn" />
+              <Tile href={link({ status: 'overdue' })} active={status === 'overdue'} label="Overdue" value={s?.overdue ?? 0} hint={`New or open over ${s?.overdueHours ?? 48} h`} icon={<AlarmClock className="size-5" aria-hidden />} tone="danger" />
+              <Tile href={link({ status: 'open_all', tag: 'account_deletion' })} active={tag === 'account_deletion'} label="Account deletion" value={s?.accountDeletion ?? 0} hint="Asks to close an account" icon={<UserX className="size-5" aria-hidden />} tone="danger" />
+              <Tile href={link({ status: 'resolved' })} active={status === 'resolved' && !tag} label="Resolved today" value={s?.resolvedToday ?? 0} hint={`${fmt(c('resolved'))} resolved in all`} icon={<CheckCircle2 className="size-5" aria-hidden />} tone="teal" />
+            </div>
             <Card>
+              <div className="flex flex-wrap items-center gap-2 px-5 pt-4" role="tablist" aria-label="Ticket status">
+                {chips.map(([k, label, n]) => (
+                  <Link
+                    key={k}
+                    role="tab"
+                    aria-selected={status === k && !tag}
+                    href={link({ status: k, priority: sp.priority, q: sp.q })}
+                    className={`rounded-full border px-3 py-1 text-[12px] font-medium transition ${
+                      status === k && !tag
+                        ? 'border-accent bg-accent text-white'
+                        : 'border-border bg-surface text-fg-2 hover:border-accent/50 hover:text-fg'
+                    }`}
+                  >
+                    {label}
+                    {n !== null ? <span className="num ml-1.5 opacity-80">{fmt(n)}</span> : null}
+                  </Link>
+                ))}
+                <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+                {(
+                  [
+                    ['account_deletion', 'Account deletion'],
+                    ['duplicate', 'Possible duplicates'],
+                  ] as const
+                ).map(([k, label]) => (
+                  <Link
+                    key={k}
+                    href={tag === k ? link({ status }) : link({ status: 'open_all', tag: k })}
+                    aria-pressed={tag === k}
+                    className={`rounded-full border px-3 py-1 text-[12px] font-medium transition ${
+                      tag === k
+                        ? 'border-danger bg-danger text-white'
+                        : 'border-border bg-surface text-fg-2 hover:border-danger/50 hover:text-fg'
+                    }`}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </div>
               <form className="flex flex-wrap items-end gap-3 px-5 py-4 text-[13px]" method="get">
+                <input type="hidden" name="status" value={status} />
+                {tag ? <input type="hidden" name="tag" value={tag} /> : null}
+                <label className="grow">
+                  <span className="sr-only">Search</span>
+                  <input
+                    name="q"
+                    defaultValue={sp.q}
+                    className={`${input} w-full`}
+                    placeholder="Search subject, ticket no., name or e-mail"
+                  />
+                </label>
                 <label>
-                  Status
-                  <select name="status" defaultValue={status ?? ''} className={input}>
-                    <option value="open_all">Not resolved</option>
-                    {['new', 'open', 'pending', 'resolved', 'closed'].map((s) => (
-                      <option key={s} value={s}>
-                        {s} ({fmt(d.counts[s] ?? 0)})
+                  <span className="sr-only">Priority</span>
+                  <select name="priority" defaultValue={sp.priority ?? ''} className={input} aria-label="Priority">
+                    <option value="">Any priority</option>
+                    {['urgent', 'high', 'normal', 'low'].map((p) => (
+                      <option key={p} value={p}>
+                        {p}
                       </option>
                     ))}
                   </select>
                 </label>
-                <label>
-                  Priority
-                  <select name="priority" defaultValue={sp.priority ?? ''} className={input}>
-                    <option value="">Any</option>
-                    {['urgent', 'high', 'normal', 'low'].map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Search
-                  <input
-                    name="q"
-                    defaultValue={sp.q}
-                    className={input}
-                    placeholder="Subject or ticket number"
-                  />
-                </label>
-                <button className={btn.primary}>Filter</button>
-                <Link href="/tickets" className={btn.ghost}>
-                  Clear
-                </Link>
+                <button className={btn.primary}>Search</button>
+                {sp.q || sp.priority || tag ? (
+                  <Link href={link({ status })} className={btn.ghost}>
+                    Clear
+                  </Link>
+                ) : null}
               </form>
             </Card>
             <Card>
               <CardHeader
-                title={`${fmt(d.total)} tickets`}
+                title={`${fmt(d.total)} ticket${d.total === 1 ? '' : 's'}`}
                 action={
                   <DownloadMenu
                     screen="tickets"
                     title="Ticket desk"
                     subtitle={scopeText({
-                      status: status ?? undefined,
+                      status,
                       priority: sp.priority,
                       search: sp.q,
                       page: sp.page,
@@ -129,10 +209,12 @@ export default async function TicketsPage({
                       { key: 'subject', label: 'Subject' },
                       { key: 'name', label: 'From' },
                       { key: 'email', label: 'E-mail' },
+                      { key: 'phone', label: 'Phone' },
                       { key: 'segment', label: 'Segment' },
                       { key: 'category', label: 'Category' },
                       { key: 'priority', label: 'Priority' },
                       { key: 'status', label: 'Status' },
+                      { key: 'tags', label: 'Tags' },
                       { key: 'assigned', label: 'Assigned' },
                       { key: 'age', label: 'Age (hours)', type: 'number' },
                       { key: 'opened', label: 'Opened', type: 'date' },
@@ -142,10 +224,12 @@ export default async function TicketsPage({
                       subject: t.subject,
                       name: t.from.name,
                       email: t.from.email,
+                      phone: t.from.phone ?? '',
                       segment: t.member?.segment ?? '',
                       category: t.category,
                       priority: t.priority,
                       status: t.status,
+                      tags: (t.tags ?? []).join(', '),
                       assigned: t.assignedTo ?? '',
                       age: t.ageHours,
                       opened: t.createdAt,
@@ -155,41 +239,23 @@ export default async function TicketsPage({
                 hint={
                   d.teensHidden
                     ? 'Tickets from teens are hidden: your role has no teen access on this brand.'
-                    : undefined
+                    : 'Click a subject to open it here. Tick rows for bulk actions.'
                 }
               />
               {d.items.length === 0 ? (
-                <EmptyState title="No tickets here" />
+                <EmptyState title="No tickets here">
+                  {status === 'overdue' ? 'Nothing is waiting too long. Well done.' : 'Try another status or clear the search.'}
+                </EmptyState>
               ) : (
-                <Table
-                  head={['Ticket', 'From', 'Segment', 'Priority', 'Status', 'Assigned', 'Age', 'Opened']}
-                >
-                  {d.items.map((t) => (
-                    <tr key={t.id} className="hover:bg-surface-2">
-                      <td className="px-5 py-2.5">
-                        <Link href={`/tickets/${t.id}`} className="font-medium text-accent hover:underline">
-                          {t.subject || '(no subject)'}
-                        </Link>
-                        <div className="font-mono text-[11px] text-fg-3">{t.no}</div>
-                      </td>
-                      <td className="px-5 py-2.5">
-                        {t.from.name}
-                        <div className="font-mono text-[11px] text-fg-3">{t.from.email}</div>
-                      </td>
-                      <td className="px-5 py-2.5">{t.member?.segment ?? '—'}</td>
-                      <td className="px-5 py-2.5">
-                        <Badge tone={PRIORITY_TONE[t.priority] ?? 'neutral'}>{t.priority}</Badge>
-                      </td>
-                      <td className="px-5 py-2.5">
-                        <Badge tone={TICKET_TONE[t.status] ?? 'neutral'}>{t.status}</Badge>
-                      </td>
-                      <td className="px-5 py-2.5">{t.assignedTo || '—'}</td>
-                      <td className="num px-5 py-2.5">{age(t.ageHours)}</td>
-                      <td className="px-5 py-2.5">{fmtDate(t.createdAt)}</td>
-                    </tr>
-                  ))}
-                </Table>
+                <TicketBoard items={d.items} me={d.me} canReply={d.canReply} />
               )}
+              <Pager
+                total={d.total}
+                page={d.page || 1}
+                size={d.pageSize || 50}
+                path="/tickets"
+                params={{ status, priority: sp.priority, q: sp.q, tag }}
+              />
             </Card>
           </div>
         );

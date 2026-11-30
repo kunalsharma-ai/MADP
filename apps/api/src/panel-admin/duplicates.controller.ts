@@ -11,6 +11,7 @@ import {
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 import type { Request } from 'express';
 import { BrandScoped, CurrentBrand, CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
+import { hasOn } from '../auth/access.js';
 import type { Principal } from '../auth/auth.types.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -57,19 +58,20 @@ export class DuplicatesController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
+    const full = hasOn(p, brand, ['pii.view']);
     const r = await this.panel.call<{ by: string; groups: number; more: boolean; items: unknown[] }>(
       brand,
       p.id,
       'GET',
       R.duplicates,
-      { by: q.by, limit: q.limit },
+      { by: q.by, limit: q.limit, ...(full ? { full: 1 } : {}) },
     );
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.duplicates.search',
       panel: brand,
       targetType: 'member',
-      metadata: { by: q.by, groups: r.groups, more: r.more },
+      metadata: { by: q.by, groups: r.groups, more: r.more, ...(full ? { fullContact: true } : {}) },
     });
     return r;
   }

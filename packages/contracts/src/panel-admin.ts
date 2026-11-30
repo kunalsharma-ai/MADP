@@ -664,8 +664,13 @@ export type ExpertDecision = z.infer<typeof ExpertDecision>;
 // ---- step 3b: ticket desk, portal messages, help centre ------------------------------------------------------------
 export const TicketStatus = z.enum(['new', 'open', 'pending', 'resolved', 'closed']);
 export const TicketPriority = z.enum(['low', 'normal', 'high', 'urgent']);
+/** Tags the panel puts on a ticket: a request to delete the account, or a repeat of an open ticket. */
+export const TicketTag = z.enum(['account_deletion', 'duplicate']);
+export type TicketTag = z.infer<typeof TicketTag>;
 export const TicketList = z.object({
-  status: z.union([TicketStatus, z.literal('open_all')]).optional(),
+  /** overdue: new or open for 48 hours or more. */
+  status: z.union([TicketStatus, z.literal('open_all'), z.literal('overdue')]).optional(),
+  tag: TicketTag.optional(),
   priority: TicketPriority.optional(),
   assignedTo: z.string().trim().max(120).optional(),
   q: z.string().trim().max(80).optional(),

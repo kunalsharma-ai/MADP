@@ -65,8 +65,8 @@ export class SupportAdminController {
   }
 
   /** A ticket from a teen needs teen.read, like the teen's member page. */
-  private async ticket(p: Principal, brand: PanelCode, id: string, req: Request) {
-    const t = await this.panel.call<Ticket & Record<string, unknown>>(brand, p.id, 'GET', R.ticket(id));
+  private async ticket(p: Principal, brand: PanelCode, id: string, req: Request, full = false) {
+    const t = await this.panel.call<Ticket & Record<string, unknown>>(brand, p.id, 'GET', R.ticket(id), full ? { full: 1 } : undefined);
     if (t.member?.segment === 'teen' && !hasOn(p, brand, ['teen.read'])) {
       await this.log(req, brand, 'authz.denied', 'ticket', id, {
         outcome: 'denied',
@@ -88,14 +88,17 @@ export class SupportAdminController {
   ) {
     const brand = b as PanelCode;
     const teens = hasOn(p, brand, ['teen.read']);
+    // Admins with pii.view see the full e-mail and phone (Kunal, 30 Nov 2026); the audit entry says so.
+    const full = hasOn(p, brand, ['pii.view']);
     const r = await this.panel.call<{ total: number; page: number }>(brand, p.id, 'GET', R.tickets, {
       ...q,
       ...(teens ? {} : { noTeens: 1 }),
+      ...(full ? { full: 1 } : {}),
     });
     await this.log(req, brand, 'support.tickets.search', 'ticket', undefined, {
-      metadata: { status: q.status ?? null, total: r.total, page: r.page },
+      metadata: { status: q.status ?? null, tag: q.tag ?? null, total: r.total, page: r.page, ...(full ? { fullContact: true } : {}) },
     });
-    return { ...r, teensHidden: !teens };
+    return { ...r, teensHidden: !teens, me: p.email, canReply: hasOn(p, brand, ['support.reply']) };
   }
 
   @RequirePermissions('support.read')
@@ -107,8 +110,9 @@ export class SupportAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const t = await this.ticket(p, brand, id, req);
-    await this.log(req, brand, 'support.ticket.view', 'ticket', id, { metadata: { no: t.no } });
+    const full = hasOn(p, brand, ['pii.view']);
+    const t = await this.ticket(p, brand, id, req, full);
+    await this.log(req, brand, 'support.ticket.view', 'ticket', id, { metadata: { no: t.no, ...(full ? { fullContact: true } : {}) } });
     return t;
   }
 
