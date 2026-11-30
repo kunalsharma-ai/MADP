@@ -134,7 +134,11 @@ export class ConnectorRegistry implements OnModuleInit {
   adminConfig(panel: PanelCode): { baseUrl: string; secret?: string; token?: string } | null {
     const c = this.connection(panel);
     if (c.adminBaseUrl && c.adminSecret)
-      return { baseUrl: c.adminBaseUrl, secret: c.adminSecret, ...(c.syncToken ? { token: c.syncToken } : {}) };
+      return {
+        baseUrl: c.adminBaseUrl,
+        secret: c.adminSecret,
+        ...(c.syncToken ? { token: c.syncToken } : {}),
+      };
     const baseUrl = c.adminBaseUrl ?? c.syncBaseUrl;
     return baseUrl && c.syncToken ? { baseUrl, token: c.syncToken } : null;
   }
