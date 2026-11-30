@@ -1504,3 +1504,20 @@ export const adminAlertRule = pgTable(
   },
   (t) => [index('admin_alert_rule_admin_idx').on(t.adminUserId)],
 );
+
+/**
+ * Searches saved on the Audience explorer: the filters and the count when saved, never a list of people, so no
+ * panel data is stored here. Every admin who can count sees them; only the author or a Super Admin removes one.
+ */
+export const savedAudiences = pgTable(
+  'saved_audience',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    filters: jsonb('filters').notNull(),
+    people: integer('people'),
+    createdBy: uuid('created_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    createdAt: created(),
+  },
+  (t) => [index('saved_audience_created_idx').on(t.createdAt)],
+);

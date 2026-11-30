@@ -15,11 +15,22 @@ export const AttributeFilter = z.object({
 });
 export type AttributeFilter = z.infer<typeof AttributeFilter>;
 
+/** Age groups from the birth year the panel gave (age this calendar year). `unknown`: no birth year. */
+export const AGE_BANDS = ['under-18', '18-24', '25-34', '35-44', '45-54', '55-64', '65+', 'unknown'] as const;
+export const AgeBand = z.enum(AGE_BANDS);
+export type AgeBand = z.infer<typeof AgeBand>;
+/** Gender as panels report it, folded to these four (anything else is `other`, blank is `unknown`). */
+export const AUDIENCE_GENDERS = ['female', 'male', 'other', 'unknown'] as const;
+export const AudienceGender = z.enum(AUDIENCE_GENDERS);
+export type AudienceGender = z.infer<typeof AudienceGender>;
+
 export const CountsRequest = z.object({
   panels: z.array(PanelCode).optional(),
   categories: z.array(AudienceCategory).optional(),
   countries: z.array(z.string().length(2)).optional(),
   verifiedEmailOnly: z.boolean().optional(),
+  ageBands: z.array(AgeBand).max(AGE_BANDS.length).optional(),
+  genders: z.array(AudienceGender).max(AUDIENCE_GENDERS.length).optional(),
   /** AND across filters, OR within one filter's values. Special-category attributes need health.sensitive.read. */
   attributes: z.array(AttributeFilter).max(10).optional(),
   /** Required when any attribute filter is special-category. */
@@ -46,6 +57,9 @@ export const CountsResponse = z.object({
   byPanel: z.array(CountCell),
   byCategory: z.array(CountCell),
   byCountry: z.array(CountCell),
+  /** Unique people per age group and per gender (optional so older callers still parse). */
+  byAge: z.array(CountCell).optional(),
+  byGender: z.array(CountCell).optional(),
   minimumCellSize: z.number().int(),
   computedAt: z.string().datetime(),
   /** Oldest successful sync among panels that contributed, so stale counts are visible. */
@@ -127,4 +141,23 @@ export interface OverlapResponse {
   categoryMatrix: { a: string; b: string; people: number | null; suppressed: boolean }[];
   minimumCellSize: number;
   computedAt: string;
+}
+
+/** A search an admin saved on the Audience explorer: the filters only, never a list of people. */
+export const SavedAudienceCreate = z.object({
+  name: z.string().trim().min(2).max(80),
+  filters: z.lazy(() => CountsRequest),
+  /** People who matched when it was saved, shown beside the name. */
+  people: z.number().int().min(0).optional(),
+});
+export type SavedAudienceCreate = z.infer<typeof SavedAudienceCreate>;
+export interface SavedAudienceInfo {
+  id: string;
+  name: string;
+  filters: CountsRequest;
+  people: number | null;
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  mine: boolean;
 }

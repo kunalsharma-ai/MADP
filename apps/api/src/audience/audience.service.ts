@@ -2,6 +2,8 @@ import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nest
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { ApiEnv } from '@madp/config';
 import {
+  AGE_BANDS,
+  AUDIENCE_GENDERS,
   type AttributeFilter,
   type CountCell,
   type CountsRequest,
@@ -16,6 +18,23 @@ import { Database } from '../db/database.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { attributeDefinitions, sourceQuestionMappings } from '../db/schema.js';
 import { Mongo } from '../mongo/mongo.js';
+
+/** Age this calendar year from the person's birth year, as one of AGE_BANDS. */
+const AGE_BAND_SQL = sql.raw(`(case
+  when mp.birth_year is null then 'unknown'
+  when extract(year from current_date)::int - mp.birth_year < 18 then 'under-18'
+  when extract(year from current_date)::int - mp.birth_year < 25 then '18-24'
+  when extract(year from current_date)::int - mp.birth_year < 35 then '25-34'
+  when extract(year from current_date)::int - mp.birth_year < 45 then '35-44'
+  when extract(year from current_date)::int - mp.birth_year < 55 then '45-54'
+  when extract(year from current_date)::int - mp.birth_year < 65 then '55-64'
+  else '65+' end)`);
+/** Panels write gender in their own words; fold it to AUDIENCE_GENDERS. */
+const GENDER_SQL = sql.raw(`(case lower(trim(coalesce(mp.gender, '')))
+  when '' then 'unknown'
+  when 'female' then 'female' when 'f' then 'female' when 'woman' then 'female'
+  when 'male' then 'male' when 'm' then 'male' when 'man' then 'male'
+  else 'other' end)`);
 
 type ResolvedFilter = NonNullable<CountsResponse['attributeFilters']>[number];
 
@@ -130,6 +149,20 @@ export class AudienceService {
         )})`,
       );
     if (f.verifiedEmailOnly) parts.push(sql`si.email_verification = 'verified'`);
+    if (f.ageBands?.length)
+      parts.push(
+        sql`${AGE_BAND_SQL} in (${sql.join(
+          f.ageBands.map((b) => sql`${b}`),
+          sql`, `,
+        )})`,
+      );
+    if (f.genders?.length)
+      parts.push(
+        sql`${GENDER_SQL} in (${sql.join(
+          f.genders.map((g) => sql`${g}`),
+          sql`, `,
+        )})`,
+      );
     if (f.categories?.length) {
       parts.push(sql`exists (select 1 from category_membership cm2 where cm2.master_person_id = pm.master_person_id and cm2.panel = pm.panel
         and cm2.category::text in (${sql.join(
@@ -163,7 +196,8 @@ export class AudienceService {
     const rows = (
       await db.execute<{ kind: string; key: string; n: string }>(sql`
         with hit as materialized (
-          select pm.master_person_id as person, pm.panel, coalesce(mp.country, 'unknown') as country ${base}),
+          select pm.master_person_id as person, pm.panel, coalesce(mp.country, 'unknown') as country,
+            ${AGE_BAND_SQL} as age, ${GENDER_SQL} as gender ${base}),
         cat as (
           select distinct cm.master_person_id as person, cm.category::text as category
           from category_membership cm join hit on hit.person = cm.master_person_id and hit.panel = cm.panel
@@ -173,7 +207,9 @@ export class AudienceService {
         union all select 'total', 'categories', count(*) from cat
         union all (select 'panel', panel::text, count(distinct person) from hit group by 2)
         union all (select 'country', country, count(distinct person) from hit group by 2)
-        union all (select 'category', category, count(distinct person) from cat group by 2)`)
+        union all (select 'category', category, count(distinct person) from cat group by 2)
+        union all (select 'age', age, count(distinct person) from hit group by 2)
+        union all (select 'gender', gender, count(distinct person) from hit group by 2)`)
     ).rows;
     const total = (key: string) => Number(rows.find((r) => r.kind === 'total' && r.key === key)?.n ?? 0);
     const part = (kind: string) => rows.filter((r) => r.kind === kind);
@@ -181,6 +217,10 @@ export class AudienceService {
     const byPanel = part('panel').sort(byKey);
     const byCountry = part('country').sort((a, b) => Number(b.n) - Number(a.n) || byKey(a, b));
     const byCategory = part('category').sort(byKey);
+    const order = (keys: readonly string[]) => (a: { key: string }, b: { key: string }) =>
+      keys.indexOf(a.key) - keys.indexOf(b.key);
+    const byAge = part('age').sort(order(AGE_BANDS));
+    const byGender = part('gender').sort(order(AUDIENCE_GENDERS));
     const panels = f.panels?.length ? f.panels : this.registry.all().map((x) => x.panel);
     const sync = await db.execute<{ min: Date | null; max: Date | null }>(sql`
       select min(last_success_at) as min, max(last_success_at) as max from sync_checkpoint
@@ -204,6 +244,8 @@ export class AudienceService {
       byPanel: cell(byPanel),
       byCategory: cell(byCategory),
       byCountry: cell(byCountry),
+      byAge: cell(byAge),
+      byGender: cell(byGender),
       minimumCellSize,
       computedAt: new Date().toISOString(),
       freshestSourceSyncAt: iso(sync.rows[0]?.max),
