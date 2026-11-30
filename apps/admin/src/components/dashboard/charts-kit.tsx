@@ -1,8 +1,11 @@
 'use client';
 
 import * as echarts from 'echarts/core';
+import { FunnelChart } from 'echarts/charts';
 import type { CustomSeriesRenderItemAPI } from 'echarts';
 import { CAT_TONES, axis, tooltip, useChart } from './charts3d';
+
+echarts.use([FunnelChart]);
 
 /**
  * Small animated charts any screen can drop into a card. They draw with the same echarts setup as the dashboard, follow
@@ -256,4 +259,79 @@ export function Donut3D({ rows, label, centre }: { rows: Point[]; label: string;
       </ul>
     </div>
   );
+}
+
+/** A layered 3D funnel: each step a lit, shadowed slab, narrowing as people drop out. Shares are of the first step. */
+export function Funnel3D({
+  rows,
+  label,
+  height = 260,
+  tint,
+}: {
+  rows: Point[];
+  label: string;
+  height?: number;
+  tint?: [string, string];
+}) {
+  const key = rows.map((r) => `${r.label}:${r.value}`).join();
+  const first = Math.max(1, rows[0]?.value ?? 1);
+  const ref = useChart(
+    (dark) => ({
+      aria: { enabled: true, label: { description: label } },
+      tooltip: {
+        ...tooltip(dark),
+        trigger: 'item',
+        formatter: (p: { name: string; value: number }) =>
+          `${p.name}: <b>${nf.format(p.value)}</b> (${Math.round((p.value / first) * 100)}%)`,
+      },
+      series: [
+        {
+          type: 'funnel',
+          sort: 'none',
+          left: '6%',
+          right: '6%',
+          top: 8,
+          bottom: 8,
+          minSize: '42%',
+          gap: 4,
+          funnelAlign: 'center',
+          label: {
+            show: true,
+            position: 'inside',
+            color: '#fff',
+            fontSize: 11,
+            fontWeight: 600,
+            textShadowColor: 'rgba(0,0,0,.35)',
+            textShadowBlur: 4,
+            formatter: (p: { name: string; value: number }) =>
+              `${p.name}  ${Math.round((p.value / first) * 100)}%`,
+          },
+          data: rows.map((r, i) => {
+            const [a, b] = tint ?? CAT_TONES[i % CAT_TONES.length]!;
+            return {
+              name: r.label,
+              value: r.value,
+              itemStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 1, 1, [
+                  { offset: 0, color: a },
+                  { offset: 1, color: b },
+                ]),
+                opacity: tint ? 1 - i * (0.25 / Math.max(1, rows.length - 1)) : 1,
+                shadowBlur: 14,
+                shadowOffsetY: 7,
+                shadowColor: `${b}66`,
+                borderColor: dark ? '#0e1629' : '#fff',
+                borderWidth: 1,
+              },
+            };
+          }),
+          animationDuration: 1400,
+          animationEasing: 'cubicOut',
+          animationDelay: (i: number) => i * 110,
+        },
+      ],
+    }),
+    [key, tint?.join()],
+  );
+  return <div ref={ref} className="w-full" style={{ height }} role="img" aria-label={label} />;
 }

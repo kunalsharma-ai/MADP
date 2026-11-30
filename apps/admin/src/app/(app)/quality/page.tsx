@@ -8,6 +8,7 @@ import {
   CardHeader,
   EmptyState,
   PageHeader,
+  Stat,
   Table,
   btn,
   fmt,
@@ -18,6 +19,7 @@ import {
 export const metadata: Metadata = { title: 'Quality & referrals' };
 
 import { DownloadMenu } from '@/components/files';
+import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 
 interface Review {
   total: number;
@@ -73,8 +75,47 @@ export default async function QualityPage({
           api<Fraud>('/panel/referrals/fraud'),
           api<Tiers>('/panel/quality/tiers'),
         ]);
+        // Score buckets of the members on this list, ten points wide, so the shape of the low end is easy to see.
+        const step = Math.max(10, Math.ceil(below / 6 / 10) * 10);
+        const buckets = Array.from({ length: Math.ceil((below + 1) / step) }, (_, i) => ({
+          label: `${i * step}–${Math.min(below, i * step + step - 1)}`,
+          value: review.rows.filter((r) => r.score >= i * step && r.score < i * step + step).length,
+        }));
+        const tierMix = [...new Set(review.rows.map((r) => r.tier ?? 'No tier'))].map((t) => ({
+          label: t,
+          value: review.rows.filter((r) => (r.tier ?? 'No tier') === t).length,
+        }));
         return (
           <div className="grid gap-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat label={`Members at or below ${below}`} value={fmt(review.total)} tone="accent" />
+              <Stat
+                label="Lowest score on the list"
+                value={review.rows.length ? fmt(Math.min(...review.rows.map((r) => r.score))) : '—'}
+                hint={`Out of ${tiers.scale}`}
+              />
+              <Stat label="Referrers to look at" value={fmt(fraud.referrers.length)} />
+              <Stat label="Shared payout addresses" value={fmt(fraud.sharedPayouts.length)} tone="teal" />
+            </div>
+            {review.rows.length ? (
+              <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+                <Card>
+                  <CardHeader
+                    title="Where the low scores sit"
+                    hint="Members shown in the list below, by score band."
+                  />
+                  <div className="px-3 py-3">
+                    <Columns3D label="Members by quality score band" rows={buckets} height={220} />
+                  </div>
+                </Card>
+                <Card>
+                  <CardHeader title="Tiers on this page" hint="Members shown in the list below, by tier." />
+                  <div className="px-5 py-4">
+                    <Donut3D label="Members on the list by tier" rows={tierMix} centre="on this page" />
+                  </div>
+                </Card>
+              </div>
+            ) : null}
             <Card>
               <CardHeader
                 title="Tiers"
