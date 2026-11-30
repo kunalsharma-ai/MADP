@@ -1,3 +1,4 @@
+import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestApp } from './helpers.js';
@@ -151,5 +152,35 @@ describe('audience segments: insights and rule preview', () => {
     ).body;
     expect(none).toEqual({ accounts: 0, alreadyIn: 0, viaThisRule: 0 });
     await request(t.server).get('/api/v1/audience-segments/rules/preview').query({ panel: 'mfr' }).set(auth(token)).expect(400);
+  });
+});
+
+describe('geography: one row per country and time zone', () => {
+  it('folds country names into their code and old time zone names into the current one', async () => {
+    const before = (await post('geo', {}).expect(200)).body;
+    const india = before.rows.find((r: { key: string }) => r.key === 'in')?.uniquePeople ?? 0;
+    // Rows synced before names were folded: a person stored as "India" and an identity on Asia/Calcutta.
+    const db = new pg.Client({ connectionString: t.dbUrl });
+    await db.connect();
+    try {
+      const { rows } = await db.query(
+        `select mp.id, si.id as si from master_person mp join source_identity si on si.master_person_id = mp.id
+         join panel_membership pm on pm.source_identity_id = si.id and pm.status = 'active'
+         where mp.data_mode = 'demo' and mp.country <> 'in' limit 1`,
+      );
+      await db.query(`update master_person set country = 'India' where id = $1`, [rows[0].id]);
+      await db.query(`update source_identity set timezone = 'Asia/Calcutta' where id = $1`, [rows[0].si]);
+    } finally {
+      await db.end();
+    }
+    const after = (await post('geo', {}).expect(200)).body;
+    expect(after.rows.some((r: { key: string }) => r.key === 'India' || r.key === 'india')).toBe(false);
+    expect(after.rows.find((r: { key: string }) => r.key === 'in').uniquePeople).toBe(india + 1);
+    expect(after.timezones.some((z: { key: string }) => z.key === 'Asia/Calcutta')).toBe(false);
+    // Filtering on the code finds the folded row too, on counts and geo.
+    const inCount = (await post('counts', { countries: ['in'] }).expect(200)).body;
+    expect(inCount.uniquePeople).toBe(india + 1);
+    expect(inCount.byCountry).toEqual([expect.objectContaining({ key: 'in' })]);
+    expect((await post('geo', { country: 'IN' }).expect(200)).body.uniquePeople).toBe(india + 1);
   });
 });

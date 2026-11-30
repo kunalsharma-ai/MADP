@@ -10,6 +10,7 @@ import type {
   SourceQuestionnaire,
   SourceRespondent,
 } from '@madp/contracts';
+import { normaliseCountry, normaliseTimezone } from '@madp/contracts';
 import { ConnectorError, type PanelConnector } from '@madp/connectors';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { Database, type Db } from '../db/database.js';
@@ -1130,12 +1131,12 @@ export class IngestionService {
       emailVerification: r.emailVerification,
       phoneVerification: r.phoneVerification,
       qualityScore: r.qualityScore,
-      country: r.country ?? null,
+      country: normaliseCountry(r.country),
       state: r.state ?? null,
       city: r.city ?? null,
       gender: r.gender ?? null,
       birthYear: r.dateOfBirth ? Number.parseInt(r.dateOfBirth.slice(0, 4), 10) || null : null,
-      timezone: r.timezone ?? null,
+      timezone: r.timezone ? normaliseTimezone(r.timezone) : null,
       sourceActive: r.isActive,
       sourceCreatedAt: r.sourceCreatedAt ? new Date(r.sourceCreatedAt) : null,
       sourceUpdatedAt: r.sourceUpdatedAt ? new Date(r.sourceUpdatedAt) : null,
