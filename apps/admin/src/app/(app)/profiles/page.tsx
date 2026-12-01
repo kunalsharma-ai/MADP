@@ -9,14 +9,10 @@ import { Card, CardHeader, EmptyState, PageHeader, btn, fmt } from '@/components
 import { ProfileRows, type CompletionRow, type ProfileRow } from './profile-rows';
 import { AboutYouLock } from './about-you';
 import { DownloadMenu } from '@/components/files';
+import { panelSegments } from '@/lib/panel-segments';
 
 export const metadata: Metadata = { title: 'Profiles' };
 
-const SEGMENTS = [
-  ['b2c', 'Consumer'],
-  ['b2b', 'Business Professional'],
-  ['b2c-minor', 'Teen'],
-] as const;
 const FILTERS = ['all', 'attention', 'off', 'low'] as const;
 type Filter = (typeof FILTERS)[number];
 
@@ -64,15 +60,9 @@ export default async function ProfilesPage({
   searchParams: Promise<{ category?: string; filter?: string }>;
 }) {
   const sp = await searchParams;
-  const category = sp.category || 'b2c';
   const filter: Filter = (FILTERS as readonly string[]).includes(sp.filter ?? '')
     ? (sp.filter as Filter)
     : 'all';
-  const href = (o: { category?: string; filter?: string }) => {
-    const u = new URLSearchParams({ category: o.category ?? category });
-    if (o.filter && o.filter !== 'all') u.set('filter', o.filter);
-    return `/profiles?${u}`;
-  };
   return (
     <>
       <PageHeader
@@ -80,20 +70,32 @@ export default async function ProfilesPage({
         title="Profiles"
         description="The profile surveys members fill in, for one segment at a time. See which ones members finish and where they stop, fix what is flagged, switch profiles on or off, set points and minutes, and drag rows to change the order. Changes collect in a Save bar and go into the audit log with one reason. Teen profiles keep the teen guardrails."
       />
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Segment">
-        {SEGMENTS.map(([k, label]) => (
-          <Link
-            key={k}
-            role="tab"
-            aria-selected={category === k}
-            href={href({ category: k, filter: 'all' })}
-            className={category === k ? btn.primary : btn.secondary}
-          >
-            {label}
-          </Link>
-        ))}
-      </div>
       {await withPanel(async () => {
+        // each panel's own segments: MyHealthOpinions has patients and healthcare professionals, not "b2c"
+        const segments = await panelSegments();
+        const category = segments.some((s) => s.key === sp.category)
+          ? sp.category!
+          : (segments[0]?.key ?? 'b2c');
+        const href = (o: { category?: string; filter?: string }) => {
+          const u = new URLSearchParams({ category: o.category ?? category });
+          if (o.filter && o.filter !== 'all') u.set('filter', o.filter);
+          return `/profiles?${u}`;
+        };
+        const tabs = (
+          <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Segment">
+            {segments.map(({ key, label }) => (
+              <Link
+                key={key}
+                role="tab"
+                aria-selected={category === key}
+                href={href({ category: key, filter: 'all' })}
+                className={category === key ? btn.primary : btn.secondary}
+              >
+                {label}
+              </Link>
+            ))}
+          </div>
+        );
         const q = `?category=${encodeURIComponent(category)}`;
         const [rows, completion, aboutYou] = await Promise.all([
           api<ProfileRow[]>(`/panel/profiles${q}`),
@@ -118,6 +120,7 @@ export default async function ProfilesPage({
         const canEdit = aboutYou?.canEdit ?? true;
         return (
           <div className="grid gap-4">
+            {tabs}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
               <Tile
                 href={href({ filter: 'all' })}

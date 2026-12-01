@@ -11,7 +11,11 @@ const SEGMENTS: Record<string, string> = {
   b2c: 'Consumer',
   b2b: 'Business Professional',
   'b2c-minor': 'Teen',
-  minor: 'Teen (old segment)',
+  minor: 'Teen',
+  'healthcare professional': 'Healthcare Professional',
+  patient: 'Patient',
+  'care giver': 'Caregiver',
+  'minor patient': 'Teen patient',
 };
 const SOURCE: Record<string, string> = {
   default: 'Default list',
