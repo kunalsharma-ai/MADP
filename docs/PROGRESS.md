@@ -1075,3 +1075,15 @@ verified.
 - Question editor: four steps (Wording, Answers, Who & when, Translations), answer rows with add, order, remove and
   "show only if they picked", the rule as a sentence with a parent search, segment pills, technical settings folded
   away, a live phone preview, and translations side by side with the English and a language picker.
+
+## Questionnaire builder redesign (2026-12-01)
+
+- Home: a three-step guide (pick a profile, make changes, get it approved), "where is this question asked" search
+  over the bank overview, profile cards per segment with question count and time estimate, a start-draft dialog
+  with ready ideas, a drafts board by stage, and a first-time guide when there are no drafts.
+- Draft: an approval tracker (started, sent, approved or sent back with the comment, sent to the panel), the
+  changes for the panel with added and removed questions, and the approve or send-back buttons beside them.
+- Editor: page cards, drag questions within and between pages, add a question by search, show rules as a
+  sentence with answer chips, required as a switch, removed questions shown struck out with put back, undo and
+  redo (Ctrl+Z), auto-save, a live problem checker with "Show me", time per page, and a phone to answer as a
+  member page by page.
