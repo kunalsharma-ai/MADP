@@ -371,6 +371,21 @@ export const sourceQuestionMappings = pgTable(
   ],
 );
 
+/** Who looks after a topic folder on the mapping workbench (one person per folder and mode). */
+export const mappingAssignments = pgTable(
+  'mapping_assignment',
+  {
+    dataMode: dataMode('data_mode').notNull(),
+    topic: text('topic').notNull(),
+    adminId: uuid('admin_id')
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: 'cascade' }),
+    assignedBy: uuid('assigned_by'),
+    assignedAt: timestamp('assigned_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.dataMode, t.topic] })],
+);
+
 export const importJobs = pgTable('import_job', {
   id: uuid('id').primaryKey().defaultRandom(),
   dataMode: dataMode('data_mode').notNull(),

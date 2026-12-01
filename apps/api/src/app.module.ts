@@ -26,6 +26,7 @@ import { SyncScheduler } from './ingestion/sync-scheduler.js';
 import { AudienceService } from './audience/audience.service.js';
 import { AudienceController } from './audience/audience.controller.js';
 import { RegistryController } from './registry/registry.controller.js';
+import { WorkbenchController } from './registry/workbench.controller.js';
 import { PanellistsController } from './panellists/panellists.controller.js';
 import { NewMembersController } from './new-members/new-members.controller.js';
 import { FraudAlertsController } from './new-members/fraud-alerts.controller.js';
@@ -108,6 +109,7 @@ export class AppModule {
         AudienceController,
         ConnectorsController,
         RegistryController,
+        WorkbenchController,
         PanellistsController,
         NewMembersController,
         FraudAlertsController,

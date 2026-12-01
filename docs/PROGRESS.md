@@ -1086,6 +1086,23 @@ verified.
   "show only if they picked", the rule as a sentence with a parent search, segment pills, technical settings folded
   away, a live phone preview, and translations side by side with the English and a language picker.
 
+## Mapping workbench redesign (2026-12-01)
+
+- `GET /mappings/workbench` (mappings.review): every panel question with its options, answer total (a count only),
+  topic folder, who decided it, and up to three rule-based suggestions (shared words, same key, or the import's own
+  suggestion; no AI). Also the common questions with the panels and values already linked, folder owners, active admins
+  and the last 60 mapping decisions.
+- `POST /mappings/:id/decision` takes `reopen` (Undo): the question goes back to pending with no attribute, value map or
+  decider. Audited as `mapping.reopen`.
+- `POST /mappings/attributes` makes a new common question (audited, links nothing). `PUT /mappings/assignments` gives a
+  topic folder to one admin (new table `mapping_assignment`, migration 0034, audited).
+- Screen: progress ring and counts, card view with suggestions as % chips, a common-question search, answer options side
+  by side with auto-matching and a mismatch warning, audience impact, bulk approve and "approve all 95%+" (each still its
+  own audited decision, with Undo all), topic folders with owners, parallel view (rows are common questions, columns
+  are panels, options lined up, "Link" in empty cells), focus mode with keys A/N/X/S, phone swipe and confetti, and a
+  history drawer with Undo.
+- Tests: `src/registry/workbench.test.ts`, `test/mapping-workbench.test.ts`.
+
 ## Questionnaire builder redesign (2026-12-01)
 
 - Home: a three-step guide (pick a profile, make changes, get it approved), "where is this question asked" search
