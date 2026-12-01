@@ -36,6 +36,7 @@ const TRIGGER_LABELS: Record<AutomationTrigger, string> = {
   registration: 'New registration (days since joining)',
   birthday: 'Birthday',
   festival: 'Calendar greeting',
+  stale_profile: 'Old profile answers (days since the newest answer)',
 };
 
 export function NewCelebration() {

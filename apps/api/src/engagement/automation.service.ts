@@ -635,7 +635,8 @@ export class AutomationService {
       where ${audienceFilter(a.dataMode, a.panel, config.audience as { categories?: string[]; countries?: string[] })}`)
     ).rows;
 
-    const needsProfile = trigger === 'inactivity' || trigger === 'incomplete_profile' || trigger === 'registration';
+    const needsProfile =
+      trigger === 'inactivity' || trigger === 'incomplete_profile' || trigger === 'registration' || trigger === 'stale_profile';
     const profile = needsProfile ? await this.profiles(a.panel, a.dataMode, config.requiredQuestionIds) : null;
     const bank = needsProfile ? await this.bankSize(a.panel, a.dataMode) : 0;
     const incomplete = (person: string) => {
@@ -669,6 +670,16 @@ export class AutomationService {
         const idle = daysBetween(last, asOf);
         step = [...live].reverse().find((s) => s.atDays <= idle);
         // Reactivated since the last message: the earlier steps no longer apply.
+        const sentAt = toDate(r.last_sent);
+        if (step && sentAt && last > sentAt) r.sent_steps = [];
+      } else if (trigger === 'stale_profile') {
+        // Due when the newest answer is older than the step's days; a fresh answer since the last message starts over.
+        const last = profile!.get(r.person)?.lastAnswer ?? null;
+        if (!last) {
+          notDue++;
+          continue;
+        }
+        step = [...live].reverse().find((s) => s.atDays <= daysBetween(last, asOf));
         const sentAt = toDate(r.last_sent);
         if (step && sentAt && last > sentAt) r.sent_steps = [];
       } else if (trigger === 'incomplete_profile') {
