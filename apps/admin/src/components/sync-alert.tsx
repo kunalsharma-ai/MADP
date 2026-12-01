@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ArrowRight, PlugZap } from 'lucide-react';
+import { ArrowRight, KeyRound, PlugZap } from 'lucide-react';
 import { syncAlertsAction, type SyncAlerts } from '@/app/new-members-actions';
 import { panelName, panelShort } from '@/lib/panel-names';
 import { explain } from '@/lib/sync-errors';
@@ -45,7 +45,9 @@ export function SyncAlert() {
       document.removeEventListener('mousedown', onClick);
     };
   }, [open]);
-  if (!data?.items.length) return null;
+  const tokens = data?.tokens ?? [];
+  const count = (data?.items.length ?? 0) + tokens.length;
+  if (!data || !count) return null;
   return (
     <div ref={box} className="relative">
       <button
@@ -53,34 +55,37 @@ export function SyncAlert() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls={id}
-        aria-label={`${data.items.length} panel(s) failing to sync`}
-        title="Panels failing to sync"
+        aria-label={`${count} sync problem(s)`}
+        title="Sync problems"
         className="relative grid size-9 place-items-center rounded-xl border border-[#ef4444]/50 bg-surface text-[#ef4444] shadow-soft transition hover:-translate-y-px"
       >
         <PlugZap className="bell-swing size-[18px]" aria-hidden />
         <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-gradient-to-br from-[#ef4444] to-[#b91c1c] px-1.5 text-[11px] font-bold text-white">
-          {data.items.length}
+          {count}
         </span>
       </button>
       {open ? (
         <div
           id={id}
           role="dialog"
-          aria-label="Panels failing to sync"
+          aria-label="Sync problems"
           className="pop-in fixed inset-x-4 top-16 z-40 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[22rem]"
         >
           <div className="flex items-center gap-2 bg-gradient-to-r from-[#ef4444] to-[#f97316] px-4 py-2.5 text-white">
             <PlugZap className="size-4" aria-hidden />
-            <p className="text-[13px] font-bold">Sync is failing</p>
+            <p className="text-[13px] font-bold">
+              {data.items.length ? 'Sync is failing' : 'Sync token ending'}
+            </p>
             <TopicInfo
               title="Sync failing alert"
               help={{
                 why: 'When syncs keep failing, MADP’s counts and profiles slowly go out of date.',
                 where:
-                  'Shown when a panel’s last three saved syncs or imports all failed. Test runs do not count.',
+                  'Shown when a panel’s last three saved syncs or imports all failed (test runs do not count), or its sync token ends within 7 days.',
                 how: [
                   'Open Connectors & sync to see the reason and the fix.',
                   'It clears by itself after the next good sync.',
+                  'For a token, renew it on Panel connections and choose how long it lasts.',
                 ],
               }}
             />
@@ -94,6 +99,23 @@ export function SyncAlert() {
                     {panelName(a.panel, panels)}: failed {a.failedInARow} times in a row
                   </p>
                   <p className="text-fg-2">{explain(a.lastError)?.text ?? 'No reason was given.'}</p>
+                </div>
+              </li>
+            ))}
+            {tokens.map((t) => (
+              <li key={`token-${t.panel}`} className="flex gap-3 px-4 py-3">
+                <BrandLogo panel={t.panel} label={panelShort(t.panel, panels)} size={28} />
+                <div className="min-w-0 flex-1 text-[12.5px]">
+                  <p className="font-semibold text-fg">
+                    {panelName(t.panel, panels)}: {tokenText(t)}
+                  </p>
+                  <Link
+                    href="/panel-connections"
+                    onClick={() => setOpen(false)}
+                    className="font-semibold text-accent hover:underline"
+                  >
+                    Renew the token
+                  </Link>
                 </div>
               </li>
             ))}
@@ -111,11 +133,47 @@ export function SyncAlert() {
   );
 }
 
+function tokenText(t: { expiresAt: string; expired: boolean }) {
+  const date = new Date(t.expiresAt).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  return t.expired ? `sync token expired on ${date}` : `sync token expires on ${date}`;
+}
+
 /** The same alert as a card, for the dashboard. */
 export function SyncAlertCard() {
   const panels = usePanels();
   const data = useSyncAlerts();
-  if (!data?.items.length) return null;
+  const tokens = data?.tokens ?? [];
+  if (!data) return null;
+  return (
+    <>
+      {tokens.length ? (
+        <div className="rise mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] shadow-soft">
+          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#f59e0b] to-[#f97316] text-white shadow-lift">
+            <KeyRound className="size-5" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1 text-fg">
+            {tokens.map((t) => `${panelShort(t.panel, panels)} ${tokenText(t)}`).join('. ')}.
+          </span>
+          <Link
+            href="/panel-connections"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-fg shadow-soft"
+          >
+            Renew token <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </div>
+      ) : null}
+      <FailingCard data={data} />
+    </>
+  );
+}
+
+function FailingCard({ data }: { data: SyncAlerts }) {
+  const panels = usePanels();
+  if (!data.items.length) return null;
   return (
     <div className="rise mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-[13px] shadow-soft">
       <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#ef4444] to-[#f97316] text-white shadow-lift">

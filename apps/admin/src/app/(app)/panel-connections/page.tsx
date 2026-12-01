@@ -20,6 +20,43 @@ const steps = (c: PanelConnectionView) => [
 
 export const metadata: Metadata = { title: 'Panel connections' };
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/** How the token's expiry reads on screen. A token is flagged 7 days before it ends. */
+function tokenState(expiry: PanelConnectionView['syncToken']['expiry']):
+  | {
+      tone: 'ok' | 'warn' | 'danger' | 'muted';
+      text: string;
+    }
+  | { tone: 'none'; text: '' } {
+  if (!expiry) return { tone: 'none', text: '' };
+  if (expiry.kind === 'never') return { tone: 'ok', text: 'Never expires' };
+  if (expiry.kind === 'unknown') return { tone: 'muted', text: 'Expiry decided by the panel' };
+  const left = new Date(expiry.at).getTime() - Date.now();
+  const date = fmtDate(expiry.at);
+  if (left <= 0)
+    return { tone: 'danger', text: `Expired on ${date}. Sync stops until a new token is saved.` };
+  const days = Math.floor(left / DAY);
+  const inText = days === 0 ? 'today' : days === 1 ? 'in 1 day' : `in ${days} days`;
+  return { tone: left <= 7 * DAY ? 'warn' : 'ok', text: `Valid till ${date} (${inText})` };
+}
+
+function TokenExpiry({ expiry }: { expiry: PanelConnectionView['syncToken']['expiry'] }) {
+  const s = tokenState(expiry);
+  if (s.tone === 'none') return null;
+  const cls = {
+    ok: 'bg-teal-soft text-teal',
+    warn: 'bg-warn-soft text-warn',
+    danger: 'bg-danger-soft text-danger',
+    muted: 'bg-surface-2 text-fg-3',
+  }[s.tone];
+  return (
+    <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>
+      {s.text}
+    </span>
+  );
+}
+
 const SOURCE: Record<string, string> = {
   console: 'set here',
   env: 'from server settings',
@@ -130,13 +167,18 @@ export default async function PanelConnectionsPage() {
                 <span className="break-all font-mono text-[11.5px]">{c.syncBaseUrl.value ?? 'Not set'}</span>
                 <Src s={c.syncBaseUrl.source} />
               </Step>
-              <Step done={c.syncToken.set} title="2. Sync token">
+              <Step
+                done={c.syncToken.set && tokenState(c.syncToken.expiry).tone !== 'danger'}
+                warn={tokenState(c.syncToken.expiry).tone === 'danger'}
+                title="2. Sync token"
+              >
                 {c.syncToken.set ? (
                   <span className="font-mono text-[11.5px]">Set, ends {c.syncToken.hint}</span>
                 ) : (
                   'Not set'
                 )}
                 <Src s={c.syncToken.source} />
+                <TokenExpiry expiry={c.syncToken.expiry} />
               </Step>
               <Step
                 done={

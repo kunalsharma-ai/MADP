@@ -64,6 +64,8 @@ export interface SyncAlerts {
     lastFailedAt: string;
     failingSince: string;
   }[];
+  /** Panel sync tokens that end within 7 days or have ended. */
+  tokens: { panel: string; expiresAt: string; expired: boolean }[];
 }
 
 /** Panels whose last three syncs or imports failed. Null without connectors.read, so the icon stays hidden. */

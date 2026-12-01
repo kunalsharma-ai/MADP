@@ -67,7 +67,16 @@ export interface PanelConnectionView {
   panel: string;
   name: string;
   syncBaseUrl: { value: string | null; source: ConfigSource };
-  syncToken: { set: boolean; hint: string | null; source: ConfigSource };
+  syncToken: {
+    set: boolean;
+    hint: string | null;
+    source: ConfigSource;
+    /**
+     * When the panel stops accepting the token, read from the token itself (a JWT's `exp`). `never`: a JWT with no
+     * `exp`. `unknown`: not a JWT, so the panel decides.
+     */
+    expiry: { kind: 'date'; at: string } | { kind: 'never' } | { kind: 'unknown' } | null;
+  };
   adminBaseUrl: { value: string | null; source: ConfigSource };
   adminSecret: { set: boolean; hint: string | null; source: ConfigSource };
   syncIntervalMinutes: { value: number; source: ConfigSource };

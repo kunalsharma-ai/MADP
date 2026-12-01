@@ -13,6 +13,7 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+import { tokenExpiry } from './token-expiry.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { ApiEnv } from '@madp/config';
 import {
@@ -421,6 +422,7 @@ export class PanelConnectionsController {
         set: Boolean(eff.syncToken),
         hint: eff.source.syncToken === 'console' ? (row?.syncTokenHint ?? null) : envHint(eff.syncToken),
         source: eff.source.syncToken,
+        expiry: eff.syncToken ? tokenExpiry(eff.syncToken) : null,
       },
       adminBaseUrl: { value: eff.adminBaseUrl ?? null, source: eff.source.adminBaseUrl },
       adminSecret: {
