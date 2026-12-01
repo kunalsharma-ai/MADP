@@ -1114,3 +1114,23 @@ verified.
   sentence with answer chips, required as a switch, removed questions shown struck out with put back, undo and
   redo (Ctrl+Z), auto-save, a live problem checker with "Show me", time per page, and a phone to answer as a
   member page by page.
+
+## Profile freshness redesign (2026-12-01)
+
+- `GET /profiles/freshness` now also gives, per panel: a 0-100 health score (profiled 35%, up to date 40%, half the bank
+  answered 25%), rule-based advice ("what to do now"), topic folders with their age limit, the biggest-impact old
+  answers (weighted by questionnaires and links to common questions), a year of answer updates per day, and goals.
+  `?segment=` narrows everything to one audience segment. Health answers stay hidden without health access. The
+  unfiltered view saves one row per panel per day (`freshness_snapshot`) for the 90-day trend.
+- `GET /profiles/freshness/weekly`: this week against last week, for the dashboard card (red when below a goal).
+- `PUT /profiles/freshness/goals` and `PUT /profiles/freshness/rules` ("ask again after N days" per topic, one panel or
+  all; MADP's own numbers only, nothing changes on the panel). Audited.
+- `POST /profiles/freshness/reminder-draft`: makes a `stale_profile` automation draft (new trigger: newest answer older
+  than the step's days) with the panel's newest profile-recovery message. It still needs submit, a second admin's
+  approval and switching on in Lifecycle automations.
+- `POST /profiles/freshness/offers` and `/offers/:id/decision`: bonus-points offer drafts with four eyes. MADP records
+  the decision only; no points move.
+- `GET /profiles/freshness/member/:personId?panel=`: one member's answers with their age (panellists.read, audited).
+- Reminder results: members each profile reminder really contacted and how many updated an answer afterwards.
+- Migration 0035 (`freshness_snapshot`, `freshness_goal`, `freshness_rule`, `freshness_offer`).
+- Tests: `src/profiles/freshness-rules.test.ts`, `test/freshness.test.ts`.

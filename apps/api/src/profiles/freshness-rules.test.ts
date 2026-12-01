@@ -39,7 +39,10 @@ describe('freshness rules', () => {
   });
 
   it('warns when the last sync is over a week old', () => {
-    const a = advise({ active: 10, withAnswers: 10, due: 0, deep: 10 }, { ...base, lastSync: new Date(Date.now() - 9 * 86_400_000) });
+    const a = advise(
+      { active: 10, withAnswers: 10, due: 0, deep: 10 },
+      { ...base, lastSync: new Date(Date.now() - 9 * 86_400_000) },
+    );
     expect(a[0]!.id).toBe('no_sync');
   });
 });

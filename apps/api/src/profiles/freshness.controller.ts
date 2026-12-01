@@ -87,9 +87,17 @@ export class FreshnessController {
 
   @RequirePermissions('questions.write')
   @Put('freshness/goals')
-  async goal(@Body(new ZodPipe(FreshnessGoalPut)) b: FreshnessGoalPut, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+  async goal(
+    @Body(new ZodPipe(FreshnessGoalPut)) b: FreshnessGoalPut,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
     const mode = this.audience.defaultMode();
-    const key = and(eq(freshnessGoals.dataMode, mode), eq(freshnessGoals.panel, b.panel), eq(freshnessGoals.metric, b.metric));
+    const key = and(
+      eq(freshnessGoals.dataMode, mode),
+      eq(freshnessGoals.panel, b.panel),
+      eq(freshnessGoals.metric, b.metric),
+    );
     if (b.target === null) await this.database.db.delete(freshnessGoals).where(key);
     else
       await this.database.db
@@ -105,10 +113,18 @@ export class FreshnessController {
 
   @RequirePermissions('questions.write')
   @Put('freshness/rules')
-  async rule(@Body(new ZodPipe(FreshnessRulePut)) b: FreshnessRulePut, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+  async rule(
+    @Body(new ZodPipe(FreshnessRulePut)) b: FreshnessRulePut,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
     const mode = this.audience.defaultMode();
     const topic = b.topic.toLowerCase();
-    const key = and(eq(freshnessRules.dataMode, mode), eq(freshnessRules.panel, b.panel), eq(freshnessRules.topic, topic));
+    const key = and(
+      eq(freshnessRules.dataMode, mode),
+      eq(freshnessRules.panel, b.panel),
+      eq(freshnessRules.topic, topic),
+    );
     if (b.maxAgeDays === null) await this.database.db.delete(freshnessRules).where(key);
     else
       await this.database.db
@@ -125,7 +141,11 @@ export class FreshnessController {
   /** A bonus-points offer draft. Nothing reaches the panel or any member from here. */
   @RequirePermissions('loyalty.reconcile')
   @Post('freshness/offers')
-  async offer(@Body(new ZodPipe(FreshnessOfferCreate)) b: FreshnessOfferCreate, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+  async offer(
+    @Body(new ZodPipe(FreshnessOfferCreate)) b: FreshnessOfferCreate,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
     const [row] = await this.database.db
       .insert(freshnessOffers)
       .values({ dataMode: this.audience.defaultMode(), ...b, createdBy: p.id })
@@ -145,14 +165,22 @@ export class FreshnessController {
   ) {
     const row = await this.database.db.query.freshnessOffers.findFirst({ where: eq(freshnessOffers.id, id) });
     if (!row) throw new NotFoundException();
-    if (row.createdBy === p.id) throw new ForbiddenException('Another admin has to decide an offer you drafted');
+    if (row.createdBy === p.id)
+      throw new ForbiddenException('Another admin has to decide an offer you drafted');
     if (row.status !== 'draft') throw new BadRequestException(`This offer is already ${row.status}`);
     const [out] = await this.database.db
       .update(freshnessOffers)
-      .set({ status: b.decision === 'approve' ? 'approved' : 'rejected', decidedBy: p.id, decidedAt: new Date() })
+      .set({
+        status: b.decision === 'approve' ? 'approved' : 'rejected',
+        decidedBy: p.id,
+        decidedAt: new Date(),
+      })
       .where(eq(freshnessOffers.id, id))
       .returning();
-    await this.log(p, req, `freshness.offer.${b.decision}`, 'freshness_offer', id, { panel: row.panel, points: row.points });
+    await this.log(p, req, `freshness.offer.${b.decision}`, 'freshness_offer', id, {
+      panel: row.panel,
+      points: row.points,
+    });
     return out;
   }
 
@@ -163,7 +191,11 @@ export class FreshnessController {
    */
   @RequirePermissions('communications.manage')
   @Post('freshness/reminder-draft')
-  async reminderDraft(@Body(new ZodPipe(FreshnessReminderDraft)) b: FreshnessReminderDraft, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+  async reminderDraft(
+    @Body(new ZodPipe(FreshnessReminderDraft)) b: FreshnessReminderDraft,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
     const versions = await this.database.db
       .select({ id: messageTemplateVersions.id, status: messageTemplateVersions.status })
       .from(messageTemplateVersions)
@@ -172,7 +204,9 @@ export class FreshnessController {
       .orderBy(desc(messageTemplateVersions.createdAt));
     const pick = versions.find((v) => v.status === 'approved') ?? versions[0];
     if (!pick)
-      throw new BadRequestException('This panel has no "profile recovery" message yet. Make one in the Mailer library first.');
+      throw new BadRequestException(
+        'This panel has no "profile recovery" message yet. Make one in the Mailer library first.',
+      );
     return this.automations.create(
       this.audience.defaultMode(),
       {
@@ -202,19 +236,32 @@ export class FreshnessController {
     const health = p.permissions.includes('health.sensitive.read');
     const answers = await this.mongo.profileAnswers
       .find(
-        { personId, panel: q.panel, dataMode: mode, ...(health ? {} : { sensitivity: { $ne: 'special_category' } }) },
-        { projection: { _id: 0, sourceQuestionId: 1, questionVersion: 1, sourceUpdatedAt: 1, ingestedAt: 1 } },
+        {
+          personId,
+          panel: q.panel,
+          dataMode: mode,
+          ...(health ? {} : { sensitivity: { $ne: 'special_category' } }),
+        },
+        {
+          projection: { _id: 0, sourceQuestionId: 1, questionVersion: 1, sourceUpdatedAt: 1, ingestedAt: 1 },
+        },
       )
       .toArray();
     const ids = [...new Set(answers.map((a) => a.sourceQuestionId))];
     const labels = new Map(
       (
         await this.mongo.questionVersions
-          .find({ panel: q.panel, dataMode: mode, sourceQuestionId: { $in: ids } }, { projection: { sourceQuestionId: 1, label: 1, version: 1 } })
+          .find(
+            { panel: q.panel, dataMode: mode, sourceQuestionId: { $in: ids } },
+            { projection: { sourceQuestionId: 1, label: 1, version: 1 } },
+          )
           .toArray()
       ).map((d) => [`${d.sourceQuestionId}|${d.version}`, d.label]),
     );
-    const rules = await this.database.db.select().from(freshnessRules).where(eq(freshnessRules.dataMode, mode));
+    const rules = await this.database.db
+      .select()
+      .from(freshnessRules)
+      .where(eq(freshnessRules.dataMode, mode));
     const now = Date.now();
     const items = answers
       .map((a) => {
@@ -243,12 +290,28 @@ export class FreshnessController {
       metadata: { answers: items.length, healthIncluded: health },
       ip: req.ip ?? null,
     });
-    const bank = (await this.mongo.questionVersions.distinct('sourceQuestionId', { panel: q.panel, dataMode: mode })).length;
+    const bank = (
+      await this.mongo.questionVersions.distinct('sourceQuestionId', { panel: q.panel, dataMode: mode })
+    ).length;
     return { personId, panel: q.panel, questionBank: bank, items, hiddenHealth: !health };
   }
 
-  private log(p: Principal, req: Request, action: string, targetType: string, targetId: string, metadata: Record<string, unknown>) {
-    return this.audit.record({ actorId: p.id, actorType: 'admin', action, targetType, targetId, metadata, ip: req.ip ?? null });
+  private log(
+    p: Principal,
+    req: Request,
+    action: string,
+    targetType: string,
+    targetId: string,
+    metadata: Record<string, unknown>,
+  ) {
+    return this.audit.record({
+      actorId: p.id,
+      actorType: 'admin',
+      action,
+      targetType,
+      targetId,
+      metadata,
+      ip: req.ip ?? null,
+    });
   }
 }
-

@@ -55,7 +55,16 @@ export class FreshnessService {
     const out = [];
     for (const panel of panels)
       out.push(
-        await this.panel(mode, panel, now, opts, rules, goals.filter((g) => g.panel === panel).map((g) => ({ metric: g.metric as GoalMetric, target: g.target }))),
+        await this.panel(
+          mode,
+          panel,
+          now,
+          opts,
+          rules,
+          goals
+            .filter((g) => g.panel === panel)
+            .map((g) => ({ metric: g.metric as GoalMetric, target: g.target })),
+        ),
       );
     if (opts.record && !opts.segment) await this.snapshot(mode, now, out);
     return {
@@ -140,9 +149,17 @@ export class FreshnessService {
     const bucket = (b: number) => members?.buckets.find((x) => x._id === b)?.n ?? 0;
 
     // Per question: members who answered it, and how many of those answers are past the age limit of its topic.
-    const limits = [...new Set([opts.staleDays, ...rules.filter((r) => r.panel === panel || r.panel === '*').map((r) => r.maxAgeDays)])];
+    const limits = [
+      ...new Set([
+        opts.staleDays,
+        ...rules.filter((r) => r.panel === panel || r.panel === '*').map((r) => r.maxAgeDays),
+      ]),
+    ];
     const staleFields = Object.fromEntries(
-      limits.map((d) => [`s${d}`, { $sum: { $cond: [{ $lt: [answeredAt, new Date(now.getTime() - d * DAY)] }, 1, 0] } }]),
+      limits.map((d) => [
+        `s${d}`,
+        { $sum: { $cond: [{ $lt: [answeredAt, new Date(now.getTime() - d * DAY)] }, 1, 0] } },
+      ]),
     );
     const perQ = await this.mongo.profileAnswers
       .aggregate<{ _id: string; n: number } & Record<string, number>>([
@@ -177,9 +194,18 @@ export class FreshnessService {
       .sort((a, b) => a.coverage - b.coverage || a.sourceQuestionId.localeCompare(b.sourceQuestionId))
       .slice(0, 10);
 
-    const topicMap = new Map<string, { topic: string; questions: number; answered: number; stale: number; maxAgeDays: number }>();
+    const topicMap = new Map<
+      string,
+      { topic: string; questions: number; answered: number; stale: number; maxAgeDays: number }
+    >();
     for (const q of perQuestion) {
-      const t = topicMap.get(q.topic) ?? { topic: q.topic, questions: 0, answered: 0, stale: 0, maxAgeDays: q.maxAgeDays };
+      const t = topicMap.get(q.topic) ?? {
+        topic: q.topic,
+        questions: 0,
+        answered: 0,
+        stale: 0,
+        maxAgeDays: q.maxAgeDays,
+      };
       t.questions++;
       t.answered += q.answered;
       t.stale += q.stale;
@@ -202,7 +228,13 @@ export class FreshnessService {
         .aggregate<{ n: number; stale: number }>([
           { $match: { ...base, sourceQuestionId: { $in: a.qs } } },
           { $group: { _id: '$personId', last: { $max: answeredAt } } },
-          { $group: { _id: null, n: { $sum: 1 }, stale: { $sum: { $cond: [{ $lt: ['$last', staleBefore] }, 1, 0] } } } },
+          {
+            $group: {
+              _id: null,
+              n: { $sum: 1 },
+              stale: { $sum: { $cond: [{ $lt: ['$last', staleBefore] }, 1, 0] } },
+            },
+          },
         ])
         .toArray();
       attributes.push({
@@ -251,7 +283,12 @@ export class FreshnessService {
       ])
       .toArray();
 
-    const counts = { active, withAnswers, due: members?.stale[0]?.n ?? 0, deep: bucket(0.5) + bucket(0.75) + bucket(2) };
+    const counts = {
+      active,
+      withAnswers,
+      due: members?.stale[0]?.n ?? 0,
+      deep: bucket(0.5) + bucket(0.75) + bucket(2),
+    };
     const hidden = questions.length - visible.length;
     return {
       panel,
@@ -272,7 +309,14 @@ export class FreshnessService {
       impact,
       heatmap: heat.map((h) => ({ day: h._id, n: h.n })),
       attributes,
-      advice: advise(counts, { staleDays: opts.staleDays, topics, leastAnswered, goals, lastSync: m!.last_sync, now }),
+      advice: advise(counts, {
+        staleDays: opts.staleDays,
+        topics,
+        leastAnswered,
+        goals,
+        lastSync: m!.last_sync,
+        now,
+      }),
       goals,
       hiddenSensitiveQuestions: hidden,
       lastSync: m!.last_sync,
@@ -280,15 +324,39 @@ export class FreshnessService {
   }
 
   /** Today's numbers per panel, kept once a day (the latest run that day wins). */
-  private async snapshot(mode: DataMode, now: Date, panels: { panel: string; activeMemberships: number; membersWithAnswers: number; dueForCheck: number; health: number }[]) {
+  private async snapshot(
+    mode: DataMode,
+    now: Date,
+    panels: {
+      panel: string;
+      activeMemberships: number;
+      membersWithAnswers: number;
+      dueForCheck: number;
+      health: number;
+    }[],
+  ) {
     const day = now.toISOString().slice(0, 10);
     for (const p of panels)
       await this.database.db
         .insert(freshnessSnapshots)
-        .values({ dataMode: mode, panel: p.panel, day, active: p.activeMemberships, withAnswers: p.membersWithAnswers, due: p.dueForCheck, health: p.health })
+        .values({
+          dataMode: mode,
+          panel: p.panel,
+          day,
+          active: p.activeMemberships,
+          withAnswers: p.membersWithAnswers,
+          due: p.dueForCheck,
+          health: p.health,
+        })
         .onConflictDoUpdate({
           target: [freshnessSnapshots.dataMode, freshnessSnapshots.panel, freshnessSnapshots.day],
-          set: { active: p.activeMemberships, withAnswers: p.membersWithAnswers, due: p.dueForCheck, health: p.health, takenAt: now },
+          set: {
+            active: p.activeMemberships,
+            withAnswers: p.membersWithAnswers,
+            due: p.dueForCheck,
+            health: p.health,
+            takenAt: now,
+          },
         });
   }
 
@@ -296,7 +364,14 @@ export class FreshnessService {
   async trend(mode: DataMode, now = new Date()) {
     const from = new Date(now.getTime() - 90 * DAY).toISOString().slice(0, 10);
     return this.database.db
-      .select({ panel: freshnessSnapshots.panel, day: freshnessSnapshots.day, health: freshnessSnapshots.health, due: freshnessSnapshots.due, withAnswers: freshnessSnapshots.withAnswers, active: freshnessSnapshots.active })
+      .select({
+        panel: freshnessSnapshots.panel,
+        day: freshnessSnapshots.day,
+        health: freshnessSnapshots.health,
+        due: freshnessSnapshots.due,
+        withAnswers: freshnessSnapshots.withAnswers,
+        active: freshnessSnapshots.active,
+      })
       .from(freshnessSnapshots)
       .where(and(eq(freshnessSnapshots.dataMode, mode), gte(freshnessSnapshots.day, from)))
       .orderBy(asc(freshnessSnapshots.panel), asc(freshnessSnapshots.day));
@@ -306,7 +381,10 @@ export class FreshnessService {
   async weekly(mode: DataMode, now = new Date()) {
     const rows = await this.trend(mode, now);
     const weekAgo = new Date(now.getTime() - 7 * DAY).toISOString().slice(0, 10);
-    const goals = await this.database.db.select().from(freshnessGoals).where(and(eq(freshnessGoals.dataMode, mode), eq(freshnessGoals.metric, 'health')));
+    const goals = await this.database.db
+      .select()
+      .from(freshnessGoals)
+      .where(and(eq(freshnessGoals.dataMode, mode), eq(freshnessGoals.metric, 'health')));
     const byPanel = new Map<string, typeof rows>();
     for (const r of rows) byPanel.set(r.panel, [...(byPanel.get(r.panel) ?? []), r]);
     return [...byPanel.entries()].map(([panel, list]) => {
@@ -332,7 +410,12 @@ export class FreshnessService {
    */
   async reminderResults(mode: DataMode, panel?: PanelCode) {
     const list = await this.database.db
-      .select({ id: automations.id, name: automations.name, panel: automations.panel, trigger: automations.trigger })
+      .select({
+        id: automations.id,
+        name: automations.name,
+        panel: automations.panel,
+        trigger: automations.trigger,
+      })
       .from(automations)
       .where(
         and(
@@ -355,7 +438,9 @@ export class FreshnessService {
         const last = await this.mongo.profileAnswers
           .aggregate<{ _id: string; last: Date }>([
             { $match: { panel: a.panel, dataMode: mode, personId: { $in: [...first.keys()] } } },
-            { $group: { _id: '$personId', last: { $max: { $ifNull: ['$sourceUpdatedAt', '$ingestedAt'] } } } },
+            {
+              $group: { _id: '$personId', last: { $max: { $ifNull: ['$sourceUpdatedAt', '$ingestedAt'] } } },
+            },
           ])
           .toArray();
         updated = last.filter((l) => l.last > first.get(l._id)!).length;
@@ -366,6 +451,11 @@ export class FreshnessService {
   }
 
   async offers(mode: DataMode) {
-    return this.database.db.select().from(freshnessOffers).where(eq(freshnessOffers.dataMode, mode)).orderBy(sql`created_at desc`).limit(50);
+    return this.database.db
+      .select()
+      .from(freshnessOffers)
+      .where(eq(freshnessOffers.dataMode, mode))
+      .orderBy(sql`created_at desc`)
+      .limit(50);
   }
 }
