@@ -82,6 +82,32 @@ export function openApiDocument() {
       '/auth/me': {
         get: { security: secured, summary: 'Current admin', responses: ok('Session user', SessionUser) },
       },
+      '/security/session-policy': {
+        get: {
+          security: secured,
+          summary: 'Console sign-in limits (global Super Admin)',
+          responses: ok('Policy'),
+        },
+        put: {
+          security: secured,
+          summary: 'Set the idle time and sign-in lifetime; null means never (global Super Admin, audited)',
+          responses: ok('Policy'),
+        },
+      },
+      '/security/sessions': {
+        get: {
+          security: secured,
+          summary: 'Open console sessions (global Super Admin)',
+          responses: ok('Sessions'),
+        },
+      },
+      '/security/sessions/revoke': {
+        post: {
+          security: secured,
+          summary: 'Sign out one session or everyone else (global Super Admin, audited)',
+          responses: ok('Ended'),
+        },
+      },
       '/auth/mfa/setup': {
         post: { security: secured, summary: 'Begin TOTP enrolment', responses: ok('otpauth URI') },
       },

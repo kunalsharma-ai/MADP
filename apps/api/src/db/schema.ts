@@ -526,6 +526,18 @@ export const adminSessions = pgTable(
 );
 
 /**
+ * Console sign-in policy set by a global Super Admin (one row, id 'console'). Null limits mean "never". Until a row
+ * exists the API uses ADMIN_IDLE_MINUTES and AUTH_TOKEN_TTL_MINUTES.
+ */
+export const sessionPolicy = pgTable('session_policy', {
+  id: text('id').primaryKey(),
+  idleMinutes: integer('idle_minutes'),
+  lifetimeMinutes: integer('lifetime_minutes'),
+  updatedBy: uuid('updated_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * Per-brand settings. The brand key is the panel code here and the `origin` hostname in the shared panel database;
  * `origins` lists the hostnames that belong to the brand. Money values are settings, not code.
  */

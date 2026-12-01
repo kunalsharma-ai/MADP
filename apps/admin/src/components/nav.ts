@@ -248,6 +248,7 @@ export const NAV: NavGroup[] = [
         brandScoped: true,
       },
       { href: '/admins', label: 'Admins & roles', icon: 'UserCog', permission: 'admins.manage' },
+      { href: '/sessions', label: 'Sessions & tokens', icon: 'KeyRound', permission: 'admins.manage' },
       {
         href: '/brands',
         label: 'Brands & settings',

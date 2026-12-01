@@ -10,6 +10,7 @@ import { AuditService } from './audit/audit.service.js';
 import { AuditController } from './audit/audit.controller.js';
 import { AuthService } from './auth/auth.service.js';
 import { AuthController } from './auth/auth.controller.js';
+import { SessionsController } from './auth/sessions.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { ConnectorRegistry } from './connectors/connector-registry.js';
 import { PanelDirectory } from './panels/panel-directory.js';
@@ -103,6 +104,7 @@ export class AppModule {
         HealthController,
         MetaController,
         AuthController,
+        SessionsController,
         AudienceController,
         ConnectorsController,
         RegistryController,

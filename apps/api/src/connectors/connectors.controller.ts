@@ -10,6 +10,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+import { tokenExpiry } from './token-expiry.js';
 import { and, count, desc, eq, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PANELS, PanelCode, isBuiltInPanel } from '@madp/contracts';
@@ -165,7 +166,20 @@ export class ConnectorsController {
           failingSince: sorted[streak - 1]!.at,
         });
     }
-    return { items: items.sort((a, b) => a.panel.localeCompare(b.panel)) };
+    // Sync tokens that end within 7 days, or already ended. Read from the token's own `exp`; never returns the token.
+    const tokens = [];
+    for (const slot of this.registry.all()) {
+      const token = this.registry.connection(slot.panel).syncToken;
+      const e = token ? tokenExpiry(token) : null;
+      if (e?.kind !== 'date') continue;
+      const left = new Date(e.at).getTime() - Date.now();
+      if (left <= 7 * 24 * 60 * 60 * 1000)
+        tokens.push({ panel: slot.panel as string, expiresAt: e.at, expired: left <= 0 });
+    }
+    return {
+      items: items.sort((a, b) => a.panel.localeCompare(b.panel)),
+      tokens: tokens.sort((a, b) => a.panel.localeCompare(b.panel)),
+    };
   }
 
   /**

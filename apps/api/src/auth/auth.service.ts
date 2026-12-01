@@ -19,7 +19,7 @@ import {
 } from '@madp/contracts';
 import { API_ENV } from '../common/tokens.js';
 import { Database } from '../db/database.js';
-import { adminRoleGrants, adminRoles, adminSessions, adminUsers } from '../db/schema.js';
+import { adminRoleGrants, adminRoles, adminSessions, adminUsers, sessionPolicy } from '../db/schema.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { AuditService } from '../audit/audit.service.js';
 import { computeAccess, type Access } from './access.js';
@@ -33,9 +33,14 @@ const ISSUER = 'madp-api';
 // which addresses have an account).
 const DUMMY_HASH = argon2.hash('not-a-real-password-0000', { type: argon2.argon2id });
 
+/** A full token's own expiry. The session policy (at most 365 days, or never) is what really ends a session. */
+const TOKEN_MAX_DAYS = 3650;
+
 @Injectable()
 export class AuthService {
   private readonly secret: Uint8Array;
+  private policyCache: { at: number; idle: number | null; lifetime: number | null; saved: boolean } | null =
+    null;
 
   constructor(
     @Inject(API_ENV) private readonly env: ApiEnv,
@@ -278,13 +283,16 @@ export class AuthService {
   }
 
   async sign(p: Principal): Promise<string> {
-    return new SignJWT({ email: p.email, scope: p.scope, sid: p.sessionId })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setSubject(p.id)
-      .setIssuer(ISSUER)
-      .setIssuedAt()
-      .setExpirationTime(`${p.scope === 'full' ? this.env.AUTH_TOKEN_TTL_MINUTES : 10}m`)
-      .sign(this.secret);
+    return (
+      new SignJWT({ email: p.email, scope: p.scope, sid: p.sessionId })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setSubject(p.id)
+        .setIssuer(ISSUER)
+        .setIssuedAt()
+        // A full token outlives any policy; the server-side session decides when it ends (see verify and sessionLimits).
+        .setExpirationTime(p.scope === 'full' ? `${TOKEN_MAX_DAYS}d` : '10m')
+        .sign(this.secret)
+    );
   }
 
   /**
@@ -303,15 +311,20 @@ export class AuthService {
     const session = await this.database.db.query.adminSessions.findFirst({
       where: eq(adminSessions.id, sid),
     });
-    const idleMs = this.env.ADMIN_IDLE_MINUTES * 60_000;
     if (!session || session.adminId !== payload.sub || session.revokedAt)
       throw new UnauthorizedException('Session ended');
-    if (Date.now() - session.lastSeenAt.getTime() > idleMs) {
+    const limits = await this.sessionLimits();
+    const idle = limits.idle !== null && Date.now() - session.lastSeenAt.getTime() > limits.idle * 60_000;
+    const old =
+      limits.lifetime !== null && Date.now() - session.createdAt.getTime() > limits.lifetime * 60_000;
+    if (idle || old) {
       await this.database.db
         .update(adminSessions)
         .set({ revokedAt: new Date() })
         .where(eq(adminSessions.id, sid));
-      throw new UnauthorizedException('Session ended after inactivity');
+      throw new UnauthorizedException(
+        idle ? 'Session ended after inactivity' : 'Session reached its time limit',
+      );
     }
     if (Date.now() - session.lastSeenAt.getTime() > 30_000)
       await this.database.db
@@ -326,6 +339,31 @@ export class AuthService {
     if (scope === 'full' && this.env.REQUIRE_MFA && !user.mfaEnabled)
       throw new UnauthorizedException('MFA enrolment required');
     return this.toPrincipal(user, await this.accessOf(user.id), scope, sid);
+  }
+
+  /**
+   * The console's sign-in limits in minutes, null for "never": the Super Admin's saved policy, else
+   * ADMIN_IDLE_MINUTES and AUTH_TOKEN_TTL_MINUTES. Cached for 30 seconds per API instance.
+   */
+  async sessionLimits(): Promise<{ idle: number | null; lifetime: number | null; saved: boolean }> {
+    const c = this.policyCache;
+    if (c && Date.now() - c.at < 30_000) return { idle: c.idle, lifetime: c.lifetime, saved: c.saved };
+    const row = await this.database.db.query.sessionPolicy.findFirst({
+      where: eq(sessionPolicy.id, 'console'),
+    });
+    const v = row
+      ? { idle: row.idleMinutes, lifetime: row.lifetimeMinutes, saved: true }
+      : { idle: this.env.ADMIN_IDLE_MINUTES, lifetime: this.env.AUTH_TOKEN_TTL_MINUTES, saved: false };
+    this.policyCache = { at: Date.now(), ...v };
+    return v;
+  }
+
+  async defaultLimits() {
+    return { idleMinutes: this.env.ADMIN_IDLE_MINUTES, lifetimeMinutes: this.env.AUTH_TOKEN_TTL_MINUTES };
+  }
+
+  forgetSessionLimits() {
+    this.policyCache = null;
   }
 
   async me(p: Principal): Promise<SessionUser> {

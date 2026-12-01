@@ -1064,6 +1064,16 @@ verified.
   the dashboard. Test runs never count; it clears after the next good run.
 - Tests: `apps/api/test/connectors-screen.test.ts` (all three panels). Checked at 1440, 820 and 390 px wide.
 
+## Sessions & tokens: the owner decides sign-in limits (2026-12-01)
+
+- New Governance screen **Sessions & tokens** (global Super Admin only): pick the idle time (15 min to 30 days, or
+  Never) and the longest sign-in (8 hours to 1 year, or Never), with a reason. Saved in `session_policy` (migration
+  0033) and enforced by the API on every request, so it applies to sessions already open. Defaults until saved:
+  `ADMIN_IDLE_MINUTES` and `AUTH_TOKEN_TTL_MINUTES`.
+- Signed in now: every open session with device, IP, sign-in and last activity; sign out one session or everyone else.
+- The console's cookie no longer ends the session after one hour; the API alone decides (`GET/PUT
+  /security/session-policy`, `GET /security/sessions`, `POST /security/sessions/revoke`, all audited).
+- Tests: `apps/api/test/session-policy.test.ts`.
 ## Question bank redesign (2026-12-01)
 
 - `GET /panel/qb/overview` (qb.read): the brand's whole bank summed up from the panel's own export (folder, option
