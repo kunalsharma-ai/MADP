@@ -23,7 +23,7 @@
     "@madp/contracts": "workspace:*",
     "@madp/panel-contract": "workspace:*",
     "@madp/testing": "workspace:*",
-    "@nestjs/common": "12.6.0",
+    "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.0",
     "@nestjs/platform-express": "12.6.0",
     "@nestjs/throttler": "6.8.0",
