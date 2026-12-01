@@ -8,8 +8,7 @@ import {
 import { eq } from 'drizzle-orm';
 import type { PanelCode, PanelTokenPolicy } from '@madp/contracts';
 import type { Request } from 'express';
-import { PanelAdminClient, PanelAdminError } from '@madp/connectors';
-import { pathOf } from '@madp/panel-contract';
+import { PANEL_ADMIN_ROUTES, PanelAdminClient, PanelAdminError } from '@madp/connectors';
 import { AuditService } from '../audit/audit.service.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { Database } from '../db/database.js';
@@ -176,7 +175,7 @@ export class TokenRenewer implements OnApplicationBootstrap, OnModuleDestroy {
       answer = await api.call<RenewAnswer>(
         opts.actor ?? 'system',
         'POST',
-        pathOf('admin', 'tokenRenew'),
+        PANEL_ADMIN_ROUTES.tokenRenew,
         undefined,
         {
           lifetimeDays: policy.lifetimeDays,
