@@ -7,7 +7,14 @@ import { attempt } from '@/lib/attempt';
 
 export async function uploadAction(
   panel: string,
-  input: { kind: string; format: 'csv' | 'xlsx'; file: string; dryRun: boolean; reason: string },
+  input: {
+    kind: string;
+    format: 'csv' | 'xlsx';
+    file: string;
+    dryRun: boolean;
+    reason: string;
+    mapping?: Record<string, string | null>;
+  },
 ) {
   return attempt(async () => {
     const r = await api<NetworkUploadResult>(`/networks/${encodeURIComponent(panel)}/upload`, {
@@ -35,5 +42,19 @@ export async function revokePushKeyAction(panel: string, input: { reason: string
     const r = await api(`/networks/${encodeURIComponent(panel)}/push-key`, { method: 'DELETE', json: input });
     revalidatePath('/networks');
     return r;
+  });
+}
+
+export async function draftScheduleAction(panel: string, everyDays: number, note: string) {
+  return attempt(async () => {
+    await api(`/networks/${encodeURIComponent(panel)}/schedule`, { method: 'POST', json: { everyDays, note } });
+    revalidatePath('/networks');
+  });
+}
+
+export async function decideScheduleAction(id: string, decision: 'approve' | 'reject') {
+  return attempt(async () => {
+    await api(`/networks/schedule/${encodeURIComponent(id)}/decision`, { method: 'POST', json: { decision } });
+    revalidatePath('/networks');
   });
 }

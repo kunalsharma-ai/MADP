@@ -110,6 +110,37 @@ export const networkPushKeys = pgTable('network_push_key', {
   createdAt: created(),
 });
 
+/** The column choices a Super Admin made at the last import of each file kind, so the next file maps itself. */
+export const networkColumnMaps = pgTable(
+  'network_column_map',
+  {
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
+    kind: text('kind').notNull(),
+    mapping: jsonb('mapping').notNull(),
+    updatedBy: uuid('updated_by'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.panel, t.kind] })],
+);
+
+/** "We expect a file every N days." Drives the overdue alert once a second Super Admin approves it. */
+export const networkSchedules = pgTable('network_schedule', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  panel: text('panel')
+    .notNull()
+    .references(() => panels.code),
+  everyDays: integer('every_days').notNull(),
+  note: text('note').notNull().default(''),
+  /** draft, approved, rejected. */
+  status: text('status').notNull().default('draft'),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  decidedBy: uuid('decided_by'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+});
+
 /**
  * MADP's audience segments (consumer, professionals, patients, caregivers, teens, and any a Super Admin adds). A
  * person may hold several. Built-in segments can be renamed but not deleted, and Teens always stays a minors segment.
