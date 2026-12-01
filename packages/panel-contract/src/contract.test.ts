@@ -100,7 +100,7 @@ describe('discovery', () => {
   it('accepts a 1.x panel and ignores capabilities from a newer minor version', () => {
     const c = checkDiscovery({
       ...makeDiscovery({ brands: [ORIGIN] }),
-      version: '1.4.0',
+      version: '1.9.0',
       capabilities: [...CORE_CAPABILITIES, 'future.thing'],
     });
     expect(c.ok).toBe(true);

@@ -588,6 +588,9 @@ export const PANEL_ADMIN_ROUTES = {
   dataRequests: adm('dataRequests'),
   dataRequest: (id: string) => adm('dataRequest', { id }),
   dataRequestDecision: (id: string) => adm('dataRequestDecision', { id }),
+  // the token MADP calls with: lifetime and renew (contract 1.5.0, admin.token)
+  token: adm('token'),
+  tokenRenew: adm('tokenRenew'),
 } as const;
 
 export interface PanelAdminConfig {

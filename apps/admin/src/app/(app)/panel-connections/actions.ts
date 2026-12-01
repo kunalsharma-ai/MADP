@@ -71,3 +71,16 @@ export async function runConformanceAction(panel: string) {
     return r;
   });
 }
+
+/** Renews the panel token now with the saved lifetime (Panel API Contract 1.5.0, admin.token). */
+export async function renewTokenAction(panel: string, input: { reason: string; code: string }) {
+  return attempt(async () => {
+    const r = await api<{ ok: boolean; message: string; expiresAt: string | null }>(
+      `/panel-connections/${encodeURIComponent(panel)}/token/renew`,
+      { method: 'POST', json: input },
+    );
+    revalidatePath('/panel-connections');
+    revalidatePath('/connectors');
+    return r;
+  });
+}

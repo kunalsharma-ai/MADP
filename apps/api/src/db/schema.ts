@@ -212,7 +212,9 @@ export const sourceIdentities = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     sourceMemberId: text('source_member_id').notNull(),
     sourceRespondentRef: text('source_respondent_ref'),
     masterPersonId: uuid('master_person_id')
@@ -260,7 +262,9 @@ export const panelMemberships = pgTable(
     masterPersonId: uuid('master_person_id')
       .notNull()
       .references(() => masterPersons.id),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     sourceIdentityId: uuid('source_identity_id')
       .notNull()
       .references(() => sourceIdentities.id),
@@ -286,7 +290,9 @@ export const categoryMemberships = pgTable(
     category: text('category')
       .notNull()
       .references(() => audienceSegments.key),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     /** How the membership was derived, e.g. "source_category:b2c". */
     basis: text('basis').notNull(),
     isMinor: boolean('is_minor').notNull().default(false),
@@ -348,7 +354,9 @@ export const consentRecords = pgTable(
     masterPersonId: uuid('master_person_id')
       .notNull()
       .references(() => masterPersons.id),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     purpose: text('purpose').notNull(),
     channel: text('channel'),
     status: consentStatus('status').notNull(),
@@ -379,7 +387,9 @@ export const sourceQuestionMappings = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     sourceQuestionId: text('source_question_id').notNull(),
     questionVersion: integer('question_version').notNull(),
     suggestedAttributeKey: text('suggested_attribute_key').references(() => attributeDefinitions.key),
@@ -420,7 +430,9 @@ export const mappingAssignments = pgTable(
 export const importJobs = pgTable('import_job', {
   id: uuid('id').primaryKey().defaultRandom(),
   dataMode: dataMode('data_mode').notNull(),
-  panel: text('panel').notNull().references(() => panels.code),
+  panel: text('panel')
+    .notNull()
+    .references(() => panels.code),
   kind: text('kind').notNull(),
   dryRun: boolean('dry_run').notNull().default(false),
   status: jobStatus('status').notNull().default('queued'),
@@ -444,7 +456,9 @@ export const deadLetters = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     importJobId: uuid('import_job_id').references(() => importJobs.id),
     stream: text('stream').notNull(),
     sourceMemberIds: jsonb('source_member_ids').$type<string[]>().notNull(),
@@ -464,7 +478,9 @@ export const syncCheckpoints = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     stream: text('stream').notNull(),
     cursor: text('cursor'),
     lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
@@ -479,7 +495,9 @@ export const webhookInbox = pgTable(
   'webhook_inbox',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     idempotencyKey: text('idempotency_key').notNull(),
     eventType: text('event_type').notNull(),
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
@@ -588,7 +606,9 @@ export const sessionPolicy = pgTable('session_policy', {
  * `origins` lists the hostnames that belong to the brand. Money values are settings, not code.
  */
 export const brandSettings = pgTable('brand_setting', {
-  panel: text('panel').primaryKey().references(() => panels.code),
+  panel: text('panel')
+    .primaryKey()
+    .references(() => panels.code),
   displayName: text('display_name').notNull(),
   origins: text('origins').array().notNull(),
   languages: text('languages')
@@ -625,7 +645,9 @@ export const brandSettings = pgTable('brand_setting', {
  * suffices). Turning live sync on is the owner's approval to read that panel's production personal data.
  */
 export const panelConnections = pgTable('panel_connection', {
-  panel: text('panel').primaryKey().references(() => panels.code),
+  panel: text('panel')
+    .primaryKey()
+    .references(() => panels.code),
   /** Changes feeds (`/api/v1/changes/*`), read with `sync_token_enc`. */
   syncBaseUrl: text('sync_base_url'),
   syncTokenEnc: text('sync_token_enc'),
@@ -664,6 +686,16 @@ export const panelConnections = pgTable('panel_connection', {
   /** Last conformance kit report: check ids, statuses and short details only, never records. */
   conformanceReport: jsonb('conformance_report'),
   conformanceAt: timestamp('conformance_at', { withTimezone: true }),
+  /** Token lifetime and auto-renew picked by the owner (PanelTokenPolicy). Null: not set, MADP never renews alone. */
+  tokenPolicy: jsonb('token_policy').$type<{
+    lifetimeDays: number | null;
+    autoRenewDaysBefore: number | null;
+  }>(),
+  /** The last renew of the sync token (Panel API Contract 1.5.0, admin.token). Never the token. */
+  tokenRenewedAt: timestamp('token_renewed_at', { withTimezone: true }),
+  tokenRenewOk: boolean('token_renew_ok'),
+  tokenRenewMessage: text('token_renew_message'),
+  tokenRenewAuto: boolean('token_renew_auto'),
   updatedBy: uuid('updated_by'),
   updatedAt: updated(),
 });
@@ -724,7 +756,9 @@ export const messageTemplates = pgTable(
   'message_template',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     key: text('key').notNull(),
     name: text('name').notNull(),
     /** welcome, newsletter, birthday, festival, reengagement, profile_recovery, survey_reminder, service. */
@@ -763,7 +797,9 @@ export const messageTemplateVersions = pgTable(
 
 /** Per-panel contact rules. Frequency caps and quiet hours apply to every non-service message of that panel. */
 export const fatiguePolicies = pgTable('fatigue_policy', {
-  panel: text('panel').primaryKey().references(() => panels.code),
+  panel: text('panel')
+    .primaryKey()
+    .references(() => panels.code),
   maxPerWeek: integer('max_per_week').notNull().default(2),
   maxPerMonth: integer('max_per_month').notNull().default(6),
   /** Local hours (0-23) in the member's time zone when nothing is scheduled. */
@@ -782,7 +818,9 @@ export const campaigns = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     name: text('name').notNull(),
     kind: text('kind').notNull(),
     templateVersionId: uuid('template_version_id')
@@ -825,7 +863,9 @@ export const communicationEvents = pgTable(
     masterPersonId: uuid('master_person_id')
       .notNull()
       .references(() => masterPersons.id),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     campaignId: uuid('campaign_id').references(() => campaigns.id),
     runId: uuid('run_id').references(() => campaignRuns.id),
     automationId: uuid('automation_id').references(() => automations.id),
@@ -858,7 +898,9 @@ export const celebrationDates = pgTable(
   'celebration_date',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     name: text('name').notNull(),
     observance: text('observance').notNull(),
     onDate: date('on_date').notNull(),
@@ -881,7 +923,9 @@ export const automations = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     name: text('name').notNull(),
     trigger: text('trigger').notNull(),
     /** draft (nothing approved yet) -> active <-> paused; any -> archived. */
@@ -944,7 +988,9 @@ export const loyaltyAccounts = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     panelMembershipId: uuid('panel_membership_id')
       .notNull()
       .references(() => panelMemberships.id),
@@ -968,7 +1014,9 @@ export const rewardLedger = pgTable(
   {
     id: bigserial('id', { mode: 'number' }).primaryKey(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     accountId: uuid('account_id')
       .notNull()
       .references(() => loyaltyAccounts.id),
@@ -1003,7 +1051,9 @@ export const surveyParticipations = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     panelMembershipId: uuid('panel_membership_id')
       .notNull()
       .references(() => panelMemberships.id),
@@ -1028,7 +1078,9 @@ export const surveyParticipations = pgTable(
 export const loyaltyReconciliations = pgTable('loyalty_reconciliation', {
   id: uuid('id').primaryKey().defaultRandom(),
   dataMode: dataMode('data_mode').notNull(),
-  panel: text('panel').notNull().references(() => panels.code),
+  panel: text('panel')
+    .notNull()
+    .references(() => panels.code),
   repaired: boolean('repaired').notNull(),
   report: jsonb('report').notNull(),
   requestedBy: uuid('requested_by'),
@@ -1154,7 +1206,9 @@ export const surveyInvitations = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     panelMembershipId: uuid('panel_membership_id')
       .notNull()
       .references(() => panelMemberships.id),
@@ -1212,7 +1266,9 @@ export const consentEvents = pgTable(
     dataMode: dataMode('data_mode').notNull(),
     /** No foreign key: the history is kept as evidence even if the person is later merged or erased. */
     masterPersonId: uuid('master_person_id').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     purpose: text('purpose').notNull(),
     previousStatus: consentStatus('previous_status'),
     status: consentStatus('status').notNull(),
@@ -1235,7 +1291,9 @@ export const contactPreferences = pgTable(
     panelMembershipId: uuid('panel_membership_id')
       .notNull()
       .references(() => panelMemberships.id),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     /** email, sms, push, whatsapp, or all. */
     channel: text('channel').notNull(),
     /** opted_out, or resumed (lifts an earlier MADP opt-out only; it never grants panel consent). */
@@ -1305,7 +1363,9 @@ export const erasureHolds = pgTable(
   'erasure_hold',
   {
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     sourceMemberId: text('source_member_id').notNull(),
     requestId: uuid('request_id')
       .notNull()
@@ -1329,7 +1389,9 @@ export const verificationEvidence = pgTable(
     panelMembershipId: uuid('panel_membership_id')
       .notNull()
       .references(() => panelMemberships.id),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     /** identity, age, hcp_licence, employment. */
     claim: text('claim').notNull(),
     method: text('method').notNull(),
@@ -1359,7 +1421,9 @@ export const insights = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     rule: text('rule').notNull(),
     /** info, warning, critical. */
     severity: text('severity').notNull(),
@@ -1396,7 +1460,9 @@ export const questionnaireDrafts = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     dataMode: dataMode('data_mode').notNull(),
-    panel: text('panel').notNull().references(() => panels.code),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
     category: text('category').notNull(),
     slug: text('slug').notNull(),
     profileId: text('profile_id').notNull(),

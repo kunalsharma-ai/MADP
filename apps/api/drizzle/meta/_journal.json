@@ -267,6 +267,13 @@
       "when": 1796101619943,
       "tag": "0037_network_helpers",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796106694956,
+      "tag": "0038_panel_token_policy",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,7 @@ const FIELD_LABEL: Record<string, string> = {
   adminSecret: 'admin API secret',
   syncIntervalMinutes: 'sync interval',
   liveApproved: 'live sync',
+  tokenPolicy: 'token lifetime',
 };
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -87,11 +88,13 @@ export function ConnectionForm({ connection: c }: { connection: PanelConnectionV
           )
             return;
           try {
-            const r = await unwrap(changeConnectionAction(c.panel, {
-              ...changes,
-              reason: str(f, 'reason'),
-              code: str(f, 'code'),
-            }));
+            const r = await unwrap(
+              changeConnectionAction(c.panel, {
+                ...changes,
+                reason: str(f, 'reason'),
+                code: str(f, 'code'),
+              }),
+            );
             toast.success(
               r.status === 'pending'
                 ? 'Saved for approval. Another Super Admin approves it on this screen.'
@@ -130,10 +133,12 @@ export function ConnectionForm({ connection: c }: { connection: PanelConnectionV
           start(async () => {
             const f = new FormData(e.currentTarget.form!);
             try {
-              const r = await unwrap(testConnectionAction(c.panel, {
-                ...(str(f, 'syncBaseUrl') ? { syncBaseUrl: str(f, 'syncBaseUrl') } : {}),
-                ...(str(f, 'syncToken') ? { syncToken: str(f, 'syncToken') } : {}),
-              }));
+              const r = await unwrap(
+                testConnectionAction(c.panel, {
+                  ...(str(f, 'syncBaseUrl') ? { syncBaseUrl: str(f, 'syncBaseUrl') } : {}),
+                  ...(str(f, 'syncToken') ? { syncToken: str(f, 'syncToken') } : {}),
+                }),
+              );
               if (r.ok) toast.success(r.message);
               else toast.error(r.message);
             } catch (err) {
@@ -209,11 +214,13 @@ export function PendingDecision({ connection: c }: { connection: PanelConnection
         start(async () => {
           try {
             const decision = (f.get('decision') as 'approve' | 'reject') ?? 'approve';
-            await unwrap(decideConnectionAction(c.panel, {
-              decision,
-              reason: str(f, 'reason'),
-              code: str(f, 'code'),
-            }));
+            await unwrap(
+              decideConnectionAction(c.panel, {
+                decision,
+                reason: str(f, 'reason'),
+                code: str(f, 'code'),
+              }),
+            );
             toast.success(
               decision === 'approve'
                 ? 'Approved. MADP uses the new settings now.'
@@ -228,14 +235,16 @@ export function PendingDecision({ connection: c }: { connection: PanelConnection
       }
     >
       <p>
-        <strong>Waiting for approval:</strong> {p.mine ? 'You want' : `${p.byName ?? 'An admin'} wants`} to change the{' '}
-        {p.fields.map((f) => FIELD_LABEL[f] ?? f).join(', ')}. Reason: {p.reason}
+        <strong>Waiting for approval:</strong> {p.mine ? 'You want' : `${p.byName ?? 'An admin'} wants`} to
+        change the {p.fields.map((f) => FIELD_LABEL[f] ?? f).join(', ')}. Reason: {p.reason}
       </p>
       <p className="text-[12.5px] text-fg-2">
         {p.mine
           ? 'This brand has another Super Admin, so the change needs their approval (four eyes) before MADP uses it. Ask them to open Panel connections and approve it with their authenticator code. You can only withdraw it.'
           : 'A second Super Admin checks every change to a panel connection before MADP uses it (four eyes). Check the change, then approve or reject it with your authenticator code.'}{' '}
-        {p.fields.includes('liveApproved') || p.fields.includes('syncToken') || p.fields.includes('syncBaseUrl')
+        {p.fields.includes('liveApproved') ||
+        p.fields.includes('syncToken') ||
+        p.fields.includes('syncBaseUrl')
           ? 'Until then MADP keeps the old settings, so this panel’s questions, answers and members are not fetched with the new token.'
           : null}
       </p>

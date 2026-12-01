@@ -58,7 +58,13 @@ describe('panel connections', () => {
     expect(r.body.panels.map((p: { panel: string }) => p.panel)).toEqual(['t2o', 'mfr', 'mho']);
     for (const p of r.body.panels) {
       expect(p.dataMode).toBe('demo');
-      expect(p.syncToken).toEqual({ set: false, hint: null, source: 'none', expiry: null });
+      expect(p.syncToken).toMatchObject({
+        set: false,
+        hint: null,
+        source: 'none',
+        expiry: null,
+        policy: null,
+      });
       expect(p.canChange).toBe(true);
     }
   });
@@ -127,7 +133,12 @@ describe('panel connections', () => {
     expect(raw).not.toContain(TOKEN);
     expect(raw).not.toContain(SECRET);
     const mfr = list.body.panels.find((p: { panel: string }) => p.panel === 'mfr');
-    expect(mfr.syncToken).toEqual({ set: true, hint: '…abcd', source: 'console', expiry: { kind: 'unknown' } });
+    expect(mfr.syncToken).toMatchObject({
+      set: true,
+      hint: '…abcd',
+      source: 'console',
+      expiry: { kind: 'unknown' },
+    });
     expect(mfr.adminSecret).toEqual({ set: true, hint: '…wxyz', source: 'console' });
     expect(mfr.liveApproved.value).toBe(true);
     expect(mfr.liveApproved.by).toBe('super_admin');

@@ -51,6 +51,7 @@ const CHECKED_IN_HANDLER = new Set([
   'POST /panel-connections/:panel/test',
   'POST /panel-connections/:panel/contract-check',
   'POST /panel-connections/:panel/conformance',
+  'POST /panel-connections/:panel/token/renew',
   // New-member bell and the live activity feed: counts and events only for brands where the admin holds members.read
   // (and points.read / support.read for redemptions / tickets), checked per brand in the handler.
   'GET /new-members',
@@ -105,7 +106,10 @@ function routes(): Route[] {
   }
   return out;
 }
-const fill = (p: string) => p.replace(/:([A-Za-z]+)/g, (_, k: string) => (/id$/i.test(k) ? '00000000-0000-4000-8000-000000000000' : k === 'panel' ? 'mfr' : 'x'));
+const fill = (p: string) =>
+  p.replace(/:([A-Za-z]+)/g, (_, k: string) =>
+    /id$/i.test(k) ? '00000000-0000-4000-8000-000000000000' : k === 'panel' ? 'mfr' : 'x',
+  );
 
 beforeAll(async () => {
   t = await startTestApp({ DEMO_POPULATION_SIZE: '10', WEBHOOK_SECRETS_MFR: 'w'.repeat(40) });
@@ -126,15 +130,27 @@ describe('route inventory', () => {
       if (r.isPublic) {
         if (!PUBLIC_ALLOWED.has(key) && !PUBLIC_PREFIXES_WITH_OWN_AUTH.some((p) => r.path.startsWith(p)))
           problems.push(`${key} is public but not on the allow list`);
-      } else if (!r.permissions.length && !SESSION_ONLY.has(key) && !CHECKED_IN_HANDLER.has(key)) problems.push(`${key} has no @RequirePermissions`);
+      } else if (!r.permissions.length && !SESSION_ONLY.has(key) && !CHECKED_IN_HANDLER.has(key))
+        problems.push(`${key} has no @RequirePermissions`);
       if (r.mfaSetup && !SESSION_ONLY.has(key)) problems.push(`${key} is reachable before MFA enrolment`);
     }
     expect(problems).toEqual([]);
   });
 
   it('documents the MADP screens and the Supply360 contract in OpenAPI', async () => {
-    const doc = (await request(t.server).get('/api/v1/openapi.json').expect(200)).body as { paths: Record<string, Record<string, unknown>> };
-    const covered = ['/audience/', '/consent/', '/privacy/', '/profiles/', '/verification/', '/reports', '/insights', '/supply360/'];
+    const doc = (await request(t.server).get('/api/v1/openapi.json').expect(200)).body as {
+      paths: Record<string, Record<string, unknown>>;
+    };
+    const covered = [
+      '/audience/',
+      '/consent/',
+      '/privacy/',
+      '/profiles/',
+      '/verification/',
+      '/reports',
+      '/insights',
+      '/supply360/',
+    ];
     const missing = all
       .filter((r) => covered.some((c) => r.path.startsWith(c)))
       .filter((r) => !doc.paths[r.path.replace(/:([A-Za-z]+)/g, '{$1}')]?.[r.method.toLowerCase()])
@@ -147,7 +163,9 @@ describe('route inventory', () => {
     for (const r of all) {
       if (PUBLIC_ALLOWED.has(`${r.method} ${r.path}`)) continue;
       const m = r.method.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete';
-      const res = await request(t.server)[m](`/api/v1${fill(r.path)}`).send({});
+      const res = await request(t.server)
+        [m](`/api/v1${fill(r.path)}`)
+        .send({});
       if (![401, 403].includes(res.status)) leaks.push(`${r.method} ${r.path} -> ${res.status}`);
     }
     expect(leaks).toEqual([]);
@@ -183,25 +201,44 @@ describe('tokens, headers, CORS and throttling', () => {
   });
 
   it('allows the admin origin only', async () => {
-    const ok = await request(t.server).options('/api/v1/auth/me').set('origin', t.env.ADMIN_ORIGIN).set('access-control-request-method', 'GET');
+    const ok = await request(t.server)
+      .options('/api/v1/auth/me')
+      .set('origin', t.env.ADMIN_ORIGIN)
+      .set('access-control-request-method', 'GET');
     expect(ok.headers['access-control-allow-origin']).toBe(t.env.ADMIN_ORIGIN);
-    const evil = await request(t.server).options('/api/v1/auth/me').set('origin', 'https://evil.example').set('access-control-request-method', 'GET');
+    const evil = await request(t.server)
+      .options('/api/v1/auth/me')
+      .set('origin', 'https://evil.example')
+      .set('access-control-request-method', 'GET');
     expect(evil.headers['access-control-allow-origin']).not.toBe('https://evil.example');
   });
 
   it('rejects malformed input before it reaches the database', async () => {
     const { token } = await t.adminToken('data_steward', 'steward.sec@example.invalid');
     const auth = { authorization: `Bearer ${token}` };
-    await request(t.server).get("/api/v1/verification/checks?panel=t2o&check=x'%20or%201=1--").set(auth).expect(400);
+    await request(t.server)
+      .get("/api/v1/verification/checks?panel=t2o&check=x'%20or%201=1--")
+      .set(auth)
+      .expect(400);
     await request(t.server).post('/api/v1/audience/geo').set(auth).send({ country: "x' or 1=1" }).expect(400);
     await request(t.server).get('/api/v1/reports/sync_health?from=2026-01-01%27').set(auth).expect(400);
-    const big = await request(t.server).post('/api/v1/audience/counts').set(auth).set('content-type', 'application/json').send(`{"panels":["${'a'.repeat(200_000)}"]}`);
+    const big = await request(t.server)
+      .post('/api/v1/audience/counts')
+      .set(auth)
+      .set('content-type', 'application/json')
+      .send(`{"panels":["${'a'.repeat(200_000)}"]}`);
     expect(big.status).toBe(413);
   });
   it('throttles repeated sign-in attempts', async () => {
     const statuses: number[] = [];
     for (let i = 0; i < 14; i++)
-      statuses.push((await request(t.server).post('/api/v1/auth/login').send({ email: 'nobody@example.invalid', password: 'wrong' })).status);
+      statuses.push(
+        (
+          await request(t.server)
+            .post('/api/v1/auth/login')
+            .send({ email: 'nobody@example.invalid', password: 'wrong' })
+        ).status,
+      );
     expect(statuses).toContain(429);
     expect(statuses.slice(0, 5).every((s) => s === 401)).toBe(true);
   });
