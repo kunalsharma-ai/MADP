@@ -20,6 +20,11 @@ import {
   EvidenceRevoke,
   InsightDecision,
   GeoRequest,
+  FreshnessGoalPut,
+  FreshnessRulePut,
+  FreshnessOfferCreate,
+  FreshnessOfferDecision,
+  FreshnessReminderDraft,
 } from '@madp/contracts';
 
 // Request bodies are described as the client sends them (before transforms such as lower-casing).
@@ -438,6 +443,56 @@ export function openApiDocument() {
           security: secured,
           summary: 'Profile completeness and 6-month check (audience.counts.read)',
           responses: ok('Freshness'),
+        },
+      },
+      '/profiles/freshness/weekly': {
+        get: { security: secured, summary: 'Freshness this week against last week (dashboard.read)', responses: ok('Weekly') },
+      },
+      '/profiles/freshness/goals': {
+        put: {
+          security: secured,
+          summary: 'Set or clear a freshness goal (questions.write)',
+          requestBody: body(FreshnessGoalPut),
+          responses: ok('Saved'),
+        },
+      },
+      '/profiles/freshness/rules': {
+        put: {
+          security: secured,
+          summary: 'Set or clear "ask again after N days" for a topic (questions.write)',
+          requestBody: body(FreshnessRulePut),
+          responses: ok('Saved'),
+        },
+      },
+      '/profiles/freshness/offers': {
+        post: {
+          security: secured,
+          summary: 'Draft a bonus-points offer; sends nothing (loyalty.reconcile)',
+          requestBody: body(FreshnessOfferCreate),
+          responses: ok('Offer'),
+        },
+      },
+      '/profiles/freshness/offers/{id}/decision': {
+        post: {
+          security: secured,
+          summary: 'Approve or reject an offer; not by its drafter (loyalty.reconcile)',
+          requestBody: body(FreshnessOfferDecision),
+          responses: ok('Offer'),
+        },
+      },
+      '/profiles/freshness/reminder-draft': {
+        post: {
+          security: secured,
+          summary: 'Draft a stale-profile reminder automation; sends nothing (communications.manage)',
+          requestBody: body(FreshnessReminderDraft),
+          responses: ok('Automation draft'),
+        },
+      },
+      '/profiles/freshness/member/{personId}': {
+        get: {
+          security: secured,
+          summary: "One member's answers with their age; audited (panellists.read)",
+          responses: ok('Member'),
         },
       },
       '/verification/summary': {

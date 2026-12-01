@@ -1548,3 +1548,69 @@ export const savedAudiences = pgTable(
   },
   (t) => [index('saved_audience_created_idx').on(t.createdAt)],
 );
+
+/** One row per panel per day: the Profile freshness numbers that day, for the trend chart and the weekly card. */
+export const freshnessSnapshots = pgTable(
+  'freshness_snapshot',
+  {
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    day: date('day').notNull(),
+    active: integer('active').notNull(),
+    withAnswers: integer('with_answers').notNull(),
+    due: integer('due').notNull(),
+    /** 0-100, see freshness-rules.ts healthScore. */
+    health: smallint('health').notNull(),
+    takenAt: timestamp('taken_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.dataMode, t.panel, t.day] })],
+);
+
+/** A target the team sets for a panel: health score, share profiled or share fresh (0-100). */
+export const freshnessGoals = pgTable(
+  'freshness_goal',
+  {
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    metric: text('metric').notNull(),
+    target: smallint('target').notNull(),
+    setBy: uuid('set_by'),
+    setAt: timestamp('set_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.dataMode, t.panel, t.metric] })],
+);
+
+/**
+ * How old an answer in one topic folder may get before it counts as stale ("ask again after N days"). Panel '*' is
+ * every panel. Rule-based only; MADP uses it for its own freshness numbers and asks nothing of the panel by itself.
+ */
+export const freshnessRules = pgTable(
+  'freshness_rule',
+  {
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull().default('*'),
+    topic: text('topic').notNull(),
+    maxAgeDays: integer('max_age_days').notNull(),
+    setBy: uuid('set_by'),
+    setAt: timestamp('set_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.dataMode, t.panel, t.topic] })],
+);
+
+/**
+ * A bonus-points offer for members who update old answers, as a draft that a second admin approves or rejects. MADP
+ * records the decision only: no points move until the panel supports such offers and the owner approves going live.
+ */
+export const freshnessOffers = pgTable('freshness_offer', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  dataMode: dataMode('data_mode').notNull(),
+  panel: text('panel').notNull(),
+  topic: text('topic'),
+  points: integer('points').notNull(),
+  note: text('note').notNull().default(''),
+  status: text('status').notNull().default('draft'),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  decidedBy: uuid('decided_by'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+});

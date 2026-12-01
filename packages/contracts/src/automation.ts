@@ -7,13 +7,15 @@ import type { CampaignKind } from './engagement.js';
  * trigger -> segment -> conditions -> contact gate (consent, quiet hours, fatigue) -> approved template per step ->
  * e-mail -> schedule -> stop condition. Versions are reviewed by a second person. Runs are dry runs.
  */
-export const AutomationTrigger = z.enum(['inactivity', 'incomplete_profile', 'registration', 'birthday', 'festival']);
+/** stale_profile: the member's newest profile answer is older than a step's day count (Profile freshness reminders). */
+export const AutomationTrigger = z.enum(['inactivity', 'incomplete_profile', 'registration', 'birthday', 'festival', 'stale_profile']);
 export type AutomationTrigger = z.infer<typeof AutomationTrigger>;
 
 /** The template kind each trigger's steps must use. */
 export const TRIGGER_KINDS: Record<AutomationTrigger, CampaignKind[]> = {
   inactivity: ['reengagement'],
   incomplete_profile: ['profile_recovery'],
+  stale_profile: ['profile_recovery'],
   // survey_reminder: the welcome journey's day-7 nudge to take a first survey.
   registration: ['welcome', 'profile_recovery', 'survey_reminder'],
   birthday: ['birthday'],

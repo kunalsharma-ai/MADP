@@ -94,3 +94,81 @@ describe('profile freshness', () => {
     expect(plain.leastAnswered.some((x) => sensitive.has(x.sourceQuestionId))).toBe(false);
   });
 });
+
+describe('profile freshness tools', () => {
+  const get = async (qs = '') => (await request(t.server).get(`/api/v1/profiles/freshness${qs}`).set(as('super_admin')).expect(200)).body;
+
+  it('adds a health score, topic folders, a heat map, advice, and saves today for the trend', async () => {
+    const r = await get();
+    for (const p of r.panels) {
+      expect(p.health, p.panel).toBeGreaterThanOrEqual(0);
+      expect(p.health, p.panel).toBeLessThanOrEqual(100);
+      expect(p.topics.length, p.panel).toBeGreaterThan(0);
+      expect(p.advice.length, p.panel).toBeGreaterThan(0);
+      expect(Array.isArray(p.heatmap)).toBe(true);
+    }
+    expect(r.trend.map((x: { panel: string }) => x.panel).sort()).toEqual(['mfr', 'mho', 't2o']);
+    const weekly = (await request(t.server).get('/api/v1/profiles/freshness/weekly').set(as('super_admin')).expect(200)).body;
+    expect(weekly.panels).toHaveLength(3);
+    expect(weekly.panels[0].change).toBeNull(); // nothing a week old yet
+  });
+
+  it('narrows to one segment', async () => {
+    const all = (await get('?panel=t2o')).panels[0];
+    const b2c = (await get('?panel=t2o&segment=b2c')).panels[0];
+    expect(b2c.activeMemberships).toBeLessThanOrEqual(all.activeMemberships);
+    expect(b2c.membersWithAnswers).toBeLessThanOrEqual(all.membersWithAnswers);
+  });
+
+  it('uses a topic age rule for that folder only', async () => {
+    const before = (await get('?panel=t2o')).panels[0];
+    const topic = before.topics.find((x: { answered: number }) => x.answered > 0);
+    await request(t.server).put('/api/v1/profiles/freshness/rules').set(as('data_steward')).send({ panel: 't2o', topic: topic.topic, maxAgeDays: 7 }).expect(200);
+    const after = (await get('?panel=t2o')).panels[0];
+    const t2 = after.topics.find((x: { topic: string }) => x.topic === topic.topic);
+    expect(t2.maxAgeDays).toBe(7);
+    expect(t2.stale).toBeGreaterThanOrEqual(topic.stale);
+    await request(t.server).put('/api/v1/profiles/freshness/rules').set(as('data_steward')).send({ panel: 't2o', topic: topic.topic, maxAgeDays: null }).expect(200);
+    expect((await get('?panel=t2o')).rules).toEqual([]);
+  });
+
+  it('shows a missed goal as advice', async () => {
+    await request(t.server).put('/api/v1/profiles/freshness/goals').set(as('data_steward')).send({ panel: 'mfr', metric: 'health', target: 100 }).expect(200);
+    const mfr = (await get('?panel=mfr')).panels[0];
+    expect(mfr.goals).toEqual([{ metric: 'health', target: 100 }]);
+    if (mfr.health < 100) expect(mfr.advice[0].id).toBe('goal_missed');
+  });
+
+  it('needs a second admin to decide a bonus offer draft', async () => {
+    const o = (
+      await request(t.server).post('/api/v1/profiles/freshness/offers').set(as('super_admin')).send({ panel: 't2o', topic: 'automobile', points: 50 }).expect(201)
+    ).body;
+    expect(o.status).toBe('draft');
+    await request(t.server).post(`/api/v1/profiles/freshness/offers/${o.id}/decision`).set(as('super_admin')).send({ decision: 'approve' }).expect(403);
+    const other = (await t.adminToken('super_admin', 'second_admin@example.invalid')).token;
+    const d = await request(t.server)
+      .post(`/api/v1/profiles/freshness/offers/${o.id}/decision`)
+      .set({ authorization: `Bearer ${other}` })
+      .send({ decision: 'approve' })
+      .expect(201);
+    expect(d.body.status).toBe('approved');
+    expect((await get()).offers[0]).toMatchObject({ id: o.id, status: 'approved' });
+  });
+
+  it('makes a reminder only as a draft automation, or says what is missing', async () => {
+    const r = await request(t.server).post('/api/v1/profiles/freshness/reminder-draft').set(as('super_admin')).send({ panel: 'mho', days: 180 });
+    if (r.status === 400) expect(r.body.message).toMatch(/profile recovery/);
+    else {
+      expect(r.status).toBe(201);
+      expect(r.body).toMatchObject({ trigger: 'stale_profile' });
+    }
+  });
+
+  it('shows one member their answer ages, audited, and only to panellists.read', async () => {
+    const one = await t.app.get(Mongo).profileAnswers.findOne({ panel: 't2o', sensitivity: 'standard' });
+    const r = await request(t.server).get(`/api/v1/profiles/freshness/member/${one!.personId}?panel=t2o`).set(as('super_admin')).expect(200);
+    expect(r.body.items.length).toBeGreaterThan(0);
+    expect(r.body.items[0]).toEqual(expect.objectContaining({ ageDays: expect.any(Number), stale: expect.any(Boolean) }));
+    await request(t.server).get(`/api/v1/profiles/freshness/member/${one!.personId}?panel=t2o`).set(as('analyst')).expect(403);
+  });
+});

@@ -91,6 +91,7 @@ const STOP: Record<string, string> = {
   registration: 'Each step only in the week it falls due',
   birthday: 'Once a year',
   festival: 'Once per calendar date',
+  stale_profile: 'Stops when the member updates any answer',
 };
 
 /** The builder's stages, filled in from one version, so a reviewer can read the rule left to right. */

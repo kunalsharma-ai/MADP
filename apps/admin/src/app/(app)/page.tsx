@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { SyncAlertCard } from '@/components/sync-alert';
+import { FreshnessWeekCard } from '@/components/freshness-week';
 import { Card, CardHeader, DataModeBadge, DemoBanner, PageHeader, fmt, fmtDate } from '@/components/ui';
 import { ScreenInfo } from '@/components/screen-info';
 import { BrandLogo } from '@/components/brand-logo';
@@ -79,6 +80,7 @@ export default async function Dashboard() {
   return (
     <>
       <SyncAlertCard />
+      <FreshnessWeekCard />
       {/* Hero: greeting, quick actions, and a 3D orb holding the headline number. */}
       <section className="rise relative z-10 mb-6 rounded-[28px] border border-white/60 bg-gradient-to-br from-[#eef0ff] via-[#f6ecff] to-[#ffeef6] p-6 shadow-soft sm:p-8 dark:border-border dark:from-[#141c3a] dark:via-[#1c1838] dark:to-[#2a1630]">
         {/* The orbs sit in their own clipped layer, so the "i" card can open past the hero's edge. */}
