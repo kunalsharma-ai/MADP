@@ -211,3 +211,43 @@ export const SessionUser = z.object({
   mfaEnabled: z.boolean(),
 });
 export type SessionUser = z.infer<typeof SessionUser>;
+
+/**
+ * How long a console sign-in lasts, set by a global Super Admin. `null` means "never ends" for that limit. The API
+ * checks both on every request, so a change applies to sessions already open.
+ */
+export const SessionPolicyUpdate = z.object({
+  /** Sign out after this many minutes without a request (5 minutes to 30 days), or null for never. */
+  idleMinutes: z.number().int().min(5).max(43_200).nullable(),
+  /** Sign out this many minutes after signing in (15 minutes to 365 days), or null for never. */
+  lifetimeMinutes: z.number().int().min(15).max(525_600).nullable(),
+  reason: z.string().trim().min(3).max(500),
+});
+export type SessionPolicyUpdate = z.infer<typeof SessionPolicyUpdate>;
+
+export interface SessionPolicy {
+  idleMinutes: number | null;
+  lifetimeMinutes: number | null;
+  /** The defaults from the server's settings, used until a Super Admin saves a policy. */
+  defaults: { idleMinutes: number; lifetimeMinutes: number };
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface AdminSessionRow {
+  id: string;
+  adminId: string;
+  email: string;
+  displayName: string;
+  createdAt: string;
+  lastSeenAt: string;
+  ip: string | null;
+  userAgent: string | null;
+  current: boolean;
+}
+
+export const SessionRevoke = z.union([
+  z.object({ sessionId: z.string().uuid(), reason: z.string().trim().min(3).max(500) }),
+  z.object({ everyone: z.literal(true), reason: z.string().trim().min(3).max(500) }),
+]);
+export type SessionRevoke = z.infer<typeof SessionRevoke>;

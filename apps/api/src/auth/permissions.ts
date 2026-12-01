@@ -198,7 +198,14 @@ export const DEFAULT_ROLES: Record<
   analyst: {
     name: 'Analyst',
     description: 'MADP dashboards and counts.',
-    permissions: ['dashboard.read', 'audience.counts.read', 'questions.read', 'reports.read', 'export.read', 'insights.read'],
+    permissions: [
+      'dashboard.read',
+      'audience.counts.read',
+      'questions.read',
+      'reports.read',
+      'export.read',
+      'insights.read',
+    ],
   },
   support: {
     name: 'Support (MADP)',

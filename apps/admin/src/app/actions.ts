@@ -11,7 +11,9 @@ const cookieOpts = {
   sameSite: 'strict' as const,
   secure: process.env.NODE_ENV === 'production',
   path: '/',
-  maxAge: 60 * 60,
+  // The API decides when a session ends (Sessions & tokens: idle time and longest sign-in, or never). The cookie
+  // only has to outlive that, so it is kept for the browser's maximum of 400 days.
+  maxAge: 400 * 24 * 60 * 60,
 };
 
 export async function signIn(_: unknown, form: FormData): Promise<{ error?: string }> {

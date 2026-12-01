@@ -331,6 +331,15 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Reset password: gives a new one-time password, unlocks the account and signs it out. Tick two-factor for a lost phone.',
     ],
   },
+  '/sessions': {
+    why: 'You decide how long people stay signed in to the console and how long each panel’s integration token lasts, not a developer.',
+    where: 'MADP’s own sign-in sessions, and the tokens MADP uses to read T2O, MFR and MHO. Only a Super Admin of every brand can change them.',
+    how: [
+      'Pick the idle time and the longest sign-in, or Never, give a reason and save. It applies to people signed in now too.',
+      'See who is signed in and sign out one person or everyone else.',
+      'Every change is kept in the audit log with its reason.',
+    ],
+  },
   '/account': {
     why: 'Change your own password, for example after a Super Admin gave you a one-time password.',
     where: 'Your MADP staff account. It is separate from every panel member account.',

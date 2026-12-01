@@ -31,7 +31,8 @@ export function computeAccess(
     const perms = rolePermissions.get(g.role) ?? [];
     for (const b of g.brands ?? panels) {
       const skipSensitive = g.brands === null && g.role !== 'super_admin' && restricted.has(b);
-      for (const p of perms) if (!(skipSensitive && SPECIAL_CATEGORY_PERMISSIONS.includes(p))) per.get(b)?.add(p);
+      for (const p of perms)
+        if (!(skipSensitive && SPECIAL_CATEGORY_PERMISSIONS.includes(p))) per.get(b)?.add(p);
     }
   }
   const brandPermissions: Partial<Record<PanelCode, Permission[]>> = {};
