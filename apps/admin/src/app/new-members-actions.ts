@@ -55,3 +55,23 @@ export async function fraudAlertsAction(): Promise<FraudAlerts | null> {
 export async function markFraudSeenAction(panel?: string) {
   await api('/fraud-alerts/seen', { method: 'POST', json: panel ? { panel } : {} });
 }
+
+export interface SyncAlerts {
+  items: {
+    panel: string;
+    failedInARow: number;
+    lastError: string | null;
+    lastFailedAt: string;
+    failingSince: string;
+  }[];
+}
+
+/** Panels whose last three syncs or imports failed. Null without connectors.read, so the icon stays hidden. */
+export async function syncAlertsAction(): Promise<SyncAlerts | null> {
+  try {
+    return await api<SyncAlerts>('/sync-alerts');
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
+}

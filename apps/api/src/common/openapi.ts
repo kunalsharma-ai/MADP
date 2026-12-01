@@ -136,7 +136,28 @@ export function openApiDocument() {
           responses: ok('Import result'),
         },
       },
-      '/imports': { get: { security: secured, summary: 'Recent import jobs', responses: ok('Jobs') } },
+      '/imports': {
+        get: {
+          security: secured,
+          summary: 'Import and sync runs, newest first (limit, before, panel)',
+          responses: ok('Jobs'),
+        },
+      },
+      '/sync-alerts': {
+        get: {
+          security: secured,
+          summary: 'Panels whose last three saved syncs or imports all failed (header alert and dashboard)',
+          responses: ok('Alerts'),
+        },
+      },
+      '/imports/activity': {
+        get: {
+          security: secured,
+          summary:
+            'Runs of the last 24 hours and per panel and day totals for 7 days, each with its data mode',
+          responses: ok('Activity'),
+        },
+      },
       '/questions': {
         get: {
           security: secured,

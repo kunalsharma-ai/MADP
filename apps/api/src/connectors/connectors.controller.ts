@@ -10,7 +10,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PANELS, PanelCode, isBuiltInPanel } from '@madp/contracts';
 import { PanelDirectory } from '../panels/panel-directory.js';
@@ -33,6 +33,13 @@ import { ConnectorRegistry } from './connector-registry.js';
 import { IngestionService } from '../ingestion/ingestion.service.js';
 import { SyncScheduler } from '../ingestion/sync-scheduler.js';
 import { AuditService } from '../audit/audit.service.js';
+
+const JobsQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  /** Older than this time (load more). */
+  before: z.string().datetime({ offset: true }).optional(),
+  panel: PanelCode.optional(),
+});
 
 @Controller()
 export class ConnectorsController {
@@ -106,8 +113,126 @@ export class ConnectorsController {
 
   @RequirePermissions('connectors.read')
   @Get('imports')
-  async jobs() {
-    return this.database.db.select().from(importJobs).orderBy(desc(importJobs.createdAt)).limit(50);
+  async jobs(@Query(new ZodPipe(JobsQuery)) q: z.infer<typeof JobsQuery>) {
+    const conds = [
+      q.panel ? eq(importJobs.panel, q.panel) : undefined,
+      q.before ? lt(importJobs.createdAt, new Date(q.before)) : undefined,
+    ].filter((c) => c !== undefined);
+    return this.database.db
+      .select()
+      .from(importJobs)
+      .where(conds.length ? and(...conds) : undefined)
+      .orderBy(desc(importJobs.createdAt))
+      .limit(q.limit);
+  }
+
+  /**
+   * Panels whose last three saved runs (syncs or imports, not test runs) all failed, for the header alert and the
+   * dashboard. Rule-based: three failures in a row, nothing else. Each item says how many in a row and the last error.
+   */
+  @RequirePermissions('connectors.read')
+  @Get('sync-alerts')
+  async syncAlerts() {
+    const rows = await this.database.db.execute<{
+      panel: string;
+      mode: string;
+      status: string;
+      error: string | null;
+      at: Date;
+      n: number;
+    }>(sql`
+      select * from (
+        select panel, data_mode::text as mode, status::text as status, error, coalesce(finished_at, created_at) as at,
+          row_number() over (partition by panel, data_mode order by created_at desc) as n
+        from import_job where not dry_run and status in ('succeeded', 'failed') and created_at > now() - interval '30 days'
+      ) x where n <= 50`);
+    // Only runs in the mode each panel is in now, so old DEMO failures never raise an alert on a live panel.
+    const mode = new Map(this.registry.all().map((x) => [x.panel as string, x.dataMode as string]));
+    const byPanel = new Map<string, typeof rows.rows>();
+    for (const r of rows.rows.filter((x) => mode.get(x.panel) === x.mode))
+      byPanel.set(r.panel, [...(byPanel.get(r.panel) ?? []), r]);
+    const items = [];
+    for (const [panel, list] of byPanel) {
+      const sorted = list.sort((a, b) => Number(a.n) - Number(b.n));
+      let streak = 0;
+      while (streak < sorted.length && sorted[streak]!.status === 'failed') streak++;
+      if (streak >= 3)
+        items.push({
+          panel,
+          failedInARow: streak,
+          lastError: sorted[0]!.error,
+          lastFailedAt: sorted[0]!.at,
+          failingSince: sorted[streak - 1]!.at,
+        });
+    }
+    return { items: items.sort((a, b) => a.panel.localeCompare(b.panel)) };
+  }
+
+  /**
+   * Sync and import activity for the charts: each run of the last 24 hours (compact), and per panel and day for the
+   * last 7 days the runs, failures and what changed. Each row carries its data mode, so the console never adds
+   * DEMO runs to a live panel's numbers.
+   */
+  @RequirePermissions('connectors.read')
+  @Get('imports/activity')
+  async activity() {
+    const db = this.database.db;
+    const changed = sql`coalesce((counts->>'identitiesCreated')::int, 0) + coalesce((counts->>'identitiesUpdated')::int, 0)
+      + coalesce((counts->>'membersRemoved')::int, 0)
+      + case when kind = 'sync' then coalesce((counts->>'respondentsSeen')::int, 0) else 0 end`;
+    const answers = sql`coalesce((counts->>'answersChanged')::int, 0)`;
+    const recent = await db.execute<{
+      id: string;
+      panel: string;
+      mode: string;
+      kind: string;
+      status: string;
+      dry_run: boolean;
+      at: Date;
+      people: number;
+      answers: number;
+    }>(sql`
+      select id, panel, data_mode::text as mode, kind, status::text as status, dry_run, coalesce(started_at, created_at) as at,
+        ${changed} as people, ${answers} as answers
+      from import_job where created_at > now() - interval '24 hours'
+      order by created_at desc limit 1000`);
+    const days = await db.execute<{
+      day: string;
+      panel: string;
+      mode: string;
+      runs: string;
+      failed: string;
+      people: string;
+      answers: string;
+    }>(sql`
+      select to_char(date_trunc('day', created_at), 'YYYY-MM-DD') as day, panel, data_mode::text as mode, count(*) as runs,
+        count(*) filter (where status = 'failed') as failed,
+        sum(case when dry_run then 0 else ${changed} end) as people,
+        sum(case when dry_run then 0 else ${answers} end) as answers
+      from import_job where created_at > date_trunc('day', now()) - interval '6 days'
+      group by 1, 2, 3 order by 1, 2`);
+    return {
+      recent: recent.rows.map((r) => ({
+        id: r.id,
+        panel: r.panel,
+        dataMode: r.mode,
+        kind: r.kind,
+        status: r.status,
+        dryRun: r.dry_run,
+        at: r.at,
+        people: Number(r.people),
+        answers: Number(r.answers),
+      })),
+      days: days.rows.map((d) => ({
+        day: d.day,
+        panel: d.panel,
+        dataMode: d.mode,
+        runs: Number(d.runs),
+        failed: Number(d.failed),
+        people: Number(d.people),
+        answers: Number(d.answers),
+      })),
+    };
   }
 
   @RequirePermissions('imports.run')
