@@ -4,6 +4,9 @@ import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, btn, fmt, input } from '@/components/ui';
 import { BankImport } from './bank-import';
+import { BankBoard } from './bank-board';
+import type { BankOverview } from '@madp/contracts';
+import { FileSpreadsheet, GitBranch, History, Languages, MessageCircleQuestion } from 'lucide-react';
 import { VersionActions, type Version } from './versions';
 import { TranslationUpload } from './translation-upload';
 import { DownloadMenu } from '@/components/files';
@@ -11,17 +14,6 @@ import { translationSheetAction } from '@/app/panel-actions';
 
 export const metadata: Metadata = { title: 'Question bank' };
 
-interface Q {
-  id: string;
-  name: string;
-  label: string;
-  type: string;
-  category: string[];
-  parent?: string;
-  isRequired?: boolean;
-  isActive?: boolean;
-  topic?: string;
-}
 interface Missing {
   lang: string;
   questions: number;
@@ -38,11 +30,11 @@ interface Rules {
 }
 
 const TABS = [
-  ['questions', 'Questions'],
-  ['rules', 'Show-when rules'],
-  ['versions', 'Versions'],
-  ['translations', 'Translations'],
-  ['import', 'Import and export'],
+  ['questions', 'Questions', MessageCircleQuestion, '#818cf8', '#6366f1'],
+  ['rules', 'Show-when rules', GitBranch, '#34d399', '#059669'],
+  ['versions', 'Versions', History, '#fbbf24', '#f97316'],
+  ['translations', 'Translations', Languages, '#f472b6', '#db2777'],
+  ['import', 'Import and export', FileSpreadsheet, '#38bdf8', '#0284c7'],
 ] as const;
 
 export default async function QuestionBankPage({
@@ -57,15 +49,22 @@ export default async function QuestionBankPage({
       <PageHeader
         eyebrow="Panel"
         title="Question bank"
-        description="One question library for the brand picked at the top. Questions are keyed by name, so answers stay linked when wording changes. Teen guardrails are enforced on the server: tobacco, nicotine, alcohol, health, cosmetic and vehicle questions can never reach a teen profile."
+        description="Every profile question for the brand picked at the top, sorted into topics. Click a tile or topic to filter, click a question to see it the way members do. Teen safety rules are checked on the server."
       />
-      <nav className="mb-4 flex gap-1 flex-wrap border-b border-border text-[13px]">
-        {TABS.map(([k, label]) => (
+      <nav className="mb-5 flex flex-wrap gap-2" aria-label="Question bank sections">
+        {TABS.map(([k, label, Icon, from, to]) => (
           <Link
             key={k}
             href={`/question-bank?tab=${k}`}
-            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 font-medium ${tab === k ? 'border-accent text-fg' : 'border-transparent text-fg-3 hover:text-fg'}`}
+            aria-current={tab === k ? 'page' : undefined}
+            className={`inline-flex items-center gap-2 rounded-2xl border px-3.5 py-2 text-[13px] font-semibold shadow-soft transition hover:-translate-y-0.5 ${tab === k ? 'border-transparent bg-surface text-fg ring-2 ring-accent/40' : 'border-border/80 bg-surface text-fg-2 hover:text-fg'}`}
           >
+            <span
+              className="grid size-7 place-items-center rounded-lg text-white"
+              style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
+            >
+              <Icon className="size-4" aria-hidden />
+            </span>
             {label}
           </Link>
         ))}
@@ -227,113 +226,8 @@ export default async function QuestionBankPage({
           ]);
           return <VersionActions versions={list} me={me.id} />;
         }
-        const qs = new URLSearchParams();
-        for (const k of ['q', 'category', 'page']) if (sp[k]) qs.set(k, sp[k]!);
-        const data = await api<{ items: Q[]; total: number; page: number; pageSize: number }>(
-          `/panel/questions?${qs}`,
-        );
-        return (
-          <Card>
-            <form className="flex flex-wrap items-end gap-3 px-5 py-4 text-[13px]" method="get">
-              <input type="hidden" name="tab" value="questions" />
-              <label className="min-w-64 flex-1">
-                Search
-                <input name="q" defaultValue={sp.q} placeholder="Key or wording" className={input} />
-              </label>
-              <label>
-                Segment
-                <select name="category" defaultValue={sp.category ?? ''} className={input}>
-                  <option value="">Any</option>
-                  <option value="b2c">Consumer (b2c)</option>
-                  <option value="b2b">Business Professional (b2b)</option>
-                  <option value="b2c-minor">Teen (b2c-minor)</option>
-                </select>
-              </label>
-              <button className={btn.primary}>Search</button>
-              <Link href="/question-bank/new" className={btn.secondary}>
-                New question
-              </Link>
-            </form>
-            <CardHeader
-              title={`${fmt(data.total)} questions`}
-              hint={`Page ${data.page}, ${data.pageSize} a page. For the whole bank with options and profiles, use Import & export.`}
-              action={
-                <DownloadMenu
-                  screen="question_bank"
-                  title="Question bank (this page)"
-                  subtitle={[
-                    sp.q ? `Search: ${sp.q}` : '',
-                    sp.category ? `Segment: ${sp.category}` : '',
-                    `Page ${data.page}`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  columns={[
-                    { key: 'name', label: 'Key' },
-                    { key: 'label', label: 'Wording' },
-                    { key: 'type', label: 'Type' },
-                    { key: 'segments', label: 'Segments' },
-                    { key: 'parent', label: 'Shown under' },
-                    { key: 'required', label: 'Required' },
-                    { key: 'active', label: 'Active' },
-                    { key: 'topic', label: 'Topic' },
-                  ]}
-                  rows={data.items.map((q) => ({
-                    name: q.name,
-                    label: q.label,
-                    type: q.type,
-                    segments: q.category.join(', '),
-                    parent: q.parent ?? '',
-                    required: q.isRequired !== false,
-                    active: q.isActive !== false,
-                    topic: q.topic ?? '',
-                  }))}
-                />
-              }
-            />
-            {data.items.length === 0 ? (
-              <EmptyState title="No questions match" />
-            ) : (
-              <Table head={['Key', 'Wording', 'Type', 'Segments', 'Shown under', 'Required']}>
-                {data.items.map((q) => (
-                  <tr key={q.id} className="hover:bg-surface-2">
-                    <td className="px-5 py-2">
-                      <Link
-                        className="font-mono text-accent hover:underline"
-                        href={`/question-bank/${q.name}`}
-                      >
-                        {q.name}
-                      </Link>
-                    </td>
-                    <td className="max-w-md px-5 py-2">{q.label}</td>
-                    <td className="px-5 py-2">{q.type}</td>
-                    <td className="px-5 py-2">
-                      <div className="flex flex-wrap gap-1">
-                        {q.category.map((c) => (
-                          <Badge key={c} tone={c.includes('minor') ? 'accent' : 'neutral'}>
-                            {c}
-                          </Badge>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-5 py-2 font-mono text-fg-2">{q.parent || ''}</td>
-                    <td className="px-5 py-2">{q.isRequired === false ? 'No' : 'Yes'}</td>
-                  </tr>
-                ))}
-              </Table>
-            )}
-            {data.total > data.page * data.pageSize ? (
-              <div className="flex justify-end border-t border-border px-5 py-3">
-                <Link
-                  className={btn.secondary}
-                  href={`/question-bank?${new URLSearchParams({ ...Object.fromEntries(qs), tab: 'questions', page: String(data.page + 1) })}`}
-                >
-                  Next
-                </Link>
-              </div>
-            ) : null}
-          </Card>
-        );
+        const overview = await api<BankOverview>('/panel/qb/overview');
+        return <BankBoard overview={overview} initialText={sp.q} initialSegment={sp.category} />;
       })}
     </>
   );
