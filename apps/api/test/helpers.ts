@@ -35,7 +35,7 @@ export async function startTestApp(overrides: Partial<Record<string, string>> = 
     DEMO_POPULATION_SIZE: '400',
     ...overrides,
   });
-  const app = await createApp(env, { logger: process.env.TEST_LOG ? ['error'] : false });
+  const app = await createApp(env, { logger: false });
   await app.init();
   const server = app.getHttpServer();
   const auth = app.get(AuthService);
