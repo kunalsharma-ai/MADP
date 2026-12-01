@@ -1102,3 +1102,15 @@ verified.
   are panels, options lined up, "Link" in empty cells), focus mode with keys A/N/X/S, phone swipe and confetti, and a
   history drawer with Undo.
 - Tests: `src/registry/workbench.test.ts`, `test/mapping-workbench.test.ts`.
+
+## Questionnaire builder redesign (2026-12-01)
+
+- Home: a three-step guide (pick a profile, make changes, get it approved), "where is this question asked" search
+  over the bank overview, profile cards per segment with question count and time estimate, a start-draft dialog
+  with ready ideas, a drafts board by stage, and a first-time guide when there are no drafts.
+- Draft: an approval tracker (started, sent, approved or sent back with the comment, sent to the panel), the
+  changes for the panel with added and removed questions, and the approve or send-back buttons beside them.
+- Editor: page cards, drag questions within and between pages, add a question by search, show rules as a
+  sentence with answer chips, required as a switch, removed questions shown struck out with put back, undo and
+  redo (Ctrl+Z), auto-save, a live problem checker with "Show me", time per page, and a phone to answer as a
+  member page by page.

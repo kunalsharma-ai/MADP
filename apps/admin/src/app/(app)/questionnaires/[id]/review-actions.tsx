@@ -42,9 +42,9 @@ export function ReviewActions({
         className={btn.primary}
         disabled={pending || errors > 0 || changes === 0}
         title={errors ? 'Fix the checks first' : changes ? undefined : 'Nothing changes yet'}
-        onClick={() => go(() => moveDraftAction(id, 'submit'), 'Sent for review')}
+        onClick={() => go(() => moveDraftAction(id, 'submit'), 'Sent for approval')}
       >
-        Send for review
+        Send for approval
       </button>,
     );
   if (status === 'review' && canPublish && !own)
@@ -54,7 +54,7 @@ export function ReviewActions({
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={500}
-          placeholder="Note for the record (optional)"
+          placeholder="Comment for the author (optional, kept in the record)"
           className={input}
         />
         <div className="flex gap-2">
@@ -68,9 +68,11 @@ export function ReviewActions({
           <button
             className={`${btn.ghost} text-danger`}
             disabled={pending}
-            onClick={() => go(() => reviewDraftAction(id, 'reject', note || undefined), 'Rejected')}
+            onClick={() =>
+              go(() => reviewDraftAction(id, 'reject', note || undefined), 'Sent back to the author')
+            }
           >
-            Reject
+            Send back
           </button>
         </div>
       </div>,
@@ -78,7 +80,7 @@ export function ReviewActions({
   if (status === 'review' && own)
     rows.push(
       <p key="wait" className="text-fg-2">
-        Waiting for a second admin with publish rights. You can&apos;t review your own draft.
+        Waiting for a second admin with publish rights to approve it. You can&apos;t approve your own draft.
       </p>,
     );
   if (status === 'approved' && canPublish)
@@ -89,7 +91,7 @@ export function ReviewActions({
         disabled={pending}
         onClick={() => go(() => moveDraftAction(id, 'apply'), 'Applied to the panel')}
       >
-        Apply to the panel
+        Send to the panel now
       </button>,
     );
   if (['draft', 'review', 'approved'].includes(status) && canEdit)
@@ -104,5 +106,5 @@ export function ReviewActions({
       </button>,
     );
   if (!rows.length) return null;
-  return <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3 text-[13px]">{rows}</div>;
+  return <div className="flex flex-wrap items-center gap-2 text-[13px]">{rows}</div>;
 }
