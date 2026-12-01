@@ -53,6 +53,8 @@ import { AuditService } from '../audit/audit.service.js';
 import { Database } from '../db/database.js';
 import { brandSettings } from '../db/schema.js';
 import { PanelAdminService } from './panel-admin.service.js';
+import { PanelCopy } from './panel-copy.js';
+import { panelLacksRoute } from './member-copy.js';
 
 const Id = z.string().regex(/^[a-f0-9]{24}$/i, 'an id');
 const Key = z.string().regex(/^[a-z0-9-]{2,60}$/, 'a catalogue key');
@@ -82,6 +84,7 @@ export class RewardsAdminController {
     private readonly panel: PanelAdminService,
     private readonly database: Database,
     private readonly audit: AuditService,
+    private readonly copy: PanelCopy,
   ) {}
 
   private log(
@@ -242,7 +245,14 @@ export class RewardsAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const r = await this.panel.call<{ items: Redemption[] }>(brand, p.id, 'GET', R.redemptions, q);
+    const r = await this.panel
+      .call<{ items: Redemption[] }>(brand, p.id, 'GET', R.redemptions, q)
+      .catch(async (e: unknown) => {
+        // A panel without the redemption admin routes: show the redeemed points MADP has synced, read-only.
+        if (panelLacksRoute(e))
+          return (await this.copy.redemptions(brand, q)) as unknown as { items: Redemption[] };
+        throw e;
+      });
     const teens = hasOn(p, brand, ['teen.read']);
     const items = teens ? r.items : r.items.filter((x) => !x.member?.teen);
     await this.log(req, brand, 'redemptions.search', 'redemption', undefined, {
@@ -653,7 +663,12 @@ export class RewardsAdminController {
     @CurrentBrand() b: BrandSelection,
     @CurrentPrincipal() p: Principal,
   ) {
-    return this.panel.call(b as PanelCode, p.id, 'GET', R.streaks, days ? { days } : undefined);
+    return this.panel
+      .call(b as PanelCode, p.id, 'GET', R.streaks, days ? { days } : undefined)
+      .catch((e: unknown) => {
+        if (panelLacksRoute(e)) return this.copy.streaks(b as PanelCode, days);
+        throw e;
+      });
   }
 
   // ---- Teen Panel -------------------------------------------------------------------------------------------------
@@ -704,7 +719,11 @@ export class RewardsAdminController {
         ...(full ? { fullContact: true } : {}),
       },
     });
-    return { ...r, canReview: hasOn(p, brand, ['teen.review']), canOpenMember: hasOn(p, brand, ['members.read']) };
+    return {
+      ...r,
+      canReview: hasOn(p, brand, ['teen.review']),
+      canOpenMember: hasOn(p, brand, ['members.read']),
+    };
   }
 
   /** approve (manual review), cancel, renew (expired invitation) or remind (fresh guardian link by e-mail), each with a reason. */
@@ -848,7 +867,13 @@ export class RewardsAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const r = await this.panel.call<{ total: number }>(brand, p.id, 'GET', R.dataRequests, q);
+    const r = await this.panel
+      .call<{ total: number }>(brand, p.id, 'GET', R.dataRequests, q)
+      .catch((e: unknown) => {
+        // A panel without the data-request routes: list MADP's own privacy requests for it instead.
+        if (panelLacksRoute(e)) return this.copy.dataRequests(brand, q);
+        throw e;
+      });
     await this.log(req, brand, 'data_requests.search', 'data_request', undefined, {
       metadata: { status: q.status ?? 'open', total: r.total },
     });

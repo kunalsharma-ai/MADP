@@ -1210,3 +1210,19 @@ block says so in the report notes. The other panel reports still need the panel'
 The member page's "Surveys, points & engagement" tab works the same way: for a panel without the member engagement
 routes, MADP shows the member's surveys, points (reward ledger) and activity days from its synced copy, read-only,
 with a note saying so (`apps/api/src/panel-admin/member-copy.ts`).
+
+### Engagement streaks, Rewards and Data requests for T2O and MHO from MADP's copy (2026-12-01)
+
+Kunal's rule: no changes inside the panels. Where a panel's admin API has no route for a screen (501 from the
+contract check, or 404 from an older backend), MADP now answers from what it holds itself, marked
+`source: 'madp_copy'` and read-only (`apps/api/src/panel-admin/panel-copy.ts`):
+
+- Engagement streaks: a streak day is a day with survey activity (synced `survey_participation`).
+- Rewards: the points members redeemed, from the synced `reward_ledger` (`bucket = 'redeemed'`). No queue, payout
+  details or switches, so nothing can be approved or paid there.
+- Data requests: MADP's own `privacy_request` rows that name the panel, without names or e-mails; they are worked on
+  Privacy.
+
+Cards whose data MADP has no copy of (reward catalogue, prize draws, bonus offers, polls/tasks, stories, ideas) now
+say so on their own card instead of hiding the whole screen. Experts, Help centre and Site & legal pages still need
+the panel to serve them. Test: `apps/api/test/panel-copy.test.ts` (T2O and MHO).

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
-import { withPanel } from '@/lib/panel';
+import Link from 'next/link';
+import { FromCopy, withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate } from '@/components/ui';
 import { Donut3D } from '@/components/dashboard/charts-kit';
 import { ReasonAction } from '@/components/reason-action';
@@ -27,8 +28,11 @@ export default async function DataRequestsPage() {
         title="Data requests"
         description="Members' requests to delete their account and data. The console never deletes anything: approve once nothing stands in the way (an open reward request blocks it), carry the deletion out by the runbook, then mark it done."
       />
-      {await withPanel(async () => {
-        const r = await api<{ total: number; items: Req[] }>('/panel/data-requests?status=open');
+      {await withPanel(async (brand) => {
+        const r = await api<{ total: number; items: Req[]; source?: 'madp_copy' }>(
+          '/panel/data-requests?status=open',
+        );
+        const copy = r.source === 'madp_copy';
         const byStatus = [...new Set(r.items.map((x) => x.status))].map((k) => ({
           label: k.replaceAll('_', ' '),
           value: r.items.filter((x) => x.status === k).length,
@@ -36,6 +40,16 @@ export default async function DataRequestsPage() {
         const oldest = r.items.length ? Math.max(...r.items.map((x) => x.ageDays)) : 0;
         return (
           <div className="grid gap-4">
+            {copy ? (
+              <FromCopy brand={brand}>
+                These are the open privacy requests recorded in MADP that name this panel (access, correction,
+                deletion or restriction). The reference column shows where each one came from. Work them on{' '}
+                <Link href="/privacy" className="font-semibold text-accent hover:underline">
+                  Privacy
+                </Link>
+                .
+              </FromCopy>
+            ) : null}
             <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
               <div className="grid grid-cols-2 gap-3">
                 <Stat label="Open requests" value={fmt(r.total)} tone="accent" />
@@ -112,29 +126,38 @@ export default async function DataRequestsPage() {
                         <Badge tone={d.status === 'approved' ? 'teal' : 'accent'}>{d.status}</Badge>
                       </td>
                       <td className="px-5 py-2.5">
-                        <div className="flex flex-wrap gap-1">
-                          {d.status === 'requested' ? (
+                        {copy ? (
+                          <Link
+                            href="/privacy"
+                            className="text-[12px] font-semibold text-accent hover:underline"
+                          >
+                            Open in Privacy
+                          </Link>
+                        ) : (
+                          <div className="flex flex-wrap gap-1">
+                            {d.status === 'requested' ? (
+                              <ReasonAction
+                                op={{ op: 'data-request', id: d.id, status: 'approved' }}
+                                label="Approve"
+                                done="Approved"
+                              />
+                            ) : null}
+                            {d.status === 'approved' ? (
+                              <ReasonAction
+                                op={{ op: 'data-request', id: d.id, status: 'done' }}
+                                label="Mark done"
+                                done="Marked done"
+                                placeholder="What was deleted, per the runbook"
+                              />
+                            ) : null}
                             <ReasonAction
-                              op={{ op: 'data-request', id: d.id, status: 'approved' }}
-                              label="Approve"
-                              done="Approved"
+                              op={{ op: 'data-request', id: d.id, status: 'rejected' }}
+                              label="Reject"
+                              done="Rejected"
+                              danger
                             />
-                          ) : null}
-                          {d.status === 'approved' ? (
-                            <ReasonAction
-                              op={{ op: 'data-request', id: d.id, status: 'done' }}
-                              label="Mark done"
-                              done="Marked done"
-                              placeholder="What was deleted, per the runbook"
-                            />
-                          ) : null}
-                          <ReasonAction
-                            op={{ op: 'data-request', id: d.id, status: 'rejected' }}
-                            label="Reject"
-                            done="Rejected"
-                            danger
-                          />
-                        </div>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}

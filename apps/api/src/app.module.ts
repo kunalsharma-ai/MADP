@@ -76,6 +76,7 @@ import { AbuseService } from './common/abuse.service.js';
 import { PanelAdminService } from './panel-admin/panel-admin.service.js';
 import { MembersController } from './panel-admin/members.controller.js';
 import { MemberCopy } from './panel-admin/member-copy.js';
+import { PanelCopy } from './panel-admin/panel-copy.js';
 import { MemberTypes } from './panel-admin/member-types.js';
 import { MemberTagStore } from './panel-admin/member-tags.js';
 import { MemberBulkController } from './panel-admin/member-bulk.controller.js';
@@ -166,6 +167,7 @@ export class AppModule {
         { provide: API_ENV, useValue: env },
         Database,
         MemberCopy,
+        PanelCopy,
         PanelDirectory,
         SegmentDirectory,
         InboxService,

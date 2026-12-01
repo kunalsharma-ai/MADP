@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
-import { withPanel } from '@/lib/panel';
+import { FromCopy, NotServed, notServed, withPanel } from '@/lib/panel';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate } from '@/components/ui';
 import { ReasonAction } from '@/components/reason-action';
@@ -107,32 +107,50 @@ export default async function RewardsPage() {
         title="Rewards"
         description="The redemption queue, the catalogue, prize draws and bonus offers. Nothing here pays anyone: “Mark paid” records that the team paid a request by hand. Approving and paying need the brand's redemptions switch on; at the four-eyes amount a second admin marks it paid."
       />
-      {await withPanel(async () => {
+      {await withPanel(async (brand) => {
         const [q, items, draws, offers] = await Promise.all([
           api<{
             items: Redemption[];
             counts: Record<string, { n: number; points: number }>;
             switches: { redemptions: boolean; teenRedemptions: boolean };
             teensHidden: boolean;
+            source?: 'madp_copy';
+            redeemed?: { entries: number; points: number; members: number };
           }>('/panel/redemptions?status=open'),
-          api<Item[]>('/panel/rewards/catalogue'),
-          api<{ enabled: boolean; items: Draw[] }>('/panel/draws'),
-          api<Offer[]>('/panel/offers'),
+          api<Item[]>('/panel/rewards/catalogue').catch(notServed),
+          api<{ enabled: boolean; items: Draw[] }>('/panel/draws').catch(notServed),
+          api<Offer[]>('/panel/offers').catch(notServed),
         ]);
+        const copy = q.source === 'madp_copy';
         const c = (s: string) => q.counts[s]?.n ?? 0;
         return (
           <div className="grid gap-4">
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Stat label="Waiting for a decision" value={fmt(c('requested'))} tone="accent" />
-              <Stat label="Approved, not yet paid" value={fmt(c('approved'))} />
-              <Stat label="Waiting for a guardian" value={fmt(c('guardian_pending'))} />
-              <Stat
-                label="Redemptions switch"
-                value={q.switches.redemptions ? 'On' : 'Off'}
-                hint={`Teen learning rewards: ${q.switches.teenRedemptions ? 'on' : 'off'}`}
-                tone={q.switches.redemptions ? 'teal' : undefined}
-              />
-            </div>
+            {copy ? (
+              <FromCopy brand={brand}>
+                The list below is the points members redeemed, as the panel recorded them. MADP can&apos;t see
+                the request queue, payout details or the switches for this panel, so nothing here can be
+                approved or paid.
+              </FromCopy>
+            ) : null}
+            {copy ? (
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                <Stat label="Redemptions recorded" value={fmt(q.redeemed?.entries ?? 0)} tone="accent" />
+                <Stat label="Points redeemed" value={fmt(q.redeemed?.points ?? 0)} tone="teal" />
+                <Stat label="Members who redeemed" value={fmt(q.redeemed?.members ?? 0)} />
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <Stat label="Waiting for a decision" value={fmt(c('requested'))} tone="accent" />
+                <Stat label="Approved, not yet paid" value={fmt(c('approved'))} />
+                <Stat label="Waiting for a guardian" value={fmt(c('guardian_pending'))} />
+                <Stat
+                  label="Redemptions switch"
+                  value={q.switches.redemptions ? 'On' : 'Off'}
+                  hint={`Teen learning rewards: ${q.switches.teenRedemptions ? 'on' : 'off'}`}
+                  tone={q.switches.redemptions ? 'teal' : undefined}
+                />
+              </div>
+            )}
             {Object.keys(q.counts).length ? (
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card>
@@ -168,11 +186,13 @@ export default async function RewardsPage() {
             ) : null}
             <Card>
               <CardHeader
-                title="Redemption queue"
+                title={copy ? 'Redeemed points (latest 100)' : 'Redemption queue'}
                 hint={
-                  q.teensHidden
-                    ? 'Teen requests are hidden: they need teen access.'
-                    : 'Oldest first. Payout addresses are always masked.'
+                  copy
+                    ? 'Newest first, from the reward ledger MADP syncs.'
+                    : q.teensHidden
+                      ? 'Teen requests are hidden: they need teen access.'
+                      : 'Oldest first. Payout addresses are always masked.'
                 }
                 action={
                   <DownloadMenu
@@ -208,8 +228,10 @@ export default async function RewardsPage() {
                 }
               />
               {q.items.length === 0 ? (
-                <EmptyState title="Nothing waiting">
-                  Requests appear here once members can redeem (the redemptions switch).
+                <EmptyState title={copy ? 'No redeemed points synced yet' : 'Nothing waiting'}>
+                  {copy
+                    ? 'Redemptions appear here once the panel records them and MADP syncs its rewards.'
+                    : 'Requests appear here once members can redeem (the redemptions switch).'}
                 </EmptyState>
               ) : (
                 <Table head={['Request', 'Member', 'Reward', 'Points', 'Payout to', 'Status', '']}>
@@ -233,207 +255,221 @@ export default async function RewardsPage() {
                       <td className="px-5 py-2.5">
                         <Badge tone={TONE[r.status] ?? 'neutral'}>{r.status.replace('_', ' ')}</Badge>
                       </td>
-                      <td className="px-5 py-2.5">
-                        <Actions r={r} />
-                      </td>
+                      <td className="px-5 py-2.5">{copy ? null : <Actions r={r} />}</td>
                     </tr>
                   ))}
                 </Table>
               )}
             </Card>
-            <CatalogueForm />
-            <Card>
-              <CardHeader
-                title={`Catalogue (${fmt(items.length)})`}
-                hint="While the catalogue is empty, members see the placeholder list from the engagement settings."
-                action={
-                  <DownloadMenu
-                    screen="rewards"
-                    title="Reward catalogue"
-                    columns={[
-                      { key: 'title', label: 'Reward' },
-                      { key: 'key', label: 'Key' },
-                      { key: 'kind', label: 'Kind' },
-                      { key: 'points', label: 'Points', type: 'number' },
-                      { key: 'value', label: 'Value', type: 'money' },
-                      { key: 'audience', label: 'For' },
-                      { key: 'active', label: 'Active' },
-                    ]}
-                    rows={items.map((i) => ({
-                      title: i.title,
-                      key: i.key,
-                      kind: i.kind,
-                      points: i.points,
-                      value: i.value,
-                      audience: i.audience.join(', '),
-                      active: i.active,
-                    }))}
+            {items === null ? (
+              <NotServed brand={brand} what="reward catalogue" />
+            ) : (
+              <>
+                <CatalogueForm />
+                <Card>
+                  <CardHeader
+                    title={`Catalogue (${fmt(items.length)})`}
+                    hint="While the catalogue is empty, members see the placeholder list from the engagement settings."
+                    action={
+                      <DownloadMenu
+                        screen="rewards"
+                        title="Reward catalogue"
+                        columns={[
+                          { key: 'title', label: 'Reward' },
+                          { key: 'key', label: 'Key' },
+                          { key: 'kind', label: 'Kind' },
+                          { key: 'points', label: 'Points', type: 'number' },
+                          { key: 'value', label: 'Value', type: 'money' },
+                          { key: 'audience', label: 'For' },
+                          { key: 'active', label: 'Active' },
+                        ]}
+                        rows={items.map((i) => ({
+                          title: i.title,
+                          key: i.key,
+                          kind: i.kind,
+                          points: i.points,
+                          value: i.value,
+                          audience: i.audience.join(', '),
+                          active: i.active,
+                        }))}
+                      />
+                    }
                   />
-                }
-              />
-              {items.length === 0 ? (
-                <EmptyState title="No rewards yet" />
-              ) : (
-                <Table head={['Reward', 'Kind', 'Points', 'For', '', '']}>
-                  {items.map((i) => (
-                    <tr key={i.key}>
-                      <td className="px-5 py-2.5">
-                        <p className="font-medium">{i.title}</p>
-                        <p className="font-mono text-[11px] text-fg-3">{i.key}</p>
-                      </td>
-                      <td className="px-5 py-2.5">{i.kind}</td>
-                      <td className="num px-5 py-2.5">{fmt(i.points)}</td>
-                      <td className="px-5 py-2.5 text-[12px]">
-                        {i.audience.length ? i.audience.join(', ') : 'everyone'}
-                      </td>
-                      <td className="px-5 py-2.5">
-                        {i.active ? <Badge tone="teal">Live</Badge> : <Badge>Retired</Badge>}
-                      </td>
-                      <td className="px-5 py-2.5">
-                        {i.id ? <DeleteContent kind="reward" id={i.id} name={i.title} /> : null}
-                      </td>
-                    </tr>
-                  ))}
-                </Table>
-              )}
-            </Card>
-            <Card>
-              <CardHeader
-                title="Prize draws"
-                hint={
-                  draws.enabled
-                    ? 'The draw switch is on for this brand.'
-                    : 'The draw switch is off: members see no draw and a draw can’t be run. It stays off until legal clears each country.'
-                }
-                action={
-                  <DownloadMenu
-                    screen="rewards"
-                    title="Prize draws"
-                    columns={[
-                      { key: 'month', label: 'Month' },
-                      { key: 'title', label: 'Draw' },
-                      { key: 'countries', label: 'Countries' },
-                      { key: 'ticket', label: 'Points per ticket', type: 'number' },
-                      { key: 'members', label: 'Members', type: 'number' },
-                      { key: 'tickets', label: 'Tickets', type: 'number' },
-                      { key: 'status', label: 'Status' },
-                      { key: 'closes', label: 'Closes', type: 'date' },
-                    ]}
-                    rows={draws.items.map((d) => ({
-                      month: d.month,
-                      title: d.title,
-                      countries: d.countries.join(', '),
-                      ticket: d.ticketPoints,
-                      members: d.members,
-                      tickets: d.tickets,
-                      status: d.status,
-                      closes: d.closesAt,
-                    }))}
-                  />
-                }
-              />
-              {draws.items.length === 0 ? (
-                <EmptyState title="No draws" />
-              ) : (
-                <Table head={['Month', 'Draw', 'Countries', 'Entries', 'Status', '']}>
-                  {draws.items.map((d) => (
-                    <tr key={d.id}>
-                      <td className="px-5 py-2.5 font-mono text-[12px]">{d.month}</td>
-                      <td className="px-5 py-2.5">
-                        {d.title}
-                        <p className="text-[11px] text-fg-3">closes {fmtDate(d.closesAt)}</p>
-                      </td>
-                      <td className="px-5 py-2.5 text-[12px]">
-                        {d.countries.join(', ').toUpperCase() || 'nowhere'}
-                      </td>
-                      <td className="num px-5 py-2.5">
-                        {fmt(d.members)} members · {fmt(d.tickets)} tickets
-                      </td>
-                      <td className="px-5 py-2.5">
-                        <Badge>{d.status}</Badge>
-                      </td>
-                      <td className="px-5 py-2.5">
-                        {d.status === 'open' ? (
-                          <div className="flex gap-1">
-                            {draws.enabled ? (
+                  {items.length === 0 ? (
+                    <EmptyState title="No rewards yet" />
+                  ) : (
+                    <Table head={['Reward', 'Kind', 'Points', 'For', '', '']}>
+                      {items.map((i) => (
+                        <tr key={i.key}>
+                          <td className="px-5 py-2.5">
+                            <p className="font-medium">{i.title}</p>
+                            <p className="font-mono text-[11px] text-fg-3">{i.key}</p>
+                          </td>
+                          <td className="px-5 py-2.5">{i.kind}</td>
+                          <td className="num px-5 py-2.5">{fmt(i.points)}</td>
+                          <td className="px-5 py-2.5 text-[12px]">
+                            {i.audience.length ? i.audience.join(', ') : 'everyone'}
+                          </td>
+                          <td className="px-5 py-2.5">
+                            {i.active ? <Badge tone="teal">Live</Badge> : <Badge>Retired</Badge>}
+                          </td>
+                          <td className="px-5 py-2.5">
+                            {i.id ? <DeleteContent kind="reward" id={i.id} name={i.title} /> : null}
+                          </td>
+                        </tr>
+                      ))}
+                    </Table>
+                  )}
+                </Card>
+              </>
+            )}
+            {draws === null ? (
+              <NotServed brand={brand} what="prize draws" />
+            ) : (
+              <Card>
+                <CardHeader
+                  title="Prize draws"
+                  hint={
+                    draws.enabled
+                      ? 'The draw switch is on for this brand.'
+                      : 'The draw switch is off: members see no draw and a draw can’t be run. It stays off until legal clears each country.'
+                  }
+                  action={
+                    <DownloadMenu
+                      screen="rewards"
+                      title="Prize draws"
+                      columns={[
+                        { key: 'month', label: 'Month' },
+                        { key: 'title', label: 'Draw' },
+                        { key: 'countries', label: 'Countries' },
+                        { key: 'ticket', label: 'Points per ticket', type: 'number' },
+                        { key: 'members', label: 'Members', type: 'number' },
+                        { key: 'tickets', label: 'Tickets', type: 'number' },
+                        { key: 'status', label: 'Status' },
+                        { key: 'closes', label: 'Closes', type: 'date' },
+                      ]}
+                      rows={draws.items.map((d) => ({
+                        month: d.month,
+                        title: d.title,
+                        countries: d.countries.join(', '),
+                        ticket: d.ticketPoints,
+                        members: d.members,
+                        tickets: d.tickets,
+                        status: d.status,
+                        closes: d.closesAt,
+                      }))}
+                    />
+                  }
+                />
+                {draws.items.length === 0 ? (
+                  <EmptyState title="No draws" />
+                ) : (
+                  <Table head={['Month', 'Draw', 'Countries', 'Entries', 'Status', '']}>
+                    {draws.items.map((d) => (
+                      <tr key={d.id}>
+                        <td className="px-5 py-2.5 font-mono text-[12px]">{d.month}</td>
+                        <td className="px-5 py-2.5">
+                          {d.title}
+                          <p className="text-[11px] text-fg-3">closes {fmtDate(d.closesAt)}</p>
+                        </td>
+                        <td className="px-5 py-2.5 text-[12px]">
+                          {d.countries.join(', ').toUpperCase() || 'nowhere'}
+                        </td>
+                        <td className="num px-5 py-2.5">
+                          {fmt(d.members)} members · {fmt(d.tickets)} tickets
+                        </td>
+                        <td className="px-5 py-2.5">
+                          <Badge>{d.status}</Badge>
+                        </td>
+                        <td className="px-5 py-2.5">
+                          {d.status === 'open' ? (
+                            <div className="flex gap-1">
+                              {draws.enabled ? (
+                                <ReasonAction
+                                  op={{ op: 'draw', id: d.id, action: 'run' }}
+                                  label="Run draw"
+                                  done="Draw run"
+                                />
+                              ) : null}
                               <ReasonAction
-                                op={{ op: 'draw', id: d.id, action: 'run' }}
-                                label="Run draw"
-                                done="Draw run"
+                                op={{ op: 'draw', id: d.id, action: 'cancel' }}
+                                label="Cancel"
+                                done="Cancelled; tickets refunded"
+                                danger
                               />
-                            ) : null}
-                            <ReasonAction
-                              op={{ op: 'draw', id: d.id, action: 'cancel' }}
-                              label="Cancel"
-                              done="Cancelled; tickets refunded"
-                              danger
-                            />
-                          </div>
-                        ) : d.status === 'cancelled' ? (
-                          <DeleteContent kind="draw" id={d.id} name={d.title} />
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                </Table>
-              )}
-            </Card>
-            <OfferForm />
-            <Card>
-              <CardHeader
-                title="Bonus offers"
-                action={
-                  <DownloadMenu
-                    screen="rewards"
+                            </div>
+                          ) : d.status === 'cancelled' ? (
+                            <DeleteContent kind="draw" id={d.id} name={d.title} />
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </Table>
+                )}
+              </Card>
+            )}
+            {offers === null ? (
+              <NotServed brand={brand} what="bonus offers" />
+            ) : (
+              <>
+                <OfferForm />
+                <Card>
+                  <CardHeader
                     title="Bonus offers"
-                    columns={[
-                      { key: 'title', label: 'Offer' },
-                      { key: 'multiplier', label: 'Multiplier', type: 'number' },
-                      { key: 'starts', label: 'Starts', type: 'date' },
-                      { key: 'ends', label: 'Ends', type: 'date' },
-                      { key: 'active', label: 'Active' },
-                    ]}
-                    rows={offers.map((o) => ({
-                      title: o.title,
-                      multiplier: o.multiplier,
-                      starts: o.startsAt,
-                      ends: o.endsAt,
-                      active: o.active,
-                    }))}
+                    action={
+                      <DownloadMenu
+                        screen="rewards"
+                        title="Bonus offers"
+                        columns={[
+                          { key: 'title', label: 'Offer' },
+                          { key: 'multiplier', label: 'Multiplier', type: 'number' },
+                          { key: 'starts', label: 'Starts', type: 'date' },
+                          { key: 'ends', label: 'Ends', type: 'date' },
+                          { key: 'active', label: 'Active' },
+                        ]}
+                        rows={offers.map((o) => ({
+                          title: o.title,
+                          multiplier: o.multiplier,
+                          starts: o.startsAt,
+                          ends: o.endsAt,
+                          active: o.active,
+                        }))}
+                      />
+                    }
                   />
-                }
-              />
-              {offers.length === 0 ? (
-                <EmptyState title="No offers" />
-              ) : (
-                <Table head={['Offer', 'Multiplier', 'Runs', '']}>
-                  {offers.map((o) => (
-                    <tr key={o.id}>
-                      <td className="px-5 py-2.5">{o.title}</td>
-                      <td className="num px-5 py-2.5">{o.multiplier}×</td>
-                      <td className="px-5 py-2.5 text-[12px]">
-                        {fmtDate(o.startsAt)} to {fmtDate(o.endsAt)}
-                      </td>
-                      <td className="px-5 py-2.5">
-                        {o.active ? (
-                          <ReasonAction
-                            op={{ op: 'offer-end', id: o.id }}
-                            label="End now"
-                            done="Offer ended"
-                            danger
-                          />
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-1">
-                            <Badge>Ended</Badge>
-                            <DeleteContent kind="offer" id={o.id} name={o.title} />
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </Table>
-              )}
-            </Card>
+                  {offers.length === 0 ? (
+                    <EmptyState title="No offers" />
+                  ) : (
+                    <Table head={['Offer', 'Multiplier', 'Runs', '']}>
+                      {offers.map((o) => (
+                        <tr key={o.id}>
+                          <td className="px-5 py-2.5">{o.title}</td>
+                          <td className="num px-5 py-2.5">{o.multiplier}×</td>
+                          <td className="px-5 py-2.5 text-[12px]">
+                            {fmtDate(o.startsAt)} to {fmtDate(o.endsAt)}
+                          </td>
+                          <td className="px-5 py-2.5">
+                            {o.active ? (
+                              <ReasonAction
+                                op={{ op: 'offer-end', id: o.id }}
+                                label="End now"
+                                done="Offer ended"
+                                danger
+                              />
+                            ) : (
+                              <div className="flex flex-wrap items-center gap-1">
+                                <Badge>Ended</Badge>
+                                <DeleteContent kind="offer" id={o.id} name={o.title} />
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </Table>
+                  )}
+                </Card>
+              </>
+            )}
           </div>
         );
       })}
