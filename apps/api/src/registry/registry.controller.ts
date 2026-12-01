@@ -29,7 +29,7 @@ const ReviewQuery = z.object({
   status: z.enum(['pending', 'approved', 'rejected', 'needs_info']).default('pending'),
 });
 const Decision = z.object({
-  decision: z.enum(['approve', 'reject', 'needs_info']),
+  decision: z.enum(['approve', 'reject', 'needs_info', 'reopen']),
   attributeKey: z.string().optional(),
   /** Source option value -> canonical value. Source values must exist in this question version's options. */
   valueMap: z
@@ -221,16 +221,24 @@ export class RegistryController {
       }
     }
     const status =
-      body.decision === 'approve' ? 'approved' : body.decision === 'reject' ? 'rejected' : 'needs_info';
+      body.decision === 'approve'
+        ? 'approved'
+        : body.decision === 'reject'
+          ? 'rejected'
+          : body.decision === 'reopen'
+            ? 'pending'
+            : 'needs_info';
+    const reopen = body.decision === 'reopen';
     const [updated] = await this.database.db
       .update(sourceQuestionMappings)
       .set({
         status,
         attributeKey,
         valueMap: body.decision === 'approve' && body.valueMap ? body.valueMap : null,
-        notes: body.notes ?? null,
-        decidedBy: p.id,
-        decidedAt: new Date(),
+        notes: reopen ? row.notes : (body.notes ?? null),
+        // Undo puts the question back in the queue as if nobody had decided.
+        decidedBy: reopen ? null : p.id,
+        decidedAt: reopen ? null : new Date(),
       })
       .where(eq(sourceQuestionMappings.id, id))
       .returning();
@@ -245,6 +253,7 @@ export class RegistryController {
         sourceQuestionId: row.sourceQuestionId,
         version: row.questionVersion,
         attributeKey,
+        ...(reopen ? { undid: row.status, previousAttributeKey: row.attributeKey } : {}),
         valueMapEntries: body.valueMap ? Object.keys(body.valueMap).length : 0,
       },
       ip: req.ip ?? null,

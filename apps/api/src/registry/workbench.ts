@@ -17,7 +17,8 @@ export function words(s: string): string[] {
     .replace(/[^a-z0-9]+/g, ' ')
     .split(' ')
     .filter((w) => w.length > 1 && !STOP.has(w))
-    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
+    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
+    .filter((w) => !STOP.has(w));
 }
 
 const jaccard = (a: Set<string>, b: Set<string>) => {
@@ -60,7 +61,7 @@ export function suggest(
     if (tail && q.sourceQuestionId.replace(/[_.-]/g, '').toLowerCase() === tail.toLowerCase()) {
       score = Math.max(score, 0.9);
       why = 'same key';
-    } else if ([...keyWords].some((w) => theirs.has(w)) && score < 0.5) {
+    } else if ([...keyWords].some((w) => theirs.has(w)) && score >= 0.1 && score < 0.5) {
       score += 0.15;
       why = 'its key matches';
     }
