@@ -159,3 +159,93 @@ describe('verification and data quality', () => {
     expect(left).toHaveLength(0);
   });
 });
+
+describe('quality center: score, advice, members, fixes and rules', () => {
+  const put = (who: string, path: string, body: object) =>
+    request(t.server).put(`/api/v1/verification${path}`).set(as(who)).send(body);
+  type Overview = {
+    panels: {
+      panel: Panel; members: number; score: number; light: string; flagged: number; histogram: number[];
+      fixableTimezones: number; advice: { id: string; action: string }[]; goals: { metric: string; target: number; value: number }[];
+      points: Record<string, number>;
+    }[];
+    trend: { panel: string; day: string; score: number }[];
+    rules: { id: string; status: string }[];
+  };
+
+  it('scores every panel, saves the trend and advises what to fix first', async () => {
+    const o = (await get('data_steward', '/overview').expect(200)).body as Overview;
+    expect(o.panels.map((p) => p.panel)).toEqual(['t2o', 'mfr', 'mho']);
+    for (const p of o.panels) {
+      expect(p.score).toBeGreaterThanOrEqual(0);
+      expect(p.score).toBeLessThanOrEqual(100);
+      expect(p.histogram.reduce((s, n) => s + n, 0)).toBe(p.members);
+      expect(p.advice.length).toBeGreaterThan(0);
+    }
+    expect(new Set(o.trend.map((r) => r.panel))).toEqual(new Set(['t2o', 'mfr', 'mho']));
+    // A filtered view does not save a snapshot.
+    await q(sql`delete from quality_snapshot`);
+    await get('data_steward', '/overview?panel=t2o').expect(200);
+    expect(await q(sql`select 1 from quality_snapshot`)).toHaveLength(0);
+  });
+
+  it('previews a time zone fix, needs a second admin, and changes only the matching members', async () => {
+    const [m] = await members('t2o', 1);
+    await q(sql`update source_identity set timezone = null, country = 'in' where id = ${m!.identity}`);
+    const pre = await post('data_steward', '/fixes/preview', { panel: 't2o', kind: 'timezone_from_country' }).expect(200);
+    expect(pre.body.affected).toBeGreaterThanOrEqual(1);
+    expect(pre.body.sample.some((s: { timezone: string }) => s.timezone === 'Asia/Kolkata')).toBe(true);
+    expect(JSON.stringify(pre.body)).not.toContain(m!.member);
+    // The preview changed nothing.
+    expect((await q<{ tz: string | null }>(sql`select timezone as tz from source_identity where id = ${m!.identity}`))[0]!.tz).toBeNull();
+    const o = (await get('data_steward', '/overview?panel=t2o').expect(200)).body as Overview;
+    expect(o.panels[0]!.advice.some((a) => a.action === 'fix_timezone')).toBe(true);
+
+    const f = await post('data_steward', '/fixes', { panel: 't2o', kind: 'timezone_from_country' }).expect(201);
+    expect(f.body.status).toBe('draft');
+    await post('data_steward', `/fixes/${f.body.id}/decision`, { decision: 'approve' }).expect(403);
+    await post('mfrSteward', `/fixes/${f.body.id}/decision`, { decision: 'approve' }, 'mfr').expect(404);
+    const d = await post('privacy_officer', `/fixes/${f.body.id}/decision`, { decision: 'approve' }).expect(200);
+    expect(d.body).toMatchObject({ status: 'applied' });
+    expect(d.body.applied).toBeGreaterThanOrEqual(1);
+    expect((await q<{ tz: string }>(sql`select timezone as tz from source_identity where id = ${m!.identity}`))[0]!.tz).toBe('Asia/Kolkata');
+    await post('privacy_officer', `/fixes/${f.body.id}/decision`, { decision: 'reject' }).expect(409);
+    await post('data_steward', '/fixes', { panel: 't2o', kind: 'timezone_from_country' }).expect(400);
+  });
+
+  it('changes scores only through approved sentence rules', async () => {
+    const [m] = await members('mho', 1);
+    await q(sql`update source_identity set country = null where id = ${m!.identity}`);
+    const before = (await get('data_steward', `/member/${m!.person}?panel=mho`).expect(200)).body;
+    expect(before.failing.map((c: { check: string }) => c.check)).toContain('missing_country');
+    const r = await post('data_steward', '/rules', { panel: 'mho', check: 'missing_country', points: 40, note: 'Country is needed for quotas' }).expect(201);
+    expect((await get('data_steward', `/member/${m!.person}?panel=mho`).expect(200)).body.trust).toBe(before.trust);
+    await post('data_steward', `/rules/${r.body.id}/decision`, { decision: 'approve' }).expect(403);
+    await post('privacy_officer', `/rules/${r.body.id}/decision`, { decision: 'approve' }).expect(200);
+    const after = (await get('data_steward', `/member/${m!.person}?panel=mho`).expect(200)).body;
+    expect(after.trust).toBe(Math.max(0, before.trust - 40 + 10));
+    const audit = await q<{ action: string }>(sql`select action from audit_event where action = 'verification.member.read' and target_id = ${m!.person}`);
+    expect(audit.length).toBeGreaterThanOrEqual(3);
+    const red = await get('data_steward', '/members?panel=mho&check=missing_country').expect(200);
+    expect(red.body.items.map((i: { personId: string }) => i.personId)).toContain(m!.person);
+    expect(JSON.stringify(red.body)).not.toMatch(/@|email_hash|phone/i);
+    await get('read_only_analyst', '/members?panel=mho').expect(403);
+  });
+
+  it('lists duplicate e-mails with masked ids, sets goals and counts the team', async () => {
+    const [a, b] = await members('t2o', 2);
+    await q(sql`update source_identity set email_hash = (select email_hash from source_identity where id = ${a!.identity}) where id = ${b!.identity}`);
+    const d = await get('data_steward', '/duplicates?panel=t2o').expect(200);
+    const all = d.body.groups.flatMap((g: { members: { personId: string }[] }) => g.members.map((x) => x.personId));
+    expect(all).toEqual(expect.arrayContaining([a!.person, b!.person]));
+    expect(JSON.stringify(d.body)).not.toContain(a!.member);
+    await put('data_steward', '/goals', { panel: 't2o', metric: 'score', target: 100 }).expect(200);
+    const o = (await get('data_steward', '/overview?panel=t2o').expect(200)).body as Overview;
+    expect(o.panels[0]!.goals).toEqual([{ metric: 'score', target: 100, value: o.panels[0]!.score }]);
+    if (o.panels[0]!.score < 100) expect(o.panels[0]!.advice[0]!.id).toBe('goal_score');
+    await put('data_steward', '/goals', { panel: 't2o', metric: 'score', target: null }).expect(200);
+    const team = await get('data_steward', '/team').expect(200);
+    expect(team.body.admins.length).toBeGreaterThan(0);
+    expect(team.body.admins[0]).toHaveProperty('streak');
+  });
+});

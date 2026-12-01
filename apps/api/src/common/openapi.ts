@@ -25,6 +25,11 @@ import {
   FreshnessOfferCreate,
   FreshnessOfferDecision,
   FreshnessReminderDraft,
+  QualityDecision,
+  QualityFixCreate,
+  QualityGoalPut,
+  QualityReminderDraft,
+  QualityRuleCreate,
 } from '@madp/contracts';
 
 // Request bodies are described as the client sends them (before transforms such as lower-casing).
@@ -536,6 +541,83 @@ export function openApiDocument() {
           summary: 'Revoke verified evidence (verification.review)',
           requestBody: body(EvidenceRevoke),
           responses: ok('Evidence'),
+        },
+      },
+      '/verification/overview': {
+        get: {
+          security: secured,
+          summary: 'Quality score, traffic lights, advice, trend, rules and fixes per panel; ?segment= checks one audience (verification.read; x-madp-brand)',
+          responses: ok('Overview'),
+        },
+      },
+      '/verification/team': {
+        get: { security: secured, summary: 'Reviews per admin in 30 days and streaks (verification.read)', responses: ok('Team') },
+      },
+      '/verification/members': {
+        get: {
+          security: secured,
+          summary: 'Members by trust score and traffic light; masked ids (verification.read, panellists.read)',
+          responses: ok('Members'),
+        },
+      },
+      '/verification/member/{personId}': {
+        get: {
+          security: secured,
+          summary: "One member's trust card; audited (verification.read, panellists.read)",
+          responses: ok('Trust card'),
+        },
+      },
+      '/verification/duplicates': {
+        get: {
+          security: secured,
+          summary: 'Accounts sharing an e-mail in one panel; masked ids, never the e-mail (verification.read, panellists.read)',
+          responses: ok('Groups'),
+        },
+      },
+      '/verification/goals': {
+        put: { security: secured, summary: 'Set or clear a quality goal (verification.review)', requestBody: body(QualityGoalPut), responses: ok('Saved') },
+      },
+      '/verification/rules': {
+        post: {
+          security: secured,
+          summary: 'Draft a score rule; changes nothing until approved (verification.review)',
+          requestBody: body(QualityRuleCreate),
+          responses: ok('Rule'),
+        },
+      },
+      '/verification/rules/{id}/decision': {
+        post: {
+          security: secured,
+          summary: 'Approve or reject a rule; not by its drafter (verification.review)',
+          requestBody: body(QualityDecision),
+          responses: ok('Rule'),
+        },
+      },
+      '/verification/fixes/preview': {
+        post: {
+          security: secured,
+          summary: 'What a rule-based fix would change; changes nothing (verification.review)',
+          requestBody: body(QualityFixCreate),
+          responses: ok('Preview'),
+        },
+      },
+      '/verification/fixes': {
+        post: { security: secured, summary: 'Draft a fix for approval (verification.review)', requestBody: body(QualityFixCreate), responses: ok('Fix') },
+      },
+      '/verification/fixes/{id}/decision': {
+        post: {
+          security: secured,
+          summary: "Approve (apply to MADP's copy) or reject a fix; not by its drafter (verification.review)",
+          requestBody: body(QualityDecision),
+          responses: ok('Fix'),
+        },
+      },
+      '/verification/reminder-draft': {
+        post: {
+          security: secured,
+          summary: 'Draft a "please check your details" automation; sends nothing (communications.manage)',
+          requestBody: body(QualityReminderDraft),
+          responses: ok('Automation draft'),
         },
       },
       '/reports': {

@@ -1134,3 +1134,22 @@ verified.
 - Reminder results: members each profile reminder really contacted and how many updated an answer afterwards.
 - Migration 0035 (`freshness_snapshot`, `freshness_goal`, `freshness_rule`, `freshness_offer`).
 - Tests: `src/profiles/freshness-rules.test.ts`, `test/freshness.test.ts`.
+
+## Verification & quality redesign (2026-12-01)
+Kunal approved points 1-24 for the Verification & data quality screen. Everything stays rule-based and four-eyes.
+- Score: a member's trust starts at 100 and loses fixed points per failing check (`verification/quality-rules.ts`);
+  a panel's quality score is the average. Green from 80, amber from 60, red below. Panels side by side with rings,
+  30-day trend (`quality_snapshot`, saved when the full page is opened) and goals (`quality_goal`).
+- "What to fix today": advice cards sorted by points lost; passing checks fold into green ticks. Buttons: preview
+  the time-zone-from-country fix (single-zone countries only), show duplicate e-mail groups (masked ids, link to
+  Identity review), a "please check your details" reminder (automation draft, sends nothing), or see the members.
+- Fixes (`quality_fix`) and sentence rules (`quality_rule`, "when a member has X, take N points off") are drafts;
+  a second admin approves (403 for the drafter). An approved fix changes MADP's copy only, never the panel.
+- Members list with traffic lights and filter chips, bulk tray (Identity review, reminder draft, CSV), and a trust
+  card (audited `verification.member.read`). "Check before a survey" narrows everything to one audience segment.
+- Proof board in four columns (waiting, approved, runs out within 30 days, rejected), a 3-step add-proof wizard,
+  "My reviews" with A / R keys and phone swipe, team streaks and badges, a 4-step tour and an "i" on the page.
+- Routes: `GET /verification/overview|team|members|member/:id|duplicates`, `PUT /verification/goals`,
+  `POST /verification/rules(/:id/decision)`, `POST /verification/fixes(/preview|/:id/decision)`,
+  `POST /verification/reminder-draft`. Tests: `src/verification/quality-rules.test.ts` (4) and 4 new cases in
+  `test/verification.test.ts` (all three panels in the overview).

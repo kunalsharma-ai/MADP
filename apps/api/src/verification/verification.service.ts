@@ -25,7 +25,7 @@ type Actor = Pick<AuditEntry, 'actorId' | 'actorType' | 'actorRole' | 'ip' | 'us
 };
 
 /** One SQL condition per check, over `s` (source_identity) of active memberships `m` in one panel. */
-function checkSql(check: QualityCheck, mode: DataMode, panel: PanelCode): SQL {
+export function checkSql(check: QualityCheck, mode: DataMode, panel: PanelCode): SQL {
   switch (check) {
     case 'unknown_timezone':
       return sql`coalesce(s.timezone, '') <> '' and not exists (select 1 from pg_timezone_names tz where tz.name = s.timezone)`;
@@ -61,12 +61,12 @@ function rowCheckSql(check: Exclude<QualityCheck, 'unknown_timezone' | 'shared_e
   }
 }
 
-const CHECK_LABELS: Record<QualityCheck, { label: string; why: string }> = {
+export const CHECK_LABELS: Record<QualityCheck, { label: string; why: string }> = {
   missing_country: { label: 'No country', why: 'Cannot be counted by geography or matched to country quotas.' },
   missing_birth_year: { label: 'No birth year', why: 'Age filters and age rules cannot be applied.' },
   implausible_age: { label: `Age outside ${MIN_AGE} to ${MAX_AGE}`, why: 'The panels accept ages 13 to 120 only.' },
   missing_timezone: { label: 'No time zone', why: 'Quiet hours cannot be applied to messages.' },
-  unknown_timezone: { label: 'Unknown time zone', why: 'Not an IANA time zone name; quiet hours fall back to UTC.' },
+  unknown_timezone: { label: 'Unknown time zone', why: 'The time zone name is not one computers recognise, so messages cannot respect the member\'s night-time quiet hours.' },
   no_email: { label: 'No e-mail on record', why: 'Cannot be reached by e-mail or matched across panels by e-mail.' },
   email_rejected: { label: 'E-mail rejected by the panel', why: 'The panel marked the address as failed verification.' },
   shared_email_in_panel: { label: 'E-mail shared by two or more members', why: 'Possible duplicate accounts in the same panel.' },
@@ -78,7 +78,7 @@ const CHECK_LABELS: Record<QualityCheck, { label: string; why: string }> = {
  * The same checks as `checkSql`, for the summary query: `sh` is the joined row of e-mails shared in the member's panel
  * and `tz` the joined time zone name, so neither is looked up per member.
  */
-function summaryCheckSql(check: QualityCheck): SQL {
+export function summaryCheckSql(check: QualityCheck): SQL {
   if (check === 'shared_email_in_panel') return sql`sh.email_hash is not null`;
   if (check === 'unknown_timezone') return sql`coalesce(s.timezone, '') <> '' and tz.name is null`;
   return rowCheckSql(check);
@@ -137,7 +137,7 @@ export class VerificationService {
    * largest single cost of the summary, and the list only changes with a Postgres upgrade, so it is read once per process.
    */
   private zones?: Promise<string[]>;
-  private timeZones(): Promise<string[]> {
+  timeZones(): Promise<string[]> {
     this.zones ??= this.database.db
       .execute<{ name: string }>(sql`select distinct name from pg_timezone_names`)
       .then((r) => r.rows.map((x) => x.name))
@@ -152,7 +152,7 @@ export class VerificationService {
    * All panels in four set-based queries, so the cost does not grow with the number of panels. The time zone names
    * and the shared e-mails are worked out once per call and joined, not looked up again for every member.
    */
-  async summary(mode: DataMode, panels: PanelCode[]) {
+  async summary(mode: DataMode, panels: PanelCode[], segment?: string) {
     const db = this.database.db;
     const inPanels = sql.join(panels.map((p) => sql`${p}`), sql`, `);
     const checkCols = sql.join(
@@ -164,7 +164,8 @@ export class VerificationService {
       await db.execute<Record<string, string>>(sql`
         with s as materialized (
           select m.panel as member_panel, s.* from panel_membership m join source_identity s on s.id = m.source_identity_id
-          where m.data_mode = ${mode} and m.panel in (${inPanels}) and m.status = 'active'),
+          where m.data_mode = ${mode} and m.panel in (${inPanels}) and m.status = 'active'
+          ${segment ? sql`and exists (select 1 from category_membership cm where cm.master_person_id = m.master_person_id and cm.panel = m.panel and cm.category = ${segment} and cm.data_mode = m.data_mode)` : sql``}),
         shared as (select member_panel, email_hash from s where email_hash is not null group by 1, 2 having count(*) > 1),
         tz as materialized (select jsonb_array_elements_text(${JSON.stringify(zones)}::jsonb) as name)
         select s.member_panel::text as panel, count(*) as members,

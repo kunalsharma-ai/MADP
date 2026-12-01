@@ -253,6 +253,13 @@
       "when": 1796099699556,
       "tag": "0035_profile_freshness",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796100462398,
+      "tag": "0036_quality_center",
+      "breakpoints": true
     }
   ]
 }
