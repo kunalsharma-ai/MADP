@@ -1074,3 +1074,14 @@ verified.
 - The console's cookie no longer ends the session after one hour; the API alone decides (`GET/PUT
   /security/session-policy`, `GET /security/sessions`, `POST /security/sessions/revoke`, all audited).
 - Tests: `apps/api/test/session-policy.test.ts`.
+## Question bank redesign (2026-12-01)
+
+- `GET /panel/qb/overview` (qb.read): the brand's whole bank summed up from the panel's own export (folder, option
+  count, languages, profiles, problems per question, plus counts). Kept 3 minutes per brand and dropped on any write
+  made through MADP. No member data, so not audited as an export. Tested in `test/bank-overview.test.ts`.
+- Question bank screen: tiles that filter (all, single, multiple, written, teens, need a fix), colourful topic folders,
+  instant search, segment and problem chips, natural order (automobile2 before automobile10), numbered pages, a family
+  tree of parent and follow-up questions, and a side panel showing the question on a phone with its answers.
+- Question editor: four steps (Wording, Answers, Who & when, Translations), answer rows with add, order, remove and
+  "show only if they picked", the rule as a sentence with a parent search, segment pills, technical settings folded
+  away, a live phone preview, and translations side by side with the English and a language picker.
