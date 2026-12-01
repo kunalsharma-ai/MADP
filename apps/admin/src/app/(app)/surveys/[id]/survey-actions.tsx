@@ -36,6 +36,47 @@ const MOVES: Record<string, [string, string][]> = {
   closed: [],
 };
 
+const LABEL: Record<string, string> = { draft: 'Draft', active: 'Live', paused: 'Paused', closed: 'Closed' };
+
+/**
+ * The survey's status as a drop-down, for the survey list. It offers only the moves every panel accepts (the same as
+ * the buttons on the survey's page): a draft goes live or closes, a live survey pauses or closes, a paused one goes
+ * live again or closes, and a closed survey stays closed.
+ */
+export function StatusSelect({ id, status, name }: { id: string; status: string; name: string }) {
+  const [pending, start] = useTransition();
+  const moves = MOVES[status] ?? [];
+  return (
+    <select
+      aria-label={`Status of ${name}`}
+      className={`${input} h-8 w-32 py-0 text-[12px]`}
+      value={status}
+      disabled={pending || moves.length === 0}
+      title={moves.length ? 'Change the status' : 'A closed survey stays closed'}
+      onChange={(e) => {
+        const to = e.target.value;
+        const label = moves.find(([k]) => k === to)?.[1] ?? to;
+        if (to === 'closed' && !window.confirm(`Close "${name}"? A closed survey can't be opened again.`)) {
+          e.target.value = status;
+          return;
+        }
+        start(async () => {
+          const r = await surveyStatusAction(id, to);
+          if (!r.ok) return void toast.error(r.error);
+          toast.success(`${name}: ${label.toLowerCase()}`);
+        });
+      }}
+    >
+      <option value={status}>{LABEL[status] ?? status}</option>
+      {moves.map(([to, label]) => (
+        <option key={to} value={to}>
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function StatusButtons({ id, status }: { id: string; status: string }) {
   const [pending, start] = useTransition();
   return (

@@ -313,7 +313,7 @@ export async function surveyUpdateAction(survey: string, patch: Record<string, u
   return run(() => api(`/panel/surveys/${id(survey)}`, { method: 'PUT', json: patch }), `/surveys/${survey}`);
 }
 export async function surveyStatusAction(survey: string, status: string, reason?: string) {
-  return run(
+  const r = await run(
     () =>
       api(`/panel/surveys/${id(survey)}/status`, {
         method: 'POST',
@@ -321,6 +321,9 @@ export async function surveyStatusAction(survey: string, status: string, reason?
       }),
     `/surveys/${survey}`,
   );
+  // The status is changed from the survey list too, so refresh it as well as the survey's own page.
+  if (r.ok) revalidatePath('/surveys');
+  return r;
 }
 export async function surveyInviteAction(
   survey: string,
