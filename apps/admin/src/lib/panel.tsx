@@ -87,3 +87,34 @@ export async function withPanel(
     throw e;
   }
 }
+
+/**
+ * For one card of a screen: null when the panel doesn't serve that part (501, or 404 from an older backend), so the
+ * rest of the screen still shows. Other errors go up to withPanel as before.
+ */
+export function notServed(e: unknown): null {
+  if (e instanceof ApiError && (e.status === 501 || e.status === 404)) return null;
+  throw e;
+}
+
+/** The note on a card whose panel doesn't serve it and MADP has no copy of it. */
+export function NotServed({ brand, what }: { brand: string; what: string }) {
+  return (
+    <Card>
+      <EmptyState title={`${brand.toUpperCase()} doesn't share its ${what} with MADP`}>
+        The panel&apos;s admin API has no {what} screen, and MADP&apos;s sync doesn&apos;t carry them, so
+        there is nothing to show here without a change in the panel.
+      </EmptyState>
+    </Card>
+  );
+}
+
+/** The note on a card filled from MADP's own synced copy because the panel doesn't serve it. */
+export function FromCopy({ brand, children }: { brand: string; children: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-border bg-surface-2 px-4 py-3 text-[12.5px] text-fg-2">
+      <b>From MADP&apos;s copy.</b> {brand.toUpperCase()}&apos;s admin API doesn&apos;t serve this, so these
+      numbers come from what MADP has synced. {children}
+    </div>
+  );
+}

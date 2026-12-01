@@ -9,6 +9,8 @@ import { HELP, Titled } from '../../participation/help';
 import type { TopicHelp } from '@/components/screen-info';
 
 export interface Engagement {
+  /** Set when MADP answered from its synced copy because the panel doesn't serve this screen. */
+  source?: 'madp_copy';
   member: { id: string; type: string; teen: boolean; status: string; joinedAt: string | null; lastActivityAt: string | null };
   surveys: { byStatus: Record<string, number>; completeRate: number | null; points: number };
   points: { earned: number; cleared: number; pending: number; onHold: number; spent: number; available: number };

@@ -1,4 +1,16 @@
-import { Body, Controller, ForbiddenException, Get, Header, Param, Post, Put, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Header,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { MemberCopy, panelLacksRoute } from './member-copy.js';
 import { z } from 'zod';
 import {
   ArchiveRun,
@@ -33,11 +45,35 @@ import { SegmentDirectory } from '../segments/segment-directory.js';
 import { MemberTagStore } from './member-tags.js';
 
 /** Fields of a list row; a member page carries more, which the tag list must not pass on. */
-export const LIST_FIELDS = ['id', 'memberId', 'name', 'email', 'phone', 'category', 'segment', 'status', 'country', 'birthYear', 'gender', 'age', 'qualityScore', 'emailVerified', 'signedUpAt', 'lastActivityAt', 'marketingOptIn'] as const;
+export const LIST_FIELDS = [
+  'id',
+  'memberId',
+  'name',
+  'email',
+  'phone',
+  'category',
+  'segment',
+  'status',
+  'country',
+  'birthYear',
+  'gender',
+  'age',
+  'qualityScore',
+  'emailVerified',
+  'signedUpAt',
+  'lastActivityAt',
+  'marketingOptIn',
+] as const;
 
 const MemberId = z.string().regex(/^[a-f0-9]{24}$/i, 'a member id');
 const SessionId = z.string().regex(/^[a-f0-9]{24}$/i, 'a session id');
-type Row = { id: string; segment?: string; category?: string; types?: Record<string, string[]>; tags?: string[] };
+type Row = {
+  id: string;
+  segment?: string;
+  category?: string;
+  types?: Record<string, string[]>;
+  tags?: string[];
+};
 type Change = { before: Record<string, unknown>; after: Record<string, unknown> };
 
 /**
@@ -54,6 +90,7 @@ export class MembersController {
     private readonly directory: PanelDirectory,
     private readonly segments: SegmentDirectory,
     private readonly tagStore: MemberTagStore,
+    private readonly copy: MemberCopy,
   ) {}
 
   /** Members with a MADP tag: one page of tagged ids, each read from the panel (gone or other-brand ids skipped). */
@@ -77,7 +114,11 @@ export class MembersController {
     const health = hasOn(p, brand, ['health.sensitive.read']);
     const panelSensitive = this.directory.sensitive(brand);
     const shown = rules.filter((r) => health || !(r.sensitive || panelSensitive));
-    return { shown, hidden: rules.length - shown.length, sensitive: shown.some((r) => r.sensitive || panelSensitive) };
+    return {
+      shown,
+      hidden: rules.length - shown.length,
+      sensitive: shown.some((r) => r.sensitive || panelSensitive),
+    };
   }
 
   private async deny(req: Request, brand: PanelCode, targetId: string, missing: string[]): Promise<never> {
@@ -118,7 +159,13 @@ export class MembersController {
     // Age sorts by date of birth the other way round (youngest first = latest birth date first).
     const sort = q.sort === 'age' ? { sort: 'born', dir: q.dir === 'asc' ? 'desc' : 'asc' } : {};
     const { tag, ...panelQuery } = q;
-    const data: { items: Row[]; total: number; page: number; pageSize: number; sort?: { by: string; dir: 'asc' | 'desc' } | null } = tag
+    const data: {
+      items: Row[];
+      total: number;
+      page: number;
+      pageSize: number;
+      sort?: { by: string; dir: 'asc' | 'desc' } | null;
+    } = tag
       ? await this.tagged(p, brand, tag, q.page)
       : await this.panel.call(brand, p.id, 'GET', R.members, {
           ...panelQuery,
@@ -128,9 +175,13 @@ export class MembersController {
           ...(keys.length ? { typeQuestions: keys.join(',') } : {}),
         });
     if (!teens) data.items = data.items.filter((r) => r.segment !== 'teen');
-    if (q.sort === 'age' && data.sort?.by === 'born') data.sort = { by: 'age', dir: q.dir === 'asc' ? 'asc' : 'desc' };
+    if (q.sort === 'age' && data.sort?.by === 'born')
+      data.sort = { by: 'age', dir: q.dir === 'asc' ? 'asc' : 'desc' };
     MemberTypes.annotate(data.items, types.shown);
-    const tagsOf = await this.tagStore.forMembers(brand, data.items.map((r) => r.id));
+    const tagsOf = await this.tagStore.forMembers(
+      brand,
+      data.items.map((r) => r.id),
+    );
     for (const r of data.items) r.tags = tagsOf.get(r.id) ?? [];
     await this.audit.record({
       ...AuditService.fromRequest(req),
@@ -165,7 +216,9 @@ export class MembersController {
     return {
       ...(await this.types.rules(brand)),
       sensitivePanel: this.directory.sensitive(brand),
-      categories: [...byValue.values()].sort((a, b) => Number(a.minor) - Number(b.minor) || a.value.localeCompare(b.value)),
+      categories: [...byValue.values()].sort(
+        (a, b) => Number(a.minor) - Number(b.minor) || a.value.localeCompare(b.value),
+      ),
     };
   }
 
@@ -335,10 +388,25 @@ export class MembersController {
     return this.deleteStep(p, b as PanelCode, id, req, 'purge', body.reason);
   }
 
-  private async deleteStep(p: Principal, brand: PanelCode, id: string, req: Request, step: 'delete' | 'undelete' | 'purge', reason: string) {
+  private async deleteStep(
+    p: Principal,
+    brand: PanelCode,
+    id: string,
+    req: Request,
+    step: 'delete' | 'undelete' | 'purge',
+    reason: string,
+  ) {
     await this.guardTeen(p, brand, id, req);
-    const route = step === 'delete' ? R.memberDelete(id) : step === 'undelete' ? R.memberUndelete(id) : R.memberPurge(id);
-    const r = await this.panel.call<Change & { removed?: Record<string, number> }>(brand, p.id, 'POST', route, undefined, { reason });
+    const route =
+      step === 'delete' ? R.memberDelete(id) : step === 'undelete' ? R.memberUndelete(id) : R.memberPurge(id);
+    const r = await this.panel.call<Change & { removed?: Record<string, number> }>(
+      brand,
+      p.id,
+      'POST',
+      route,
+      undefined,
+      { reason },
+    );
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: `members.${step}`,
@@ -534,7 +602,13 @@ export class MembersController {
     const brand = b as PanelCode;
     const m = await this.guardTeen(p, brand, id, req);
     if (m.segment === 'teen') throw new ForbiddenException('Admins can’t sign in as a teen member');
-    const base = { ...AuditService.fromRequest(req), panel: brand, targetType: 'member', targetId: id, reason: body.reason };
+    const base = {
+      ...AuditService.fromRequest(req),
+      panel: brand,
+      targetType: 'member',
+      targetId: id,
+      reason: body.reason,
+    };
     await this.audit.record({ ...base, action: 'members.login_as.requested' });
     const r = await this.panel.call<MemberLoginAs>(brand, p.id, 'POST', R.memberLoginAs(id), undefined, body);
     await this.audit.record({
@@ -569,7 +643,12 @@ export class MembersController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const r = await this.panel.call<{ id: string; endedAt: string }>(brand, p.id, 'POST', R.memberAdminSessionEnd(id, sid));
+    const r = await this.panel.call<{ id: string; endedAt: string }>(
+      brand,
+      p.id,
+      'POST',
+      R.memberAdminSessionEnd(id, sid),
+    );
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.login_as.ended',
@@ -584,9 +663,17 @@ export class MembersController {
   // --- member engagement (MFR#101): what the member sees in their member area ---------------------------------------
 
   /** Survey names on the health panel can name a condition, so they are hidden without health access. */
-  private maskHealth<T extends { survey: string | null; slug: string | null }>(p: Principal, brand: PanelCode, rows: T[]): T[] {
+  private maskHealth<T extends { survey: string | null; slug: string | null }>(
+    p: Principal,
+    brand: PanelCode,
+    rows: T[],
+  ): T[] {
     if (brand !== 'mho' || hasOn(p, brand, ['health.sensitive.read'])) return rows;
-    return rows.map((r) => ({ ...r, survey: r.survey === null ? null : 'Health survey (name hidden)', slug: null }));
+    return rows.map((r) => ({
+      ...r,
+      survey: r.survey === null ? null : 'Health survey (name hidden)',
+      slug: null,
+    }));
   }
 
   @RequirePermissions('members.read')
@@ -599,7 +686,13 @@ export class MembersController {
   ) {
     const brand = b as PanelCode;
     await this.guardTeen(p, brand, id, req);
-    const data = await this.panel.call<unknown>(brand, p.id, 'GET', R.memberEngagement(id));
+    // A panel without these routes (T2O and MHO today) is answered from MADP's synced copy.
+    const data = await this.panel
+      .call<unknown>(brand, p.id, 'GET', R.memberEngagement(id))
+      .catch((e: unknown) => {
+        if (panelLacksRoute(e)) return this.copy.engagement(brand, id);
+        throw e;
+      });
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.engagement.view',
@@ -621,12 +714,17 @@ export class MembersController {
   ) {
     const brand = b as PanelCode;
     await this.guardTeen(p, brand, id, req);
-    const data = await this.panel.call<{
-      total: number;
-      page: number;
-      size: number;
-      items: { survey: string | null; slug: string | null }[];
-    }>(brand, p.id, 'GET', R.memberResponses(id), q);
+    const data = await this.panel
+      .call<{
+        total: number;
+        page: number;
+        size: number;
+        items: { survey: string | null; slug: string | null }[];
+      }>(brand, p.id, 'GET', R.memberResponses(id), q)
+      .catch((e: unknown) => {
+        if (panelLacksRoute(e)) return this.copy.responses(brand, id, q);
+        throw e;
+      });
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.responses.view',
@@ -673,7 +771,14 @@ export class MembersController {
   ) {
     const brand = b as PanelCode;
     await this.guardTeen(p, brand, id, req);
-    const r = await this.panel.call<{ cleared: boolean; was: string | null }>(brand, p.id, 'POST', R.memberPayoutClear(id), undefined, body);
+    const r = await this.panel.call<{ cleared: boolean; was: string | null }>(
+      brand,
+      p.id,
+      'POST',
+      R.memberPayoutClear(id),
+      undefined,
+      body,
+    );
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.payout.clear',
