@@ -232,3 +232,26 @@ export interface AuditRow {
   requestId: string | null;
   hash: string;
 }
+
+export interface ImportActivity {
+  recent: {
+    id: string;
+    panel: PanelCode;
+    dataMode: DataMode;
+    kind: string;
+    status: string;
+    dryRun: boolean;
+    at: string;
+    people: number;
+    answers: number;
+  }[];
+  days: {
+    day: string;
+    panel: PanelCode;
+    dataMode: DataMode;
+    runs: number;
+    failed: number;
+    people: number;
+    answers: number;
+  }[];
+}

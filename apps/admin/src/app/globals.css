@@ -527,11 +527,17 @@ body {
 }
 .flow-dash { stroke-dasharray: 6 6; animation: flow-dash 1.2s linear infinite; }
 .slide-in { animation: slide-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes indeterminate {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(200%); }
+}
+.indeterminate { animation: indeterminate 1.1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .grow-y,
   .draw-line,
   .flow-dash,
-  .slide-in {
+  .slide-in,
+  .indeterminate {
     animation: none;
   }
   .draw-line { stroke-dasharray: none; }

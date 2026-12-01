@@ -1044,3 +1044,22 @@ verified.
 - Tick people and download only them; Load more with "30 of 582" (keyset by id, offset for other sorts).
 - E-mails stay masked everywhere. Tests: `apps/api/test/audience-explorer.test.ts` (summary vs list on all three
   panels, issue filters, prefix search, sort and offset paging).
+
+## Connectors & sync made simple (2026-12-01)
+
+- One card per panel: logo, health in plain words (Connected, Slow, Not reachable), a ring with how many source
+  capabilities are ready, last sync as "2 min ago", the next scheduled sync, what the last sync brought, and one main
+  button (Sync now). Test run and Full import sit under More.
+- What MADP can read: a side panel lists each capability in plain words (Ready, Partly ready, Not there yet); the audit
+  evidence is behind "Show technical details".
+- Alerts on top: last sync failed, could-not-read answer groups (Try again), answers waiting for their member, an
+  import that stopped part-way. Errors are explained in plain words with a fix link (`lib/sync-errors.ts`).
+- Test run result card (nothing saved) with "Run the real import"; live import progress with steps (questions, members
+  and answers, saving) read from the job's counts, which the import now writes as it goes (`counts.stage`).
+- Freshness meters per stream, a last-24-hours sentence per panel, a 24-hour dot timeline and a 7-day per-panel chart
+  (`GET /imports/activity`, each row with its data mode so DEMO runs never count for a live panel).
+- Sync history in plain rows, with panel and status chips; syncs with no changes fold into one line; a run opens a side
+  panel; Load older (`GET /imports?limit&before&panel`).
+- Rule-based alert after three failed saved runs in a row (`GET /sync-alerts`): a red plug in the header and a card on
+  the dashboard. Test runs never count; it clears after the next good run.
+- Tests: `apps/api/test/connectors-screen.test.ts` (all three panels). Checked at 1440, 820 and 390 px wide.

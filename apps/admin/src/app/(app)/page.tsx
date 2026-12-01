@@ -21,6 +21,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { SyncAlertCard } from '@/components/sync-alert';
 import { Card, CardHeader, DataModeBadge, DemoBanner, PageHeader, fmt, fmtDate } from '@/components/ui';
 import { ScreenInfo } from '@/components/screen-info';
 import { BrandLogo } from '@/components/brand-logo';
@@ -46,8 +47,9 @@ export default async function Dashboard() {
         <PageHeader eyebrow="Overview" title={`Welcome, ${me.displayName}`} />
         <Card>
           <div className="px-5 py-4 text-sm text-fg-2">
-            You work in {me.brands.map((b) => panelName(b, panelList)).join(', ')}. The menu on the left shows the screens your roles
-            allow for the brand picked at the top. The cross-brand executive dashboard needs access to every brand.
+            You work in {me.brands.map((b) => panelName(b, panelList)).join(', ')}. The menu on the left shows
+            the screens your roles allow for the brand picked at the top. The cross-brand executive dashboard
+            needs access to every brand.
           </div>
         </Card>
         <div className="mt-6">
@@ -67,10 +69,16 @@ export default async function Dashboard() {
     return { panel: x, i, cell, conn };
   });
   const topCountries = c.byCountry.slice(0, 7);
-  const today = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  const today = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date());
 
   return (
     <>
+      <SyncAlertCard />
       {/* Hero: greeting, quick actions, and a 3D orb holding the headline number. */}
       <section className="rise relative z-10 mb-6 rounded-[28px] border border-white/60 bg-gradient-to-br from-[#eef0ff] via-[#f6ecff] to-[#ffeef6] p-6 shadow-soft sm:p-8 dark:border-border dark:from-[#141c3a] dark:via-[#1c1838] dark:to-[#2a1630]">
         {/* The orbs sit in their own clipped layer, so the "i" card can open past the hero's edge. */}
@@ -80,7 +88,9 @@ export default async function Dashboard() {
         </div>
         <div className="relative grid items-center gap-8 lg:grid-cols-[1fr_auto]">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent">Overview · {today}</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent">
+              Overview · {today}
+            </p>
             <h1 className="mt-2 flex flex-wrap items-center text-3xl font-bold tracking-tight text-fg sm:text-[34px]">
               <span>
                 <Greeting name={me.displayName} />
@@ -88,17 +98,35 @@ export default async function Dashboard() {
               <ScreenInfo />
             </h1>
             <p className="mt-2 max-w-2xl text-[15px] text-fg-2">
-              Your executive dashboard. Unique people are counted once across all panels. Panel and segment memberships are
-              shown separately, so nobody is double-counted.
+              Your executive dashboard. Unique people are counted once across all panels. Panel and segment
+              memberships are shown separately, so nobody is double-counted.
             </p>
             <div className="mt-3">
               <DataModeBadge mode={d.dataMode} />
             </div>
             <div className="mt-5 flex flex-wrap gap-2">
-              <QuickLink href="/audience" Icon={Globe2} label="Explore audience" from="#6366f1" to="#8b5cf6" />
+              <QuickLink
+                href="/audience"
+                Icon={Globe2}
+                label="Explore audience"
+                from="#6366f1"
+                to="#8b5cf6"
+              />
               <QuickLink href="/reports" Icon={FileSpreadsheet} label="Reports" from="#ec4899" to="#f43f5e" />
-              <QuickLink href="/question-bank" Icon={ListChecks} label="Question bank" from="#f97316" to="#f59e0b" />
-              <QuickLink href="/panel-connections" Icon={PlugZap} label="Panel connections" from="#10b981" to="#14b8a6" />
+              <QuickLink
+                href="/question-bank"
+                Icon={ListChecks}
+                label="Question bank"
+                from="#f97316"
+                to="#f59e0b"
+              />
+              <QuickLink
+                href="/panel-connections"
+                Icon={PlugZap}
+                label="Panel connections"
+                from="#10b981"
+                to="#14b8a6"
+              />
               <QuickLink href="/insights" Icon={Sparkles} label="AI insights" from="#0ea5e9" to="#3b82f6" />
             </div>
           </div>
@@ -176,9 +204,15 @@ export default async function Dashboard() {
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <CardHeader title="Registrations by month" hint="Source account creation date, per panel. Switch the view with the tabs." />
+          <CardHeader
+            title="Registrations by month"
+            hint="Source account creation date, per panel. Switch the view with the tabs."
+          />
           <div className="px-4 pt-3 pb-2">
-            <RegistrationsStudio rows={d.registrationsByMonth} label="Registrations per month for each panel" />
+            <RegistrationsStudio
+              rows={d.registrationsByMonth}
+              label="Registrations per month for each panel"
+            />
           </div>
         </Card>
         <Card>
@@ -234,18 +268,32 @@ export default async function Dashboard() {
                 className="rise flex items-center gap-4 rounded-2xl border border-border bg-gradient-to-br from-surface to-surface-2/60 p-4"
                 style={{ animationDelay: `${i * 90}ms` }}
               >
-                <Ring value={v} max={c.uniquePeople} from={from} to={to} label={`${panel.name}: ${cell?.suppressed ? 'below the minimum cell' : `${v} people`}`}>
+                <Ring
+                  value={v}
+                  max={c.uniquePeople}
+                  from={from}
+                  to={to}
+                  label={`${panel.name}: ${cell?.suppressed ? 'below the minimum cell' : `${v} people`}`}
+                >
                   <div className="pop grid size-14 place-items-center rounded-full bg-surface shadow-soft">
                     <BrandLogo panel={panel.code} label={panel.shortName} size={40} />
                   </div>
                 </Ring>
                 <div className="pop min-w-0">
-                  <p className="truncate text-[15px] font-semibold text-fg">{panelName(panel.code, panelList)}</p>
+                  <p className="truncate text-[15px] font-semibold text-fg">
+                    {panelName(panel.code, panelList)}
+                  </p>
                   <p className="mt-0.5 text-2xl font-bold" style={{ color: to }}>
-                    {cell?.suppressed ? <span className="text-sm text-fg-3">below minimum cell</span> : <CountUp value={v} />}
+                    {cell?.suppressed ? (
+                      <span className="text-sm text-fg-3">below minimum cell</span>
+                    ) : (
+                      <CountUp value={v} />
+                    )}
                   </p>
                   <p className="text-xs text-fg-3">
-                    {cell?.suppressed || !c.uniquePeople ? '' : `${Math.round((v / c.uniquePeople) * 100)}% of unique people · `}
+                    {cell?.suppressed || !c.uniquePeople
+                      ? ''
+                      : `${Math.round((v / c.uniquePeople) * 100)}% of unique people · `}
                     {panelShort(panel.code, panelList)}
                   </p>
                   <div className="mt-1.5">{conn ? <DataModeBadge mode={conn.dataMode} /> : null}</div>
@@ -278,7 +326,10 @@ export default async function Dashboard() {
             title="Top countries"
             hint={`Drag the globe to turn it. Cells under ${c.minimumCellSize} are suppressed.`}
             action={
-              <Link href="/geo" className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+              <Link
+                href="/geo"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+              >
                 Explore <ArrowRight className="size-3" aria-hidden />
               </Link>
             }
@@ -293,7 +344,9 @@ export default async function Dashboard() {
                     <li key={x.key} className="text-[13px]">
                       <div className="flex items-center justify-between gap-2">
                         <Country code={x.key} />
-                        <span className="num font-semibold text-fg">{x.suppressed ? '< min' : fmt(x.value)}</span>
+                        <span className="num font-semibold text-fg">
+                          {x.suppressed ? '< min' : fmt(x.value)}
+                        </span>
                       </div>
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2">
                         <div
@@ -312,14 +365,29 @@ export default async function Dashboard() {
         </Card>
       </div>
       <p className="mt-5 text-xs text-fg-3">
-        Computed {fmtDate(c.computedAt)} · oldest panel sync {fmtDate(c.oldestSourceSyncAt)} · questions in registry:{' '}
-        {panelList.map((x) => `${panelShort(x.code, panelList)} ${fmt(d.questionsByPanel[x.code as PanelCode] ?? 0)}`).join(', ')}
+        Computed {fmtDate(c.computedAt)} · oldest panel sync {fmtDate(c.oldestSourceSyncAt)} · questions in
+        registry:{' '}
+        {panelList
+          .map((x) => `${panelShort(x.code, panelList)} ${fmt(d.questionsByPanel[x.code as PanelCode] ?? 0)}`)
+          .join(', ')}
       </p>
     </>
   );
 }
 
-function QuickLink({ href, Icon, label, from, to }: { href: string; Icon: LucideIcon; label: string; from: string; to: string }) {
+function QuickLink({
+  href,
+  Icon,
+  label,
+  from,
+  to,
+}: {
+  href: string;
+  Icon: LucideIcon;
+  label: string;
+  from: string;
+  to: string;
+}) {
   return (
     <Link
       href={href}
@@ -369,7 +437,10 @@ function Kpi({
         </div>
         <span
           className="grid size-12 shrink-0 place-items-center rounded-2xl text-white"
-          style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})`, boxShadow: `0 10px 20px -8px ${to}` }}
+          style={{
+            backgroundImage: `linear-gradient(135deg, ${from}, ${to})`,
+            boxShadow: `0 10px 20px -8px ${to}`,
+          }}
         >
           <Icon className="size-6" aria-hidden />
         </span>
@@ -377,7 +448,10 @@ function Kpi({
       <div className="pop mt-4 h-1.5 overflow-hidden rounded-full bg-surface-2">
         <div
           className="grow-x h-full rounded-full"
-          style={{ width: `${Math.max(4, Math.min(1, bar) * 100)}%`, backgroundImage: `linear-gradient(90deg, ${from}, ${to})` }}
+          style={{
+            width: `${Math.max(4, Math.min(1, bar) * 100)}%`,
+            backgroundImage: `linear-gradient(90deg, ${from}, ${to})`,
+          }}
         />
       </div>
       <p className="mt-2 text-xs text-fg-3">{hint}</p>
@@ -411,14 +485,19 @@ function Action({
         className="relative grid size-10 shrink-0 place-items-center rounded-xl text-white transition group-hover:scale-110"
         style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
       >
-        {urgent ? <span className="ping-soft absolute inset-0 rounded-xl" style={{ background: to }} aria-hidden /> : null}
+        {urgent ? (
+          <span className="ping-soft absolute inset-0 rounded-xl" style={{ background: to }} aria-hidden />
+        ) : null}
         <Icon className="relative size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1 text-[13px] font-medium text-fg">{label}</span>
       <span className="num text-lg font-bold" style={{ color: to }}>
         {fmt(value)}
       </span>
-      <ArrowRight className="size-4 text-fg-3 transition group-hover:translate-x-0.5 group-hover:text-fg" aria-hidden />
+      <ArrowRight
+        className="size-4 text-fg-3 transition group-hover:translate-x-0.5 group-hover:text-fg"
+        aria-hidden
+      />
     </Link>
   );
 }

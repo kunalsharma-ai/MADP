@@ -58,6 +58,8 @@ const REFERENCE_LISTS = new Set([
 const PAGE_SIZE = 200;
 
 export interface ImportCounts {
+  /** Where a running import is, for the console's progress bar: questions, members, saving. */
+  stage?: 'questions' | 'members' | 'saving';
   /** The wallet mirror (rewards and survey responses), when the panel serves those feeds. */
   loyalty?: LoyaltySyncCounts;
   questionnaires: number;
@@ -244,6 +246,14 @@ export class IngestionService {
       consentsSynced: 0,
     };
     try {
+      // Progress for the console: the stage and the counts so far, written as the run goes.
+      const progress = (stage: NonNullable<ImportCounts['stage']>) =>
+        db
+          .update(importJobs)
+          .set({ counts: { ...counts, stage } })
+          .where(eq(importJobs.id, jobId))
+          .catch(() => undefined);
+      await progress('questions');
       const questionnaires = await connector.listQuestionnaires();
       counts.questionnaires = questionnaires.length;
       const questions = await connector.listQuestions();
@@ -315,9 +325,11 @@ export class IngestionService {
           }
         }
         cursor = page.nextCursor;
+        await progress('members');
       } while (cursor);
 
       if (!opts.dryRun) {
+        await progress('saving');
         await this.saveCheckpoint(dataMode, panel, null, jobId, true);
         counts.loyalty = await this.syncLoyalty(panel, jobId, true);
         await db
