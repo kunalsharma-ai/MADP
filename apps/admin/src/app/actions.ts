@@ -11,7 +11,9 @@ const cookieOpts = {
   sameSite: 'strict' as const,
   secure: process.env.NODE_ENV === 'production',
   path: '/',
-  maxAge: 60 * 60,
+  // As long as the API's token (AUTH_TOKEN_TTL_MINUTES, 12 hours by default). The API still ends a session after
+  // ADMIN_IDLE_MINUTES without use; a one-hour cookie signed people out mid-work even while they were active.
+  maxAge: Number(process.env.AUTH_TOKEN_TTL_MINUTES ?? 720) * 60,
 };
 
 export async function signIn(_: unknown, form: FormData): Promise<{ error?: string }> {
