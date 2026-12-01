@@ -243,6 +243,41 @@ describe('panel API contract', () => {
     expect(ids).toContain('admin:auth.signed.replay');
   });
 
+  it('checks a token-only admin API with the token when the saved admin secret is refused (T2O and MHO)', async () => {
+    const r = await db.query<{ origins: string[] }>(`select origins from brand_setting where panel = 'mho'`);
+    const mhoOrigin = r.rows[0]!.origins[0]!;
+    // Like the MHO backend: sync and admin routes both take the app token only, never a signed call.
+    const sync = await serve(
+      createReferencePanel({ brands: [mhoOrigin], syncToken: TOKEN, capabilities: [...CORE_CAPABILITIES] }),
+    );
+    const admin = await serve(
+      createReferencePanel({
+        brands: [mhoOrigin],
+        syncToken: TOKEN,
+        capabilities: ['contract.discovery', 'admin.members', 'admin.question_bank'],
+      }),
+    );
+    servers.push(sync.server, admin.server);
+    await request(t.server)
+      .put('/api/v1/panel-connections/mho')
+      .set('authorization', `Bearer ${boss.token}`)
+      .send({
+        syncBaseUrl: sync.url,
+        syncToken: TOKEN,
+        adminBaseUrl: admin.url,
+        adminSecret: SECRET,
+        reason: 'connect a token-only panel with an old secret',
+        code: await code(),
+      })
+      .expect(200);
+    const check = await request(t.server)
+      .post('/api/v1/panel-connections/mho/contract-check')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    expect(check.body.ok).toBe(true);
+    expect(check.body.capabilities).toEqual(expect.arrayContaining(['admin.members', 'admin.question_bank']));
+  });
+
   it('only a Super Admin checks a contract or runs the kit', async () => {
     const ba = await t.adminToken('brand_admin', 'contract-ba@example.invalid');
     await request(t.server)

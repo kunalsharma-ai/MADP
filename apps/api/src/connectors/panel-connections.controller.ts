@@ -251,7 +251,7 @@ export class PanelConnectionsController {
     await this.requireSuperAdmin(p, panel, req);
     const cur = this.registry.connection(panel);
     const origin = await this.origin(panel);
-    if (!(cur.syncBaseUrl && cur.syncToken) && !(cur.adminBaseUrl && cur.adminSecret && origin))
+    if (!(cur.syncBaseUrl && cur.syncToken) && !(this.registry.adminConfig(panel) && origin))
       throw new BadRequestException('Save the panel address and its token (or the admin API) first');
     // The read and sync routes and the signed admin API may run on different backends (today the T2O backend and the
     // MFR admin image). Each declares what it serves; together they must cover the core capabilities.
@@ -278,12 +278,18 @@ export class PanelConnectionsController {
         unknown += c.unknown.length;
       }
     }
-    if (cur.adminBaseUrl && cur.adminSecret && origin) {
-      const c = await new PanelAdminClient(panel, {
-        baseUrl: cur.adminBaseUrl,
-        origin,
-        secret: cur.adminSecret,
-      }).discover(p.id, { requireCore: false });
+    // The admin API as the screens reach it: signed when a secret is saved, else (or when the panel refuses the
+    // secret, as T2O and MHO do: they take the token only) the sync token. Without a separate admin address this is
+    // the sync address, which the sync check above already read, so it is checked only when it is a different place.
+    const admin = this.registry.adminConfig(panel);
+    if (admin && origin && (cur.adminBaseUrl || !(cur.syncBaseUrl && cur.syncToken))) {
+      const ask = (cred: { secret: string } | { token: string }) =>
+        new PanelAdminClient(panel, { baseUrl: admin.baseUrl, origin, ...cred }).discover(p.id, {
+          requireCore: false,
+        });
+      let c = await ask(admin.secret ? { secret: admin.secret } : { token: admin.token! });
+      if (!c.ok && admin.secret && admin.token && [401, 403, 404].includes(c.httpStatus ?? 0))
+        c = await ask({ token: admin.token });
       problems.push(...c.problems.map((x) => `Admin API: ${x}`));
       if (c.ok && c.discovery) {
         if (!c.discovery.brands.some((b) => b.origin === origin))
