@@ -4,7 +4,7 @@ import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
-import { CORE_CAPABILITIES, createReferencePanel } from '@madp/panel-contract';
+import { CORE_CAPABILITIES, PANEL_CONTRACT_VERSION, createReferencePanel } from '@madp/panel-contract';
 import { PanelAdminService } from '../src/panel-admin/panel-admin.service.js';
 import { startTestApp } from './helpers.js';
 
@@ -104,7 +104,7 @@ describe('panel API contract', () => {
       .set('authorization', `Bearer ${boss.token}`)
       .expect(200);
     expect(check.body.ok).toBe(true);
-    expect(check.body.version).toBe('1.4.0');
+    expect(check.body.version).toBe(PANEL_CONTRACT_VERSION);
     expect(check.body.capabilities).toContain('admin.members');
     expect(check.body.capabilities).not.toContain('admin.tickets');
 
@@ -138,7 +138,7 @@ describe('panel API contract', () => {
     const audit = await db.query(
       `select metadata from audit_event where action = 'connections.contract.check' and panel = 't2o'`,
     );
-    expect(audit.rows[0].metadata).toMatchObject({ ok: true, version: '1.4.0' });
+    expect(audit.rows[0].metadata).toMatchObject({ ok: true, version: PANEL_CONTRACT_VERSION });
   });
 
   it('runs the conformance kit without personal data until live sync is approved', async () => {
