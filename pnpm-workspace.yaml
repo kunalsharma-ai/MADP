@@ -9,6 +9,9 @@ allowBuilds:
   unrs-resolver: true
 minimumReleaseAgeExclude:
   - lucide-react@1.78.0
+  - cross-spawn@7.1.2
 overrides:
   # GHSA-w5hq-g745-h8pq: exceljs pulls in an old uuid. 11.1.1 is the patched release that still ships CommonJS.
   'uuid@<11.1.1': 11.1.1
+  # GHSA-ghv9-86vm-4v8m: argon2 > cross-env pulls in cross-spawn 7.0.x. 7.1.2 is the patched 7.x release.
+  'cross-spawn@>=7.0.0 <7.1.0': 7.1.2
