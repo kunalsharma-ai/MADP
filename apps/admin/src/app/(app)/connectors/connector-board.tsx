@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -455,6 +455,16 @@ function PanelCard({
 }) {
   const router = useRouter();
   const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  // Close the More menu on a click outside it.
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [menu]);
   const [preview, setPreview] = useState<Record<string, unknown> | null>(null);
   const [a, b] = PANEL_TONES[c.panel] ?? ['#a5b4fc', '#6366f1'];
   const ready = c.capabilities.filter((x) => x.status === 'verified').length;
@@ -541,12 +551,12 @@ function PanelCard({
 
   return (
     <TiltCard
-      className="rise relative flex flex-col overflow-hidden rounded-3xl border border-border/80 bg-surface shadow-soft"
+      className={`rise relative flex flex-col rounded-3xl border border-border/80 bg-surface shadow-soft ${menu ? 'z-30' : ''}`}
       style={{ animationDelay: `${index * 90}ms` }}
     >
       {/* Header band in the panel's colours */}
       <div
-        className="relative px-5 pb-4 pt-5"
+        className="relative rounded-t-3xl px-5 pb-4 pt-5"
         style={{ backgroundImage: `linear-gradient(135deg, ${a}33, ${b}14)` }}
       >
         <div className="flex items-start gap-3">
@@ -703,7 +713,7 @@ function PanelCard({
         ) : null}
 
         {/* One main action, the rest in a small menu */}
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+        <div className="relative mt-auto flex flex-wrap items-center gap-2 pt-1">
           <button type="button" className={btn.primary} disabled={busy} onClick={() => void doSync()}>
             {run?.kind === 'sync' ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -712,18 +722,27 @@ function PanelCard({
             )}
             Sync now
           </button>
-          <div className="relative">
+          <div
+            ref={menuRef}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setMenu(false);
+            }}
+          >
             <button
               type="button"
               className={btn.secondary}
               disabled={busy}
               onClick={() => setMenu((v) => !v)}
               aria-expanded={menu}
+              aria-haspopup="menu"
             >
               More <ChevronDown className="size-3.5" aria-hidden />
             </button>
             {menu ? (
-              <div className="pop absolute left-0 z-30 mt-1 w-72 rounded-2xl border border-border bg-surface p-1.5 shadow-lift">
+              <div
+                role="menu"
+                className="pop absolute bottom-full left-0 z-40 mb-1 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-surface p-1.5 shadow-lift"
+              >
                 <button
                   type="button"
                   onClick={() => void doImport(true)}
