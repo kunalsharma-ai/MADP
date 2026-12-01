@@ -15,6 +15,8 @@ const SECRET = 'demo-panel-admin-secret-0123456789abcdef0123';
 const bearer = (t: string, brand: string) => ({ authorization: `Bearer ${t}`, 'x-madp-brand': brand });
 const ADULT = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const TEEN = 'bbbbbbbbbbbbbbbbbbbbbbbb';
+/** A member of a panel whose admin API has no engagement routes (T2O and MHO today): MADP answers from its copy. */
+const COPY = 'cccccccccccccccccccccccc';
 type Seen = { method: string; path: string; origin: string; actor: string; body: unknown };
 
 function fakePanel() {
@@ -43,7 +45,8 @@ function fakePanel() {
     const m = /^\/api\/v1\/admin\/members\/([a-f0-9]{24})(\/.*)?$/.exec(p);
     if (!m) return err(404, 'not_found', 'Not found');
     const [, id, rest = ''] = m;
-    if (id !== ADULT && id !== TEEN) return err(404, 'not_found', 'Member not found');
+    if (id !== ADULT && id !== TEEN && id !== COPY) return err(404, 'not_found', 'Member not found');
+    if (id === COPY && rest) return err(404, 'not_found', 'Not a route of this panel\'s admin API');
     if (!rest) return ok({ id, segment: id === TEEN ? 'teen' : 'consumer', status: 'active' });
     if (rest === '/engagement')
       return ok({ member: { id }, surveys: { byStatus: { complete: 3, terminate: 1 }, completeRate: 0.75, points: 900 }, streak: { current: 4, best: 9 }, payout: { current: 'upi', used: [] } });
@@ -116,6 +119,46 @@ describe('member engagement through the panel admin API', () => {
     const ca = await audit('members.payout.clear', 't2o');
     expect(ca.before).toEqual({ method: 'upi' });
     expect(ca.reason).toBe('Suspected takeover, ticket 4411');
+  });
+
+  it('answers from MADP\'s synced copy when the panel has no engagement routes, read-only', async () => {
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    const person = (await sql.query("insert into master_person (data_mode) values ('demo') returning id")).rows[0].id;
+    const si = (
+      await sql.query(
+        "insert into source_identity (data_mode, panel, source_member_id, master_person_id, source_category, source_created_at) values ('demo', 't2o', $1, $2, 'b2c', $3) returning id",
+        [COPY, person, day(40)],
+      )
+    ).rows[0].id;
+    const pm = (await sql.query("insert into panel_membership (data_mode, master_person_id, panel, source_identity_id) values ('demo', $1, 't2o', $2) returning id", [person, si])).rows[0].id;
+    for (const [ref, status, points, ago] of [['r1', 'complete', 300, 0], ['r2', 'complete', 200, 1], ['r3', 'terminate', 0, 1], ['r4', 'complete', 100, 5]] as const)
+      await sql.query(
+        "insert into survey_participation (data_mode, panel, panel_membership_id, source_response_id, survey_slug, status, points, started_at, source_updated_at) values ('demo', 't2o', $1, $2, 'food-2026', $3, $4, $5, $5)",
+        [pm, ref, status, points, day(ago)],
+      );
+    const acc = (await sql.query("insert into loyalty_account (data_mode, panel, panel_membership_id, source_member_id) values ('demo', 't2o', $1, $2) returning id", [pm, COPY])).rows[0].id;
+    for (const [ref, bucket, points] of [['a', 'approved', 500], ['b', 'pending', 100]] as const)
+      await sql.query(
+        "insert into reward_ledger (data_mode, panel, account_id, source_kind, source_ref, seq, bucket, points, entry_kind, category) values ('demo', 't2o', $1, 'response', $2, 1, $3, $4, 'mirror', 'survey')",
+        [acc, ref, bucket, points],
+      );
+
+    const e = await request(t.server).get(`/api/v1/panel/members/${COPY}/engagement`).set(bearer(tok.support!, 't2o')).expect(200);
+    expect(e.body).toMatchObject({
+      source: 'madp_copy',
+      member: { id: COPY, type: 'consumer', teen: false },
+      surveys: { byStatus: { complete: 3, terminate: 1 }, completeRate: 0.75, points: 600 },
+      points: { available: 500, pending: 100 },
+      streak: { current: 2, best: 2, todayDone: true },
+      referrals: null,
+      payout: null,
+    });
+    expect(await audit('members.engagement.view', 't2o')).toBeTruthy();
+    const r = await request(t.server).get(`/api/v1/panel/members/${COPY}/responses?status=complete`).set(bearer(tok.super!, 't2o')).expect(200);
+    expect(r.body).toMatchObject({ source: 'madp_copy', total: 3 });
+    expect(r.body.items[0]).toMatchObject({ id: 'r1', survey: 'food-2026', status: 'complete', points: 300 });
+    // a member MADP has no copy of still answers 404
+    await request(t.server).get('/api/v1/panel/members/dddddddddddddddddddddddd/engagement').set(bearer(tok.super!, 't2o')).expect(404);
   });
 
   it('keeps teens behind teen.read', async () => {

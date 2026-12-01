@@ -1207,3 +1207,6 @@ Kunal: no changes inside the panels, but MADP should show their data. Panel heal
 now come from MADP's synced copy (members, survey responses, quality scores) for any panel that does not serve the
 report itself (its admin API is not connected, does not declare `admin.reports`, or has no such route). Each such
 block says so in the report notes. The other panel reports still need the panel's own admin API.
+The member page's "Surveys, points & engagement" tab works the same way: for a panel without the member engagement
+routes, MADP shows the member's surveys, points (reward ledger) and activity days from its synced copy, read-only,
+with a note saying so (`apps/api/src/panel-admin/member-copy.ts`).

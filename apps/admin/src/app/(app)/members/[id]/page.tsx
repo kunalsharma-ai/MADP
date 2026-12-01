@@ -344,14 +344,23 @@ async function engagementTab(id: string, page: number) {
         </EmptyState>
       </Card>
     );
+  const copy = e.source === 'madp_copy';
   return (
-    <MemberEngagement
-      e={e}
-      r={r}
-      brand={(await currentBrand()) ?? ''}
-      member={id}
-      canEdit={me.permissions.includes('members.edit')}
-      path={`/members/${id}`}
-    />
+    <>
+      {copy ? (
+        <p className="mb-3 rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm text-fg-2">
+          This panel doesn&apos;t serve this screen, so it shows MADP&apos;s synced copy: surveys, points and activity
+          days. Alert settings, referrals and payout methods aren&apos;t synced, so they are empty and read-only here.
+        </p>
+      ) : null}
+      <MemberEngagement
+        e={e}
+        r={r}
+        brand={(await currentBrand()) ?? ''}
+        member={id}
+        canEdit={!copy && me.permissions.includes('members.edit')}
+        path={`/members/${id}`}
+      />
+    </>
   );
 }
