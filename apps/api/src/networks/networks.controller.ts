@@ -11,6 +11,7 @@ import {
   Inject,
   NotFoundException,
   Param,
+  ParseUUIDPipe,
   Post,
   Req,
   UnauthorizedException,
@@ -23,8 +24,10 @@ import type { ApiEnv } from '@madp/config';
 import {
   NETWORK_BATCH_ID,
   NETWORK_FILE_COLUMNS,
+  NetworkDecision,
   NetworkFileKind,
   NetworkPush,
+  NetworkScheduleCreate,
   NetworkUpload,
   PanelCode,
   type NetworkStatus,
@@ -41,6 +44,7 @@ import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { PanelDirectory } from '../panels/panel-directory.js';
 import { verifyWebhook } from '../webhooks/signature.js';
 import { InboxService } from './inbox.service.js';
+import { AudienceService } from '../audience/audience.service.js';
 import { parseCsv, parseXlsx, readRows } from './file-parse.js';
 
 const KeyChange = z
@@ -69,18 +73,74 @@ export class NetworksController {
     private readonly audit: AuditService,
     private readonly auth: AuthService,
     private readonly abuse: AbuseService,
+    private readonly audience: AudienceService,
   ) {}
 
   @RequirePermissions('connectors.read')
   @Get()
-  async list(): Promise<{ networks: NetworkStatus[] }> {
+  async list(): Promise<{ networks: NetworkStatus[]; panels: { panel: string; name: string; members: number }[] }> {
     await this.registry.reload();
-    const codes = this.panels.all().filter((p) => p.sourceType === 'inbox' && p.status === 'active');
+    const mode = this.audience.defaultMode();
+    const active = this.panels.all().filter((p) => p.status === 'active');
+    const codes = active.filter((p) => p.sourceType === 'inbox');
+    const sizes = await this.inbox.panelSizes(mode);
     return {
       networks: await Promise.all(
-        codes.map((p) => this.inbox.status(p.code, p.name, this.registry.connection(p.code).liveApproved)),
+        codes.map((p) => this.inbox.status(p.code, p.name, this.registry.connection(p.code).liveApproved, mode)),
       ),
+      // Every panel's active members, so a network can be compared with T2O, MFR and MHO. Counts only.
+      panels: active.map((p) => ({ panel: p.code, name: p.name, members: sizes[p.code] ?? 0 })),
     };
+  }
+
+  /** "We expect a file every N days": a draft until a second Super Admin approves it. Sends and imports nothing. */
+  @RequirePermissions('connectors.read')
+  @Post(':panel/schedule')
+  async schedule(
+    @CurrentPrincipal() p: Principal,
+    @Param('panel', new ZodPipe(PanelCode)) panel: PanelCode,
+    @Body(new ZodPipe(NetworkScheduleCreate)) body: NetworkScheduleCreate,
+    @Req() req: Request,
+  ) {
+    await this.requireSuperAdmin(p, req, panel);
+    if (!this.panels.isInbox(panel)) throw new BadRequestException('Only a network on other software has an upload schedule');
+    const row = await this.inbox.createSchedule(panel, body.everyDays, body.note, p.id);
+    await this.audit.record({
+      ...AuditService.fromRequest(req),
+      action: 'networks.schedule.create',
+      panel,
+      targetType: 'network_schedule',
+      targetId: row.id,
+      metadata: { everyDays: body.everyDays },
+    });
+    return row;
+  }
+
+  /** Four eyes: whoever drafted the schedule cannot decide it. */
+  @RequirePermissions('connectors.read')
+  @Post('schedule/:id/decision')
+  @HttpCode(200)
+  async decideSchedule(
+    @CurrentPrincipal() p: Principal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body(new ZodPipe(NetworkDecision)) body: NetworkDecision,
+    @Req() req: Request,
+  ) {
+    const row = await this.inbox.schedule(id);
+    if (!row) throw new NotFoundException();
+    await this.requireSuperAdmin(p, req, row.panel);
+    if (row.createdBy === p.id) throw new ForbiddenException('Another Super Admin has to decide a schedule you drafted');
+    const out = await this.inbox.decideSchedule(id, body.decision === 'approve' ? 'approved' : 'rejected', p.id);
+    if (!out) throw new ConflictException(`This schedule is already ${row.status}`);
+    await this.audit.record({
+      ...AuditService.fromRequest(req),
+      action: `networks.schedule.${body.decision}`,
+      panel: row.panel as PanelCode,
+      targetType: 'network_schedule',
+      targetId: id,
+      metadata: { everyDays: row.everyDays },
+    });
+    return out;
   }
 
   /** An empty file with the right column names, plus one DEMO example row. */
@@ -128,7 +188,8 @@ export class NetworksController {
     if (!table) throw new BadRequestException('That file is not an Excel workbook (.xlsx).');
     if (table.length < 2) throw new BadRequestException('The file has no rows under its header.');
     if (table.length > 50_001) throw new BadRequestException('Upload at most 50,000 rows per file; split larger files.');
-    const read = readRows(body.kind, table);
+    const mapping = body.mapping ?? (await this.inbox.savedMapping(panel, body.kind));
+    const read = readRows(body.kind, table, mapping);
     const result: NetworkUploadResult = {
       dryRun: body.dryRun,
       kind: body.kind,
@@ -136,6 +197,7 @@ export class NetworksController {
       accepted: read.items.length,
       problems: read.problems,
       columns: read.columns,
+      preview: read.preview,
       batch: null,
     };
     if (body.dryRun) return result;
@@ -146,6 +208,8 @@ export class NetworksController {
       });
     const batch = `upload-${new Date().toISOString().replace(/[:.]/g, '')}-${randomBytes(3).toString('hex')}`;
     const saved = await this.inbox.store(panel, batch, 'upload', { ...EMPTY, [body.kind]: read.items } as NetworkPush, p.id);
+    // Remember the column choices, so the next file of this kind maps itself. Header names only, never values.
+    await this.inbox.saveMapping(panel, body.kind, Object.fromEntries(read.columns.map((c) => [c.column, c.field])), p.id);
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'networks.upload',

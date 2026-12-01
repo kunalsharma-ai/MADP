@@ -165,4 +165,57 @@ describe('networks on other software', () => {
     expect(status.body.networks[0].inbox).toMatchObject({ members: 3, answers: 1, questions: 1, deletions: 1 });
     expect(status.body.networks[0].batches).toHaveLength(3);
   });
+
+  it('remembers column choices, previews rows, and compares the network with the other panels', async () => {
+    // A header MADP cannot guess ("Ref"), mapped by hand to the member id.
+    const csv = 'Ref,category,colour\ndemo-9,b2c,blue\n,b2c,red\n';
+    const bad = await upload('members', b64(csv), true).expect(200);
+    expect(bad.body.problems[0].message).toContain('memberId');
+    const mapped = await request(t.server)
+      .post('/api/v1/networks/netz/upload')
+      .set(as(boss.token))
+      .send({ kind: 'members', format: 'csv', file: b64(csv), dryRun: true, reason: 'first file from the network', mapping: { Ref: 'memberId', colour: null } })
+      .expect(200);
+    expect(mapped.body.columns).toEqual([
+      { column: 'Ref', field: 'memberId' },
+      { column: 'category', field: 'category' },
+      { column: 'colour', field: null },
+    ]);
+    expect(mapped.body.preview).toEqual([
+      { row: 2, ok: true, message: null },
+      { row: 3, ok: false, message: expect.stringContaining('memberId') },
+    ]);
+    expect(JSON.stringify(mapped.body)).not.toContain('blue');
+    const good = 'Ref,category\ndemo-9,b2c\n';
+    await request(t.server)
+      .post('/api/v1/networks/netz/upload')
+      .set(as(boss.token))
+      .send({ kind: 'members', format: 'csv', file: b64(good), dryRun: false, reason: 'second file from the network', mapping: { Ref: 'memberId' } })
+      .expect(200);
+    // The next file with the same header maps itself.
+    const again = await upload('members', b64(good), true).expect(200);
+    expect(again.body.problems).toEqual([]);
+    const list = await request(t.server).get('/api/v1/networks').set(as(boss.token)).expect(200);
+    const n = list.body.networks[0];
+    expect(n.savedMapping.members).toMatchObject({ Ref: 'memberId', category: 'category' });
+    expect(n.lastReceivedAt).toBeTruthy();
+    expect(Array.isArray(n.overlap)).toBe(true);
+    expect(typeof n.pendingMappings).toBe('number');
+    expect(list.body.panels.find((p: { panel: string }) => p.panel === 'netz').members).toBe(n.members);
+    expect(list.body.panels.map((p: { panel: string }) => p.panel)).toEqual(expect.arrayContaining(['t2o', 'mfr', 'mho', 'netz']));
+  });
+
+  it('needs a second Super Admin to approve an upload schedule', async () => {
+    const s = await request(t.server).post('/api/v1/networks/netz/schedule').set(as(boss.token)).send({ everyDays: 7, note: 'weekly file' }).expect(201);
+    expect(s.body.status).toBe('draft');
+    await request(t.server).post(`/api/v1/networks/schedule/${s.body.id}/decision`).set(as(boss.token)).send({ decision: 'approve' }).expect(403);
+    const other = await t.adminToken('super_admin', 'net-boss-2@example.invalid');
+    const d = await request(t.server).post(`/api/v1/networks/schedule/${s.body.id}/decision`).set(as(other.token)).send({ decision: 'approve' }).expect(200);
+    expect(d.body.status).toBe('approved');
+    await request(t.server).post(`/api/v1/networks/schedule/${s.body.id}/decision`).set(as(other.token)).send({ decision: 'reject' }).expect(409);
+    const list = await request(t.server).get('/api/v1/networks').set(as(boss.token)).expect(200);
+    expect(list.body.networks[0].schedule).toMatchObject({ everyDays: 7, status: 'approved' });
+    const analyst = await t.adminToken('read_only_analyst');
+    await request(t.server).post('/api/v1/networks/netz/schedule').set(as(analyst.token)).send({ everyDays: 7 }).expect(403);
+  });
 });

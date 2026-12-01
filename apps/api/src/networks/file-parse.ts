@@ -78,9 +78,15 @@ export async function parseXlsx(file: Buffer): Promise<string[][] | null> {
 const norm = (h: string) => h.toLowerCase().replace(/[\s_-]+/g, '');
 
 /** Matches each header to a field by name or alias. */
-export function mapColumns(kind: NetworkFileKind, header: string[]) {
+export function mapColumns(kind: NetworkFileKind, header: string[], override?: Record<string, string | null>) {
   const cols = NETWORK_FILE_COLUMNS[kind];
+  const known = new Set(cols.map((c) => c.field));
   return header.map((h) => {
+    // A choice the admin made (or saved last time) wins, when it names a real field of this kind.
+    if (override && h in override) {
+      const f = override[h];
+      if (f === null || (f && known.has(f))) return { column: h, field: f ?? null };
+    }
     const n = norm(h);
     const hit = cols.find((c) => norm(c.field) === n || c.aliases.some((a) => norm(a) === n));
     return { column: h, field: hit?.field ?? null };
@@ -176,9 +182,10 @@ export function toObject(kind: NetworkFileKind, r: Row): Record<string, unknown>
 export const SCHEMA = { members: NetworkMember, answers: NetworkAnswer, questions: NetworkQuestion } as const;
 
 /** Rows of a file, validated. Problems name the row and the field, never the value (it may be personal data). */
-export function readRows(kind: NetworkFileKind, table: string[][]) {
+export function readRows(kind: NetworkFileKind, table: string[][], override?: Record<string, string | null>) {
   const [header = [], ...body] = table;
-  const columns = mapColumns(kind, header);
+  const columns = mapColumns(kind, header, override);
+  const preview: { row: number; ok: boolean; message: string | null }[] = [];
   const problems: { row: number; message: string }[] = [];
   const missing = NETWORK_FILE_COLUMNS[kind]
     .filter((c) => c.required && !columns.some((x) => x.field === c.field))
@@ -188,7 +195,7 @@ export function readRows(kind: NetworkFileKind, table: string[][]) {
       row: 1,
       message: `Missing column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}`,
     });
-    return { columns, rows: body.length, items: [] as unknown[], problems };
+    return { columns, rows: body.length, items: [] as unknown[], problems, preview };
   }
   const items: unknown[] = [];
   body.forEach((cells, i) => {
@@ -197,15 +204,15 @@ export function readRows(kind: NetworkFileKind, table: string[][]) {
       if (c.field) r[c.field] = cells[j] ?? '';
     });
     const parsed = SCHEMA[kind].safeParse(toObject(kind, r));
-    if (parsed.success) items.push(parsed.data);
-    else if (problems.length < 50)
-      problems.push({
-        row: i + 2,
-        message: parsed.error.issues
+    const message = parsed.success
+      ? null
+      : parsed.error.issues
           .slice(0, 3)
           .map((x) => `${x.path.join('.') || 'row'}: ${x.message}`)
-          .join('; '),
-      });
+          .join('; ');
+    if (i < 10) preview.push({ row: i + 2, ok: parsed.success, message });
+    if (parsed.success) items.push(parsed.data);
+    else if (problems.length < 50) problems.push({ row: i + 2, message: message! });
   });
-  return { columns, rows: body.length, items, problems };
+  return { columns, rows: body.length, items, problems, preview };
 }

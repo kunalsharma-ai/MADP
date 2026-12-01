@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import type {
+  DataMode,
+  NetworkFileKind,
   NetworkAnswer,
   NetworkDeletion,
   NetworkMember,
@@ -16,7 +18,7 @@ import type {
   SourceRespondent,
 } from '@madp/contracts';
 import { Database } from '../db/database.js';
-import { networkBatches, networkPushKeys, networkRecords } from '../db/schema.js';
+import { networkBatches, networkColumnMaps, networkPushKeys, networkRecords, networkSchedules } from '../db/schema.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 
 export type InboxKind = 'member' | 'answer' | 'question' | 'deletion';
@@ -220,8 +222,27 @@ export class InboxService {
     return { members: by.member ?? 0, answers: by.answer ?? 0, questions: by.question ?? 0, deletions: by.deletion ?? 0 };
   }
 
-  async status(panel: PanelCode, name: string, liveApproved: boolean): Promise<NetworkStatus> {
-    const [key] = await this.database.db.select().from(networkPushKeys).where(eq(networkPushKeys.panel, panel));
+  async status(panel: PanelCode, name: string, liveApproved: boolean, mode: DataMode): Promise<NetworkStatus> {
+    const db = this.database.db;
+    const [key] = await db.select().from(networkPushKeys).where(eq(networkPushKeys.panel, panel));
+    const [counts, overlap, pending, last, maps, [schedule]] = await Promise.all([
+      db.execute<{ n: number }>(
+        sql`select count(*)::int as n from panel_membership where data_mode = ${mode} and panel = ${panel} and status = 'active'`,
+      ),
+      // The same person (after identity matching) in another panel: counts only.
+      db.execute<{ panel: string; n: number }>(sql`
+        select o.panel::text as panel, count(distinct o.master_person_id)::int as n
+        from panel_membership m join panel_membership o on o.master_person_id = m.master_person_id and o.panel <> m.panel
+          and o.data_mode = m.data_mode and o.status = 'active'
+        where m.data_mode = ${mode} and m.panel = ${panel} and m.status = 'active' group by 1 order by 1`),
+      db.execute<{ n: number }>(
+        sql`select count(*)::int as n from source_question_mapping where data_mode = ${mode} and panel = ${panel} and status = 'pending'`,
+      ),
+      db.execute<{ at: string | null }>(sql`select max(received_at)::text as at from network_batch where panel = ${panel}`),
+      db.select().from(networkColumnMaps).where(eq(networkColumnMaps.panel, panel)),
+      db.select().from(networkSchedules).where(eq(networkSchedules.panel, panel)).orderBy(desc(networkSchedules.createdAt)).limit(1),
+    ]);
+    const lastAt = last.rows[0]?.at ?? null;
     const batches = await this.database.db
       .select()
       .from(networkBatches)
@@ -241,7 +262,67 @@ export class InboxService {
         records: b.records,
         receivedAt: b.receivedAt.toISOString(),
       })),
+      members: counts.rows[0]?.n ?? 0,
+      overlap: overlap.rows.map((r) => ({ panel: r.panel, members: r.n })),
+      lastReceivedAt: lastAt ? new Date(lastAt).toISOString() : null,
+      pendingMappings: pending.rows[0]?.n ?? 0,
+      savedMapping: Object.fromEntries(maps.map((m) => [m.kind, m.mapping as Record<string, string | null>])),
+      schedule: schedule
+        ? {
+            id: schedule.id,
+            everyDays: schedule.everyDays,
+            note: schedule.note,
+            status: schedule.status as 'draft' | 'approved' | 'rejected',
+            createdBy: schedule.createdBy,
+            decidedAt: schedule.decidedAt?.toISOString() ?? null,
+          }
+        : null,
     };
+  }
+
+  /** Active members per panel in one data mode. */
+  async panelSizes(mode: DataMode): Promise<Record<string, number>> {
+    const r = await this.database.db.execute<{ panel: string; n: number }>(
+      sql`select panel::text as panel, count(*)::int as n from panel_membership where data_mode = ${mode} and status = 'active' group by 1`,
+    );
+    return Object.fromEntries(r.rows.map((x) => [x.panel, x.n]));
+  }
+
+  async savedMapping(panel: PanelCode, kind: NetworkFileKind) {
+    const [m] = await this.database.db
+      .select()
+      .from(networkColumnMaps)
+      .where(and(eq(networkColumnMaps.panel, panel), eq(networkColumnMaps.kind, kind)));
+    return (m?.mapping as Record<string, string | null> | undefined) ?? undefined;
+  }
+
+  async saveMapping(panel: PanelCode, kind: NetworkFileKind, mapping: Record<string, string | null>, by: string) {
+    await this.database.db
+      .insert(networkColumnMaps)
+      .values({ panel, kind, mapping, updatedBy: by })
+      .onConflictDoUpdate({
+        target: [networkColumnMaps.panel, networkColumnMaps.kind],
+        set: { mapping, updatedBy: by, updatedAt: new Date() },
+      });
+  }
+
+  async createSchedule(panel: PanelCode, everyDays: number, note: string, by: string) {
+    const [row] = await this.database.db.insert(networkSchedules).values({ panel, everyDays, note, createdBy: by }).returning();
+    return row!;
+  }
+
+  async schedule(id: string) {
+    const [row] = await this.database.db.select().from(networkSchedules).where(eq(networkSchedules.id, id));
+    return row ?? null;
+  }
+
+  async decideSchedule(id: string, status: 'approved' | 'rejected', by: string) {
+    const [row] = await this.database.db
+      .update(networkSchedules)
+      .set({ status, decidedBy: by, decidedAt: new Date() })
+      .where(and(eq(networkSchedules.id, id), eq(networkSchedules.status, 'draft')))
+      .returning();
+    return row ?? null;
   }
 
   /** Makes (or replaces) the panel's push key. The plain key is returned once and never shown again. */

@@ -101,6 +101,11 @@ export const NetworkUpload = z
       .string()
       .max(25 * 1024 * 1024)
       .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'base64'),
+    /**
+     * Your own column choices, by header name: the field it fills, or null to ignore it. Left out, MADP matches by
+     * name and uses the choices saved at the last import of this kind.
+     */
+    mapping: z.record(z.string().max(200), z.string().max(40).nullable()).optional(),
     /** true: check the file and show what would be imported, without saving anything. */
     dryRun: z.boolean().default(true),
     reason: z.string().trim().min(5).max(500),
@@ -117,8 +122,19 @@ export interface NetworkUploadResult {
   problems: { row: number; message: string }[];
   /** Column names found and the field each one fills. */
   columns: { column: string; field: string | null }[];
+  /** The first 10 rows: whether each one is valid (values are never echoed back). */
+  preview: { row: number; ok: boolean; message: string | null }[];
   batch: string | null;
 }
+
+/** "We expect a file from this network every N days." Drafted by one Super Admin, approved by another. */
+export const NetworkScheduleCreate = z
+  .object({ everyDays: z.number().int().min(1).max(90), note: z.string().trim().max(300).default('') })
+  .strict();
+export type NetworkScheduleCreate = z.infer<typeof NetworkScheduleCreate>;
+
+export const NetworkDecision = z.object({ decision: z.enum(['approve', 'reject']) }).strict();
+export type NetworkDecision = z.infer<typeof NetworkDecision>;
 
 /** File columns for each kind. Header names are matched case-insensitively, ignoring spaces, `-` and `_`. */
 export const NETWORK_FILE_COLUMNS: Record<NetworkFileKind, { field: string; aliases: string[]; required?: boolean; help: string }[]> = {
@@ -168,4 +184,22 @@ export interface NetworkStatus {
     records: number;
     receivedAt: string;
   }[];
+  /** Active members of this network after the sync. */
+  members: number;
+  /** Of those, how many are also members of each other panel (same person after identity matching). */
+  overlap: { panel: string; members: number }[];
+  lastReceivedAt: string | null;
+  /** Network questions waiting on the Mapping workbench. */
+  pendingMappings: number;
+  /** The column choices saved at the last import of each kind. */
+  savedMapping: Partial<Record<NetworkFileKind, Record<string, string | null>>>;
+  /** The newest upload schedule: drafts wait for a second Super Admin. */
+  schedule: {
+    id: string;
+    everyDays: number;
+    note: string;
+    status: 'draft' | 'approved' | 'rejected';
+    createdBy: string;
+    decidedAt: string | null;
+  } | null;
 }

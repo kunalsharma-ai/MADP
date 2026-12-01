@@ -1153,3 +1153,21 @@ Kunal approved points 1-24 for the Verification & data quality screen. Everythin
   `POST /verification/rules(/:id/decision)`, `POST /verification/fixes(/preview|/:id/decision)`,
   `POST /verification/reminder-draft`. Tests: `src/verification/quality-rules.test.ts` (4) and 4 new cases in
   `test/verification.test.ts` (all three panels in the overview).
+
+## Networks redesign (2026-12-01)
+Kunal approved points 1-24 for the Networks screen. Imports and live sync still need approval.
+- Add a network from the page (2-step wizard; the panel is created as `sourceType: inbox`), a 5-step guide, network
+  cards with a traffic light and a 7-step checklist ring, search and filter chips, and an empty-state button.
+- Upload: pick questions, members or answers; drag and drop with a progress bar; columns matched by name with a
+  dropdown per column (required first). The choices are saved per network and kind (`network_column_map`) when a
+  file is imported, so the next file maps itself. The dry run returns the first 10 rows as ok or not
+  (`preview`, values never echoed); the browser shows them beside your own cells. Failed rows can be downloaded or
+  fixed in place (CSV) and checked again. A successful import shows a summary with confetti and, for questions, a
+  link to the Mapping workbench.
+- Live push: address and a ready curl example to copy, a readiness list, and a signature checker that runs in the
+  browser (the key never leaves the page). A partner guide (Markdown) is downloaded for Kunal to send himself.
+- Compare: members per panel next to T2O, MFR and MHO, and how many of the network's members are already in each
+  panel after identity matching (counts only).
+- History as a timeline with download. Upload schedule ("expect data every N days", `network_schedule`) is a draft
+  until a second Super Admin approves; it only drives the red "no new data" alert (7 days without a schedule).
+- Tests: 2 new cases in `test/networks.test.ts` (mapping memory and row preview; schedule four eyes).
