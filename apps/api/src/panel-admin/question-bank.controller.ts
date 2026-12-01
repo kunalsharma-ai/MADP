@@ -12,6 +12,7 @@ import {
   QuestionCreate,
   QuestionUpdate,
   type AboutYouView,
+  type BankOverview,
   type BrandSelection,
   type PanelCode,
 } from '@madp/contracts';
@@ -25,6 +26,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { PanelAdminService } from './panel-admin.service.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { bankToXlsx, xlsxToBank } from './bank-workbook.js';
+import { bankOverview } from './bank-overview.js';
 
 const QuestionName = z
   .string()
@@ -41,6 +43,8 @@ const VersionNumber = z.coerce.number().int().min(1).max(1_000_000);
 const ImportQuery = z.object({ dryRun: z.enum(['0', '1']).default('1') });
 /** An .xlsx file, base64 in JSON (the import route's large-body parser allows 25 MB). */
 const WorkbookUpload = z.object({ file: z.string().max(25 * 1024 * 1024).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'base64') });
+/** How long the question bank overview is reused. Changes made in the panel itself show after this. */
+const OVERVIEW_TTL_MS = 3 * 60 * 1000;
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 type Change = { before: Record<string, unknown> | null; after: Record<string, unknown> };
 
@@ -52,6 +56,9 @@ type Change = { before: Record<string, unknown> | null; after: Record<string, un
 @Controller('panel')
 @BrandScoped()
 export class QuestionBankController {
+  /** The overview per brand, kept for a few minutes and dropped on any write made through MADP. */
+  private readonly overviews = new Map<PanelCode, { at: number; data: BankOverview }>();
+
   constructor(
     private readonly panel: PanelAdminService,
     private readonly audit: AuditService,
@@ -66,6 +73,8 @@ export class QuestionBankController {
     targetId: string | undefined,
     extra: Partial<Parameters<AuditService['record']>[0]> = {},
   ) {
+    // Every write is logged here, so the overview is read fresh after any change.
+    this.overviews.delete(brand);
     return this.audit.record({
       ...AuditService.fromRequest(req),
       action,
@@ -265,6 +274,25 @@ export class QuestionBankController {
   @Get('qb/rules/check')
   rules(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal) {
     return this.panel.call(b as PanelCode, p.id, 'GET', R.qbRulesCheck);
+  }
+
+  /**
+   * The whole bank summed up for the Question bank screen: every question with its folder, option count, languages,
+   * profiles and problems, plus the counts for the tiles. Questions only, no member data, so not audited as an export.
+   */
+  @RequirePermissions('qb.read')
+  @Get('qb/overview')
+  @Header('cache-control', 'no-store')
+  async overview(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal): Promise<BankOverview> {
+    type Row = Record<string, unknown>;
+    const brand = b as PanelCode;
+    const hit = this.overviews.get(brand);
+    if (hit && Date.now() - hit.at < OVERVIEW_TTL_MS) return hit.data;
+    // The export carries every option (about 300k on a real bank), so it is summed up once and kept for a short while.
+    const r = await this.panel.call<{ Profile?: Row[]; Question?: Row[]; Option?: Row[] }>(brand, p.id, 'GET', R.qbExport);
+    const data = bankOverview(r);
+    this.overviews.set(brand, { at: Date.now(), data });
+    return data;
   }
 
   /** The whole bank as JSON, in today's Profile / Question / Option export shape. */

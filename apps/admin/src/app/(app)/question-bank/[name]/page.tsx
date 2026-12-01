@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import type { BankOverview } from '@madp/contracts';
+import { ArrowLeft } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, PageHeader } from '@/components/ui';
+import { Card, CardHeader, PageHeader } from '@/components/ui';
 import { QuestionEditor, type QuestionData } from './question-editor';
-import { TranslationEditor } from './translation-editor';
 
 export const metadata: Metadata = { title: 'Question' };
 
@@ -12,11 +14,12 @@ export default async function QuestionPage({ params }: { params: Promise<{ name:
   const isNew = name === 'new';
   return (
     <>
-      <PageHeader
-        eyebrow="Panel · Question bank"
-        title={isNew ? 'New question' : name}
-        description="The key never changes once members have answered; wording, options and rules can. Saving a teen question with a tobacco, nicotine, alcohol, health, cosmetic or vehicle subject is refused."
-      />
+      <Link
+        href="/question-bank"
+        className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-fg-2 hover:text-accent"
+      >
+        <ArrowLeft className="size-4" aria-hidden /> All questions
+      </Link>
       {await withPanel(async () => {
         let q: QuestionData | null = null;
         if (!isNew) {
@@ -32,30 +35,23 @@ export default async function QuestionPage({ params }: { params: Promise<{ name:
             throw e;
           }
         }
+        // The parent picker lists the brand's other questions. If the overview can't be read the picker is empty.
+        const others = await api<BankOverview>('/panel/qb/overview')
+          .then((o) => o.questions.filter((x) => x.name).map((x) => ({ name: x.name, label: x.label })))
+          .catch(() => []);
         return (
-          <div className="grid gap-4">
-            {q?.profiles?.length ? (
-              <Card>
-                <CardHeader
-                  title="Used in profiles"
-                  action={
-                    <div className="flex flex-wrap gap-1">
-                      {q.profiles.map((p) => (
-                        <Badge
-                          key={`${p.slug}-${p.category}`}
-                          tone={p.category.includes('minor') ? 'accent' : 'neutral'}
-                        >
-                          {p.slug} ({p.category})
-                        </Badge>
-                      ))}
-                    </div>
-                  }
-                />
-              </Card>
-            ) : null}
-            <QuestionEditor question={q} />
-            {q ? <TranslationEditor key={q.name} question={q} /> : null}
-          </div>
+          <>
+            <PageHeader
+              eyebrow={isNew ? 'Question bank' : `Question bank · ${name}`}
+              title={isNew ? 'New question' : q!.label || name}
+              description={
+                isNew
+                  ? 'Write the question, pick how members answer, then choose who is asked. You add the answers after saving.'
+                  : `Used in ${q!.profiles.length ? q!.profiles.map((p) => `${p.slug} (${p.category})`).join(', ') : 'no profile yet'}. The key never changes once members answer; everything else can.`
+              }
+            />
+            <QuestionEditor question={q} others={others} />
+          </>
         );
       })}
     </>

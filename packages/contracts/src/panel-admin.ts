@@ -1425,3 +1425,38 @@ export const ChannelSave = z
 export type ChannelSave = z.infer<typeof ChannelSave>;
 export const ChannelAction = z.object({ reason: Reason }).strict();
 export type ChannelAction = z.infer<typeof ChannelAction>;
+
+/** One question in the question bank overview: enough for the list, folders, tree and filters. No member data. */
+export interface BankQuestion {
+  name: string;
+  label: string;
+  type: string;
+  category: string[];
+  parent: string | null;
+  /** The parent question's wording, or null when the parent is missing from the bank. */
+  parentLabel: string | null;
+  /** The folder it is shown in: its subject when set, otherwise its key without the trailing number. */
+  group: string;
+  topic: string | null;
+  required: boolean;
+  active: boolean;
+  options: number;
+  /** Languages with the wording translated. */
+  langs: string[];
+  profiles: string[];
+  issues: BankIssue[];
+}
+
+export const BANK_ISSUES = ['no_key', 'no_wording', 'no_options', 'missing_parent', 'not_in_profile'] as const;
+export type BankIssue = (typeof BANK_ISSUES)[number];
+
+export interface BankOverview {
+  questions: BankQuestion[];
+  counts: {
+    questions: number;
+    byType: Record<string, number>;
+    byCategory: Record<string, number>;
+    byIssue: Record<BankIssue, number>;
+    languages: Record<string, number>;
+  };
+}
