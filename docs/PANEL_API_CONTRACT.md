@@ -201,6 +201,17 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.5.0** (2026-12-01): optional capability `admin.token`, so the owner decides in MADP how long the token MADP calls
+  with lasts, and renews it without anyone pasting a new one. `GET /api/v1/admin/token` describes the calling token,
+  never the token itself: `{kind: "app"|"sign_in", app, issuedAt, expiresAt (null: never), lifetimeDays, endsAt}`.
+  `POST /api/v1/admin/token/renew` with body `{lifetimeDays: 1-3650 | null, label?, previousEndsInMinutes?: 0-1440}`
+  answers `{token, kind: "app", app, issuedAt, expiresAt, lifetimeDays, previous: {kind, endsAt}}`. An integrated-app
+  token renews its own app: the next token version, and the old token keeps working until `previous.endsAt` (default
+  10 minutes) so MADP can save the new one first; an old token in that grace time can't renew again (400). An admin's
+  sign-in token makes or reuses the app named `label` (default `MADP`) and gets its first token. `null` means no `exp`
+  claim; switching the app off on the panel's Integrated Applications page still stops every token of it at once.
+  Bad input answers 400 `invalid`; a signed call (no token) answers 400. Bearer token only. Reference implementations:
+  kunalsharma-ai/MFR, kunalsharma-ai/turn2opinion and kunalsharma-ai/MHO.
 - **1.4.0** (2026-11-30): optional query parameters, all additive. `full=1` on `GET /api/v1/admin/members`,
   `/members/{id}`, `/members/duplicates`, `/tickets`, `/tickets/{id}` and `/teens/registrations` returns the unmasked
   e-mail and phone; MADP sends it only for admins with `pii.view` and audits it. Tickets: `status=overdue` (new or open

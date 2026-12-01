@@ -14,6 +14,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { tokenExpiry } from './token-expiry.js';
+import { nextRenewAt, TokenRenewer } from './token-renewer.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { ApiEnv } from '@madp/config';
 import {
@@ -22,7 +23,9 @@ import {
   PanelConnectionChange,
   PanelConnectionDecision,
   PanelConnectionTest,
+  PanelTokenRenew,
   type PanelConnectionField,
+  type PanelTokenPolicy,
   type PanelConnectionView,
 } from '@madp/contracts';
 import type { Request } from 'express';
@@ -74,6 +77,7 @@ export class PanelConnectionsController {
     private readonly auth: AuthService,
     private readonly audit: AuditService,
     private readonly panels: PanelDirectory,
+    private readonly renewer: TokenRenewer,
   ) {}
 
   @RequirePermissions('connectors.read')
@@ -177,6 +181,24 @@ export class PanelConnectionsController {
     }
     await this.applyPatch(panel, patch, p.id, req, body.reason, row.pendingBy);
     return { status: 'applied' as const, fields: row.pendingFields ?? [] };
+  }
+
+  /**
+   * Renew the panel token now, with the lifetime saved on this panel (Panel API Contract 1.5.0, admin.token). Super
+   * Admin with an authenticator code. No second person: it keeps the same panel, address and approved lifetime, only
+   * the token changes. Changing the lifetime itself is a normal change (four eyes).
+   */
+  @Post(':panel/token/renew')
+  @HttpCode(200)
+  async renewToken(
+    @CurrentPrincipal() p: Principal,
+    @Param('panel', new ZodPipe(PanelCode)) panel: PanelCode,
+    @Body(new ZodPipe(PanelTokenRenew)) body: PanelTokenRenew,
+    @Req() req: Request,
+  ) {
+    await this.requireSuperAdmin(p, panel, req);
+    await this.requireCode(p, panel, body.code, req);
+    return this.renewer.renew(panel, { actor: p.id, auto: false, reason: body.reason, request: req });
   }
 
   /**
@@ -414,6 +436,8 @@ export class PanelConnectionsController {
     const eff = this.registry.connection(panel);
     const slot = this.registry.get(panel);
     const envHint = (s: string | undefined) => (s ? hint(s) : null);
+    const expiry = eff.syncToken ? tokenExpiry(eff.syncToken) : null;
+    const policy = (row?.tokenPolicy as PanelTokenPolicy | null | undefined) ?? null;
     return {
       panel,
       name: this.panels.name(panel),
@@ -422,7 +446,18 @@ export class PanelConnectionsController {
         set: Boolean(eff.syncToken),
         hint: eff.source.syncToken === 'console' ? (row?.syncTokenHint ?? null) : envHint(eff.syncToken),
         source: eff.source.syncToken,
-        expiry: eff.syncToken ? tokenExpiry(eff.syncToken) : null,
+        expiry,
+        policy,
+        nextRenewAt: nextRenewAt(policy, expiry?.kind === 'date' ? expiry.at : null),
+        lastRenew: row?.tokenRenewedAt
+          ? {
+              at: row.tokenRenewedAt.toISOString(),
+              ok: Boolean(row.tokenRenewOk),
+              message: row.tokenRenewMessage,
+              auto: Boolean(row.tokenRenewAuto),
+            }
+          : null,
+        renewOffered: this.registry.contract(panel).capabilities.includes('admin.token'),
       },
       adminBaseUrl: { value: eff.adminBaseUrl ?? null, source: eff.source.adminBaseUrl },
       adminSecret: {
@@ -489,6 +524,7 @@ export class PanelConnectionsController {
     if (patch.syncBaseUrl !== undefined) set.syncBaseUrl = patch.syncBaseUrl;
     if (patch.adminBaseUrl !== undefined) set.adminBaseUrl = patch.adminBaseUrl;
     if (patch.syncIntervalMinutes !== undefined) set.syncIntervalMinutes = patch.syncIntervalMinutes;
+    if (patch.tokenPolicy !== undefined) set.tokenPolicy = patch.tokenPolicy;
     if (patch.syncToken !== undefined) {
       set.syncTokenEnc = patch.syncToken === null ? null : this.crypto.encrypt(patch.syncToken);
       set.syncTokenHint = patch.syncToken === null ? null : hint(patch.syncToken);
@@ -503,6 +539,7 @@ export class PanelConnectionsController {
       set.liveApprovedAt = patch.liveApproved ? new Date() : null;
     }
     const before = this.registry.connection(panel);
+    const policyBefore = (await this.row(panel))?.tokenPolicy ?? null;
     await this.database.db
       .insert(panelConnections)
       .values({ panel, ...set })
@@ -510,11 +547,13 @@ export class PanelConnectionsController {
     await this.registry.reload();
     const after = this.registry.connection(panel);
     // URLs, interval and the live switch are shown as values; secrets only as "changed" or "cleared".
-    const shown = (c: typeof before) => ({
+    const shown = (c: typeof before, tokenPolicy: unknown) => ({
       syncBaseUrl: c.syncBaseUrl ?? null,
       adminBaseUrl: c.adminBaseUrl ?? null,
       syncIntervalMinutes: c.syncIntervalMinutes,
       liveApproved: c.liveApproved,
+      // not "tokenPolicy": the audit masks any key that names a token
+      renewPolicy: tokenPolicy,
     });
     const secrets = Object.fromEntries(
       SECRET_FIELDS.filter((f) => patch[f] !== undefined).map((f) => [
@@ -528,8 +567,11 @@ export class PanelConnectionsController {
       panel,
       targetType: 'panel_connection',
       targetId: panel,
-      before: shown(before),
-      after: { ...shown(after), ...secrets },
+      before: shown(before, policyBefore),
+      after: {
+        ...shown(after, patch.tokenPolicy !== undefined ? patch.tokenPolicy : policyBefore),
+        ...secrets,
+      },
       reason,
       metadata: { proposedBy, dataMode: this.registry.get(panel).dataMode },
     });

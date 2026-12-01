@@ -1171,3 +1171,16 @@ Kunal approved points 1-24 for the Networks screen. Imports and live sync still 
 - History as a timeline with download. Upload schedule ("expect data every N days", `network_schedule`) is a draft
   until a second Super Admin approves; it only drives the red "no new data" alert (7 days without a schedule).
 - Tests: 2 new cases in `test/networks.test.ts` (mapping memory and row preview; schedule four eyes).
+
+## Panel token lifetime and renew (2026-12-01)
+
+- Kunal wants to decide himself how long the T2O/MFR/MHO integration token lasts, including never, and to renew it from
+  the console. Panel API Contract 1.5.0 adds the optional capability `admin.token` (`GET /api/v1/admin/token`,
+  `POST /api/v1/admin/token/renew`). The panels use their Integrated Applications token: renewing makes the app's next
+  token, and the old one stops after a 10-minute grace time. A "never" token still stops when the app is switched off.
+  Panel code: kunalsharma-ai/turn2opinion (also gains Integrated Applications), kunalsharma-ai/MFR, kunalsharma-ai/MHO.
+  Not deployed.
+- Panel connections, step 2, has a Token lifetime card: pick 30 days to 2 years, any number of days, or Never; turn on
+  auto-renew 3 to 30 days before the end; Renew now. A lifetime change is a normal connection change (authenticator
+  code, four eyes with a second Super Admin); Renew now needs the code. MADP renews on its own once an hour checks a
+  token is inside the window (retry after 6 hours on failure). The token never reaches the screen, logs or audit trail.

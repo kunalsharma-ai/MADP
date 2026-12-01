@@ -5,6 +5,7 @@ import { Badge, Card, CardHeader, DataModeBadge, PageHeader, PanelChip, fmtDate 
 import { BrandLogo } from '@/components/brand-logo';
 import { ConnectionForm, PendingDecision } from './connection-form';
 import { ContractCard } from './contract-card';
+import { TokenCard } from './token-card';
 import type { ReactNode } from 'react';
 import { CheckCircle2, Circle, XCircle } from 'lucide-react';
 import { Ring } from '@/components/dashboard/fx';
@@ -179,6 +180,7 @@ export default async function PanelConnectionsPage() {
                 )}
                 <Src s={c.syncToken.source} />
                 <TokenExpiry expiry={c.syncToken.expiry} />
+                <TokenCard connection={c} />
               </Step>
               <Step
                 done={

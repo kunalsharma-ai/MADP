@@ -819,6 +819,19 @@ const ADMIN: Record<string, ResourceSpec> = {
     capability: 'admin.data_requests',
     methods: { POST: 'Decide on a request' },
   },
+  // the token MADP calls with (since 1.5.0)
+  token: {
+    path: `${A}/token`,
+    capability: 'admin.token',
+    methods: { GET: 'The token MADP calls with: kind, issue date and expiry. Never the token itself' },
+  },
+  tokenRenew: {
+    path: `${A}/token/renew`,
+    capability: 'admin.token',
+    methods: {
+      POST: 'Renew the token MADP calls with: body {lifetimeDays (1-3650, or null for never), label?, previousEndsInMinutes?}',
+    },
+  },
 };
 
 function expand(specs: Record<string, ResourceSpec>, defaultAuth: Auth, prefix: string): Operation[] {

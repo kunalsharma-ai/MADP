@@ -254,6 +254,12 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  'admin.token': {
+    title: 'Token lifetime and renew',
+    purpose:
+      'Shows when the token MADP calls with ends, and renews it with the lifetime the owner picks (days or never).',
+    surface: 'admin',
+  },
 } as const satisfies Record<string, CapabilityInfo>;
 
 export type Capability = keyof typeof CAPABILITIES;

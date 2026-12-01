@@ -13,6 +13,7 @@ import { AuthController } from './auth/auth.controller.js';
 import { SessionsController } from './auth/sessions.controller.js';
 import { AuthGuard } from './auth/auth.guard.js';
 import { ConnectorRegistry } from './connectors/connector-registry.js';
+import { TokenRenewer } from './connectors/token-renewer.js';
 import { PanelDirectory } from './panels/panel-directory.js';
 import { PanelsController } from './panels/panels.controller.js';
 import { SegmentDirectory } from './segments/segment-directory.js';
@@ -177,6 +178,7 @@ export class AppModule {
         AbuseService,
         QuestionnaireService,
         ConnectorRegistry,
+        TokenRenewer,
         IngestionService,
         SyncScheduler,
         AudienceService,

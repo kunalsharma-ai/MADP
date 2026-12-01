@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.4.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.5.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -351,6 +351,15 @@ Ticket desk with replies and notes.
 | PUT | `/api/v1/admin/tickets/{id}` | either | yes | yes | Change a ticket |
 | POST | `/api/v1/admin/tickets/{id}/reply` | either | yes | yes | Reply or add an internal note |
 | POST | `/api/v1/admin/tickets/{id}/status` | either | yes | yes | Change ticket status |
+
+## `admin.token` Token lifetime and renew
+
+Shows when the token MADP calls with ends, and renews it with the lifetime the owner picks (days or never).
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/token` | either |  |  | The token MADP calls with: kind, issue date and expiry. Never the token itself |
+| POST | `/api/v1/admin/token/renew` | either | yes |  | Renew the token MADP calls with: body {lifetimeDays (1-3650, or null for never), label?, previousEndsInMinutes?} |
 
 ## `admin.trash` Archive of console content
 
