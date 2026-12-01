@@ -2,22 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import {
-  Badge,
-  Card,
-  CardHeader,
-  EmptyState,
-  PageHeader,
-  Stat,
-  Table,
-  btn,
-  fmt,
-  input,
-} from '@/components/ui';
+import { Card, CardHeader, EmptyState, PageHeader, Stat, Table, btn, fmt, input } from '@/components/ui';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { NewSurvey } from './new-survey';
+import { StatusSelect } from './[id]/survey-actions';
 import { panelSegments } from '@/lib/panel-segments';
-import { SURVEY_TONE, type SurveyRow } from './shared';
+import type { SurveyRow } from './shared';
 import { DownloadMenu } from '@/components/files';
 import { scopeText } from '@/lib/export-scope';
 import { DeleteContent } from '@/app/(app)/members/delete-tools';
@@ -190,9 +180,7 @@ export default async function SurveysPage({
                         </td>
                         <td className="px-5 py-2.5">{s.category}</td>
                         <td className="px-5 py-2.5">
-                          <Badge tone={SURVEY_TONE[s.status] ?? 'neutral'}>
-                            {s.status === 'active' ? 'live' : s.status}
-                          </Badge>
+                          <StatusSelect id={s.id} status={s.status} name={s.name} />
                         </td>
                         <td className="num px-5 py-2.5">{fmt(s.points)}</td>
                         <td className="num px-5 py-2.5">{s.loi} min</td>
