@@ -1,70 +1,128 @@
-import { describe, expect, it } from 'vitest';
-import { norm, suggest, topicOf, words } from '../src/registry/workbench.js';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startTestApp } from './helpers.js';
 
-const attrs = [
-  { key: 'lifestyle.owns_car', label: 'Owns a car', description: 'Whether the member owns a car.' },
-  {
-    key: 'demographics.gender',
-    label: 'Gender (self-reported)',
-    description: 'Voluntarily provided gender.',
-  },
-  { key: 'household.personal_income_band', label: 'Personal income band', description: '' },
-  { key: 'patient.smoking', label: 'Smoking status', description: '' },
-];
+let t: Awaited<ReturnType<typeof startTestApp>>;
+let steward: string;
+let stewardId: string;
+const as = (tok: string) => ({ authorization: `Bearer ${tok}` });
 
-describe('mapping workbench rules', () => {
-  it('keeps meaningful words and folds simple plurals', () => {
-    expect(words('Which of the following CARS do you own?')).toEqual(['car']);
-    expect(words('Business class')).toEqual(['business', 'class']);
+interface Item {
+  id: string;
+  panel: string;
+  sourceQuestionId: string;
+  status: string;
+  topic: string;
+  answers: number;
+  options: { value: string }[];
+  suggestions: { key: string; score: number }[];
+  decidedBy: { id: string; name: string } | null;
+}
+const workbench = async () =>
+  (await request(t.server).get('/api/v1/mappings/workbench').set(as(steward)).expect(200)).body as {
+    items: Item[];
+    attributes: { key: string; linked: Record<string, number>; knownValues: string[] }[];
+    assignments: { topic: string; adminId: string; name: string }[];
+    admins: { id: string; name: string }[];
+    history: { action: string; mappingId: string }[];
+  };
+
+beforeAll(async () => {
+  t = await startTestApp();
+  const sa = (await t.adminToken('super_admin')).token;
+  const s = await t.adminToken('data_steward');
+  steward = s.token;
+  stewardId = (await request(t.server).get('/api/v1/auth/me').set(as(steward)).expect(200)).body.id;
+  for (const panel of ['t2o', 'mho'])
+    await request(t.server)
+      .post(`/api/v1/connectors/${panel}/import`)
+      .set(as(sa))
+      .send({ dryRun: false })
+      .expect(200);
+});
+afterAll(async () => t?.stop());
+
+describe('mapping workbench', () => {
+  it('lists every question with options, answer totals, a folder and rule-based suggestions', async () => {
+    const wb = await workbench();
+    expect(wb.items.length).toBeGreaterThan(0);
+    const gender = wb.items.find((i) => i.panel === 't2o' && i.sourceQuestionId === 'gender')!;
+    expect(gender.status).toBe('pending');
+    expect(gender.topic).toBe('gender');
+    expect(gender.options.length).toBeGreaterThan(0);
+    expect(gender.answers).toBeGreaterThan(0);
+    expect(gender.suggestions[0]).toMatchObject({ key: 'demographics.gender' });
+    expect(wb.admins.some((a) => a.id === stewardId)).toBe(true);
   });
 
-  it('suggests by shared words, best first, and never more than the limit', () => {
-    const s = suggest(
-      { sourceQuestionId: 'automobile3', label: 'Do you own a car?', suggestedAttributeKey: null },
-      attrs,
-    );
-    expect(s[0]).toMatchObject({ key: 'lifestyle.owns_car', why: 'shared words in the wording' });
-    expect(s[0]!.score).toBeGreaterThanOrEqual(40);
-    expect(s.length).toBeLessThanOrEqual(3);
-  });
-
-  it('treats the same key and the import suggestion as near-certain', () => {
-    expect(
-      suggest({ sourceQuestionId: 'gender', label: 'You are', suggestedAttributeKey: null }, attrs)[0],
-    ).toEqual({
-      key: 'demographics.gender',
-      score: 90,
-      why: 'same key',
+  it('approve, then undo, puts the question back as if nobody decided', async () => {
+    const id = (await workbench()).items.find(
+      (i) => i.panel === 't2o' && i.sourceQuestionId === 'gender',
+    )!.id;
+    await request(t.server)
+      .post(`/api/v1/mappings/${id}/decision`)
+      .set(as(steward))
+      .send({ decision: 'approve', attributeKey: 'demographics.gender', valueMap: { Female: 'female' } })
+      .expect(201);
+    let wb = await workbench();
+    let it = wb.items.find((i) => i.id === id)!;
+    expect(it.status).toBe('approved');
+    expect(it.decidedBy?.id).toBe(stewardId);
+    expect(wb.attributes.find((a) => a.key === 'demographics.gender')).toMatchObject({
+      linked: { t2o: 1 },
+      knownValues: ['female'],
     });
-    expect(
-      suggest(
-        {
-          sourceQuestionId: 'smoke',
-          label: 'Do you currently smoke?',
-          suggestedAttributeKey: 'patient.smoking',
-        },
-        attrs,
-      )[0],
-    ).toEqual({ key: 'patient.smoking', score: 95, why: 'suggested when it was imported' });
+    expect(wb.history[0]).toMatchObject({ action: 'approve', mappingId: id });
+
+    const back = await request(t.server)
+      .post(`/api/v1/mappings/${id}/decision`)
+      .set(as(steward))
+      .send({ decision: 'reopen' })
+      .expect(201);
+    expect(back.body).toMatchObject({
+      status: 'pending',
+      attributeKey: null,
+      valueMap: null,
+      decidedBy: null,
+    });
+    wb = await workbench();
+    it = wb.items.find((i) => i.id === id)!;
+    expect(it.status).toBe('pending');
+    expect(it.suggestions.length).toBeGreaterThan(0);
+    expect(wb.history[0]).toMatchObject({ action: 'reopen', mappingId: id });
   });
 
-  it('does not suggest from a lone shared key word', () => {
-    const s = suggest(
-      {
-        sourceQuestionId: 'beauty-personal-care8',
-        label: 'What SPF level do you usually purchase?',
-        suggestedAttributeKey: null,
-      },
-      attrs,
-    );
-    expect(s).toEqual([]);
+  it('makes a new common question, once', async () => {
+    const body = { key: 'lifestyle.test_pets', label: 'Pets at home', valueType: 'multi_enum' };
+    await request(t.server).post('/api/v1/mappings/attributes').set(as(steward)).send(body).expect(201);
+    await request(t.server).post('/api/v1/mappings/attributes').set(as(steward)).send(body).expect(409);
+    await request(t.server)
+      .post('/api/v1/mappings/attributes')
+      .set(as(steward))
+      .send({ ...body, key: 'No Dots' })
+      .expect(400);
+    expect((await workbench()).attributes.some((a) => a.key === 'lifestyle.test_pets')).toBe(true);
   });
 
-  it('files questions by their key without the number', () => {
-    expect(topicOf('automobile12')).toBe('automobile');
-    expect(topicOf('beauty-personal-care8')).toBe('beauty-personal-care');
-    expect(topicOf('q_7')).toBe('q');
-    expect(topicOf('42')).toBe('other');
-    expect(norm('  Two   Wheeler ')).toBe('two wheeler');
+  it('gives a folder to one person and takes it back', async () => {
+    await request(t.server)
+      .put('/api/v1/mappings/assignments')
+      .set(as(steward))
+      .send({ topic: 'gender', adminId: stewardId })
+      .expect(200);
+    expect((await workbench()).assignments).toEqual([
+      { topic: 'gender', adminId: stewardId, name: expect.any(String) },
+    ]);
+    await request(t.server)
+      .put('/api/v1/mappings/assignments')
+      .set(as(steward))
+      .send({ topic: 'gender', adminId: null })
+      .expect(200);
+    expect((await workbench()).assignments).toEqual([]);
+  });
+
+  it('is closed to people without mapping review', async () => {
+    const viewer = (await t.adminToken('privacy_officer')).token;
+    await request(t.server).get('/api/v1/mappings/workbench').set(as(viewer)).expect(403);
   });
 });
