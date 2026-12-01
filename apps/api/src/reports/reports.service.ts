@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, HttpException, Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import type { ApiEnv } from '@madp/config';
 import type {
@@ -55,6 +55,30 @@ const panelCol = col('panel', 'Panel', 'text');
 const n = (v: unknown) => (v === null || v === undefined ? 0 : Number(v));
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
+/** Readable names for the segment keys the three panels store (same labels the panels' own reports use). */
+const SEGMENT_LABELS: Record<string, string> = {
+  b2c: 'Consumer',
+  consumer: 'Consumer',
+  b2b: 'Business Professional',
+  professional: 'Business Professional',
+  'b2c-minor': 'Teen',
+  minor: 'Teen',
+  'healthcare professional': 'Healthcare Professional',
+  patient: 'Patient',
+  'care giver': 'Caregiver',
+  caregiver: 'Caregiver',
+  'minor patient': 'Teen patient',
+};
+const segmentLabel = (c: unknown) =>
+  SEGMENT_LABELS[String(c ?? '').toLowerCase()] ?? (c ? String(c) : 'Unknown');
+
+/**
+ * The panel has no such report: it does not declare the capability (501), or its admin API has no such route (404).
+ * Then MADP builds the report from its own synced copy of that panel, when it can.
+ */
+const panelLacksReport = (e: unknown) =>
+  e instanceof HttpException && (e.getStatus() === 501 || e.getStatus() === 404);
+
 /**
  * The report registry. Each report is one table, per panel and never added across panels. Other modules add a
  * report by adding an entry here with its own permission. Counts below the minimum cell size are suppressed where a
@@ -83,16 +107,36 @@ export class ReportsService {
     const fromPanels =
       (
         name: string,
-        opts: { countryCounts?: string[]; value?: (rows: Row[], panel: PanelCode) => Promise<Row[]> } = {},
+        opts: {
+          countryCounts?: string[];
+          value?: (rows: Row[], panel: PanelCode) => Promise<Row[]>;
+          /** Builds the rows from MADP's own synced copy when the panel does not offer this report. */
+          local?: (panel: PanelCode, c: Ctx) => Promise<Row[]>;
+        } = {},
       ) =>
       async (c: Ctx) => {
         const rows: Row[] = [];
         const notes: string[] = [];
+        const push = (list: Row[]) => {
+          for (const row of list) {
+            if (row.country && opts.countryCounts)
+              for (const k of opts.countryCounts) if (n(row[k]) > 0 && n(row[k]) < minCell) row[k] = null;
+            rows.push(row);
+          }
+        };
+        const fromCopy = async (panel: PanelCode, why: string) => {
+          if (!opts.local) {
+            notes.push(`${panel.toUpperCase()}: ${why}, so there are no rows for it.`);
+            return;
+          }
+          push((await opts.local(panel, c)).map((x) => ({ panel, ...x })));
+          notes.push(
+            `${panel.toUpperCase()}: ${why}, so these rows come from MADP's synced copy of the panel.`,
+          );
+        };
         for (const panel of c.panels) {
           if (!this.panelAdmin.configured(panel)) {
-            notes.push(
-              `${panel.toUpperCase()}: the panel admin API is not connected yet, so there are no rows for it.`,
-            );
+            await fromCopy(panel, 'the panel admin API is not connected yet');
             continue;
           }
           try {
@@ -107,19 +151,115 @@ export class ReportsService {
               ...Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v === null ? '' : v])),
             }));
             if (opts.value) list = await opts.value(list, panel);
-            for (const row of list) {
-              if (row.country && opts.countryCounts)
-                for (const k of opts.countryCounts) if (n(row[k]) > 0 && n(row[k]) < minCell) row[k] = null;
-              rows.push(row);
-            }
+            push(list);
           } catch (e) {
-            notes.push(`${panel.toUpperCase()}: the panel did not answer (${(e as Error).message}).`);
+            if (panelLacksReport(e)) await fromCopy(panel, 'the panel does not offer this report');
+            else notes.push(`${panel.toUpperCase()}: the panel did not answer (${(e as Error).message}).`);
           }
         }
         if (opts.countryCounts) notes.push(`Counts below ${minCell} in a country row are left blank.`);
         return { rows, notes };
       };
     const seg = [col('segmentLabel', 'Segment', 'text')];
+    // ---- reports built from MADP's synced copy (members, survey responses), for a panel that doesn't serve them ----
+    const localPanelHealth = async (panel: PanelCode, c: Ctx): Promise<Row[]> => {
+      const since30 = new Date(Date.now() - 30 * 86_400_000);
+      const rows = await q<{
+        segment: string;
+        country: string;
+        total: number;
+        active30: number;
+        new_in_period: number;
+        archived: number;
+      }>(sql`
+        select lower(si.source_category) as segment, lower(coalesce(si.country, '')) as country,
+          count(*)::int as total,
+          count(*) filter (where exists (select 1 from survey_participation sp where sp.panel_membership_id = pm.id
+            and coalesce(sp.source_updated_at, sp.updated_at) >= ${since30}))::int as active30,
+          count(*) filter (where coalesce(si.source_created_at, pm.joined_at, pm.created_at) >= ${c.from}
+            and coalesce(si.source_created_at, pm.joined_at, pm.created_at) < ${c.toExclusive})::int as new_in_period,
+          count(*) filter (where pm.status = 'archived')::int as archived
+        from panel_membership pm join source_identity si on si.id = pm.source_identity_id
+        where pm.data_mode = ${c.mode} and pm.panel = ${panel} and pm.status <> 'deleted'
+        group by 1, 2 order by total desc limit 500`);
+      return rows.map((r) => ({
+        segmentLabel: segmentLabel(r.segment),
+        country: r.country || null,
+        total: n(r.total),
+        active30: n(r.active30),
+        newInPeriod: n(r.new_in_period),
+        archived: n(r.archived),
+      }));
+    };
+    const localSurveyPerformance = async (panel: PanelCode, c: Ctx): Promise<Row[]> => {
+      const rows = await q<{
+        slug: string;
+        invites: number;
+        starts: number;
+        completes: number;
+        screen_outs: number;
+        over_quota: number;
+        loi: number | null;
+        points: number;
+      }>(sql`
+        select lower(coalesce(survey_slug, '')) as slug, count(*)::int as invites,
+          count(*) filter (where coalesce(status, '') not in ('', 'invited'))::int as starts,
+          count(*) filter (where status = 'complete')::int as completes,
+          count(*) filter (where status = 'terminate')::int as screen_outs,
+          count(*) filter (where status = 'overquota')::int as over_quota,
+          round(avg(loi) filter (where status = 'complete')::numeric, 1)::float as loi,
+          coalesce(sum(points) filter (where status = 'complete'), 0)::int as points
+        from survey_participation
+        where data_mode = ${c.mode} and panel = ${panel}
+          and coalesce(source_updated_at, updated_at) >= ${c.from} and coalesce(source_updated_at, updated_at) < ${c.toExclusive}
+        group by 1 order by invites desc limit 500`);
+      return rows.map((r) => {
+        const decided = n(r.completes) + n(r.screen_outs);
+        return {
+          name: r.slug || null,
+          status: null,
+          invites: n(r.invites),
+          starts: n(r.starts),
+          completes: n(r.completes),
+          screenOuts: n(r.screen_outs),
+          overQuota: n(r.over_quota),
+          incidence: decided ? Math.round((n(r.completes) / decided) * 1000) / 10 : null,
+          loi: r.loi ?? null,
+          pointsPaid: n(r.points),
+        };
+      });
+    };
+    const localQuality = async (panel: PanelCode, c: Ctx): Promise<Row[]> => {
+      const rows = await q<{
+        segment: string;
+        country: string;
+        members: number;
+        b0: number;
+        b1: number;
+        b2: number;
+        b3: number;
+        flagged: number;
+      }>(sql`
+        select lower(si.source_category) as segment, lower(coalesce(si.country, '')) as country, count(*)::int as members,
+          count(*) filter (where coalesce(si.quality_score, 100) < 50)::int as b0,
+          count(*) filter (where coalesce(si.quality_score, 100) >= 50 and coalesce(si.quality_score, 100) < 100)::int as b1,
+          count(*) filter (where coalesce(si.quality_score, 100) >= 100 and coalesce(si.quality_score, 100) < 150)::int as b2,
+          count(*) filter (where coalesce(si.quality_score, 100) >= 150)::int as b3,
+          count(*) filter (where coalesce(si.quality_score, 100) < 60)::int as flagged
+        from panel_membership pm join source_identity si on si.id = pm.source_identity_id
+        where pm.data_mode = ${c.mode} and pm.panel = ${panel} and pm.status <> 'deleted'
+        group by 1, 2 order by members desc limit 500`);
+      return rows.map((r) => ({
+        segmentLabel: segmentLabel(r.segment),
+        country: r.country || null,
+        members: n(r.members),
+        score0to49: n(r.b0),
+        score50to99: n(r.b1),
+        score100to149: n(r.b2),
+        score150to200: n(r.b3),
+        flaggedBelow60: n(r.flagged),
+      }));
+    };
     this.defs = [
       {
         key: 'audience_by_category',
@@ -461,7 +601,10 @@ export class ReportsService {
           col('newInPeriod', 'New in period'),
           col('archived', 'Archived'),
         ],
-        run: fromPanels('panel_health', { countryCounts: ['total', 'active30', 'newInPeriod', 'archived'] }),
+        run: fromPanels('panel_health', {
+          countryCounts: ['total', 'active30', 'newInPeriod', 'archived'],
+          local: localPanelHealth,
+        }),
       },
       {
         key: 'signup_funnel',
@@ -547,7 +690,7 @@ export class ReportsService {
           col('loi', 'LOI (min)'),
           col('pointsPaid', 'Points paid'),
         ],
-        run: fromPanels('survey_performance'),
+        run: fromPanels('survey_performance', { local: localSurveyPerformance }),
       },
       {
         key: 'points_by_segment',
@@ -635,6 +778,7 @@ export class ReportsService {
             'score150to200',
             'flaggedBelow60',
           ],
+          local: localQuality,
         }),
       },
       {

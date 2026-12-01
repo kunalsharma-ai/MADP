@@ -1200,3 +1200,10 @@ Kunal approved points 1-24 for the Networks screen. Imports and live sync still 
   does not offer now shows "doesn't offer this screen yet" instead of an error page.
 - Checked live against local copies of the T2O and MHO backends with DEMO data: every one of these screens loads for
   both. Experts, rewards catalogue, draws, offers, engagement, messages and help stay MFR-only.
+
+## Reports from MADP's own copy for T2O and MHO (2026-12-01)
+
+Kunal: no changes inside the panels, but MADP should show their data. Panel health, Survey performance and Quality
+now come from MADP's synced copy (members, survey responses, quality scores) for any panel that does not serve the
+report itself (its admin API is not connected, does not declare `admin.reports`, or has no such route). Each such
+block says so in the report notes. The other panel reports still need the panel's own admin API.

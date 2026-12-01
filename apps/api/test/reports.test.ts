@@ -62,6 +62,24 @@ describe('reports and exports', () => {
     expect(one.body.rows.map((x: { panel: string }) => x.panel)).toEqual(['mho']);
   });
 
+  it('builds panel health, survey performance and quality from MADP\'s synced copy when a panel does not serve them', async () => {
+    for (const key of ['panel_health', 'survey_performance', 'quality']) {
+      const r = await get('super_admin', `/${key}?from=2020-01-01&to=2030-12-31`).expect(200);
+      const panels = new Set(r.body.rows.map((x: { panel: string }) => x.panel));
+      expect([...panels].sort(), key).toEqual(['mfr', 'mho', 't2o']);
+      for (const p of ['T2O', 'MFR', 'MHO'])
+        expect(r.body.notes.join(' '), key).toContain(`${p}: the panel admin API is not connected yet, so these rows come from MADP's synced copy`);
+      for (const c of r.body.columns) expect(Object.keys(r.body.rows[0]), key).toContain(c.key);
+    }
+    const health = await get('super_admin', '/panel_health?panel=t2o&from=2020-01-01&to=2030-12-31').expect(200);
+    const [members] = await q<{ n: number }>(sql`select count(*)::int as n from panel_membership where panel = 't2o' and data_mode = 'demo' and status <> 'deleted'`);
+    expect(health.body.rows.reduce((s: number, x: { total: number | null }) => s + (x.total ?? 0), 0)).toBeLessThanOrEqual(members!.n);
+    expect(health.body.rows.length).toBeGreaterThan(0);
+    const surveys = await get('super_admin', '/survey_performance?panel=mho&from=2020-01-01&to=2030-12-31').expect(200);
+    const [responses] = await q<{ n: number }>(sql`select count(*)::int as n from survey_participation where panel = 'mho' and data_mode = 'demo'`);
+    expect(surveys.body.rows.reduce((s: number, x: { invites: number }) => s + x.invites, 0)).toBe(responses!.n);
+  });
+
   it('suppresses small cells in the country breakdown', async () => {
     const r = await get('super_admin', '/audience_by_country').expect(200);
     const rows = r.body.rows as { members: number | null }[];
