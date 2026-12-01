@@ -6,13 +6,14 @@ import { toast } from 'sonner';
 import { surveyCreateAction } from '@/app/panel-actions';
 import { Card, CardHeader, btn, input } from '@/components/ui';
 
-export function NewSurvey() {
+/** `segments` are the brand's own member segments (lib/panel-segments.ts): MHO has no "b2c". */
+export function NewSurvey({ segments }: { segments: { key: string; label: string }[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [f, setF] = useState({
     name: '',
     slug: '',
-    category: 'b2c',
+    category: segments[0]?.key ?? 'b2c',
     source: '',
     points: '100',
     loi: '10',
@@ -57,9 +58,11 @@ export function NewSurvey() {
         <label>
           Segment
           <select className={input} value={f.category} onChange={set('category')}>
-            <option value="b2c">Consumer (b2c)</option>
-            <option value="b2b">Business Professional (b2b)</option>
-            <option value="b2c-minor">Teen (b2c-minor)</option>
+            {segments.map(({ key, label }) => (
+              <option key={key} value={key}>
+                {label} ({key})
+              </option>
+            ))}
           </select>
         </label>
         <label>

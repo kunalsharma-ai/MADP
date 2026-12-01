@@ -16,6 +16,7 @@ import {
 } from '@/components/ui';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { NewSurvey } from './new-survey';
+import { panelSegments } from '@/lib/panel-segments';
 import { SURVEY_TONE, type SurveyRow } from './shared';
 import { DownloadMenu } from '@/components/files';
 import { scopeText } from '@/lib/export-scope';
@@ -211,7 +212,7 @@ export default async function SurveysPage({
                 </Table>
               )}
             </Card>
-            <NewSurvey />
+            <NewSurvey segments={await panelSegments()} />
           </div>
         );
       })}

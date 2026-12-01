@@ -1184,3 +1184,19 @@ Kunal approved points 1-24 for the Networks screen. Imports and live sync still 
   auto-renew 3 to 30 days before the end; Renew now. A lifetime change is a normal connection change (authenticator
   code, four eyes with a second Super Admin); Renew now needs the code. MADP renews on its own once an hour checks a
   token is inside the window (retry after 6 hours on failure). The token never reaches the screen, logs or audit trail.
+
+## T2O and MHO panel sections (issues #131-#134, 2026-12-01)
+
+- #133: the More menu on Connectors & sync cards opened into the card's clipped area. It now opens upward, above the
+  neighbouring cards, and closes on Escape or an outside click (MADP#135).
+- #134, #131, #132: T2O and MHO only served members, question bank, profiles and token renew, so Segments & audiences,
+  Surveys, Points, Quality/Referrals, Ticket desk and Teen Panel had nothing to show. Kunal chose option A: each panel's
+  own records, no copy of the MFR engine. kunalsharma-ai/turn2opinion#79 and kunalsharma-ai/MHO#63 add
+  `admin.segments`, `admin.audiences`, `admin.surveys`, `admin.points`, `admin.quality`, `admin.tickets` and
+  `admin.teens` (teen actions other than MHO's revoke-links answer 501). MHO's member ledger now reads MHO's own Reward
+  rows. Not deployed.
+- Profiles and the new-survey form now list each panel's own segments (MHO: healthcare professional, patient, care
+  giver, minor patient; T2O's teen segment is `minor`), so MHO's Profiles screen is no longer empty. A feature a panel
+  does not offer now shows "doesn't offer this screen yet" instead of an error page.
+- Checked live against local copies of the T2O and MHO backends with DEMO data: every one of these screens loads for
+  both. Experts, rewards catalogue, draws, offers, engagement, messages and help stay MFR-only.

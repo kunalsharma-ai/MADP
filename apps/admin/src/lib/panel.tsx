@@ -64,6 +64,20 @@ export async function withPanel(
           </EmptyState>
         </Card>
       );
+    // The panel's contract does not list this feature (its backend is older, or it has no such data).
+    if (e instanceof ApiError && e.status === 501)
+      return (
+        <Card>
+          <EmptyState title={`${brand.toUpperCase()} doesn't offer this screen yet`}>
+            {e.message || 'The panel does not serve this feature.'} When the panel&apos;s backend update that
+            adds it is deployed, this screen fills in by itself. You can check what each panel offers on{' '}
+            <Link href="/connectors" className="font-semibold text-accent hover:underline">
+              Connectors &amp; sync
+            </Link>{' '}
+            (More, then What MADP can read).
+          </EmptyState>
+        </Card>
+      );
     if (e instanceof ApiError && e.status === 403)
       return (
         <Card>
