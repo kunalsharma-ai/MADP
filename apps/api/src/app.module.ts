@@ -56,6 +56,8 @@ import { PrivacyController } from './privacy/privacy.controller.js';
 import { FreshnessService } from './profiles/freshness.service.js';
 import { FreshnessController } from './profiles/freshness.controller.js';
 import { VerificationService } from './verification/verification.service.js';
+import { QualityService } from './verification/quality.service.js';
+import { QualityController } from './verification/quality.controller.js';
 import { VerificationController } from './verification/verification.controller.js';
 import { ReportsService } from './reports/reports.service.js';
 import { ReportsController } from './reports/reports.controller.js';
@@ -148,6 +150,7 @@ export class AppModule {
         PrivacyController,
         FreshnessController,
         VerificationController,
+        QualityController,
         ReportsController,
         FilesController,
         InsightsController,
@@ -190,6 +193,7 @@ export class AppModule {
         PrivacyService,
         FreshnessService,
         VerificationService,
+        QualityService,
         ReportsService,
         InsightsService,
         MailersService,

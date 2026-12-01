@@ -85,3 +85,59 @@ export const QualityDrillQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 export type QualityDrillQuery = z.infer<typeof QualityDrillQuery>;
+
+/** The quality center's overview can be narrowed to one audience segment ("check before a survey"). */
+export const QualityOverviewQuery = z.object({
+  panel: PanelCode.optional(),
+  segment: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,60}$/i)
+    .optional(),
+});
+export type QualityOverviewQuery = z.infer<typeof QualityOverviewQuery>;
+
+/** Goals on the quality page: the panel's quality score, the share with a verified e-mail, the share with no problem. */
+export const QUALITY_GOAL_METRICS = ['score', 'email_verified', 'clean'] as const;
+export const QualityGoalPut = z.object({
+  panel: PanelCode,
+  metric: z.enum(QUALITY_GOAL_METRICS),
+  /** 1-100, or null to remove the goal. */
+  target: z.number().int().min(1).max(100).nullable(),
+});
+export type QualityGoalPut = z.infer<typeof QualityGoalPut>;
+
+/**
+ * A rule written as a sentence: "When a member has <check>, take <points> off their trust score." It is a draft until
+ * a second admin approves it; only approved rules change scores. `panel` '*' means every panel.
+ */
+export const QualityRuleCreate = z.object({
+  panel: z.union([PanelCode, z.literal('*')]),
+  check: QualityCheck,
+  points: z.number().int().min(0).max(50),
+  note: z.string().trim().max(300).default(''),
+});
+export type QualityRuleCreate = z.infer<typeof QualityRuleCreate>;
+
+export const QualityDecision = z.object({ decision: z.enum(['approve', 'reject']) });
+export type QualityDecision = z.infer<typeof QualityDecision>;
+
+/** Rule-based fixes MADP can preview. Applied only after a second admin approves. */
+export const QUALITY_FIXES = ['timezone_from_country'] as const;
+export const QualityFixCreate = z.object({ panel: PanelCode, kind: z.enum(QUALITY_FIXES) });
+export type QualityFixCreate = z.infer<typeof QualityFixCreate>;
+
+export const TRUST_LIGHTS = ['green', 'amber', 'red'] as const;
+export const QualityMembersQuery = z.object({
+  panel: PanelCode,
+  light: z.enum(TRUST_LIGHTS).optional(),
+  check: QualityCheck.optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type QualityMembersQuery = z.infer<typeof QualityMembersQuery>;
+
+export const QualityPanelQuery = z.object({ panel: PanelCode });
+export type QualityPanelQuery = z.infer<typeof QualityPanelQuery>;
+
+/** A "please check your details" reminder draft for members failing a profile check. Sends nothing by itself. */
+export const QualityReminderDraft = z.object({ panel: PanelCode });
+export type QualityReminderDraft = z.infer<typeof QualityReminderDraft>;

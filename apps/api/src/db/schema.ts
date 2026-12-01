@@ -1614,3 +1614,75 @@ export const freshnessOffers = pgTable('freshness_offer', {
   decidedBy: uuid('decided_by'),
   decidedAt: timestamp('decided_at', { withTimezone: true }),
 });
+
+/** One row per panel per day with the quality page's numbers, for the 30-day trend. Taken when the page is opened. */
+export const qualitySnapshots = pgTable(
+  'quality_snapshot',
+  {
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    day: date('day').notNull(),
+    members: integer('members').notNull(),
+    /** 0-100, see verification/quality-rules.ts panelScore. */
+    score: smallint('score').notNull(),
+    /** Members failing at least one check. */
+    flagged: integer('flagged').notNull(),
+    emailVerified: integer('email_verified').notNull(),
+    takenAt: timestamp('taken_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.dataMode, t.panel, t.day] })],
+);
+
+/** A quality target per panel: score, share with a verified e-mail, or share with no problem (0-100). */
+export const qualityGoals = pgTable(
+  'quality_goal',
+  {
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    metric: text('metric').notNull(),
+    target: smallint('target').notNull(),
+    setBy: uuid('set_by'),
+    setAt: timestamp('set_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.dataMode, t.panel, t.metric] })],
+);
+
+/**
+ * "When a member has <check>, take <points> off their trust score." Drafted by one admin, approved by another; the
+ * newest approved rule for a panel (else for '*') wins over the built-in points.
+ */
+export const qualityRules = pgTable('quality_rule', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  dataMode: dataMode('data_mode').notNull(),
+  panel: text('panel').notNull().default('*'),
+  check: text('check').notNull(),
+  points: smallint('points').notNull(),
+  note: text('note').notNull().default(''),
+  /** draft, approved, rejected. */
+  status: text('status').notNull().default('draft'),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  decidedBy: uuid('decided_by'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+});
+
+/**
+ * A rule-based fix to MADP's copy of member records (e.g. time zone from a single-zone country). Previewed by one
+ * admin, applied only when a second approves. Changes MADP's copy only, never the panel.
+ */
+export const qualityFixes = pgTable('quality_fix', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  dataMode: dataMode('data_mode').notNull(),
+  panel: text('panel').notNull(),
+  kind: text('kind').notNull(),
+  /** Members the preview found. */
+  affected: integer('affected').notNull(),
+  /** Members changed when it was applied. */
+  applied: integer('applied'),
+  /** draft, applied, rejected. */
+  status: text('status').notNull().default('draft'),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  decidedBy: uuid('decided_by'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+});
