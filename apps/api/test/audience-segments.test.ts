@@ -47,10 +47,12 @@ describe('audience segments', () => {
     for (const [panel, value] of [
       ['t2o', 'minor'],
       ['mfr', 'minor'],
+      ['mfr', 'b2c-minor'], // MFR's teen category today (Kunal, 2 Dec 2026)
       ['mho', 'minor patient'],
     ] as const)
       expect(categoriesFor(panel, value).map((c) => c.category)).toContain('teen');
     expect(categoriesFor('t2o', 'b2c')).toEqual([{ category: 'consumer', minor: false }]);
+    expect(categoriesFor('mfr', 'b2c-minor').every((c) => c.minor)).toBe(true);
   });
 
   it('keeps Teens a minors segment and built-in segments undeletable', async () => {
