@@ -43,6 +43,40 @@ Ask Kunal first. Then:
 8. Roll back: redeploy the previous build. Migrations are additive, so the previous build runs on the new schema. Restore
    the backup only if data was damaged.
 
+### Docker Compose (`ops/deploy/docker-compose.yml`)
+
+The same deploy as plain Docker Compose, for a server or stack manager that runs a compose file. It keeps the same
+rules as the Swarm stack below (no published ports, only the gateway on `publicweb` with the alias `madp-gateway`,
+everything else on the internal network `madp`). It also runs under `docker stack deploy`.
+
+- Every service has `build:` and `image: registry.sampledge.com/madp/<service>:${MADP_VERSION:-1.0.0}`. The services
+  are `gateway` (nginx with the config in `ops/deploy/gateway` baked in), `migrate` (applies migrations, then exits),
+  `api`, `admin`, `postgres` and `mongodb`. `migrate` and `api` use the same `DATABASE_URL`, built from
+  `POSTGRES_PASSWORD` and pointing at the `postgres` service.
+- Secrets come from `ops/deploy/madp.env` on the server (copy `madp.env.example`; `madp.env` is git-ignored), not from
+  Swarm secrets.
+- **Use a new `MADP_VERSION` for every deploy.** No CI builds these images and the server pulls them from the
+  registry. If the tag doesn't change, the server keeps the image it has and the old code keeps running. Check the
+  console sidebar: it must say `Build <commit>` with the commit you built.
+
+```
+# Build and push (repository root, clean checkout of main)
+export MADP_VERSION=1.0.0                      # then 1.0.1, 1.0.2, ... never reuse a tag
+export MADP_BUILD=$(git rev-parse --short HEAD)
+docker compose -f ops/deploy/docker-compose.yml --env-file ops/deploy/madp.env build
+docker compose -f ops/deploy/docker-compose.yml --env-file ops/deploy/madp.env push gateway migrate api admin
+
+# On the server
+docker network create -d overlay --attachable publicweb   # once, if it doesn't exist
+docker compose -f ops/deploy/docker-compose.yml --env-file ops/deploy/madp.env pull
+docker compose -f ops/deploy/docker-compose.yml --env-file ops/deploy/madp.env up -d
+docker compose -f ops/deploy/docker-compose.yml --env-file ops/deploy/madp.env exec -e MADP_ADMIN_PASSWORD api \
+  node dist/scripts/create-admin.js --email <e-mail> --name <name> --role super_admin   # first admin; export MADP_ADMIN_PASSWORD first
+```
+
+If the old `madp` Swarm stack is running on the same server, remove it first (`docker stack rm madp`), because both use
+the network name `madp`. The volumes are new, so the database starts empty.
+
 ### Docker Swarm (Kunal's hosting)
 
 MADP runs only in containers, from `ops/deploy/madp-stack.yml`. What the stack keeps to:
@@ -81,14 +115,15 @@ First deploy, on a manager node:
 4. Build and push the images from a green `main`, with the stack file itself (it has `build:` for api and admin):
 
    ```
-   export MADP_HOST=<host> MADP_REGISTRY=<registry> MADP_VERSION=<version>
+   export MADP_HOST=<host> MADP_VERSION=<new version> MADP_BUILD=$(git rev-parse --short HEAD)
    docker compose -f ops/deploy/madp-stack.yml build
    docker compose -f ops/deploy/madp-stack.yml push api admin
    ```
 
-   This tags `<registry>/api:<version>` and `<registry>/admin:<version>`. `docker stack deploy` ignores `build:` and
+   This tags `registry.sampledge.com/madp/api:<version>` and `.../admin:<version>` (set `MADP_REGISTRY` for another
+   registry). `docker stack deploy` ignores `build:` and
    pulls these images from the registry on each node.
-5. Deploy: `MADP_HOST=<host> MADP_REGISTRY=<registry> MADP_VERSION=<version> docker stack deploy -c
+5. Deploy: `MADP_HOST=<host> MADP_VERSION=<version> docker stack deploy -c
    ops/deploy/madp-stack.yml madp`. Each api replica applies pending migrations before it listens. It waits up
    to two minutes for Postgres, and an advisory lock makes replicas that start together migrate only once (issue #67).
    Check it with `docker service logs madp_api`: each replica prints `Migrations applied` before `MADP API listening`.

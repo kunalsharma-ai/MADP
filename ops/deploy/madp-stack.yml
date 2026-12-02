@@ -2,9 +2,11 @@
 #   docker stack deploy -c ops/deploy/madp-stack.yml madp
 # Build and push the images with the same file (issue #65). Compose builds api and admin from the repository root and
 # tags them with the image names below; Swarm ignores `build:` and pulls those images from the registry:
-#   MADP_BUILD=$(git rev-parse --short HEAD) MADP_HOST=<host> MADP_REGISTRY=<registry> MADP_VERSION=<version> docker compose -f ops/deploy/madp-stack.yml build
+#   MADP_BUILD=$(git rev-parse --short HEAD) MADP_HOST=<host> MADP_VERSION=<version> docker compose -f ops/deploy/madp-stack.yml build
 #   Use a NEW MADP_VERSION for every release: Swarm keeps running an image whose tag did not change.
-#   MADP_HOST=<host> MADP_REGISTRY=<registry> MADP_VERSION=<version> docker compose -f ops/deploy/madp-stack.yml push api admin
+#   MADP_HOST=<host> MADP_VERSION=<version> docker compose -f ops/deploy/madp-stack.yml push api admin
+# Images are registry.sampledge.com/madp/<service>:<MADP_VERSION> (default 1.0.0), the same names as
+# ops/deploy/docker-compose.yml, the plain Docker Compose version of this deploy (no Swarm secrets needed).
 # See docs/RUNBOOKS.md section "Docker Swarm" for the secrets to create first.
 #
 # Rules this file keeps:
@@ -68,7 +70,7 @@ services:
       update_config: { order: start-first }
 
   api:
-    image: ${MADP_REGISTRY:-madp}/api:${MADP_VERSION:?set MADP_VERSION}
+    image: ${MADP_REGISTRY:-registry.sampledge.com/madp}/api:${MADP_VERSION:-1.0.0}
     # Paths are relative to this file, so the context is the repository root (the Dockerfiles copy the workspace).
     build: { context: ../.., dockerfile: apps/api/Dockerfile, args: { MADP_BUILD: '${MADP_BUILD:-unknown}' } }
     # Each replica applies pending migrations before it listens (issue #67). runMigrations waits for Postgres and holds
@@ -95,8 +97,9 @@ services:
       update_config: { order: start-first, failure_action: rollback }
 
   admin:
-    image: ${MADP_REGISTRY:-madp}/admin:${MADP_VERSION:?set MADP_VERSION}
-    build: { context: ../.., dockerfile: apps/admin/Dockerfile, args: { MADP_BUILD: '${MADP_BUILD:-unknown}' } }
+    image: ${MADP_REGISTRY:-registry.sampledge.com/madp}/admin:${MADP_VERSION:-1.0.0}
+    build:
+      { context: ../.., dockerfile: apps/admin/Dockerfile, args: { MADP_BUILD: '${MADP_BUILD:-unknown}' } }
     environment:
       MADP_API_URL: http://api:4000/api/v1
     networks: [madp]

@@ -12,3 +12,5 @@ playwright-report/
 test-results/
 # Source snapshots supplied by operators for offline imports (may contain personal data) never get committed.
 /source-snapshots/
+# Server-side values for ops/deploy/docker-compose.yml.
+madp.env
