@@ -54,6 +54,10 @@ export async function createApp(env: ApiEnv, opts: { logger?: boolean } = {}) {
   app.use('/api/v1/networks', largeJson(35 * 1024 * 1024));
   // Console downloads (up to 10,000 rows) and uploads (10 MB files, base64) carry big bodies too.
   app.use('/api/v1/files', largeJson(16 * 1024 * 1024));
+  // Panel ticket calls carry one screenshot (2 MB, base64); the signature is checked over the raw body.
+  app.use('/api/v1/support/intake', largeJson(4 * 1024 * 1024));
+  // Support bank CSV imports and replay files.
+  app.use(['/api/v1/support/config/import', '/api/v1/support/config/replay'], largeJson(12 * 1024 * 1024));
   app.enableCors({ origin: env.ADMIN_ORIGIN, credentials: true });
   app.setGlobalPrefix('api/v1');
   app.enableShutdownHooks();

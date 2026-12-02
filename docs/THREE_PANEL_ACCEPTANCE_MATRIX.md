@@ -44,6 +44,7 @@ panel admin API (`/api/v1/admin`) is one API on the shared backend (MFR `main`) 
 | Question bank Excel export and import (dry run first, formulas refused) | 🟡 stand-in panel, `test/qb-workbook.test.ts` | 🟡 stand-in panel; the MFR teen bank round-trips clean | 🟡 stand-in panel |
 | Question versions (draft, review, publish by a second admin) and translations (teen guardrail on translations) | 🟡 stand-in panel, `test/panel-admin-step3.test.ts`, `test/qb-translations.test.ts`; panel side on MFR `main` (versions.js, MFR#66) | 🟡 same | 🟡 same |
 | Site and legal pages editor (draft, review, publish by a second admin for legal pages, revisions) | 🟡 stand-in panel, `test/content-admin.test.ts`; panel side turn2opinion#33 | 🟡 same; MFR#64 | 🟡 same; MHO#15 |
+| Automated support tickets (signed Ticket API, rule engine, agent desk, switches, limits, reports, import) | 🟡 DEMO, `test/support.test.ts`; the panel's status/action routes (contract 1.6.0) and ticket pages are not built yet | 🟡 DEMO, same | 🟡 DEMO, same; sensitive words (side effects) go to a person at priority 1, honorarium and HCP intents MHO-only |
 | Production readiness: route security, token checks, headers, nonce CSP, CORS, throttling, OpenAPI coverage, restore drill, load test, every screen on a production build | 🟡 local and DEMO only: `test/security.test.ts`, `ops/backup/restore-drill.sh`, `ops/load/load-test.mjs` (p95 under 170 ms at 5,000 people, `PERFORMANCE.md`), 187-page production-build check; not deployed. Go-live list: `GO_LIVE.md` | 🟡 same | 🟡 same |
 
 ## Evidence

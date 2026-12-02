@@ -95,6 +95,18 @@ import {
 import { SupportAdminController } from './panel-admin/support-admin.controller.js';
 import { ContentAdminController } from './panel-admin/content-admin.controller.js';
 import { RewardsAdminController } from './panel-admin/rewards-admin.controller.js';
+import { SupportStore } from './support/support-store.js';
+import { SupportPanelGateway } from './support/panel-gateway.js';
+import { SupportEngine } from './support/support-engine.js';
+import { SupportTickets } from './support/support-tickets.js';
+import { SupportMailer } from './support/support-mailer.js';
+import { SupportReports } from './support/support-reports.js';
+import { SupportWorker } from './support/support-worker.js';
+import { SupportImporter } from './support/support-import.js';
+import { IntakeAuth } from './support/intake-auth.js';
+import { SupportIntakeController } from './support/support-intake.controller.js';
+import { SupportDeskController } from './support/support-desk.controller.js';
+import { SupportConfigController } from './support/support-config.controller.js';
 import { HealthController } from './common/health.controller.js';
 import { MetaController } from './common/meta.controller.js';
 
@@ -162,6 +174,9 @@ export class AppModule {
         PanelsController,
         AudienceSegmentsController,
         NetworksController,
+        SupportIntakeController,
+        SupportDeskController,
+        SupportConfigController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },
@@ -203,6 +218,15 @@ export class AppModule {
         ReportsService,
         InsightsService,
         MailersService,
+        SupportStore,
+        SupportPanelGateway,
+        SupportEngine,
+        SupportTickets,
+        SupportMailer,
+        SupportReports,
+        SupportWorker,
+        SupportImporter,
+        IntakeAuth,
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: AuthGuard },
       ],

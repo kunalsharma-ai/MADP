@@ -1226,3 +1226,16 @@ contract check, or 404 from an older backend), MADP now answers from what it hol
 Cards whose data MADP has no copy of (reward catalogue, prize draws, bonus offers, polls/tasks, stories, ideas) now
 say so on their own card instead of hiding the whole screen. Experts, Help centre and Site & legal pages still need
 the panel to serve them. Test: `apps/api/test/panel-copy.test.ts` (T2O and MHO).
+
+## Automated support tickets, MADP side (2026-12-02)
+
+Kunal's "MADP Automated Support Ticket System — Build Specification", built on the MADP side for all three panels
+(`docs/SUPPORT_AUTOMATION.md`): 24 support tables (migrations 0040, 0041), a rule engine with no AI (intent detection
+with synonyms and spelling fixes, ordered rules on the member's data, strict templates, masking), the starter bank (24
+intents, every rule with a fixture, about 60 reply templates in two versions, limits, FAQ), the signed Ticket API for
+panels, the agent desk (take over, hand back, replies, notes, approval drafts, "Turn into rule"), automation switches,
+limits with finance sign-off, e-mail outbox and reply-by-e-mail (held until a Super Admin switches sending on),
+background jobs, reports and the weekly unmatched review, CSV import with dry run, the replay test and the launch check.
+Contract 1.6.0 adds two optional panel routes (support status and actions); no panel serves them yet, so live tickets
+go to a person until a panel does. Tested on DEMO: `apps/api/src/support/engine/engine.test.ts`,
+`apps/api/test/support.test.ts`. Not deployed; no message sent.

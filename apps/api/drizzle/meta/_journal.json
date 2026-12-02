@@ -281,6 +281,20 @@
       "when": 1796197124115,
       "tag": "0039_mfr_teen_segment_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796236139963,
+      "tag": "0040_support_tickets",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796236149427,
+      "tag": "0041_support_roles",
+      "breakpoints": true
     }
   ]
 }

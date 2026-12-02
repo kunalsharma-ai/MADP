@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.5.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.6.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -300,6 +300,22 @@ Panel segments such as consumer, B2B, teens, HCP.
 |---|---|---|---|---|---|
 | GET | `/api/v1/admin/segments` | either |  |  | Segments of the brand |
 | PUT | `/api/v1/admin/segments/{name}` | either | yes |  | Change a segment |
+
+## `admin.support.actions` Support auto-fixes
+
+The automated support engine asks the panel to do an approved fix (resend a voucher, send a reset link, credit points within limits), each with an idempotency key.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| POST | `/api/v1/admin/support/actions` | either | yes |  | Run an approved support action: body {action_code, member_id, ref, value, reason, ticket_no, idempotency_key} |
+
+## `admin.support.status` Support member snapshot
+
+The automated support engine reads one member’s points, threshold, profile completion and the chosen survey and redemption, to answer a ticket with the member’s real status.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/support/members/{id}/snapshot` | either |  | yes | Support snapshot of one member: points, threshold, profile, the chosen survey and redemption (masked contact) |
 
 ## `admin.surveys` Surveys
 

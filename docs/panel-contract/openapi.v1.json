@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -192,6 +192,14 @@
     {
       "name": "admin.token",
       "description": "Token lifetime and renew. Shows when the token MADP calls with ends, and renews it with the lifetime the owner picks (days or never)."
+    },
+    {
+      "name": "admin.support.status",
+      "description": "Support member snapshot. The automated support engine reads one member’s points, threshold, profile completion and the chosen survey and redemption, to answer a ticket with the member’s real status."
+    },
+    {
+      "name": "admin.support.actions",
+      "description": "Support auto-fixes. The automated support engine asks the panel to do an approved fix (resend a voucher, send a reset link, credit points within limits), each with an idempotency key."
     }
   ],
   "components": {
@@ -214,7 +222,9 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": ["error"]
+            "enum": [
+              "error"
+            ]
           },
           "message": {
             "type": "string"
@@ -223,7 +233,10 @@
             "type": "string"
           }
         },
-        "required": ["status", "message"],
+        "required": [
+          "status",
+          "message"
+        ],
         "additionalProperties": {}
       },
       "Discovery": {
@@ -231,7 +244,9 @@
         "properties": {
           "contract": {
             "type": "string",
-            "enum": ["madp-panel-api"]
+            "enum": [
+              "madp-panel-api"
+            ]
           },
           "version": {
             "type": "string",
@@ -250,7 +265,9 @@
                 "maxLength": 50
               }
             },
-            "required": ["name"],
+            "required": [
+              "name"
+            ],
             "additionalProperties": {}
           },
           "brands": {
@@ -269,7 +286,9 @@
                   "maxLength": 100
                 }
               },
-              "required": ["origin"],
+              "required": [
+                "origin"
+              ],
               "additionalProperties": {}
             }
           },
@@ -309,11 +328,18 @@
                 }
               }
             },
-            "required": ["events"],
+            "required": [
+              "events"
+            ],
             "additionalProperties": {}
           }
         },
-        "required": ["contract", "version", "brands", "capabilities"],
+        "required": [
+          "contract",
+          "version",
+          "brands",
+          "capabilities"
+        ],
         "additionalProperties": {}
       },
       "Question": {
@@ -371,7 +397,9 @@
             "type": "string"
           }
         },
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "additionalProperties": {}
       },
       "Option": {
@@ -396,7 +424,9 @@
             "type": "boolean"
           }
         },
-        "required": ["question"],
+        "required": [
+          "question"
+        ],
         "additionalProperties": {}
       },
       "Profile": {
@@ -424,7 +454,10 @@
             "type": "number"
           }
         },
-        "required": ["name", "category"],
+        "required": [
+          "name",
+          "category"
+        ],
         "additionalProperties": {}
       },
       "Member": {
@@ -537,7 +570,9 @@
             }
           }
         },
-        "required": ["_id"],
+        "required": [
+          "_id"
+        ],
         "additionalProperties": {}
       },
       "Answer": {
@@ -554,7 +589,11 @@
             "type": "string"
           }
         },
-        "required": ["_id", "user", "question"],
+        "required": [
+          "_id",
+          "user",
+          "question"
+        ],
         "additionalProperties": {}
       },
       "Tombstone": {
@@ -570,7 +609,11 @@
             "type": "string"
           }
         },
-        "required": ["_id", "kind", "user"],
+        "required": [
+          "_id",
+          "kind",
+          "user"
+        ],
         "additionalProperties": {}
       },
       "Reward": {
@@ -602,7 +645,10 @@
             "type": "string"
           }
         },
-        "required": ["_id", "user"],
+        "required": [
+          "_id",
+          "user"
+        ],
         "additionalProperties": {}
       },
       "Response": {
@@ -639,7 +685,10 @@
             "type": "string"
           }
         },
-        "required": ["_id", "user"],
+        "required": [
+          "_id",
+          "user"
+        ],
         "additionalProperties": {}
       },
       "MemberAnswerMap": {
@@ -653,7 +702,9 @@
       "get": {
         "operationId": "contract.get",
         "summary": "Contract version, brands and capabilities of this panel",
-        "tags": ["contract.discovery"],
+        "tags": [
+          "contract.discovery"
+        ],
         "x-madp-capability": "contract.discovery",
         "x-madp-writes": false,
         "security": [
@@ -672,11 +723,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -726,7 +782,9 @@
       "get": {
         "operationId": "question.get",
         "summary": "All profile questions",
-        "tags": ["questions.read"],
+        "tags": [
+          "questions.read"
+        ],
         "x-madp-capability": "questions.read",
         "x-madp-writes": false,
         "security": [
@@ -742,11 +800,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -799,7 +862,9 @@
       "get": {
         "operationId": "option.get",
         "summary": "Options of one question",
-        "tags": ["options.read"],
+        "tags": [
+          "options.read"
+        ],
         "x-madp-capability": "options.read",
         "x-madp-writes": false,
         "security": [
@@ -824,11 +889,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -881,7 +951,9 @@
       "get": {
         "operationId": "profile.get",
         "summary": "Profile questionnaires with their pages of question names",
-        "tags": ["questionnaires.read"],
+        "tags": [
+          "questionnaires.read"
+        ],
         "x-madp-capability": "questionnaires.read",
         "x-madp-writes": false,
         "security": [
@@ -897,11 +969,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -954,7 +1031,9 @@
       "get": {
         "operationId": "user.get",
         "summary": "All members (admin token only). Full import",
-        "tags": ["members.read"],
+        "tags": [
+          "members.read"
+        ],
         "x-madp-capability": "members.read",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -971,11 +1050,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -1028,7 +1112,9 @@
       "get": {
         "operationId": "changesMembers.get",
         "summary": "Members changed since a cursor, including deactivated and soft-deleted",
-        "tags": ["changes.members"],
+        "tags": [
+          "changes.members"
+        ],
         "x-madp-capability": "changes.members",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -1070,18 +1156,25 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
                     },
                     "data": {
                       "type": "object",
-                      "required": ["items"],
+                      "required": [
+                        "items"
+                      ],
                       "properties": {
                         "items": {
                           "type": "array",
@@ -1142,7 +1235,9 @@
       "get": {
         "operationId": "changesAnswers.get",
         "summary": "Answers changed since a cursor",
-        "tags": ["changes.answers"],
+        "tags": [
+          "changes.answers"
+        ],
         "x-madp-capability": "changes.answers",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -1184,18 +1279,25 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
                     },
                     "data": {
                       "type": "object",
-                      "required": ["items"],
+                      "required": [
+                        "items"
+                      ],
                       "properties": {
                         "items": {
                           "type": "array",
@@ -1256,7 +1358,9 @@
       "get": {
         "operationId": "changesDeletions.get",
         "summary": "Tombstones of deleted members and reset answers",
-        "tags": ["changes.deletions"],
+        "tags": [
+          "changes.deletions"
+        ],
         "x-madp-capability": "changes.deletions",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -1298,18 +1402,25 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
                     },
                     "data": {
                       "type": "object",
-                      "required": ["items"],
+                      "required": [
+                        "items"
+                      ],
                       "properties": {
                         "items": {
                           "type": "array",
@@ -1370,7 +1481,9 @@
       "get": {
         "operationId": "changesRewards.get",
         "summary": "Reward rows changed since a cursor (no free-text remarks)",
-        "tags": ["changes.rewards"],
+        "tags": [
+          "changes.rewards"
+        ],
         "x-madp-capability": "changes.rewards",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -1412,18 +1525,25 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
                     },
                     "data": {
                       "type": "object",
-                      "required": ["items"],
+                      "required": [
+                        "items"
+                      ],
                       "properties": {
                         "items": {
                           "type": "array",
@@ -1484,7 +1604,9 @@
       "get": {
         "operationId": "changesResponses.get",
         "summary": "Survey responses changed since a cursor (no telemetry)",
-        "tags": ["changes.responses"],
+        "tags": [
+          "changes.responses"
+        ],
         "x-madp-capability": "changes.responses",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -1526,18 +1648,25 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
                     },
                     "data": {
                       "type": "object",
-                      "required": ["items"],
+                      "required": [
+                        "items"
+                      ],
                       "properties": {
                         "items": {
                           "type": "array",
@@ -1598,7 +1727,9 @@
       "get": {
         "operationId": "userProfile.get",
         "summary": "One member’s answers keyed by question name",
-        "tags": ["answers.read"],
+        "tags": [
+          "answers.read"
+        ],
         "x-madp-capability": "answers.read",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -1624,11 +1755,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -1678,7 +1814,9 @@
       "get": {
         "operationId": "admin.members.get",
         "summary": "Search members",
-        "tags": ["admin.members"],
+        "tags": [
+          "admin.members"
+        ],
         "x-madp-capability": "admin.members",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -1803,11 +1941,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -1875,7 +2018,9 @@
       "get": {
         "operationId": "admin.member.get",
         "summary": "One member (masked)",
-        "tags": ["admin.members"],
+        "tags": [
+          "admin.members"
+        ],
         "x-madp-capability": "admin.members",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -1912,11 +2057,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -1965,7 +2115,9 @@
       "put": {
         "operationId": "admin.member.put",
         "summary": "Change member fields",
-        "tags": ["admin.members"],
+        "tags": [
+          "admin.members"
+        ],
         "x-madp-capability": "admin.members",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -2012,11 +2164,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -2067,7 +2224,9 @@
       "get": {
         "operationId": "admin.memberLedger.get",
         "summary": "Points ledger of a member",
-        "tags": ["admin.members"],
+        "tags": [
+          "admin.members"
+        ],
         "x-madp-capability": "admin.members",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -2096,11 +2255,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -2151,7 +2315,9 @@
       "post": {
         "operationId": "admin.memberStatus.post",
         "summary": "Set member status with a reason",
-        "tags": ["admin.members"],
+        "tags": [
+          "admin.members"
+        ],
         "x-madp-capability": "admin.members",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -2190,11 +2356,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -2245,7 +2416,9 @@
       "post": {
         "operationId": "admin.memberSegment.post",
         "summary": "Move a member to another segment",
-        "tags": ["admin.members"],
+        "tags": [
+          "admin.members"
+        ],
         "x-madp-capability": "admin.members",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -2284,11 +2457,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -2339,7 +2517,9 @@
       "post": {
         "operationId": "admin.memberUnmask.post",
         "summary": "Unmask contact details with a reason",
-        "tags": ["admin.members"],
+        "tags": [
+          "admin.members"
+        ],
         "x-madp-capability": "admin.members",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -2378,11 +2558,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -2433,7 +2618,9 @@
       "post": {
         "operationId": "admin.memberResetPassword.post",
         "summary": "Send a password reset e-mail",
-        "tags": ["admin.members.actions"],
+        "tags": [
+          "admin.members.actions"
+        ],
         "x-madp-capability": "admin.members.actions",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -2472,11 +2659,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -2527,7 +2719,9 @@
       "post": {
         "operationId": "admin.memberResendWelcome.post",
         "summary": "Send the welcome e-mail again",
-        "tags": ["admin.members.actions"],
+        "tags": [
+          "admin.members.actions"
+        ],
         "x-madp-capability": "admin.members.actions",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -2566,11 +2760,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -2621,7 +2820,9 @@
       "post": {
         "operationId": "admin.memberLoginAs.post",
         "summary": "Start a “log in as member” session",
-        "tags": ["admin.members.actions"],
+        "tags": [
+          "admin.members.actions"
+        ],
         "x-madp-capability": "admin.members.actions",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -2660,11 +2861,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -2715,7 +2921,9 @@
       "get": {
         "operationId": "admin.memberAdminSessions.get",
         "summary": "Admin sessions on this member",
-        "tags": ["admin.members.actions"],
+        "tags": [
+          "admin.members.actions"
+        ],
         "x-madp-capability": "admin.members.actions",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -2744,11 +2952,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -2799,7 +3012,9 @@
       "post": {
         "operationId": "admin.memberAdminSessionEnd.post",
         "summary": "End an admin session",
-        "tags": ["admin.members.actions"],
+        "tags": [
+          "admin.members.actions"
+        ],
         "x-madp-capability": "admin.members.actions",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -2846,11 +3061,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -2901,7 +3121,9 @@
       "get": {
         "operationId": "admin.memberEngagement.get",
         "summary": "What the member sees: streaks, alerts, payout method",
-        "tags": ["admin.members.engagement"],
+        "tags": [
+          "admin.members.engagement"
+        ],
         "x-madp-capability": "admin.members.engagement",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -2930,11 +3152,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -2985,7 +3212,9 @@
       "get": {
         "operationId": "admin.memberResponses.get",
         "summary": "Survey participation of a member",
-        "tags": ["admin.members.engagement"],
+        "tags": [
+          "admin.members.engagement"
+        ],
         "x-madp-capability": "admin.members.engagement",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -3046,11 +3275,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -3101,7 +3335,9 @@
       "put": {
         "operationId": "admin.memberAlerts.put",
         "summary": "Alert channels of a member",
-        "tags": ["admin.members.engagement"],
+        "tags": [
+          "admin.members.engagement"
+        ],
         "x-madp-capability": "admin.members.engagement",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -3140,11 +3376,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -3195,7 +3436,9 @@
       "post": {
         "operationId": "admin.memberPayoutClear.post",
         "summary": "Clear the saved payout method",
-        "tags": ["admin.members.engagement"],
+        "tags": [
+          "admin.members.engagement"
+        ],
         "x-madp-capability": "admin.members.engagement",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -3234,11 +3477,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -3289,7 +3537,9 @@
       "get": {
         "operationId": "admin.duplicates.get",
         "summary": "Likely duplicate accounts",
-        "tags": ["admin.members.duplicates"],
+        "tags": [
+          "admin.members.duplicates"
+        ],
         "x-madp-capability": "admin.members.duplicates",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -3358,11 +3608,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -3430,7 +3685,9 @@
       "post": {
         "operationId": "admin.merge.post",
         "summary": "Merge accounts (dry run unless dryRun=0)",
-        "tags": ["admin.members.duplicates"],
+        "tags": [
+          "admin.members.duplicates"
+        ],
         "x-madp-capability": "admin.members.duplicates",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -3469,11 +3726,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -3524,7 +3786,9 @@
       "get": {
         "operationId": "admin.merges.get",
         "summary": "Past merges",
-        "tags": ["admin.members.duplicates"],
+        "tags": [
+          "admin.members.duplicates"
+        ],
         "x-madp-capability": "admin.members.duplicates",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -3577,11 +3841,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -3649,7 +3918,9 @@
       "post": {
         "operationId": "admin.mergeUndo.post",
         "summary": "Undo a merge",
-        "tags": ["admin.members.duplicates"],
+        "tags": [
+          "admin.members.duplicates"
+        ],
         "x-madp-capability": "admin.members.duplicates",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -3688,11 +3959,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -3743,7 +4019,9 @@
       "post": {
         "operationId": "admin.memberDelete.post",
         "summary": "Delete a member (soft, with a reason); restorable for 30 days",
-        "tags": ["admin.members.delete"],
+        "tags": [
+          "admin.members.delete"
+        ],
         "x-madp-capability": "admin.members.delete",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -3782,11 +4060,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -3837,7 +4120,9 @@
       "post": {
         "operationId": "admin.memberPurge.post",
         "summary": "Permanently delete a deleted member (second admin, cannot be undone)",
-        "tags": ["admin.members.delete"],
+        "tags": [
+          "admin.members.delete"
+        ],
         "x-madp-capability": "admin.members.delete",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -3876,11 +4161,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -3931,7 +4221,9 @@
       "post": {
         "operationId": "admin.memberUndelete.post",
         "summary": "Restore a deleted member within 30 days",
-        "tags": ["admin.members.delete"],
+        "tags": [
+          "admin.members.delete"
+        ],
         "x-madp-capability": "admin.members.delete",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -3970,11 +4262,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -4025,7 +4322,9 @@
       "get": {
         "operationId": "admin.trash.get",
         "summary": "Deleted console content, newest first",
-        "tags": ["admin.trash"],
+        "tags": [
+          "admin.trash"
+        ],
         "x-madp-capability": "admin.trash",
         "x-madp-writes": false,
         "security": [
@@ -4053,11 +4352,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -4108,7 +4412,9 @@
       "post": {
         "operationId": "admin.trashDelete.post",
         "summary": "Delete (soft) an audience, survey, message, help article, reward, offer, draw, task or story",
-        "tags": ["admin.trash"],
+        "tags": [
+          "admin.trash"
+        ],
         "x-madp-capability": "admin.trash",
         "x-madp-writes": true,
         "security": [
@@ -4154,11 +4460,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -4209,7 +4520,9 @@
       "post": {
         "operationId": "admin.trashRestore.post",
         "summary": "Restore deleted content within 30 days",
-        "tags": ["admin.trash"],
+        "tags": [
+          "admin.trash"
+        ],
         "x-madp-capability": "admin.trash",
         "x-madp-writes": true,
         "security": [
@@ -4255,11 +4568,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -4310,7 +4628,9 @@
       "post": {
         "operationId": "admin.trashPurge.post",
         "summary": "Remove deleted content for good (second admin)",
-        "tags": ["admin.trash"],
+        "tags": [
+          "admin.trash"
+        ],
         "x-madp-capability": "admin.trash",
         "x-madp-writes": true,
         "security": [
@@ -4356,11 +4676,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -4411,7 +4736,9 @@
       "post": {
         "operationId": "admin.archiveRun.post",
         "summary": "Six-month check: archive inactive members (dry run first)",
-        "tags": ["admin.members.archive"],
+        "tags": [
+          "admin.members.archive"
+        ],
         "x-madp-capability": "admin.members.archive",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -4441,11 +4768,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -4496,7 +4828,9 @@
       "post": {
         "operationId": "admin.restore.post",
         "summary": "Restore archived members",
-        "tags": ["admin.members.archive"],
+        "tags": [
+          "admin.members.archive"
+        ],
         "x-madp-capability": "admin.members.archive",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -4526,11 +4860,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -4581,7 +4920,9 @@
       "post": {
         "operationId": "admin.memberPoints.post",
         "summary": "Add or remove points (four eyes above the limit)",
-        "tags": ["admin.points"],
+        "tags": [
+          "admin.points"
+        ],
         "x-madp-capability": "admin.points",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -4620,11 +4961,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -4675,7 +5021,9 @@
       "get": {
         "operationId": "admin.memberQuality.get",
         "summary": "Quality history of a member",
-        "tags": ["admin.quality"],
+        "tags": [
+          "admin.quality"
+        ],
         "x-madp-capability": "admin.quality",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -4704,11 +5052,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -4757,7 +5110,9 @@
       "post": {
         "operationId": "admin.memberQuality.post",
         "summary": "Set a quality decision",
-        "tags": ["admin.quality"],
+        "tags": [
+          "admin.quality"
+        ],
         "x-madp-capability": "admin.quality",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -4796,11 +5151,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -4851,7 +5211,9 @@
       "get": {
         "operationId": "admin.qbExport.get",
         "summary": "Export the question bank",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": false,
         "security": [
@@ -4870,11 +5232,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -4925,7 +5292,9 @@
       "post": {
         "operationId": "admin.qbImport.post",
         "summary": "Import questions (dry run first)",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": true,
         "security": [
@@ -4963,11 +5332,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -5018,7 +5392,9 @@
       "get": {
         "operationId": "admin.qbRulesCheck.get",
         "summary": "Check the skip and show rules",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": false,
         "security": [
@@ -5037,11 +5413,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -5092,7 +5473,9 @@
       "get": {
         "operationId": "admin.questions.get",
         "summary": "Question bank list",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": false,
         "security": [
@@ -5144,11 +5527,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -5214,7 +5602,9 @@
       "post": {
         "operationId": "admin.questions.post",
         "summary": "Add a question",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": true,
         "security": [
@@ -5276,11 +5666,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -5331,7 +5726,9 @@
       "get": {
         "operationId": "admin.question.get",
         "summary": "One question",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": false,
         "security": [
@@ -5359,11 +5756,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -5412,7 +5814,9 @@
       "put": {
         "operationId": "admin.question.put",
         "summary": "Change a question",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": true,
         "security": [
@@ -5450,11 +5854,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -5505,7 +5914,9 @@
       "put": {
         "operationId": "admin.questionOptions.put",
         "summary": "Replace the options of a question",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": true,
         "security": [
@@ -5543,11 +5954,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -5598,7 +6014,9 @@
       "put": {
         "operationId": "admin.questionTranslations.put",
         "summary": "Translations of a question",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": true,
         "security": [
@@ -5636,11 +6054,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -5691,7 +6114,9 @@
       "get": {
         "operationId": "admin.missingTranslations.get",
         "summary": "Questions missing a translation",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": false,
         "security": [
@@ -5719,11 +6144,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -5774,7 +6204,9 @@
       "get": {
         "operationId": "admin.qbVersions.get",
         "summary": "Question bank versions",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": false,
         "security": [
@@ -5793,11 +6225,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -5863,7 +6300,9 @@
       "post": {
         "operationId": "admin.qbVersions.post",
         "summary": "Start a new version",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": true,
         "security": [
@@ -5892,11 +6331,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -5947,7 +6391,9 @@
       "get": {
         "operationId": "admin.qbVersion.get",
         "summary": "One version with its changes",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": false,
         "security": [
@@ -5975,11 +6421,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6030,7 +6481,9 @@
       "post": {
         "operationId": "admin.qbVersionAction.post",
         "summary": "Review, publish or discard a version (second person)",
-        "tags": ["admin.question_bank"],
+        "tags": [
+          "admin.question_bank"
+        ],
         "x-madp-capability": "admin.question_bank",
         "x-madp-writes": true,
         "security": [
@@ -6056,7 +6509,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "enum": ["review", "publish", "discard"]
+              "enum": [
+                "review",
+                "publish",
+                "discard"
+              ]
             }
           }
         ],
@@ -6077,11 +6534,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6132,7 +6594,9 @@
       "get": {
         "operationId": "admin.profiles.get",
         "summary": "Profile questionnaires",
-        "tags": ["admin.profiles"],
+        "tags": [
+          "admin.profiles"
+        ],
         "x-madp-capability": "admin.profiles",
         "x-madp-writes": false,
         "security": [
@@ -6151,11 +6615,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6223,7 +6692,9 @@
       "get": {
         "operationId": "admin.profileCompletion.get",
         "summary": "Completion per profile",
-        "tags": ["admin.profiles"],
+        "tags": [
+          "admin.profiles"
+        ],
         "x-madp-capability": "admin.profiles",
         "x-madp-writes": false,
         "security": [
@@ -6242,11 +6713,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6297,7 +6773,9 @@
       "put": {
         "operationId": "admin.profile.put",
         "summary": "Change a profile",
-        "tags": ["admin.profiles"],
+        "tags": [
+          "admin.profiles"
+        ],
         "x-madp-capability": "admin.profiles",
         "x-madp-writes": true,
         "security": [
@@ -6335,11 +6813,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6390,7 +6873,9 @@
       "get": {
         "operationId": "admin.aboutYou.get",
         "summary": "About You profiles per segment",
-        "tags": ["admin.about_you"],
+        "tags": [
+          "admin.about_you"
+        ],
         "x-madp-capability": "admin.about_you",
         "x-madp-writes": false,
         "security": [
@@ -6409,11 +6894,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6462,7 +6952,9 @@
       "put": {
         "operationId": "admin.aboutYou.put",
         "summary": "Change the About You list with a reason",
-        "tags": ["admin.about_you"],
+        "tags": [
+          "admin.about_you"
+        ],
         "x-madp-capability": "admin.about_you",
         "x-madp-writes": true,
         "security": [
@@ -6491,11 +6983,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6546,7 +7043,9 @@
       "get": {
         "operationId": "admin.segments.get",
         "summary": "Segments of the brand",
-        "tags": ["admin.segments"],
+        "tags": [
+          "admin.segments"
+        ],
         "x-madp-capability": "admin.segments",
         "x-madp-writes": false,
         "security": [
@@ -6565,11 +7064,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6637,7 +7141,9 @@
       "put": {
         "operationId": "admin.segment.put",
         "summary": "Change a segment",
-        "tags": ["admin.segments"],
+        "tags": [
+          "admin.segments"
+        ],
         "x-madp-capability": "admin.segments",
         "x-madp-writes": true,
         "security": [
@@ -6675,11 +7181,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6730,7 +7241,9 @@
       "post": {
         "operationId": "admin.audienceCount.post",
         "summary": "Count members for a filter (no ids)",
-        "tags": ["admin.audiences"],
+        "tags": [
+          "admin.audiences"
+        ],
         "x-madp-capability": "admin.audiences",
         "x-madp-writes": true,
         "security": [
@@ -6759,11 +7272,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6814,7 +7332,9 @@
       "get": {
         "operationId": "admin.audiences.get",
         "summary": "Saved audiences",
-        "tags": ["admin.audiences"],
+        "tags": [
+          "admin.audiences"
+        ],
         "x-madp-capability": "admin.audiences",
         "x-madp-writes": false,
         "security": [
@@ -6833,11 +7353,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6903,7 +7428,9 @@
       "post": {
         "operationId": "admin.audiences.post",
         "summary": "Save an audience",
-        "tags": ["admin.audiences"],
+        "tags": [
+          "admin.audiences"
+        ],
         "x-madp-capability": "admin.audiences",
         "x-madp-writes": true,
         "security": [
@@ -6932,11 +7459,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -6987,7 +7519,9 @@
       "put": {
         "operationId": "admin.audience.put",
         "summary": "Change an audience",
-        "tags": ["admin.audiences"],
+        "tags": [
+          "admin.audiences"
+        ],
         "x-madp-capability": "admin.audiences",
         "x-madp-writes": true,
         "security": [
@@ -7025,11 +7559,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -7080,7 +7619,9 @@
       "post": {
         "operationId": "admin.audienceRecount.post",
         "summary": "Count a saved audience again",
-        "tags": ["admin.audiences"],
+        "tags": [
+          "admin.audiences"
+        ],
         "x-madp-capability": "admin.audiences",
         "x-madp-writes": true,
         "security": [
@@ -7118,11 +7659,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -7173,7 +7719,9 @@
       "get": {
         "operationId": "admin.surveys.get",
         "summary": "Surveys",
-        "tags": ["admin.surveys"],
+        "tags": [
+          "admin.surveys"
+        ],
         "x-madp-capability": "admin.surveys",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -7226,11 +7774,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -7296,7 +7849,9 @@
       "post": {
         "operationId": "admin.surveys.post",
         "summary": "Add a survey",
-        "tags": ["admin.surveys"],
+        "tags": [
+          "admin.surveys"
+        ],
         "x-madp-capability": "admin.surveys",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -7359,11 +7914,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -7414,7 +7974,9 @@
       "get": {
         "operationId": "admin.survey.get",
         "summary": "One survey",
-        "tags": ["admin.surveys"],
+        "tags": [
+          "admin.surveys"
+        ],
         "x-madp-capability": "admin.surveys",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -7443,11 +8005,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -7496,7 +8063,9 @@
       "put": {
         "operationId": "admin.survey.put",
         "summary": "Change a survey",
-        "tags": ["admin.surveys"],
+        "tags": [
+          "admin.surveys"
+        ],
         "x-madp-capability": "admin.surveys",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -7535,11 +8104,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -7590,7 +8164,9 @@
       "post": {
         "operationId": "admin.surveyStatus.post",
         "summary": "Open, pause or close a survey",
-        "tags": ["admin.surveys"],
+        "tags": [
+          "admin.surveys"
+        ],
         "x-madp-capability": "admin.surveys",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -7629,11 +8205,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -7684,7 +8265,9 @@
       "post": {
         "operationId": "admin.surveyFeasibility.post",
         "summary": "How many members fit",
-        "tags": ["admin.surveys"],
+        "tags": [
+          "admin.surveys"
+        ],
         "x-madp-capability": "admin.surveys",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -7723,11 +8306,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -7778,7 +8366,9 @@
       "post": {
         "operationId": "admin.surveyInvite.post",
         "summary": "Invite members (dry run first)",
-        "tags": ["admin.surveys"],
+        "tags": [
+          "admin.surveys"
+        ],
         "x-madp-capability": "admin.surveys",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -7825,11 +8415,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -7880,7 +8475,9 @@
       "get": {
         "operationId": "admin.surveyResponses.get",
         "summary": "Responses of a survey",
-        "tags": ["admin.surveys"],
+        "tags": [
+          "admin.surveys"
+        ],
         "x-madp-capability": "admin.surveys",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -7941,11 +8538,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -7996,7 +8598,9 @@
       "post": {
         "operationId": "admin.surveyReconcile.post",
         "summary": "Reconcile completes with the client list",
-        "tags": ["admin.surveys"],
+        "tags": [
+          "admin.surveys"
+        ],
         "x-madp-capability": "admin.surveys",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -8035,11 +8639,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -8090,7 +8699,9 @@
       "get": {
         "operationId": "admin.pointsApprovals.get",
         "summary": "Point changes waiting for a second admin",
-        "tags": ["admin.points"],
+        "tags": [
+          "admin.points"
+        ],
         "x-madp-capability": "admin.points",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -8110,11 +8721,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -8182,7 +8798,9 @@
       "post": {
         "operationId": "admin.pointsApproval.post",
         "summary": "Approve or reject a point change",
-        "tags": ["admin.points"],
+        "tags": [
+          "admin.points"
+        ],
         "x-madp-capability": "admin.points",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -8221,11 +8839,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -8276,7 +8899,9 @@
       "get": {
         "operationId": "admin.holds.get",
         "summary": "Points on hold",
-        "tags": ["admin.points"],
+        "tags": [
+          "admin.points"
+        ],
         "x-madp-capability": "admin.points",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -8296,11 +8921,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -8366,7 +8996,9 @@
       "post": {
         "operationId": "admin.holds.post",
         "summary": "Put points on hold",
-        "tags": ["admin.points"],
+        "tags": [
+          "admin.points"
+        ],
         "x-madp-capability": "admin.points",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -8396,11 +9028,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -8451,7 +9088,9 @@
       "post": {
         "operationId": "admin.holdRelease.post",
         "summary": "Release a hold",
-        "tags": ["admin.points"],
+        "tags": [
+          "admin.points"
+        ],
         "x-madp-capability": "admin.points",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -8490,11 +9129,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -8545,7 +9189,9 @@
       "get": {
         "operationId": "admin.qualityTiers.get",
         "summary": "Members per quality tier",
-        "tags": ["admin.quality"],
+        "tags": [
+          "admin.quality"
+        ],
         "x-madp-capability": "admin.quality",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -8565,11 +9211,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -8620,7 +9271,9 @@
       "get": {
         "operationId": "admin.qualityReview.get",
         "summary": "Members to review",
-        "tags": ["admin.quality"],
+        "tags": [
+          "admin.quality"
+        ],
         "x-madp-capability": "admin.quality",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -8673,11 +9326,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -8745,7 +9403,9 @@
       "get": {
         "operationId": "admin.referralFraud.get",
         "summary": "Suspicious referral chains",
-        "tags": ["admin.quality"],
+        "tags": [
+          "admin.quality"
+        ],
         "x-madp-capability": "admin.quality",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -8798,11 +9458,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -8870,7 +9535,9 @@
       "get": {
         "operationId": "admin.experts.get",
         "summary": "Expert verification requests",
-        "tags": ["admin.experts"],
+        "tags": [
+          "admin.experts"
+        ],
         "x-madp-capability": "admin.experts",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -8923,11 +9590,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -8995,7 +9667,9 @@
       "get": {
         "operationId": "admin.expert.get",
         "summary": "One request with its evidence",
-        "tags": ["admin.experts"],
+        "tags": [
+          "admin.experts"
+        ],
         "x-madp-capability": "admin.experts",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -9024,11 +9698,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -9079,7 +9758,9 @@
       "post": {
         "operationId": "admin.expertDecision.post",
         "summary": "Approve or decline with a reason",
-        "tags": ["admin.experts"],
+        "tags": [
+          "admin.experts"
+        ],
         "x-madp-capability": "admin.experts",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -9118,11 +9799,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -9173,7 +9859,9 @@
       "get": {
         "operationId": "admin.tickets.get",
         "summary": "Ticket desk",
-        "tags": ["admin.tickets"],
+        "tags": [
+          "admin.tickets"
+        ],
         "x-madp-capability": "admin.tickets",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -9274,11 +9962,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -9346,7 +10039,9 @@
       "get": {
         "operationId": "admin.ticket.get",
         "summary": "One ticket",
-        "tags": ["admin.tickets"],
+        "tags": [
+          "admin.tickets"
+        ],
         "x-madp-capability": "admin.tickets",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -9383,11 +10078,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -9436,7 +10136,9 @@
       "put": {
         "operationId": "admin.ticket.put",
         "summary": "Change a ticket",
-        "tags": ["admin.tickets"],
+        "tags": [
+          "admin.tickets"
+        ],
         "x-madp-capability": "admin.tickets",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -9483,11 +10185,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -9538,7 +10245,9 @@
       "post": {
         "operationId": "admin.ticketReply.post",
         "summary": "Reply or add an internal note",
-        "tags": ["admin.tickets"],
+        "tags": [
+          "admin.tickets"
+        ],
         "x-madp-capability": "admin.tickets",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -9577,11 +10286,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -9632,7 +10346,9 @@
       "post": {
         "operationId": "admin.ticketStatus.post",
         "summary": "Change ticket status",
-        "tags": ["admin.tickets"],
+        "tags": [
+          "admin.tickets"
+        ],
         "x-madp-capability": "admin.tickets",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -9671,11 +10387,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -9726,7 +10447,9 @@
       "get": {
         "operationId": "admin.messages.get",
         "summary": "Portal messages",
-        "tags": ["admin.messages"],
+        "tags": [
+          "admin.messages"
+        ],
         "x-madp-capability": "admin.messages",
         "x-madp-writes": false,
         "security": [
@@ -9745,11 +10468,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -9815,7 +10543,9 @@
       "post": {
         "operationId": "admin.messages.post",
         "summary": "Draft a message",
-        "tags": ["admin.messages"],
+        "tags": [
+          "admin.messages"
+        ],
         "x-madp-capability": "admin.messages",
         "x-madp-writes": true,
         "security": [
@@ -9844,11 +10574,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -9899,7 +10634,9 @@
       "get": {
         "operationId": "admin.message.get",
         "summary": "One message",
-        "tags": ["admin.messages"],
+        "tags": [
+          "admin.messages"
+        ],
         "x-madp-capability": "admin.messages",
         "x-madp-writes": false,
         "security": [
@@ -9927,11 +10664,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -9980,7 +10722,9 @@
       "put": {
         "operationId": "admin.message.put",
         "summary": "Change a draft",
-        "tags": ["admin.messages"],
+        "tags": [
+          "admin.messages"
+        ],
         "x-madp-capability": "admin.messages",
         "x-madp-writes": true,
         "security": [
@@ -10018,11 +10762,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -10073,7 +10822,9 @@
       "post": {
         "operationId": "admin.messagePreview.post",
         "summary": "Count and preview before sending",
-        "tags": ["admin.messages"],
+        "tags": [
+          "admin.messages"
+        ],
         "x-madp-capability": "admin.messages",
         "x-madp-writes": true,
         "security": [
@@ -10111,11 +10862,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -10166,7 +10922,9 @@
       "post": {
         "operationId": "admin.messageSend.post",
         "summary": "Send a message",
-        "tags": ["admin.messages"],
+        "tags": [
+          "admin.messages"
+        ],
         "x-madp-capability": "admin.messages",
         "x-madp-writes": true,
         "security": [
@@ -10204,11 +10962,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -10259,7 +11022,9 @@
       "post": {
         "operationId": "admin.messageWithdraw.post",
         "summary": "Withdraw a message",
-        "tags": ["admin.messages"],
+        "tags": [
+          "admin.messages"
+        ],
         "x-madp-capability": "admin.messages",
         "x-madp-writes": true,
         "security": [
@@ -10297,11 +11062,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -10352,7 +11122,9 @@
       "get": {
         "operationId": "admin.help.get",
         "summary": "Help articles",
-        "tags": ["admin.help"],
+        "tags": [
+          "admin.help"
+        ],
         "x-madp-capability": "admin.help",
         "x-madp-writes": false,
         "security": [
@@ -10371,11 +11143,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -10441,7 +11218,9 @@
       "post": {
         "operationId": "admin.help.post",
         "summary": "Add an article",
-        "tags": ["admin.help"],
+        "tags": [
+          "admin.help"
+        ],
         "x-madp-capability": "admin.help",
         "x-madp-writes": true,
         "security": [
@@ -10470,11 +11249,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -10525,7 +11309,9 @@
       "put": {
         "operationId": "admin.helpEntry.put",
         "summary": "Change an article",
-        "tags": ["admin.help"],
+        "tags": [
+          "admin.help"
+        ],
         "x-madp-capability": "admin.help",
         "x-madp-writes": true,
         "security": [
@@ -10563,11 +11349,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -10618,7 +11409,9 @@
       "post": {
         "operationId": "admin.helpStatus.post",
         "summary": "Publish or unpublish an article",
-        "tags": ["admin.help"],
+        "tags": [
+          "admin.help"
+        ],
         "x-madp-capability": "admin.help",
         "x-madp-writes": true,
         "security": [
@@ -10656,11 +11449,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -10711,7 +11509,9 @@
       "get": {
         "operationId": "admin.content.get",
         "summary": "Content and legal pages",
-        "tags": ["admin.content"],
+        "tags": [
+          "admin.content"
+        ],
         "x-madp-capability": "admin.content",
         "x-madp-writes": false,
         "security": [
@@ -10730,11 +11530,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -10800,7 +11605,9 @@
       "post": {
         "operationId": "admin.content.post",
         "summary": "Add a page",
-        "tags": ["admin.content"],
+        "tags": [
+          "admin.content"
+        ],
         "x-madp-capability": "admin.content",
         "x-madp-writes": true,
         "security": [
@@ -10829,11 +11636,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -10884,7 +11696,9 @@
       "get": {
         "operationId": "admin.contentPage.get",
         "summary": "One page",
-        "tags": ["admin.content"],
+        "tags": [
+          "admin.content"
+        ],
         "x-madp-capability": "admin.content",
         "x-madp-writes": false,
         "security": [
@@ -10912,11 +11726,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -10965,7 +11784,9 @@
       "put": {
         "operationId": "admin.contentPage.put",
         "summary": "Save a draft",
-        "tags": ["admin.content"],
+        "tags": [
+          "admin.content"
+        ],
         "x-madp-capability": "admin.content",
         "x-madp-writes": true,
         "security": [
@@ -11003,11 +11824,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -11058,7 +11884,9 @@
       "post": {
         "operationId": "admin.contentAction.post",
         "summary": "Review, publish or discard a draft (second person)",
-        "tags": ["admin.content"],
+        "tags": [
+          "admin.content"
+        ],
         "x-madp-capability": "admin.content",
         "x-madp-writes": true,
         "security": [
@@ -11084,7 +11912,11 @@
             "required": true,
             "schema": {
               "type": "string",
-              "enum": ["review", "publish", "discard"]
+              "enum": [
+                "review",
+                "publish",
+                "discard"
+              ]
             }
           }
         ],
@@ -11105,11 +11937,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -11160,7 +11997,9 @@
       "get": {
         "operationId": "admin.contentRevisions.get",
         "summary": "Revisions of a page",
-        "tags": ["admin.content"],
+        "tags": [
+          "admin.content"
+        ],
         "x-madp-capability": "admin.content",
         "x-madp-writes": false,
         "security": [
@@ -11188,11 +12027,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -11243,7 +12087,9 @@
       "get": {
         "operationId": "admin.contentRevision.get",
         "summary": "One revision",
-        "tags": ["admin.content"],
+        "tags": [
+          "admin.content"
+        ],
         "x-madp-capability": "admin.content",
         "x-madp-writes": false,
         "security": [
@@ -11279,11 +12125,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -11334,7 +12185,9 @@
       "post": {
         "operationId": "admin.contentRestore.post",
         "summary": "Restore a revision as a draft",
-        "tags": ["admin.content"],
+        "tags": [
+          "admin.content"
+        ],
         "x-madp-capability": "admin.content",
         "x-madp-writes": true,
         "security": [
@@ -11380,11 +12233,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -11435,7 +12293,9 @@
       "get": {
         "operationId": "admin.switches.get",
         "summary": "Feature switches with their rules",
-        "tags": ["admin.switches"],
+        "tags": [
+          "admin.switches"
+        ],
         "x-madp-capability": "admin.switches",
         "x-madp-writes": false,
         "security": [
@@ -11454,11 +12314,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -11526,7 +12391,9 @@
       "put": {
         "operationId": "admin.switch.put",
         "summary": "Set a switch rule with a reason",
-        "tags": ["admin.switches"],
+        "tags": [
+          "admin.switches"
+        ],
         "x-madp-capability": "admin.switches",
         "x-madp-writes": true,
         "security": [
@@ -11564,11 +12431,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -11619,7 +12491,9 @@
       "get": {
         "operationId": "admin.reminders.get",
         "summary": "Reminder rules",
-        "tags": ["admin.reminders"],
+        "tags": [
+          "admin.reminders"
+        ],
         "x-madp-capability": "admin.reminders",
         "x-madp-writes": false,
         "security": [
@@ -11638,11 +12512,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -11691,7 +12570,9 @@
       "put": {
         "operationId": "admin.reminders.put",
         "summary": "Change reminder rules",
-        "tags": ["admin.reminders"],
+        "tags": [
+          "admin.reminders"
+        ],
         "x-madp-capability": "admin.reminders",
         "x-madp-writes": true,
         "security": [
@@ -11720,11 +12601,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -11775,7 +12661,9 @@
       "post": {
         "operationId": "admin.remindersPreview.post",
         "summary": "Who would get a reminder now (nothing sent)",
-        "tags": ["admin.reminders"],
+        "tags": [
+          "admin.reminders"
+        ],
         "x-madp-capability": "admin.reminders",
         "x-madp-writes": true,
         "security": [
@@ -11804,11 +12692,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -11859,7 +12752,9 @@
       "get": {
         "operationId": "admin.channels.get",
         "summary": "WhatsApp and SMS providers (secrets never returned)",
-        "tags": ["admin.reminders"],
+        "tags": [
+          "admin.reminders"
+        ],
         "x-madp-capability": "admin.reminders",
         "x-madp-writes": false,
         "security": [
@@ -11878,11 +12773,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -11933,7 +12833,9 @@
       "put": {
         "operationId": "admin.channel.put",
         "summary": "Set a provider",
-        "tags": ["admin.reminders"],
+        "tags": [
+          "admin.reminders"
+        ],
         "x-madp-capability": "admin.reminders",
         "x-madp-writes": true,
         "security": [
@@ -11971,11 +12873,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -12026,7 +12933,9 @@
       "post": {
         "operationId": "admin.channelCheck.post",
         "summary": "Check a provider",
-        "tags": ["admin.reminders"],
+        "tags": [
+          "admin.reminders"
+        ],
         "x-madp-capability": "admin.reminders",
         "x-madp-writes": true,
         "security": [
@@ -12064,11 +12973,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -12119,7 +13033,9 @@
       "post": {
         "operationId": "admin.channelRemove.post",
         "summary": "Remove a provider",
-        "tags": ["admin.reminders"],
+        "tags": [
+          "admin.reminders"
+        ],
         "x-madp-capability": "admin.reminders",
         "x-madp-writes": true,
         "security": [
@@ -12157,11 +13073,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -12212,7 +13133,9 @@
       "get": {
         "operationId": "admin.prizeMachines.get",
         "summary": "Prize machines per segment",
-        "tags": ["admin.prize_machines"],
+        "tags": [
+          "admin.prize_machines"
+        ],
         "x-madp-capability": "admin.prize_machines",
         "x-madp-writes": false,
         "security": [
@@ -12231,11 +13154,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -12303,7 +13231,9 @@
       "put": {
         "operationId": "admin.prizeMachine.put",
         "summary": "Set the machine of a segment",
-        "tags": ["admin.prize_machines"],
+        "tags": [
+          "admin.prize_machines"
+        ],
         "x-madp-capability": "admin.prize_machines",
         "x-madp-writes": true,
         "security": [
@@ -12341,11 +13271,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -12396,7 +13331,9 @@
       "get": {
         "operationId": "admin.prizeMachinePlays.get",
         "summary": "Plays of a machine",
-        "tags": ["admin.prize_machines"],
+        "tags": [
+          "admin.prize_machines"
+        ],
         "x-madp-capability": "admin.prize_machines",
         "x-madp-writes": false,
         "security": [
@@ -12424,11 +13361,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -12479,7 +13421,9 @@
       "get": {
         "operationId": "admin.report.get",
         "summary": "One aggregate report",
-        "tags": ["admin.reports"],
+        "tags": [
+          "admin.reports"
+        ],
         "x-madp-capability": "admin.reports",
         "x-madp-writes": false,
         "security": [
@@ -12539,11 +13483,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -12594,7 +13543,9 @@
       "get": {
         "operationId": "admin.catalogue.get",
         "summary": "Reward catalogue",
-        "tags": ["admin.rewards"],
+        "tags": [
+          "admin.rewards"
+        ],
         "x-madp-capability": "admin.rewards",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -12614,11 +13565,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -12684,7 +13640,9 @@
       "post": {
         "operationId": "admin.catalogue.post",
         "summary": "Add a reward",
-        "tags": ["admin.rewards"],
+        "tags": [
+          "admin.rewards"
+        ],
         "x-madp-capability": "admin.rewards",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -12714,11 +13672,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -12769,7 +13732,9 @@
       "put": {
         "operationId": "admin.catalogueItem.put",
         "summary": "Change a reward",
-        "tags": ["admin.rewards"],
+        "tags": [
+          "admin.rewards"
+        ],
         "x-madp-capability": "admin.rewards",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -12808,11 +13773,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -12863,7 +13833,9 @@
       "get": {
         "operationId": "admin.redemptions.get",
         "summary": "Redemption queue",
-        "tags": ["admin.rewards"],
+        "tags": [
+          "admin.rewards"
+        ],
         "x-madp-capability": "admin.rewards",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -12916,11 +13888,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -12988,7 +13965,9 @@
       "get": {
         "operationId": "admin.redemption.get",
         "summary": "One redemption",
-        "tags": ["admin.rewards"],
+        "tags": [
+          "admin.rewards"
+        ],
         "x-madp-capability": "admin.rewards",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -13017,11 +13996,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -13072,7 +14056,9 @@
       "post": {
         "operationId": "admin.redemptionDecision.post",
         "summary": "Approve or reject with a reason",
-        "tags": ["admin.rewards"],
+        "tags": [
+          "admin.rewards"
+        ],
         "x-madp-capability": "admin.rewards",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -13111,11 +14097,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -13166,7 +14157,9 @@
       "get": {
         "operationId": "admin.draws.get",
         "summary": "Lucky draws",
-        "tags": ["admin.draws"],
+        "tags": [
+          "admin.draws"
+        ],
         "x-madp-capability": "admin.draws",
         "x-madp-writes": false,
         "security": [
@@ -13185,11 +14178,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -13255,7 +14253,9 @@
       "post": {
         "operationId": "admin.draws.post",
         "summary": "Add a draw",
-        "tags": ["admin.draws"],
+        "tags": [
+          "admin.draws"
+        ],
         "x-madp-capability": "admin.draws",
         "x-madp-writes": true,
         "security": [
@@ -13284,11 +14284,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -13339,7 +14344,9 @@
       "post": {
         "operationId": "admin.drawRun.post",
         "summary": "Run a draw",
-        "tags": ["admin.draws"],
+        "tags": [
+          "admin.draws"
+        ],
         "x-madp-capability": "admin.draws",
         "x-madp-writes": true,
         "security": [
@@ -13377,11 +14384,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -13432,7 +14444,9 @@
       "post": {
         "operationId": "admin.drawCancel.post",
         "summary": "Cancel a draw",
-        "tags": ["admin.draws"],
+        "tags": [
+          "admin.draws"
+        ],
         "x-madp-capability": "admin.draws",
         "x-madp-writes": true,
         "security": [
@@ -13470,11 +14484,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -13525,7 +14544,9 @@
       "get": {
         "operationId": "admin.offers.get",
         "summary": "Offers",
-        "tags": ["admin.offers"],
+        "tags": [
+          "admin.offers"
+        ],
         "x-madp-capability": "admin.offers",
         "x-madp-writes": false,
         "security": [
@@ -13544,11 +14565,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -13614,7 +14640,9 @@
       "post": {
         "operationId": "admin.offers.post",
         "summary": "Add an offer",
-        "tags": ["admin.offers"],
+        "tags": [
+          "admin.offers"
+        ],
         "x-madp-capability": "admin.offers",
         "x-madp-writes": true,
         "security": [
@@ -13643,11 +14671,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -13698,7 +14731,9 @@
       "post": {
         "operationId": "admin.offerEnd.post",
         "summary": "End an offer",
-        "tags": ["admin.offers"],
+        "tags": [
+          "admin.offers"
+        ],
         "x-madp-capability": "admin.offers",
         "x-madp-writes": true,
         "security": [
@@ -13736,11 +14771,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -13791,7 +14831,9 @@
       "get": {
         "operationId": "admin.tasks.get",
         "summary": "Tasks",
-        "tags": ["admin.engagement"],
+        "tags": [
+          "admin.engagement"
+        ],
         "x-madp-capability": "admin.engagement",
         "x-madp-writes": false,
         "security": [
@@ -13810,11 +14852,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -13880,7 +14927,9 @@
       "post": {
         "operationId": "admin.tasks.post",
         "summary": "Add a task",
-        "tags": ["admin.engagement"],
+        "tags": [
+          "admin.engagement"
+        ],
         "x-madp-capability": "admin.engagement",
         "x-madp-writes": true,
         "security": [
@@ -13909,11 +14958,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -13964,7 +15018,9 @@
       "put": {
         "operationId": "admin.task.put",
         "summary": "Change a task",
-        "tags": ["admin.engagement"],
+        "tags": [
+          "admin.engagement"
+        ],
         "x-madp-capability": "admin.engagement",
         "x-madp-writes": true,
         "security": [
@@ -14002,11 +15058,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -14057,7 +15118,9 @@
       "get": {
         "operationId": "admin.ideas.get",
         "summary": "Member ideas",
-        "tags": ["admin.engagement"],
+        "tags": [
+          "admin.engagement"
+        ],
         "x-madp-capability": "admin.engagement",
         "x-madp-writes": false,
         "security": [
@@ -14076,11 +15139,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -14148,7 +15216,9 @@
       "post": {
         "operationId": "admin.idea.post",
         "summary": "Decide on an idea",
-        "tags": ["admin.engagement"],
+        "tags": [
+          "admin.engagement"
+        ],
         "x-madp-capability": "admin.engagement",
         "x-madp-writes": true,
         "security": [
@@ -14186,11 +15256,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -14241,7 +15316,9 @@
       "get": {
         "operationId": "admin.stories.get",
         "summary": "Stories",
-        "tags": ["admin.engagement"],
+        "tags": [
+          "admin.engagement"
+        ],
         "x-madp-capability": "admin.engagement",
         "x-madp-writes": false,
         "security": [
@@ -14260,11 +15337,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -14330,7 +15412,9 @@
       "post": {
         "operationId": "admin.stories.post",
         "summary": "Add a story",
-        "tags": ["admin.engagement"],
+        "tags": [
+          "admin.engagement"
+        ],
         "x-madp-capability": "admin.engagement",
         "x-madp-writes": true,
         "security": [
@@ -14359,11 +15443,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -14414,7 +15503,9 @@
       "put": {
         "operationId": "admin.story.put",
         "summary": "Change a story",
-        "tags": ["admin.engagement"],
+        "tags": [
+          "admin.engagement"
+        ],
         "x-madp-capability": "admin.engagement",
         "x-madp-writes": true,
         "security": [
@@ -14452,11 +15543,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -14507,7 +15603,9 @@
       "get": {
         "operationId": "admin.streaks.get",
         "summary": "Streak rules and counts",
-        "tags": ["admin.engagement"],
+        "tags": [
+          "admin.engagement"
+        ],
         "x-madp-capability": "admin.engagement",
         "x-madp-writes": false,
         "security": [
@@ -14526,11 +15624,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -14581,7 +15684,9 @@
       "get": {
         "operationId": "admin.teens.get",
         "summary": "Teen members",
-        "tags": ["admin.teens"],
+        "tags": [
+          "admin.teens"
+        ],
         "x-madp-capability": "admin.teens",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -14634,11 +15739,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -14706,7 +15816,9 @@
       "get": {
         "operationId": "admin.teen.get",
         "summary": "One teen with guardian status",
-        "tags": ["admin.teens"],
+        "tags": [
+          "admin.teens"
+        ],
         "x-madp-capability": "admin.teens",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -14735,11 +15847,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -14790,7 +15907,9 @@
       "post": {
         "operationId": "admin.teenRevokeLinks.post",
         "summary": "Revoke guardian links",
-        "tags": ["admin.teens"],
+        "tags": [
+          "admin.teens"
+        ],
         "x-madp-capability": "admin.teens",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -14829,11 +15948,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -14884,7 +16008,9 @@
       "post": {
         "operationId": "admin.teenGraduate.post",
         "summary": "Move a member who turned 18 to adult terms",
-        "tags": ["admin.teens"],
+        "tags": [
+          "admin.teens"
+        ],
         "x-madp-capability": "admin.teens",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -14923,11 +16049,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -14978,7 +16109,9 @@
       "post": {
         "operationId": "admin.teenClose.post",
         "summary": "Close when adult terms were not accepted in time",
-        "tags": ["admin.teens"],
+        "tags": [
+          "admin.teens"
+        ],
         "x-madp-capability": "admin.teens",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -15017,11 +16150,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -15072,7 +16210,9 @@
       "get": {
         "operationId": "admin.teenRegistrations.get",
         "summary": "Teen registration pipeline",
-        "tags": ["admin.teens"],
+        "tags": [
+          "admin.teens"
+        ],
         "x-madp-capability": "admin.teens",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -15157,11 +16297,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -15229,7 +16374,9 @@
       "post": {
         "operationId": "admin.teenRegistrationAction.post",
         "summary": "Approve, cancel, renew or remind (fresh guardian link by e-mail) a registration",
-        "tags": ["admin.teens"],
+        "tags": [
+          "admin.teens"
+        ],
         "x-madp-capability": "admin.teens",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -15256,7 +16403,12 @@
             "required": true,
             "schema": {
               "type": "string",
-              "enum": ["approve", "cancel", "renew", "remind"]
+              "enum": [
+                "approve",
+                "cancel",
+                "renew",
+                "remind"
+              ]
             }
           }
         ],
@@ -15277,11 +16429,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -15332,7 +16489,9 @@
       "get": {
         "operationId": "admin.dataRequests.get",
         "summary": "Access and deletion requests",
-        "tags": ["admin.data_requests"],
+        "tags": [
+          "admin.data_requests"
+        ],
         "x-madp-capability": "admin.data_requests",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -15385,11 +16544,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -15457,7 +16621,9 @@
       "get": {
         "operationId": "admin.dataRequest.get",
         "summary": "One request",
-        "tags": ["admin.data_requests"],
+        "tags": [
+          "admin.data_requests"
+        ],
         "x-madp-capability": "admin.data_requests",
         "x-madp-writes": false,
         "x-madp-personal-data": true,
@@ -15486,11 +16652,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -15541,7 +16712,9 @@
       "post": {
         "operationId": "admin.dataRequestDecision.post",
         "summary": "Decide on a request",
-        "tags": ["admin.data_requests"],
+        "tags": [
+          "admin.data_requests"
+        ],
         "x-madp-capability": "admin.data_requests",
         "x-madp-writes": true,
         "x-madp-personal-data": true,
@@ -15580,11 +16753,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -15635,7 +16813,9 @@
       "get": {
         "operationId": "admin.token.get",
         "summary": "The token MADP calls with: kind, issue date and expiry. Never the token itself",
-        "tags": ["admin.token"],
+        "tags": [
+          "admin.token"
+        ],
         "x-madp-capability": "admin.token",
         "x-madp-writes": false,
         "security": [
@@ -15654,11 +16834,16 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"
@@ -15709,7 +16894,9 @@
       "post": {
         "operationId": "admin.tokenRenew.post",
         "summary": "Renew the token MADP calls with: body {lifetimeDays (1-3650, or null for never), label?, previousEndsInMinutes?}",
-        "tags": ["admin.token"],
+        "tags": [
+          "admin.token"
+        ],
         "x-madp-capability": "admin.token",
         "x-madp-writes": true,
         "security": [
@@ -15738,11 +16925,214 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["status", "data"],
+                  "required": [
+                    "status",
+                    "data"
+                  ],
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["success"]
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/members/{id}/snapshot": {
+      "get": {
+        "operationId": "admin.supportSnapshot.get",
+        "summary": "Support snapshot of one member: points, threshold, profile, the chosen survey and redemption (masked contact)",
+        "tags": [
+          "admin.support.status"
+        ],
+        "x-madp-capability": "admin.support.status",
+        "x-madp-writes": false,
+        "x-madp-personal-data": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "survey_ref",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "redemption_ref",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/actions": {
+      "post": {
+        "operationId": "admin.supportAction.post",
+        "summary": "Run an approved support action: body {action_code, member_id, ref, value, reason, ticket_no, idempotency_key}",
+        "tags": [
+          "admin.support.actions"
+        ],
+        "x-madp-capability": "admin.support.actions",
+        "x-madp-writes": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
                     },
                     "message": {
                       "type": "string"

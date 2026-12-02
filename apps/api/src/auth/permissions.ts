@@ -12,6 +12,7 @@ export const SUPER_ADMIN_ONLY: Permission[] = [
   'members.impersonate',
   'export.pii',
   'service_clients.manage',
+  'support.automation',
 ];
 
 /**
@@ -101,6 +102,21 @@ export const DEFAULT_ROLES: Record<
       'support.reply',
       'members.resend_email',
       'communications.read',
+    ],
+  },
+  support_lead: {
+    name: 'Support Lead',
+    description:
+      'Automated support: tickets, intents, keywords, rules, templates, FAQ, intent switches, reports and the weekly review.',
+    permissions: [
+      'dashboard.read',
+      'members.read',
+      'support.read',
+      'support.reply',
+      'support.manage',
+      'members.resend_email',
+      'communications.read',
+      'reports.read',
     ],
   },
   teen_safeguarding: {

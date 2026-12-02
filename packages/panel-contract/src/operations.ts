@@ -832,6 +832,22 @@ const ADMIN: Record<string, ResourceSpec> = {
       POST: 'Renew the token MADP calls with: body {lifetimeDays (1-3650, or null for never), label?, previousEndsInMinutes?}',
     },
   },
+  // automated support (since 1.6.0): the member snapshot and the approved auto-fixes
+  supportSnapshot: {
+    path: `${A}/support/members/{id}/snapshot`,
+    capability: 'admin.support.status',
+    methods: {
+      GET: 'Support snapshot of one member: points, threshold, profile, the chosen survey and redemption (masked contact)',
+    },
+    query: ['survey_ref', 'redemption_ref'],
+  },
+  supportAction: {
+    path: `${A}/support/actions`,
+    capability: 'admin.support.actions',
+    methods: {
+      POST: 'Run an approved support action: body {action_code, member_id, ref, value, reason, ticket_no, idempotency_key}',
+    },
+  },
 };
 
 function expand(specs: Record<string, ResourceSpec>, defaultAuth: Auth, prefix: string): Operation[] {
