@@ -223,6 +223,15 @@ export default async function SwitchesPage({
         const scoped = Boolean(segment || country);
         return (
           <div className="grid gap-4">
+            {b.note ? (
+              <p
+                role="note"
+                className="rounded-lg border border-warn/30 bg-warn-soft px-4 py-2.5 text-[13px] text-fg"
+              >
+                {b.note} Changes are kept with their reason and history, and take effect when the panel starts
+                reading them.
+              </p>
+            ) : null}
             {scoped ? (
               <p className="rounded-lg border border-accent/30 bg-accent-soft px-4 py-2.5 text-[13px] text-accent">
                 “Now” shows what members in <strong>{scopeName(segment, country)}</strong> get. Turning a

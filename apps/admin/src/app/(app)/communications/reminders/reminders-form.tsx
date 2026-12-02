@@ -138,6 +138,11 @@ export function RemindersForm({
             : 'Not set up yet: every reminder is off'}
         </span>
       </div>
+      {view.note ? (
+        <p role="note" className="border-b border-border bg-warn-soft px-5 py-2.5 text-[13px] text-fg">
+          {view.note} Preview and WhatsApp/SMS set-up are not available on {brand.toUpperCase()} yet.
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-3 text-[12px]">
         <span className="font-semibold text-fg-2">Sends on:</span>

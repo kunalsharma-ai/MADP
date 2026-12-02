@@ -870,6 +870,8 @@ export const SwitchBoard = z.object({
   segments: z.array(z.string()).optional(),
   kill: SwitchView,
   switches: z.array(SwitchView),
+  /** Set by a panel whose features don't read the switches yet (T2O, MHO): the board is saved only. */
+  note: z.string().optional(),
 });
 export type SwitchBoard = z.infer<typeof SwitchBoard>;
 
@@ -1392,6 +1394,8 @@ export interface RemindersView {
   cases: ReminderCaseView[];
   switches: { email_reminders: boolean; push: boolean; whatsapp: boolean; sms: boolean };
   channels: { channel: 'whatsapp' | 'sms'; setup: ChannelSetup | null }[];
+  /** Set by a panel with no reminder job yet (T2O, MHO): settings are saved, nothing is sent. */
+  note?: string;
 }
 export interface ChannelsView {
   providers: Record<'whatsapp' | 'sms', Record<string, ChannelProviderSpec>>;
