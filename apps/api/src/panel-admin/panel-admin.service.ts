@@ -82,7 +82,22 @@ export class PanelAdminService {
         return await first!.call<T>(actor, method, path, query, body);
       } catch (e) {
         if (!second || !PanelAdminService.credentialRefused(e)) throw e;
-        const result = await second.call<T>(actor, method, path, query, body);
+        let result: T;
+        try {
+          result = await second.call<T>(actor, method, path, query, body);
+        } catch (e2) {
+          // The other credential was refused too: the first answer says more. A token the panel took but answered
+          // 404 ("no such route" on a panel that lacks a screen) must not turn into "refused MADP's credential"
+          // because the old secret then got a 401; the screen falls back to MADP's copy on that 404.
+          if (
+            e2 instanceof PanelAdminError &&
+            (e2.httpStatus === 401 || e2.httpStatus === 403) &&
+            e instanceof PanelAdminError &&
+            e.httpStatus === 404
+          )
+            throw e;
+          throw e2;
+        }
         // The second credential worked, so it goes first next time.
         if (this.tokenFirst.has(panel)) this.tokenFirst.delete(panel);
         else this.tokenFirst.add(panel);
@@ -99,7 +114,8 @@ export class PanelAdminService {
       if (e.httpStatus === 401 || e.httpStatus === 403)
         throw new BadGatewayException({
           code: 'panel_admin_auth',
-          message: "The panel refused MADP's credential",
+          message:
+            "The panel refused MADP's credential. On Panel connections, save the panel's current app token and clear the Admin secret (T2O and MHO take the token only), then press Test connection.",
         });
       if (e.httpStatus >= 500 || e.code === 'unreachable') throw new BadGatewayException(payload);
       throw new HttpException(payload, e.httpStatus);

@@ -24,6 +24,17 @@ describe('a wrong saved admin secret falls back to the panel token', () => {
         signature: String(req.headers['x-madp-signature'] ?? ''),
       });
       const ok = req.headers.authorization === `Bearer ${TOKEN}`;
+      // Like T2O: a screen this panel doesn't have answers 404 to the token (and 401 to the old secret).
+      if (ok && req.url?.includes('/data-requests')) {
+        res.writeHead(404, { 'content-type': 'application/json' });
+        return res.end(
+          JSON.stringify({
+            status: 'error',
+            code: 'not_found',
+            message: "Not a route of this panel's admin API",
+          }),
+        );
+      }
       res.writeHead(ok ? 200 : 401, { 'content-type': 'application/json' });
       res.end(
         ok
@@ -63,5 +74,14 @@ describe('a wrong saved admin secret falls back to the panel token', () => {
     await get();
     expect(seen).toHaveLength(3);
     expect(seen[2]!.auth).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("keeps the panel's 404 for a screen it lacks, so MADP answers from its copy instead of 'refused'", async () => {
+    const admin = await t.adminToken('super_admin', 'fallback-404@example.invalid');
+    const r = await request(t.server)
+      .get('/api/v1/panel/data-requests?status=open')
+      .set({ authorization: `Bearer ${admin.token}`, 'x-madp-brand': 't2o' })
+      .expect(200);
+    expect(r.body.source).toBe('madp_copy');
   });
 });

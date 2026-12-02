@@ -57,10 +57,14 @@ export async function withPanel(
     if (e instanceof ApiError && e.status === 404)
       return (
         <Card>
-          <EmptyState title={`${brand.toUpperCase()} answered “not found”`}>
-            Either the record was removed, or the panel runs an older backend that doesn&apos;t take the token
-            for its admin screens yet (it needs the update that adds token sign-in, a deploy step for Kunal to
-            approve).
+          <EmptyState title={`${brand.toUpperCase()} doesn't have this screen yet`}>
+            The panel&apos;s admin API answered &ldquo;not found&rdquo; for this screen. Either the
+            panel&apos;s backend on the server is older than its code (redeploy it with a freshly built image,
+            then press Check contract on{' '}
+            <Link href="/panel-connections" className="font-semibold text-accent hover:underline">
+              Panel connections
+            </Link>
+            ), or the panel doesn&apos;t keep this data at all. MFR serves every screen today.
           </EmptyState>
         </Card>
       );
