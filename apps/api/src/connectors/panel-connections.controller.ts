@@ -353,10 +353,19 @@ export class PanelConnectionsController {
     await this.requireSuperAdmin(p, panel, req);
     const cur = this.registry.connection(panel);
     const origin = await this.origin(panel);
-    // One run per backend: the sync routes with the token, and the signed admin API with the secret. When both are
+    // One run per backend: the sync routes with the token, and the admin API as the screens reach it (signed when a
+    // secret is saved, else, or when the panel refuses signed calls as T2O and MHO do, with the token). When both are
     // on one host they are tested in one run.
     const runs: { label: string; report: ConformanceReport }[] = [];
-    const adminOn = cur.adminBaseUrl && cur.adminSecret && origin ? cur.adminBaseUrl : null;
+    const admin = this.registry.adminConfig(panel);
+    const adminOn = admin && origin ? admin.baseUrl : null;
+    const adminCreds = admin
+      ? {
+          ...(admin.secret ? { adminSecret: admin.secret } : {}),
+          ...(admin.token ? { adminToken: admin.token } : {}),
+          origin: origin!,
+        }
+      : {};
     const sameHost = Boolean(
       adminOn && cur.syncBaseUrl && new URL(adminOn).host === new URL(cur.syncBaseUrl).host,
     );
@@ -366,7 +375,7 @@ export class PanelConnectionsController {
         report: await runConformance({
           baseUrl: cur.syncBaseUrl,
           syncToken: cur.syncToken,
-          ...(sameHost ? { adminSecret: cur.adminSecret!, origin: origin! } : {}),
+          ...(sameHost ? adminCreds : {}),
           allowPersonalData: cur.liveApproved,
           requireCore: false,
         }),
@@ -376,8 +385,7 @@ export class PanelConnectionsController {
         label: 'Admin API',
         report: await runConformance({
           baseUrl: adminOn,
-          adminSecret: cur.adminSecret!,
-          origin: origin!,
+          ...adminCreds,
           allowPersonalData: cur.liveApproved,
           requireCore: false,
         }),

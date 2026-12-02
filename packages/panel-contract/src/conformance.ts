@@ -31,7 +31,13 @@ export interface ConformanceOptions {
   syncToken?: string;
   /** Shared secret of the signed admin routes. */
   adminSecret?: string;
-  /** The brand hostname to sign for. Required with `adminSecret`. */
+  /**
+   * The panel's admin token for the admin routes (contract 1.2.0: Bearer token plus `x-madp-origin`). Used when no
+   * admin secret is given, or when the panel refuses signed calls (T2O and MHO take the token only). Usually the sync
+   * token.
+   */
+  adminToken?: string;
+  /** The brand hostname to sign for. Required with `adminSecret` or `adminToken`. */
   origin?: string;
   allowPersonalData?: boolean;
   /** False for a backend that serves only the signed admin API (core capabilities are then checked elsewhere). */
@@ -71,6 +77,8 @@ interface Answer {
 }
 
 const ACTOR = '00000000-0000-4000-8000-00000000c0de';
+
+const refusedStatus = (s: number) => s === 401 || s === 403;
 
 export async function runConformance(o: ConformanceOptions): Promise<ConformanceReport> {
   const startedAt = new Date(o.now?.() ?? Date.now()).toISOString();
@@ -116,7 +124,7 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
     }
   }
 
-  const refused = (a: Answer) => a.status === 401 || a.status === 403;
+  const refused = (a: Answer) => refusedStatus(a.status);
   const isRedirect = (a: Answer) => a.status >= 300 && a.status < 400;
   const data = (a: Answer) => (a.json as { data?: unknown } | undefined)?.data;
   const success = (a: Answer) =>
@@ -137,7 +145,19 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
 
   // ---- 1. discovery --------------------------------------------------------------------------------------------
   const discoveryPath = pathOf('sync', 'contract');
-  const discoveryAuth = o.syncToken ? 'bearer' : o.adminSecret && o.origin ? 'signed' : null;
+  // The admin token as the admin routes take it (contract 1.2.0): Bearer plus the brand header.
+  const tokenAuth =
+    o.adminToken && o.origin
+      ? { headers: { authorization: `Bearer ${o.adminToken}`, 'x-madp-origin': o.origin } }
+      : null;
+  let discoveryAuth: 'bearer' | 'signed' | { headers: Record<string, string> } | null = o.syncToken
+    ? 'bearer'
+    : o.adminSecret && o.origin
+      ? 'signed'
+      : tokenAuth;
+  // A backend that serves only the admin API and takes the token, not a signed call: discover with the token.
+  if (discoveryAuth === 'signed' && tokenAuth && refusedStatus((await send(discoveryPath, 'signed')).status))
+    discoveryAuth = tokenAuth;
   let discovery: Discovery | null = null;
   let declared = new Set<Capability>();
   if (!discoveryAuth) {
@@ -186,6 +206,7 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
   }
 
   // ---- 2. authentication ---------------------------------------------------------------------------------------
+  let tokenOnly = false;
   {
     const a = await send(discoveryPath, 'none');
     add({
@@ -216,41 +237,60 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
       });
     const good = sign();
     const first = await send(discoveryPath, { headers: good });
-    add({
-      id: 'auth.signed.valid',
-      title: 'A signed call is accepted',
-      status: success(first) ? 'pass' : 'fail',
-      detail: describe(first),
-    });
-    const replay = await send(discoveryPath, { headers: good });
-    add({
-      id: 'auth.signed.replay',
-      title: 'A replayed nonce is refused',
-      status: refused(replay) || replay.status === 409 ? 'pass' : 'fail',
-      detail: `Same headers sent twice: ${describe(replay)} (want 409, or 401)`,
-    });
-    const wrong = await send(discoveryPath, { headers: sign({ secret: `${o.adminSecret}x` }) });
-    add({
-      id: 'auth.signed.wrong_secret',
-      title: 'A wrong secret is refused',
-      status: refused(wrong) ? 'pass' : 'fail',
-      detail: describe(wrong),
-    });
-    const stale = await send(discoveryPath, { headers: sign({ now: now() - 600_000 }) });
-    add({
-      id: 'auth.signed.stale',
-      title: 'An old timestamp is refused',
-      status: refused(stale) ? 'pass' : 'fail',
-      detail: `Timestamp 10 minutes old: ${describe(stale)}`,
-    });
-    const swapped = { ...sign(), 'x-madp-origin': `other.${o.origin}` };
-    const tampered = await send(discoveryPath, { headers: swapped });
-    add({
-      id: 'auth.signed.origin',
-      title: 'Changing the brand header breaks the signature',
-      status: refused(tampered) ? 'pass' : 'fail',
-      detail: describe(tampered),
-    });
+    if (refused(first) && tokenAuth && success(await send(discoveryPath, tokenAuth))) {
+      // The panel takes its admin token and no signed call at all (T2O and MHO). Contract 1.2.0 allows that, so this
+      // is not a failure: the admin routes below are read with the token, and the signed checks don't apply.
+      tokenOnly = true;
+      add({
+        id: 'auth.signed.valid',
+        title: 'A signed call is accepted',
+        status: 'warn',
+        detail: `${describe(first)}. This panel takes only its admin token, which works, so the admin routes are checked with the token. The saved admin secret is not needed for this panel.`,
+      });
+      for (const [id, title] of [
+        ['auth.signed.replay', 'A replayed nonce is refused'],
+        ['auth.signed.wrong_secret', 'A wrong secret is refused'],
+        ['auth.signed.stale', 'An old timestamp is refused'],
+        ['auth.signed.origin', 'Changing the brand header breaks the signature'],
+      ] as const)
+        add({ id, title, status: 'skip', detail: 'The panel takes no signed calls' });
+    } else {
+      add({
+        id: 'auth.signed.valid',
+        title: 'A signed call is accepted',
+        status: success(first) ? 'pass' : 'fail',
+        detail: describe(first),
+      });
+      const replay = await send(discoveryPath, { headers: good });
+      add({
+        id: 'auth.signed.replay',
+        title: 'A replayed nonce is refused',
+        status: refused(replay) || replay.status === 409 ? 'pass' : 'fail',
+        detail: `Same headers sent twice: ${describe(replay)} (want 409, or 401)`,
+      });
+      const wrong = await send(discoveryPath, { headers: sign({ secret: `${o.adminSecret}x` }) });
+      add({
+        id: 'auth.signed.wrong_secret',
+        title: 'A wrong secret is refused',
+        status: refused(wrong) ? 'pass' : 'fail',
+        detail: describe(wrong),
+      });
+      const stale = await send(discoveryPath, { headers: sign({ now: now() - 600_000 }) });
+      add({
+        id: 'auth.signed.stale',
+        title: 'An old timestamp is refused',
+        status: refused(stale) ? 'pass' : 'fail',
+        detail: `Timestamp 10 minutes old: ${describe(stale)}`,
+      });
+      const swapped = { ...sign(), 'x-madp-origin': `other.${o.origin}` };
+      const tampered = await send(discoveryPath, { headers: swapped });
+      add({
+        id: 'auth.signed.origin',
+        title: 'Changing the brand header breaks the signature',
+        status: refused(tampered) ? 'pass' : 'fail',
+        detail: describe(tampered),
+      });
+    }
   }
 
   // ---- 3. errors -----------------------------------------------------------------------------------------------
@@ -396,7 +436,9 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
   }
 
   // ---- 5. signed admin routes (reads only) ---------------------------------------------------------------------
-  if (o.adminSecret && o.origin) {
+  const adminAuth = o.adminSecret && o.origin && !tokenOnly ? ('signed' as const) : tokenAuth;
+  const withToken = adminAuth !== null && adminAuth !== 'signed';
+  if (adminAuth) {
     for (const op of ADMIN_OPERATIONS) {
       if (op.method !== 'GET' || op.path.includes('{') || op.resource === 'qbExport') continue;
       const title = `GET ${op.path}`;
@@ -406,7 +448,7 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
         continue;
       }
       const path = op.query?.includes('limit') ? `${op.path}?limit=1` : op.path;
-      const a = await send(path, 'signed');
+      const a = await send(path, adminAuth);
       const issue = !success(a)
         ? `${describe(a)}${a.status === 404 ? ' (declared but not served)' : ''}`
         : op.answer === 'adminList'
@@ -416,16 +458,17 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
         id: `admin.${op.resource}`,
         title,
         status: issue ? 'fail' : 'pass',
-        detail: issue ?? 'success envelope (records not kept)',
+        detail:
+          issue ?? `success envelope (records not kept)${withToken ? ', read with the admin token' : ''}`,
         capability: op.capability,
       });
     }
   } else {
     add({
       id: 'admin',
-      title: 'Signed admin routes',
+      title: 'Admin routes',
       status: 'skip',
-      detail: 'No admin secret and origin given',
+      detail: 'No admin secret or admin token, with an origin, given',
     });
   }
 

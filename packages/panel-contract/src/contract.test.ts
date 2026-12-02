@@ -264,6 +264,35 @@ describe('conformance kit against the reference panel', () => {
     expect(r.conformant).toBe(false);
   });
 
+  it('reads a token-only admin API (T2O, MHO) with the admin token instead of failing on a saved secret', async () => {
+    // Like MHO on contract 1.2.0: the admin routes take the app token, never a signed call.
+    const tokenOnly = () => createReferencePanel({ brands: [ORIGIN], syncToken: TOKEN, now: () => NOW });
+    const before = await run(tokenOnly());
+    expect(status(before, 'auth.signed.valid')).toBe('fail');
+    expect(status(before, 'admin.members')).toBe('fail');
+
+    const r = await run(tokenOnly(), { adminToken: TOKEN });
+    expect(r.results.filter((x) => x.status === 'fail')).toEqual([]);
+    expect(r.conformant).toBe(true);
+    expect(status(r, 'auth.signed.valid')).toBe('warn');
+    expect(status(r, 'auth.signed.replay')).toBe('skip');
+    expect(status(r, 'admin.members')).toBe('pass');
+    expect(r.results.find((x) => x.id === 'admin.members')?.detail).toContain('admin token');
+
+    // A backend that serves only the admin API: discovery falls back to the token too.
+    const adminOnly = await run(tokenOnly(), { syncToken: undefined, adminToken: TOKEN, requireCore: false });
+    expect(status(adminOnly, 'discovery.answers')).toBe('pass');
+    expect(status(adminOnly, 'admin.members')).toBe('pass');
+  });
+
+  it('still checks signed calls when the panel accepts them, even with a token given', async () => {
+    const r = await run(panel(), { adminToken: TOKEN });
+    expect(r.conformant).toBe(true);
+    expect(status(r, 'auth.signed.valid')).toBe('pass');
+    expect(status(r, 'auth.signed.replay')).toBe('pass');
+    expect(r.results.find((x) => x.id === 'admin.members')?.detail).not.toContain('admin token');
+  });
+
   it('warns on a 404 without the error envelope', async () => {
     const r = await run(panel({ faults: { htmlNotFound: true } }));
     expect(status(r, 'errors.not_found')).toBe('warn');
