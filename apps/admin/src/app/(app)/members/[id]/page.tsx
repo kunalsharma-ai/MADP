@@ -84,7 +84,8 @@ export default async function MemberPage({
     try {
       ledger = await api<Ledger>(`/panel/members/${encodeURIComponent(id)}/ledger`);
     } catch (e) {
-      if (!(e instanceof ApiError && e.status === 403)) throw e;
+      // no permission (403), or a panel build without the ledger route (404/501): the rest of the member still shows
+      if (!(e instanceof ApiError && [403, 404, 501].includes(e.status))) throw e;
     }
     const row = (k: string, v: React.ReactNode) => (
       <Fragment key={k}>
