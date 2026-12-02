@@ -1,0 +1,108 @@
+# Automated support tickets
+
+The MADP side of Kunal's "MADP Automated Support Ticket System — Build Specification" (2 Dec 2026). Members raise
+tickets on their panel's Help page; MADP answers most of them in seconds from the member's own data with fixed,
+documented rules (no AI), and sends the rest to a person in the console. All three panels (T2O, MFR, MHO) are equal:
+every intent, rule, template, switch and screen works per panel.
+
+Code: `apps/api/src/support/` (engine in `engine/`, starter bank in `bank/default-bank.ts`), contracts in
+`packages/contracts/src/support.ts`, console screens under **Automated support** (`apps/admin/src/app/(app)/auto-support/`).
+Tests: `apps/api/src/support/engine/engine.test.ts` (130 unit tests, 109 rule fixtures covering every bank rule) and
+`apps/api/test/support.test.ts` (end to end on DEMO panels).
+
+## How a ticket flows
+
+1. The panel's backend sends the ticket to MADP (signed call, below). MADP gives it a number such as
+   `T2O-2612-00451` and queues it. A second ticket from the same member in the same category within 24 h joins the open
+   one instead.
+2. The worker (a Postgres job queue in the API process; several API replicas never run a job twice) runs the engine:
+   - automation switches (global, panel, intent, ticket), then sensitive words (always to a person, priority 1);
+   - intent: the form's category wins; free text is scored by keywords after synonyms and spelling fixes (6 points and
+     a 2-point lead for a match, 3 to 6 asks the member to pick from a menu);
+   - the member's data from the panel's **status route**, then the intent's rules in order (first match wins), with the
+     trace saved for the agent;
+   - an optional automatic fix through the panel's **action route**, inside the limits, with an idempotency key;
+   - the reply, from a template with two or more versions, filled from the data (a reply with a missing value is never
+     sent: the ticket goes to a person instead).
+3. The member sees the reply in My Tickets (and by e-mail once SMTP is switched on), and answers "Did this solve it?".
+   Two "No" answers, a follow-up with new information, a reopen, or any failure hand the ticket to a person with a polite
+   acknowledgement and a reply-by time (working hours, IST).
+4. Agents work in **Support inbox**: take over (automation stops on that ticket at once), reply with placeholders,
+   notes, hand back, drafts under approval mode, and "Turn into rule" suggestions a lead approves.
+
+Background schedules: e-mail outbox (10 s), reply-by-e-mail inbox (1 min), timed pauses (1 min), panel health and
+incident alerts (1 min), reply-time watch (5 min), reminders and auto-close (15 min), daily metrics (00:30 IST), weekly
+unmatched report (Monday 09:00 IST), retention (24-month anonymising) every 6 h.
+
+## Panel integration guide (what each panel must build)
+
+Nothing here is deployed or changed in the panel repositories without Kunal's go-ahead.
+
+### A. Two optional Panel API Contract routes (contract 1.6.0)
+
+Signed exactly like every other admin route (`x-madp-*` headers, see `docs/PANEL_API_CONTRACT.md`). A panel declares
+them in `GET /api/v1/admin/capabilities`; until it does, MADP answers that panel's tickets with the acknowledgement and
+sends them to a person (no guessing).
+
+| Capability | Route | What it returns / does |
+|---|---|---|
+| `admin.support.status` | `GET /api/v1/admin/support/members/{id}/snapshot?survey_ref=&redemption_ref=` | The member snapshot of `SupportSnapshot` (`packages/contracts/src/support.ts`): account status, fraud flag, points balance and threshold, the survey and redemption named by the refs, last 90 days of ledger, profile bonus, referral, HCP verification, reward options. Masked contact details only. 3 s budget. |
+| `admin.support.actions` | `POST /api/v1/admin/support/actions` | One action from the approved list (`RESEND_VOUCHER`, `REOPEN_REDEMPTION`, `CREDIT_POINTS`, `CREDIT_BONUS`, `SEND_RESET_LINK`, `SEND_CHANGE_CONTACT_LINK`, `RESEND_OTP`, `SEND_FRESH_SURVEY_LINK`, `UNSUBSCRIBE_EMAILS`) with `idempotency_key`: a repeat returns the first result. 5 s budget. |
+
+### B. Ticket pages on the panel site, calling MADP's Ticket API
+
+The member's browser never calls MADP. The panel's own backend calls these MADP routes, signed with the panel's
+**ticket key** (Support settings → Panel ticket keys; shown once, kept in the panel backend's server `.env`):
+
+Headers: `x-madp-origin: <panel code>`, `x-madp-actor: panel`, `x-madp-timestamp`, `x-madp-nonce` (32–64 hex, once),
+`x-madp-signature` = hex HMAC-SHA256 over the same canonical string as the contract (`signedHeaders()` in
+`@madp/panel-contract`), with the path including `/api/v1/support/intake/...` and the query.
+
+| Route | Use |
+|---|---|
+| `POST /api/v1/support/intake/tickets` (+ `Idempotency-Key`) | Raise a ticket: member id, e-mail, first name, language, category, sub-category, survey/redemption ref, message (1,000 chars), one screenshot (JPG/PNG/WebP, 2 MB, base64), honeypot `website`. |
+| `GET /api/v1/support/intake/members/{member}/tickets` | My Tickets list (status labels members understand, unread counts). |
+| `GET /api/v1/support/intake/members/{member}/unread` | Badge count. |
+| `GET /api/v1/support/intake/tickets/{no}?member_id=` | One ticket's thread, `show_feedback`, `clarify_options`, `can_reopen`. |
+| `POST /api/v1/support/intake/tickets/{no}/messages` | Member reply (reopens a solved ticket within 7 days; later `409 CLOSED`). |
+| `POST /api/v1/support/intake/tickets/{no}/feedback` | `{ solved: true \| false }`. |
+| `POST /api/v1/support/intake/tickets/{no}/clarify` | The member's pick from the menu (`intent_code` or `OTHER` + `about`, `recent`). |
+| `GET /api/v1/support/intake/tickets/{no}/attachments/{id}?member_id=` | The member's own screenshot. |
+| `GET /api/v1/support/intake/topics?language=` | Topic tiles and sub-categories for the form. |
+| `GET /api/v1/support/intake/faq?q=&language=&topic=`, `POST …/faq/{id}/view`, `POST …/faq/{id}/feedback` | Help Centre search before the form, and "Did this help?". |
+
+Errors: `{ error, message, fields? }` with 401 (signature), 404 (not this member's ticket), 409 (replayed call or closed
+ticket), 422 (validation), 429 (5 tickets per member per day).
+
+### C. Reply by e-mail (optional)
+
+Each panel's support inbox (IMAP) can be connected in Support settings. Replies are matched by `support+TICKET@`,
+`In-Reply-To` or the ticket number in the subject, and accepted only from the ticket's own member address.
+
+## Choices made where the spec left room (or clashed with MADP)
+
+- **No new infrastructure**: a Postgres job queue and advisory locks instead of BullMQ/Redis; own strict template
+  engine instead of Handlebars; own Levenshtein.
+- **Signing**: the panel → MADP calls reuse the Panel API Contract's signing (with single-use nonces) instead of the
+  spec's single `X-Signature` header, so panels use one scheme both ways.
+- **Routes**: `/api/v1/support/intake/*` (panels) and `/api/v1/support/desk|config/*` (console) instead of
+  `/internal/support/v1`.
+- **Audit**: the existing hash-chained audit log, plus `support_version` for history and one-click restore, instead of a
+  separate support audit table.
+- **E-mail** stays HELD until a Super Admin saves SMTP and ticks "Send e-mail to members" (that is the owner's
+  go-ahead to e-mail members). DEMO tickets are never e-mailed.
+- **Agent soft lock**: while an agent has a ticket open, the engine waits (job deferred) instead of handing over.
+- **Hindi**: no machine translation. Templates fall back to English until a native writer adds Hindi versions (the
+  launch check lists them).
+- **Assumptions to confirm with the content packs**: survey and redemption status words (packs 3 and 4), the point caps
+  and daily totals (pack 6, finance sign-off recorded in the console), and the referral policy (R8 does not credit
+  automatically until it is agreed).
+- **Fixtures**: one or more per rule (109 in all) rather than three per rule.
+
+## Roles
+
+- `support.read` / `support.reply`: agents (existing permissions).
+- `support.manage` (new, **Support Lead** role `support_lead`): rules, templates, intents, FAQ, ready replies,
+  suggestions, topic switches, import.
+- `support.automation` (new, Super Admin only): global and panel switches, approval mode, incident messages, limits,
+  SMTP, inboxes and panel ticket keys.

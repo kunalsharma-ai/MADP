@@ -201,6 +201,21 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.6.0** (2026-12-02): two optional capabilities for MADP's automated support tickets (see
+  [SUPPORT_AUTOMATION.md](SUPPORT_AUTOMATION.md)). Neither is assumed for the shared backend: a panel offers them only
+  by declaring them in discovery.
+  - `admin.support.status`: `GET /api/v1/admin/support/members/{id}/snapshot?survey_ref=&redemption_ref=` answers the
+    member snapshot (`SupportSnapshot` in `packages/contracts/src/support.ts`): account status, fraud flag, points and
+    threshold, profile completion and pending sections, the chosen survey and redemption, the last 90 days of point
+    deductions, referral and HCP status. Contact details are masked. MADP waits 3 seconds and asks once more, then
+    hands the ticket to a person.
+  - `admin.support.actions`: `POST /api/v1/admin/support/actions` with body
+    `{action_code, member_id, ref, value, reason, ticket_no, idempotency_key}` answers `{ok, detail?}`. Only the codes
+    `RESEND_VOUCHER, REOPEN_REDEMPTION, CREDIT_POINTS, CREDIT_BONUS, SEND_RESET_LINK, SEND_CHANGE_CONTACT_LINK,
+    RESEND_OTP, SEND_FRESH_SURVEY_LINK, UNSUBSCRIBE_EMAILS` are allowed; any other answers 400. A repeated
+    `idempotency_key` must return the first result and do nothing again. MADP checks its own limits first and never
+    asks a fraud-flagged or on-hold account for a credit; the panel should refuse those too.
+  Both use the existing `/api/v1/admin` authentication (signed `x-madp-*` headers or the admin token).
 - **1.5.0** (2026-12-01): optional capability `admin.token`, so the owner decides in MADP how long the token MADP calls
   with lasts, and renews it without anyone pasting a new one. `GET /api/v1/admin/token` describes the calling token,
   never the token itself: `{kind: "app"|"sign_in", app, issuedAt, expiresAt (null: never), lifetimeDays, endsAt}`.

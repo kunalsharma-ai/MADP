@@ -1,0 +1,1315 @@
+[
+ {
+  "name": "fraud flag goes to a person",
+  "intent": "R1",
+  "snapshot": {
+   "fraud_flag": true
+  },
+  "expectRule": "R1-10",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "account on hold goes to a person",
+  "intent": "R1",
+  "snapshot": {
+   "account_status": "on_hold"
+  },
+  "expectRule": "R1-11",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "fraud flag goes to a person",
+  "intent": "R2",
+  "snapshot": {
+   "fraud_flag": true
+  },
+  "expectRule": "R2-10",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "account on hold goes to a person",
+  "intent": "R2",
+  "snapshot": {
+   "account_status": "on_hold"
+  },
+  "expectRule": "R2-11",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "fraud flag goes to a person",
+  "intent": "R5",
+  "snapshot": {
+   "fraud_flag": true
+  },
+  "expectRule": "R5-10",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "account on hold goes to a person",
+  "intent": "R5",
+  "snapshot": {
+   "account_status": "on_hold"
+  },
+  "expectRule": "R5-11",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "fraud flag goes to a person",
+  "intent": "R7",
+  "snapshot": {
+   "fraud_flag": true
+  },
+  "expectRule": "R7-10",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "account on hold goes to a person",
+  "intent": "R7",
+  "snapshot": {
+   "account_status": "on_hold"
+  },
+  "expectRule": "R7-11",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "fraud flag goes to a person",
+  "intent": "S3",
+  "snapshot": {
+   "fraud_flag": true
+  },
+  "expectRule": "S3-10",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "account on hold goes to a person",
+  "intent": "S3",
+  "snapshot": {
+   "account_status": "on_hold"
+  },
+  "expectRule": "S3-11",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "fraud flag goes to a person",
+  "intent": "A2",
+  "snapshot": {
+   "fraud_flag": true
+  },
+  "expectRule": "A2-10",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "account on hold goes to a person",
+  "intent": "A2",
+  "snapshot": {
+   "account_status": "on_hold"
+  },
+  "expectRule": "A2-11",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "fraud flag goes to a person",
+  "intent": "H1",
+  "snapshot": {
+   "fraud_flag": true
+  },
+  "expectRule": "H1-10",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "account on hold goes to a person",
+  "intent": "H1",
+  "snapshot": {
+   "account_status": "on_hold"
+  },
+  "expectRule": "H1-11",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "fraud flag before a credit",
+  "intent": "S5",
+  "snapshot": {
+   "fraud_flag": true,
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "complete",
+    "completed_at": "2026-11-01",
+    "points_expected": 100,
+    "points_credited": 0,
+    "validation_days": 5
+   }
+  },
+  "expectRule": "S5-60",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "on hold before a credit",
+  "intent": "S5",
+  "snapshot": {
+   "account_status": "on_hold",
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "complete",
+    "completed_at": "2026-11-01",
+    "points_expected": 100,
+    "points_credited": 0,
+    "validation_days": 5
+   }
+  },
+  "expectRule": "S5-61",
+  "expectTemplate": "TPL-ACCOUNT-REVIEW"
+ },
+ {
+  "name": "no redemption, below threshold",
+  "intent": "R1",
+  "snapshot": {
+   "redemption": null
+  },
+  "expectRule": "R1-20",
+  "expectTemplate": "TPL-R1-NOT-ENOUGH"
+ },
+ {
+  "name": "no redemption, below threshold, 0 points",
+  "intent": "R1",
+  "snapshot": {
+   "redemption": null,
+   "points_balance": 0
+  },
+  "expectRule": "R1-20",
+  "expectTemplate": "TPL-R1-NOT-ENOUGH"
+ },
+ {
+  "name": "no redemption, enough points",
+  "intent": "R1",
+  "snapshot": {
+   "redemption": null,
+   "points_balance": 1200
+  },
+  "expectRule": "R1-21",
+  "expectTemplate": "TPL-R1-NOT-REDEEMED"
+ },
+ {
+  "name": "no redemption, exactly the threshold",
+  "intent": "R1",
+  "snapshot": {
+   "redemption": null,
+   "points_balance": 1000
+  },
+  "expectRule": "R1-21",
+  "expectTemplate": "TPL-R1-NOT-REDEEMED"
+ },
+ {
+  "name": "processing inside the window",
+  "intent": "R1",
+  "snapshot": {
+   "redemption": {
+    "redemption_ref": "RD-1",
+    "status": "processing",
+    "requested_at": "2026-11-28",
+    "processing_days": 7,
+    "resend_count": 0
+   }
+  },
+  "expectRule": "R1-30",
+  "expectTemplate": "TPL-R1-PROCESSING"
+ },
+ {
+  "name": "requested today",
+  "intent": "R1",
+  "snapshot": {
+   "redemption": {
+    "redemption_ref": "RD-1",
+    "status": "requested",
+    "requested_at": "2026-12-02",
+    "processing_days": 7,
+    "resend_count": 0
+   }
+  },
+  "expectRule": "R1-30",
+  "expectTemplate": "TPL-R1-PROCESSING"
+ },
+ {
+  "name": "processing past the window",
+  "intent": "R1",
+  "snapshot": {
+   "redemption": {
+    "redemption_ref": "RD-1",
+    "status": "processing",
+    "requested_at": "2026-11-10",
+    "processing_days": 7,
+    "resend_count": 0
+   }
+  },
+  "expectRule": "R1-31",
+  "expectTemplate": "TPL-R1-DELAYED"
+ },
+ {
+  "name": "sent, not resent yet",
+  "intent": "R1",
+  "snapshot": {},
+  "expectRule": "R1-40",
+  "expectTemplate": "TPL-R1-SENT-RESENT"
+ },
+ {
+  "name": "sent, already resent",
+  "intent": "R1",
+  "snapshot": {
+   "redemption": {
+    "redemption_ref": "RD-1",
+    "status": "sent",
+    "requested_at": "2026-11-20",
+    "sent_at": "2026-11-24",
+    "method": "Amazon voucher",
+    "sent_to": "p****@x.invalid",
+    "processing_days": 7,
+    "resend_count": 1
+   }
+  },
+  "expectRule": "R1-41",
+  "expectTemplate": "TPL-R1-ALREADY-RESENT"
+ },
+ {
+  "name": "failed delivery",
+  "intent": "R1",
+  "snapshot": {
+   "redemption": {
+    "redemption_ref": "RD-1",
+    "status": "failed",
+    "requested_at": "2026-11-20",
+    "processing_days": 7,
+    "resend_count": 0,
+    "fail_reason": "the UPI id was wrong"
+   }
+  },
+  "expectRule": "R1-50",
+  "expectTemplate": "TPL-R5-FAILED"
+ },
+ {
+  "name": "an unknown status asks the member",
+  "intent": "R1",
+  "snapshot": {
+   "redemption": {
+    "redemption_ref": "RD-1",
+    "status": "cancelled",
+    "requested_at": "2026-11-20",
+    "processing_days": 7,
+    "resend_count": 0
+   }
+  },
+  "expectRule": "R1-99",
+  "expectTemplate": "TPL-CLARIFY"
+ },
+ {
+  "name": "no survey picked",
+  "intent": "R2",
+  "snapshot": {
+   "survey": null
+  },
+  "expectRule": "R2-20",
+  "expectTemplate": "TPL-CLARIFY"
+ },
+ {
+  "name": "screened out",
+  "intent": "R2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "screened_out",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "R2-30",
+  "expectTemplate": "TPL-S1-SCREENED"
+ },
+ {
+  "name": "over quota",
+  "intent": "R2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "over_quota",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "R2-30",
+  "expectTemplate": "TPL-S1-SCREENED"
+ },
+ {
+  "name": "already credited",
+  "intent": "R2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "complete",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 150,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "R2-40",
+  "expectTemplate": "TPL-R2-ALREADY-CREDITED"
+ },
+ {
+  "name": "inside the validation window",
+  "intent": "R2",
+  "snapshot": {},
+  "expectRule": "R2-41",
+  "expectTemplate": "TPL-R2-IN-WINDOW"
+ },
+ {
+  "name": "past the window, not credited",
+  "intent": "R2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "complete",
+    "completed_at": "2026-11-01",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "R2-42",
+  "expectTemplate": "TPL-R2-CREDITED-NOW"
+ },
+ {
+  "name": "past the window, part credited",
+  "intent": "R2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "complete",
+    "completed_at": "2026-11-01",
+    "points_expected": 150,
+    "points_credited": 50,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "R2-42",
+  "expectTemplate": "TPL-R2-CREDITED-NOW"
+ },
+ {
+  "name": "pending validation",
+  "intent": "R2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "pending_validation",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "R2-50",
+  "expectTemplate": "TPL-S5-PENDING"
+ },
+ {
+  "name": "incomplete",
+  "intent": "R2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "incomplete",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "R2-60",
+  "expectTemplate": "TPL-R2-INCOMPLETE"
+ },
+ {
+  "name": "quality fail goes to a person",
+  "intent": "R2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "quality_fail",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "R2-70",
+  "expectTemplate": "TPL-ESCALATED"
+ },
+ {
+  "name": "unknown status asks",
+  "intent": "R2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "mystery",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "R2-99",
+  "expectTemplate": "TPL-CLARIFY"
+ },
+ {
+  "name": "enough to redeem",
+  "intent": "R3",
+  "snapshot": {
+   "points_balance": 1500
+  },
+  "expectRule": "R3-10",
+  "expectTemplate": "TPL-R3-CAN-REDEEM"
+ },
+ {
+  "name": "below threshold",
+  "intent": "R3",
+  "snapshot": {},
+  "expectRule": "R3-20",
+  "expectTemplate": "TPL-R3-BALANCE"
+ },
+ {
+  "name": "no balance known asks",
+  "intent": "R3",
+  "snapshot": {
+   "points_balance": null
+  },
+  "expectRule": "R3-99",
+  "expectTemplate": "TPL-CLARIFY"
+ },
+ {
+  "name": "ready with options",
+  "intent": "R4",
+  "snapshot": {
+   "points_balance": 1500
+  },
+  "expectRule": "R4-10",
+  "expectTemplate": "TPL-R4-READY"
+ },
+ {
+  "name": "options, not enough yet",
+  "intent": "R4",
+  "snapshot": {},
+  "expectRule": "R4-20",
+  "expectTemplate": "TPL-R4-OPTIONS"
+ },
+ {
+  "name": "no options known",
+  "intent": "R4",
+  "snapshot": {
+   "reward_options": []
+  },
+  "expectRule": "R4-99",
+  "expectTemplate": "TPL-R4-GENERAL"
+ },
+ {
+  "name": "failed",
+  "intent": "R5",
+  "snapshot": {
+   "redemption": {
+    "redemption_ref": "RD-2",
+    "status": "failed",
+    "fail_reason": "the e-mail bounced",
+    "resend_count": 0
+   }
+  },
+  "expectRule": "R5-20",
+  "expectTemplate": "TPL-R5-FAILED"
+ },
+ {
+  "name": "no redemption",
+  "intent": "R5",
+  "snapshot": {
+   "redemption": null
+  },
+  "expectRule": "R5-30",
+  "expectTemplate": "TPL-CLARIFY"
+ },
+ {
+  "name": "still processing",
+  "intent": "R5",
+  "snapshot": {
+   "redemption": {
+    "redemption_ref": "RD-2",
+    "status": "processing",
+    "requested_at": "2026-11-30",
+    "processing_days": 7
+   }
+  },
+  "expectRule": "R5-40",
+  "expectTemplate": "TPL-R1-PROCESSING"
+ },
+ {
+  "name": "sent",
+  "intent": "R5",
+  "snapshot": {},
+  "expectRule": "R5-50",
+  "expectTemplate": "TPL-R5-SENT"
+ },
+ {
+  "name": "other status",
+  "intent": "R5",
+  "snapshot": {
+   "redemption": {
+    "redemption_ref": "RD-2",
+    "status": "cancelled"
+   }
+  },
+  "expectRule": "R5-99",
+  "expectTemplate": "TPL-ESCALATED"
+ },
+ {
+  "name": "deductions found",
+  "intent": "R6",
+  "snapshot": {},
+  "expectRule": "R6-10",
+  "expectTemplate": "TPL-R6-LEDGER"
+ },
+ {
+  "name": "no deductions",
+  "intent": "R6",
+  "snapshot": {
+   "ledger_90d": [
+    {
+     "date": "2026-11-01",
+     "points": 100,
+     "reason_code": "SURVEY"
+    }
+   ]
+  },
+  "expectRule": "R6-20",
+  "expectTemplate": "TPL-R6-NONE"
+ },
+ {
+  "name": "empty ledger",
+  "intent": "R6",
+  "snapshot": {
+   "ledger_90d": []
+  },
+  "expectRule": "R6-20",
+  "expectTemplate": "TPL-R6-NONE"
+ },
+ {
+  "name": "already credited",
+  "intent": "R7",
+  "snapshot": {
+   "profile": {
+    "completion_pct": 100,
+    "pending_sections": [],
+    "bonus_eligible": true,
+    "bonus_credited": true,
+    "bonus_points": 50
+   }
+  },
+  "expectRule": "R7-20",
+  "expectTemplate": "TPL-R7-ALREADY"
+ },
+ {
+  "name": "eligible, not credited",
+  "intent": "R7",
+  "snapshot": {
+   "profile": {
+    "completion_pct": 100,
+    "pending_sections": [],
+    "bonus_eligible": true,
+    "bonus_credited": false,
+    "bonus_points": 50
+   }
+  },
+  "expectRule": "R7-30",
+  "expectTemplate": "TPL-R7-CREDITED"
+ },
+ {
+  "name": "not eligible yet",
+  "intent": "R7",
+  "snapshot": {},
+  "expectRule": "R7-40",
+  "expectTemplate": "TPL-R7-NOT-YET"
+ },
+ {
+  "name": "no referral",
+  "intent": "R8",
+  "snapshot": {
+   "referral": null
+  },
+  "expectRule": "R8-10",
+  "expectTemplate": "TPL-R8-NONE"
+ },
+ {
+  "name": "already credited",
+  "intent": "R8",
+  "snapshot": {
+   "referral": {
+    "status": "done",
+    "referee_completed": true,
+    "bonus_credited": true,
+    "bonus_points": 100
+   }
+  },
+  "expectRule": "R8-20",
+  "expectTemplate": "TPL-R8-CREDITED"
+ },
+ {
+  "name": "referee has not finished a survey",
+  "intent": "R8",
+  "snapshot": {},
+  "expectRule": "R8-30",
+  "expectTemplate": "TPL-R8-PENDING"
+ },
+ {
+  "name": "due: a person credits it",
+  "intent": "R8",
+  "snapshot": {
+   "referral": {
+    "status": "eligible",
+    "referee_completed": true,
+    "bonus_credited": false,
+    "bonus_points": 100
+   }
+  },
+  "expectRule": "R8-40",
+  "expectTemplate": "TPL-R8-CHECKING"
+ },
+ {
+  "name": "screened out",
+  "intent": "S1",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "screened_out",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S1-10",
+  "expectTemplate": "TPL-S1-SCREENED"
+ },
+ {
+  "name": "no survey",
+  "intent": "S1",
+  "snapshot": {
+   "survey": null
+  },
+  "expectRule": "S1-20",
+  "expectTemplate": "TPL-CLARIFY"
+ },
+ {
+  "name": "it was actually complete",
+  "intent": "S1",
+  "snapshot": {},
+  "expectRule": "S1-30",
+  "expectTemplate": "TPL-R2-IN-WINDOW"
+ },
+ {
+  "name": "other status",
+  "intent": "S1",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "incomplete",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S1-99",
+  "expectTemplate": "TPL-ESCALATED"
+ },
+ {
+  "name": "closed",
+  "intent": "S2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "closed",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": false,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S2-10",
+  "expectTemplate": "TPL-S2-CLOSED"
+ },
+ {
+  "name": "quota full",
+  "intent": "S2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "quota_full",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S2-10",
+  "expectTemplate": "TPL-S2-CLOSED"
+ },
+ {
+  "name": "not open any more",
+  "intent": "S2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "invited",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": false,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S2-11",
+  "expectTemplate": "TPL-S2-CLOSED"
+ },
+ {
+  "name": "still open",
+  "intent": "S2",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "invited",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S2-20",
+  "expectTemplate": "TPL-S2-STILL-OPEN"
+ },
+ {
+  "name": "no survey picked",
+  "intent": "S2",
+  "snapshot": {
+   "survey": null
+  },
+  "expectRule": "S2-30",
+  "expectTemplate": "TPL-S2-GENERAL"
+ },
+ {
+  "name": "open, first fresh link",
+  "intent": "S3",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "invited",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S3-20",
+  "expectTemplate": "TPL-S3-FRESH-LINK"
+ },
+ {
+  "name": "open, two links sent already",
+  "intent": "S3",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "invited",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 2
+   }
+  },
+  "expectRule": "S3-30",
+  "expectTemplate": "TPL-ESCALATED"
+ },
+ {
+  "name": "closed",
+  "intent": "S3",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "closed",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": false,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S3-40",
+  "expectTemplate": "TPL-S2-CLOSED"
+ },
+ {
+  "name": "no survey",
+  "intent": "S3",
+  "snapshot": {
+   "survey": null
+  },
+  "expectRule": "S3-50",
+  "expectTemplate": "TPL-CLARIFY"
+ },
+ {
+  "name": "profile not complete",
+  "intent": "S4",
+  "snapshot": {},
+  "expectRule": "S4-10",
+  "expectTemplate": "TPL-S4-COMPLETE-PROFILE"
+ },
+ {
+  "name": "profile complete",
+  "intent": "S4",
+  "snapshot": {
+   "profile": {
+    "completion_pct": 100,
+    "pending_sections": [],
+    "bonus_eligible": true,
+    "bonus_credited": false,
+    "bonus_points": 50
+   }
+  },
+  "expectRule": "S4-20",
+  "expectTemplate": "TPL-S4-TIPS"
+ },
+ {
+  "name": "no profile data",
+  "intent": "S4",
+  "snapshot": {
+   "profile": null
+  },
+  "expectRule": "S4-30",
+  "expectTemplate": "TPL-S4-GENERAL"
+ },
+ {
+  "name": "pending",
+  "intent": "S5",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "pending",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S5-10",
+  "expectTemplate": "TPL-S5-PENDING"
+ },
+ {
+  "name": "complete in window",
+  "intent": "S5",
+  "snapshot": {},
+  "expectRule": "S5-20",
+  "expectTemplate": "TPL-R2-IN-WINDOW"
+ },
+ {
+  "name": "complete and credited",
+  "intent": "S5",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "complete",
+    "completed_at": "2026-11-01",
+    "points_expected": 150,
+    "points_credited": 150,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S5-25",
+  "expectTemplate": "TPL-R2-ALREADY-CREDITED"
+ },
+ {
+  "name": "incomplete",
+  "intent": "S5",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "incomplete",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S5-40",
+  "expectTemplate": "TPL-R2-INCOMPLETE"
+ },
+ {
+  "name": "no survey",
+  "intent": "S5",
+  "snapshot": {
+   "survey": null
+  },
+  "expectRule": "S5-50",
+  "expectTemplate": "TPL-CLARIFY"
+ },
+ {
+  "name": "complete past window, credit",
+  "intent": "S5",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "complete",
+    "completed_at": "2026-11-01",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S5-70",
+  "expectTemplate": "TPL-R2-CREDITED-NOW"
+ },
+ {
+  "name": "other status",
+  "intent": "S5",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "weird",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "S5-99",
+  "expectTemplate": "TPL-ESCALATED"
+ },
+ {
+  "name": "suspended",
+  "intent": "A1",
+  "snapshot": {
+   "account_status": "suspended"
+  },
+  "expectRule": "A1-10",
+  "expectTemplate": "TPL-A5-REVIEW"
+ },
+ {
+  "name": "active: reset link",
+  "intent": "A1",
+  "snapshot": {},
+  "expectRule": "A1-20",
+  "expectTemplate": "TPL-A1-RESET-SENT"
+ },
+ {
+  "name": "unknown status",
+  "intent": "A1",
+  "snapshot": {
+   "account_status": "pending_verification"
+  },
+  "expectRule": "A1-99",
+  "expectTemplate": "TPL-ESCALATED"
+ },
+ {
+  "name": "verified: change link",
+  "intent": "A2",
+  "snapshot": {},
+  "expectRule": "A2-20",
+  "expectTemplate": "TPL-A2-CHANGE-LINK"
+ },
+ {
+  "name": "not verified",
+  "intent": "A2",
+  "snapshot": {
+   "email_verified": false
+  },
+  "expectRule": "A2-30",
+  "expectTemplate": "TPL-ESCALATED"
+ },
+ {
+  "name": "pending sections",
+  "intent": "A3",
+  "snapshot": {},
+  "expectRule": "A3-10",
+  "expectTemplate": "TPL-A3-PENDING"
+ },
+ {
+  "name": "all done",
+  "intent": "A3",
+  "snapshot": {
+   "profile": {
+    "completion_pct": 100,
+    "pending_sections": [],
+    "bonus_eligible": true,
+    "bonus_credited": false,
+    "bonus_points": 50
+   }
+  },
+  "expectRule": "A3-20",
+  "expectTemplate": "TPL-A3-ALL-DONE"
+ },
+ {
+  "name": "no profile data",
+  "intent": "A3",
+  "snapshot": {
+   "profile": null
+  },
+  "expectRule": "A3-30",
+  "expectTemplate": "TPL-A3-HOW"
+ },
+ {
+  "name": "inactive",
+  "intent": "A4",
+  "snapshot": {
+   "account_status": "blocked"
+  },
+  "expectRule": "A4-10",
+  "expectTemplate": "TPL-A5-REVIEW"
+ },
+ {
+  "name": "resend",
+  "intent": "A4",
+  "snapshot": {},
+  "expectRule": "A4-20",
+  "expectTemplate": "TPL-A4-OTP-SENT"
+ },
+ {
+  "name": "always a person",
+  "intent": "A5",
+  "snapshot": {},
+  "expectRule": "A5-10",
+  "expectTemplate": "TPL-A5-REVIEW"
+ },
+ {
+  "name": "delete request",
+  "intent": "A6",
+  "snapshot": {},
+  "expectRule": "A6-10",
+  "expectTemplate": "TPL-A6-DELETE",
+  "text": "please delete my account"
+ },
+ {
+  "name": "Hinglish delete",
+  "intent": "A6",
+  "snapshot": {},
+  "expectRule": "A6-10",
+  "expectTemplate": "TPL-A6-DELETE",
+  "text": "mera account band karo"
+ },
+ {
+  "name": "unsubscribe",
+  "intent": "A6",
+  "snapshot": {},
+  "expectRule": "A6-20",
+  "expectTemplate": "TPL-A6-UNSUBSCRIBED",
+  "text": "stop emails please"
+ },
+ {
+  "name": "standard",
+  "intent": "G1",
+  "snapshot": {},
+  "expectRule": "G1-10",
+  "expectTemplate": "TPL-G1"
+ },
+ {
+  "name": "standard",
+  "intent": "G2",
+  "snapshot": {},
+  "expectRule": "G2-10",
+  "expectTemplate": "TPL-G2"
+ },
+ {
+  "name": "standard",
+  "intent": "G3",
+  "snapshot": {},
+  "expectRule": "G3-10",
+  "expectTemplate": "TPL-G3"
+ },
+ {
+  "name": "no survey",
+  "intent": "H1",
+  "snapshot": {
+   "survey": null
+  },
+  "expectRule": "H1-20",
+  "expectTemplate": "TPL-CLARIFY"
+ },
+ {
+  "name": "paid",
+  "intent": "H1",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "complete",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 150,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "H1-30",
+  "expectTemplate": "TPL-H1-PAID"
+ },
+ {
+  "name": "inside the payment window",
+  "intent": "H1",
+  "snapshot": {},
+  "expectRule": "H1-40",
+  "expectTemplate": "TPL-H1-IN-WINDOW"
+ },
+ {
+  "name": "past the payment window",
+  "intent": "H1",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "complete",
+    "completed_at": "2026-10-01",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "H1-50",
+  "expectTemplate": "TPL-H1-CREDITED"
+ },
+ {
+  "name": "screened out",
+  "intent": "H1",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "screened_out",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "H1-60",
+  "expectTemplate": "TPL-S1-SCREENED"
+ },
+ {
+  "name": "other",
+  "intent": "H1",
+  "snapshot": {
+   "survey": {
+    "survey_ref": "S-1",
+    "status": "incomplete",
+    "completed_at": "2026-11-28",
+    "points_expected": 150,
+    "points_credited": 0,
+    "validation_days": 5,
+    "open": true,
+    "fresh_link_count": 0
+   }
+  },
+  "expectRule": "H1-99",
+  "expectTemplate": "TPL-ESCALATED"
+ },
+ {
+  "name": "verified",
+  "intent": "H2",
+  "snapshot": {
+   "hcp": {
+    "verification_status": "verified",
+    "expected_by": "2026-12-09",
+    "reject_reason": "the photo was unclear",
+    "payment_days": 30
+   }
+  },
+  "expectRule": "H2-10",
+  "expectTemplate": "TPL-H2-VERIFIED"
+ },
+ {
+  "name": "pending",
+  "intent": "H2",
+  "snapshot": {
+   "hcp": {
+    "verification_status": "pending",
+    "expected_by": "2026-12-09",
+    "reject_reason": "the photo was unclear",
+    "payment_days": 30
+   }
+  },
+  "expectRule": "H2-20",
+  "expectTemplate": "TPL-H2-PENDING"
+ },
+ {
+  "name": "rejected",
+  "intent": "H2",
+  "snapshot": {
+   "hcp": {
+    "verification_status": "rejected",
+    "expected_by": "2026-12-09",
+    "reject_reason": "the photo was unclear",
+    "payment_days": 30
+   }
+  },
+  "expectRule": "H2-30",
+  "expectTemplate": "TPL-H2-REJECTED"
+ },
+ {
+  "name": "not started",
+  "intent": "H2",
+  "snapshot": {
+   "hcp": {
+    "verification_status": "not_submitted",
+    "expected_by": "2026-12-09",
+    "reject_reason": "the photo was unclear",
+    "payment_days": 30
+   }
+  },
+  "expectRule": "H2-99",
+  "expectTemplate": "TPL-ESCALATED"
+ }
+]

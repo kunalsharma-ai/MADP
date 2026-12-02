@@ -158,6 +158,21 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: 'Automated support',
+    items: [
+      { href: '/auto-support', label: 'Support inbox', icon: 'Bot', permission: 'support.read', brandScoped: true },
+      { href: '/auto-support/control', label: 'Automation control', icon: 'Power', permission: 'support.read' },
+      { href: '/auto-support/bank', label: 'Intents & keywords', icon: 'Tags', permission: 'support.read' },
+      { href: '/auto-support/rules', label: 'Support rules', icon: 'Route', permission: 'support.read' },
+      { href: '/auto-support/templates', label: 'Reply templates', icon: 'FileText', permission: 'support.read' },
+      { href: '/auto-support/faq', label: 'Help Centre answers', icon: 'LibraryBig', permission: 'support.read' },
+      { href: '/auto-support/limits', label: 'Auto-action limits', icon: 'Gauge', permission: 'support.read' },
+      { href: '/auto-support/reports', label: 'Support reports', icon: 'ChartColumn', permission: 'support.read' },
+      { href: '/auto-support/import', label: 'Import & launch check', icon: 'Upload', permission: 'support.manage' },
+      { href: '/auto-support/settings', label: 'Support settings', icon: 'Settings2', permission: 'support.read' },
+    ],
+  },
+  {
     label: 'Data',
     items: [
       { href: '/questions', label: 'Question registry', icon: 'ListTree', permission: 'questions.read' },

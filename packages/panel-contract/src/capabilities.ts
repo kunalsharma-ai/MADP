@@ -260,6 +260,20 @@ export const CAPABILITIES = {
       'Shows when the token MADP calls with ends, and renews it with the lifetime the owner picks (days or never).',
     surface: 'admin',
   },
+  // ---- automated support (since 1.6.0) -------------------------------------------------------------------------
+  'admin.support.status': {
+    title: 'Support member snapshot',
+    purpose:
+      'The automated support engine reads one member’s points, threshold, profile completion and the chosen survey and redemption, to answer a ticket with the member’s real status.',
+    surface: 'admin',
+    personal: true,
+  },
+  'admin.support.actions': {
+    title: 'Support auto-fixes',
+    purpose:
+      'The automated support engine asks the panel to do an approved fix (resend a voucher, send a reset link, credit points within limits), each with an idempotency key.',
+    surface: 'admin',
+  },
 } as const satisfies Record<string, CapabilityInfo>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -275,6 +289,14 @@ export function isCapability(c: string): c is Capability {
  * not answered discovery yet, so the three existing panels keep working while the backend adds the discovery route.
  * `special_category` is added per panel (MHO), never assumed.
  */
+/** Optional capabilities the shared backend does not serve yet: a panel offers them only by declaring them. */
+const NOT_ON_SHARED_BACKEND = new Set<Capability>([
+  'special_category',
+  'webhooks.push',
+  'admin.support.status',
+  'admin.support.actions',
+]);
+
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(
-  (c) => c !== 'special_category' && c !== 'webhooks.push',
+  (c) => !NOT_ON_SHARED_BACKEND.has(c),
 );

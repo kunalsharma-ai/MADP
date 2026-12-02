@@ -14,6 +14,7 @@ export const SYSTEM_ROLES = [
   'question_bank_editor',
   'rewards_finance',
   'support_agent',
+  'support_lead',
   'teen_safeguarding',
   'read_only_analyst',
   // MADP master prompt governance roles
@@ -95,6 +96,10 @@ export const Permission = z.enum([
   'redemptions.manage',
   'support.read',
   'support.reply',
+  /** Automated support: intents, keywords, rules, templates, FAQ, intent switches, unmatched review and import. */
+  'support.manage',
+  /** Automated support: global and panel switches, auto-action limits, SMTP, inboxes and panel keys. Super Admin only by default. */
+  'support.automation',
   /** Resend welcome, verification or password-reset e-mails (only once the e-mail switches are on). */
   'members.resend_email',
   'messages.send',

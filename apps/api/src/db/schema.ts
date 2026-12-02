@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   bigserial,
   boolean,
   date,
@@ -1783,3 +1784,466 @@ export const qualityFixes = pgTable('quality_fix', {
   decidedBy: uuid('decided_by'),
   decidedAt: timestamp('decided_at', { withTimezone: true }),
 });
+
+// ---- automated support tickets (build spec 2026-12-02, docs/SUPPORT_AUTOMATION.md) --------------------------------
+
+/**
+ * One support ticket from a panel. The member's e-mail is kept encrypted (FieldCrypto) for replies by e-mail; screens
+ * show only the masked copy. `automation_mode` HUMAN means the engine never posts to it again until handed back.
+ */
+export const supportTickets = pgTable(
+  'support_ticket',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    ticketNo: text('ticket_no').notNull().unique(),
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    memberId: text('member_id').notNull(),
+    memberEmailEnc: text('member_email_enc').notNull(),
+    memberEmailMasked: text('member_email_masked').notNull(),
+    memberFirstName: text('member_first_name'),
+    language: text('language').notNull().default('en'),
+    category: text('category').notNull(),
+    subCategory: text('sub_category'),
+    intentCode: text('intent_code'),
+    surveyRef: text('survey_ref'),
+    redemptionRef: text('redemption_ref'),
+    status: text('status').notNull().default('NEW'),
+    automationMode: text('automation_mode').notNull().default('AUTO'),
+    handoffReason: text('handoff_reason'),
+    assignedAgentId: uuid('assigned_agent_id'),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    lockedBy: uuid('locked_by'),
+    /** 1 = highest. */
+    priority: smallint('priority').notNull().default(3),
+    matchedRuleId: text('matched_rule_id'),
+    notSolvedCount: smallint('not_solved_count').notNull().default(0),
+    reopenedCount: smallint('reopened_count').notNull().default(0),
+    clarifyCount: smallint('clarify_count').notNull().default(0),
+    resolvedBy: text('resolved_by'),
+    /** Free tags: the "Something else" answers, spam, the escalation reason. */
+    tags: text('tags')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** The last member snapshot and rule trace the engine used, for the agent's view. Contact details masked. */
+    lastSnapshot: jsonb('last_snapshot'),
+    lastTrace: jsonb('last_trace'),
+    slaDueAt: timestamp('sla_due_at', { withTimezone: true }),
+    slaBreachedAt: timestamp('sla_breached_at', { withTimezone: true }),
+    firstReplyAt: timestamp('first_reply_at', { withTimezone: true }),
+    lastMemberAt: timestamp('last_member_at', { withTimezone: true }).notNull().defaultNow(),
+    lastReplyAt: timestamp('last_reply_at', { withTimezone: true }),
+    memberUnread: smallint('member_unread').notNull().default(0),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    anonymisedAt: timestamp('anonymised_at', { withTimezone: true }),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [
+    uniqueIndex('support_ticket_idem_uq').on(t.panel, t.idempotencyKey),
+    index('support_ticket_member_idx').on(t.panel, t.memberId, t.status),
+    index('support_ticket_queue_idx').on(t.automationMode, t.status, t.priority, t.slaDueAt),
+    index('support_ticket_created_idx').on(t.createdAt),
+  ],
+);
+
+/** The conversation. `note` messages are internal and never returned to a panel. */
+export const supportMessages = pgTable(
+  'support_message',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    ticketId: bigint('ticket_id', { mode: 'number' })
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: 'cascade' }),
+    sender: text('sender').notNull(),
+    agentId: uuid('agent_id'),
+    body: text('body').notNull(),
+    templateKey: text('template_key'),
+    templateVariant: smallint('template_variant'),
+    attachmentId: uuid('attachment_id'),
+    /** Menu chips shown under a clarification message: [{code,label}]. */
+    clarifyOptions: jsonb('clarify_options'),
+    emailMessageId: text('email_message_id'),
+    createdAt: created(),
+  },
+  (t) => [index('support_message_ticket_idx').on(t.ticketId, t.createdAt)],
+);
+
+/** Screenshots members attach (images only, 2 MB). Kept private: only signed panel calls and admins read them. */
+export const supportAttachments = pgTable('support_attachment', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ticketId: bigint('ticket_id', { mode: 'number' })
+    .notNull()
+    .references(() => supportTickets.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  mime: text('mime').notNull(),
+  size: integer('size').notNull(),
+  dataB64: text('data_b64').notNull(),
+  createdAt: created(),
+});
+
+/** Replies the engine prepared under approval mode; an agent sends (or edits and sends) or discards each. */
+export const supportDrafts = pgTable(
+  'support_draft',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ticketId: bigint('ticket_id', { mode: 'number' })
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: 'cascade' }),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    templateKey: text('template_key'),
+    templateVariant: smallint('template_variant'),
+    ruleId: text('rule_id'),
+    nextStatus: text('next_status').notNull(),
+    /** pending, sent, discarded. */
+    state: text('state').notNull().default('pending'),
+    decidedBy: uuid('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt: created(),
+  },
+  (t) => [index('support_draft_ticket_idx').on(t.ticketId, t.state)],
+);
+
+/** The four switches (global, panel, intent; the ticket switch is the ticket's own automation_mode). Missing row = ON. */
+export const supportAutomationSettings = pgTable(
+  'support_automation_setting',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    scope: text('scope').notNull(),
+    panel: text('panel').notNull().default(''),
+    intentCode: text('intent_code').notNull().default(''),
+    enabled: boolean('enabled').notNull().default(true),
+    pausedUntil: timestamp('paused_until', { withTimezone: true }),
+    ackWhenOff: boolean('ack_when_off').notNull().default(true),
+    requireApproval: boolean('require_approval').notNull().default(false),
+    incidentMessage: text('incident_message'),
+    incidentUntil: timestamp('incident_until', { withTimezone: true }),
+    reason: text('reason'),
+    pauseEndLogged: boolean('pause_end_logged').notNull().default(true),
+    updatedBy: uuid('updated_by'),
+    updatedAt: updated(),
+  },
+  (t) => [uniqueIndex('support_automation_scope_uq').on(t.scope, t.panel, t.intentCode)],
+);
+
+export const supportIntents = pgTable(
+  'support_intent',
+  {
+    code: text('code').primaryKey(),
+    name: text('name').notNull(),
+    category: text('category').notNull(),
+    subCategory: text('sub_category').notNull(),
+    panelScope: text('panel_scope').array().notNull(),
+    memberLabelEn: text('member_label_en').notNull(),
+    memberLabelHi: text('member_label_hi'),
+    active: boolean('active').notNull().default(true),
+    sortOrder: smallint('sort_order').notNull().default(100),
+    version: integer('version').notNull().default(1),
+    updatedBy: uuid('updated_by'),
+    updatedAt: updated(),
+  },
+  (t) => [uniqueIndex('support_intent_cat_uq').on(t.category, t.subCategory)],
+);
+
+export const supportIntentKeywords = pgTable(
+  'support_intent_keyword',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    intentCode: text('intent_code').notNull(),
+    keyword: text('keyword').notNull(),
+    language: text('language').notNull().default('en'),
+    weight: smallint('weight').notNull().default(2),
+  },
+  (t) => [uniqueIndex('support_keyword_uq').on(t.intentCode, t.keyword, t.language)],
+);
+
+export const supportSynonyms = pgTable('support_synonym', {
+  word: text('word').primaryKey(),
+  mapsTo: text('maps_to').notNull(),
+});
+
+export const supportSensitiveWords = pgTable('support_sensitive_word', {
+  word: text('word').primaryKey(),
+  language: text('language').notNull().default('en'),
+});
+
+export const supportRules = pgTable(
+  'support_rule',
+  {
+    id: text('id').primaryKey(),
+    intentCode: text('intent_code').notNull(),
+    panelScope: text('panel_scope').array().notNull(),
+    priority: integer('priority').notNull(),
+    conditions: jsonb('conditions').notNull(),
+    /** null, a panel action, ESCALATE or FLAG. */
+    actionCode: text('action_code'),
+    /** For value actions: a number or a snapshot field, e.g. survey.points_expected. */
+    actionValue: text('action_value'),
+    templateKey: text('template_key').notNull(),
+    failTemplateKey: text('fail_template_key').notNull().default('TPL-ESCALATED'),
+    nextStatus: text('next_status').notNull().default('AUTO_REPLIED'),
+    active: boolean('active').notNull().default(true),
+    note: text('note').notNull().default(''),
+    version: integer('version').notNull().default(1),
+    updatedBy: uuid('updated_by'),
+    updatedAt: updated(),
+  },
+  (t) => [index('support_rule_eval_idx').on(t.intentCode, t.active, t.priority)],
+);
+
+export const supportTemplates = pgTable(
+  'support_template',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    templateKey: text('template_key').notNull(),
+    panel: text('panel').notNull(),
+    language: text('language').notNull(),
+    variantNo: smallint('variant_no').notNull().default(1),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    active: boolean('active').notNull().default(true),
+    version: integer('version').notNull().default(1),
+    updatedBy: uuid('updated_by'),
+    updatedAt: updated(),
+  },
+  (t) => [uniqueIndex('support_template_uq').on(t.templateKey, t.panel, t.language, t.variantNo)],
+);
+
+/** Every saved version of a rule, template, intent, limit, switch or setting, for history and one-click restore. */
+export const supportVersions = pgTable(
+  'support_version',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    entity: text('entity').notNull(),
+    entityId: text('entity_id').notNull(),
+    version: integer('version').notNull(),
+    data: jsonb('data').notNull(),
+    actorId: uuid('actor_id'),
+    reason: text('reason'),
+    createdAt: created(),
+  },
+  (t) => [index('support_version_entity_idx').on(t.entity, t.entityId, t.version)],
+);
+
+export const supportFaqArticles = pgTable(
+  'support_faq_article',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    panel: text('panel').notNull(),
+    language: text('language').notNull().default('en'),
+    topic: text('topic').notNull().default('other'),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    keywords: text('keywords')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    active: boolean('active').notNull().default(true),
+    views: integer('views').notNull().default(0),
+    helpfulYes: integer('helpful_yes').notNull().default(0),
+    helpfulNo: integer('helpful_no').notNull().default(0),
+    updatedBy: uuid('updated_by'),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [index('support_faq_panel_idx').on(t.panel, t.language, t.active)],
+);
+
+/** Audit of every automatic action. The idempotency key (ticket + action + ref) makes a retry a no-op. */
+export const supportActionsLog = pgTable(
+  'support_action_log',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    ticketId: bigint('ticket_id', { mode: 'number' }).notNull(),
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    memberId: text('member_id').notNull(),
+    actionCode: text('action_code').notNull(),
+    ref: text('ref').notNull().default(''),
+    value: integer('value'),
+    idempotencyKey: text('idempotency_key').notNull().unique(),
+    request: jsonb('request').notNull(),
+    response: jsonb('response'),
+    success: boolean('success').notNull(),
+    createdAt: created(),
+  },
+  (t) => [
+    index('support_action_ticket_idx').on(t.ticketId),
+    index('support_action_member_idx').on(t.panel, t.memberId, t.actionCode, t.createdAt),
+  ],
+);
+
+/** Safety caps per action and panel ('' = every panel). A panel row wins over the '' row. */
+export const supportActionLimits = pgTable(
+  'support_action_limit',
+  {
+    actionCode: text('action_code').notNull(),
+    panel: text('panel').notNull().default(''),
+    maxCount: integer('max_count').notNull(),
+    windowHours: integer('window_hours').notNull(),
+    /** member: count per member; ref: per survey or redemption. */
+    per: text('per').notNull().default('member'),
+    maxValue: integer('max_value'),
+    dailyTotalValue: integer('daily_total_value'),
+    active: boolean('active').notNull().default(true),
+    version: integer('version').notNull().default(1),
+    updatedBy: uuid('updated_by'),
+    updatedAt: updated(),
+  },
+  (t) => [primaryKey({ columns: [t.actionCode, t.panel] })],
+);
+
+/** E-mails wait here and a worker sends them, so a reply is never lost when the mail server is down. */
+export const supportEmailOutbox = pgTable(
+  'support_email_outbox',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    messageId: bigint('message_id', { mode: 'number' }).notNull().unique(),
+    ticketId: bigint('ticket_id', { mode: 'number' }).notNull(),
+    panel: text('panel').notNull(),
+    toEnc: text('to_enc').notNull(),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    status: text('status').notNull().default('PENDING'),
+    attempts: smallint('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+    lastError: text('last_error'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    createdAt: created(),
+  },
+  (t) => [index('support_outbox_status_idx').on(t.status, t.nextAttemptAt)],
+);
+
+export const supportFeedback = pgTable(
+  'support_feedback',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    ticketId: bigint('ticket_id', { mode: 'number' }).notNull(),
+    intentCode: text('intent_code'),
+    ruleId: text('rule_id'),
+    solved: boolean('solved').notNull(),
+    createdAt: created(),
+  },
+  (t) => [index('support_feedback_ticket_idx').on(t.ticketId)],
+);
+
+export const supportUnmatchedLog = pgTable('support_unmatched_log', {
+  ticketId: bigint('ticket_id', { mode: 'number' }).primaryKey(),
+  panel: text('panel').notNull(),
+  dataMode: dataMode('data_mode').notNull(),
+  normalisedText: text('normalised_text').notNull(),
+  reviewed: boolean('reviewed').notNull().default(false),
+  convertedToIntent: text('converted_to_intent'),
+  createdAt: created(),
+});
+
+/** Work for the engine: one row per member message (process) and per delayed step. Runs once across API replicas. */
+export const supportJobs = pgTable(
+  'support_job',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    kind: text('kind').notNull(),
+    dedupeKey: text('dedupe_key').notNull().unique(),
+    ticketId: bigint('ticket_id', { mode: 'number' }).notNull(),
+    runAt: timestamp('run_at', { withTimezone: true }).notNull().defaultNow(),
+    /** queued, running, done, failed, cancelled. */
+    state: text('state').notNull().default('queued'),
+    attempts: smallint('attempts').notNull().default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    lastError: text('last_error'),
+    createdAt: created(),
+  },
+  (t) => [index('support_job_due_idx').on(t.state, t.runAt)],
+);
+
+/** Key/value settings: SLA, business hours, holidays, reply delay, per-panel signature and links, SMTP, inboxes. */
+export const supportSettings = pgTable('support_setting', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  /** Encrypted secret (SMTP or inbox password, panel intake key), never returned. */
+  secretEnc: text('secret_enc'),
+  version: integer('version').notNull().default(1),
+  updatedBy: uuid('updated_by'),
+  updatedAt: updated(),
+});
+
+export const supportReadyReplies = pgTable('support_ready_reply', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  panel: text('panel').notNull().default(''),
+  language: text('language').notNull().default('en'),
+  intentCode: text('intent_code').notNull().default(''),
+  active: boolean('active').notNull().default(true),
+  uses: integer('uses').notNull().default(0),
+  updatedBy: uuid('updated_by'),
+  updatedAt: updated(),
+});
+
+/** "Turn into rule": an agent's suggestion, pending until a lead approves (keywords added, reply saved). */
+export const supportSuggestions = pgTable('support_suggestion', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ticketId: bigint('ticket_id', { mode: 'number' }).notNull(),
+  panel: text('panel').notNull(),
+  intentCode: text('intent_code').notNull(),
+  keywords: text('keywords')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  subject: text('subject').notNull().default(''),
+  body: text('body').notNull().default(''),
+  note: text('note').notNull().default(''),
+  status: text('status').notNull().default('pending'),
+  suggestedBy: uuid('suggested_by').notNull(),
+  decidedBy: uuid('decided_by'),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+  decisionNote: text('decision_note'),
+  createdAt: created(),
+});
+
+/** The day's Section 10 measures per panel, stored at 00:30 IST. */
+export const supportDailyMetrics = pgTable(
+  'support_daily_metric',
+  {
+    day: date('day').notNull(),
+    panel: text('panel').notNull(),
+    dataMode: dataMode('data_mode').notNull(),
+    data: jsonb('data').notNull(),
+    takenAt: timestamp('taken_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.dataMode, t.panel, t.day] })],
+);
+
+/** Nonces of signed panel calls, kept 10 minutes, so a copied request can't be sent again. */
+export const supportIntakeNonces = pgTable('support_intake_nonce', {
+  nonce: text('nonce').primaryKey(),
+  seenAt: timestamp('seen_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Answers to signed create calls by idempotency key, so a repeat returns the first result. */
+export const supportIdempotency = pgTable(
+  'support_idempotency',
+  {
+    panel: text('panel').notNull(),
+    key: text('key').notNull(),
+    response: jsonb('response').notNull(),
+    createdAt: created(),
+  },
+  (t) => [primaryKey({ columns: [t.panel, t.key] })],
+);
+
+/** FAQ searches and views in a panel's Help Centre that ended without a ticket (deflected). */
+export const supportDeflections = pgTable(
+  'support_deflection',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    panel: text('panel').notNull(),
+    articleId: uuid('article_id'),
+    helpful: boolean('helpful'),
+    createdAt: created(),
+  },
+  (t) => [index('support_deflection_panel_idx').on(t.panel, t.createdAt)],
+);

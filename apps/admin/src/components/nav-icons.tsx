@@ -1,4 +1,13 @@
 import {
+  Bot,
+  Power,
+  Tags,
+  Route,
+  FileText,
+  LibraryBig,
+  ChartColumn,
+  Upload,
+  Settings2,
   Activity,
   Scale,
   GitCompareArrows,
@@ -94,6 +103,15 @@ export const ICONS = {
   ToggleRight,
   Scale,
   BellRing,
+  Bot,
+  Power,
+  Tags,
+  Route,
+  FileText,
+  LibraryBig,
+  ChartColumn,
+  Upload,
+  Settings2,
 } as const;
 
 /** One colour pair per screen, so every menu icon has its own tile. Picked from the menu order, stable across renders. */

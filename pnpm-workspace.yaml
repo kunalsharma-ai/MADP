@@ -10,6 +10,8 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - lucide-react@1.78.0
   - cross-spawn@7.1.2
+  - mailparser@3.15.2
+  - nodemailer@10.6.3
 overrides:
   # GHSA-w5hq-g745-h8pq: exceljs pulls in an old uuid. 11.1.1 is the patched release that still ships CommonJS.
   'uuid@<11.1.1': 11.1.1

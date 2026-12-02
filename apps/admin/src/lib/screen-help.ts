@@ -201,6 +201,71 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     where: 'The panel’s Help centre, next to the built-in guides. Teen-visible entries may not mention money.',
     how: ['Add or edit an entry as a draft.', 'Publish when ready.'],
   },
+  '/auto-support': {
+    why: 'Member tickets from all three panels in one place. Rules answer most of them in seconds from the member’s own data, with no AI; the rest wait here for a person.',
+    where: 'MADP’s support tables. Panels send tickets with a signed call and read the replies back for their My Tickets page. Member e-mails are stored encrypted and shown masked. DEMO tickets carry a DEMO badge and never count in live numbers.',
+    how: [
+      'Start with the “Needs a person” tile, then “Reply overdue”.',
+      'Open a ticket: “Why the engine did this” shows each rule and the first condition that was not true.',
+      'Take over to stop automation on that ticket at once, then reply. Hand back with a reason when the rules can continue.',
+      'In approval mode, drafts wait at the top of the ticket: approve, edit and send, or discard.',
+    ],
+  },
+  '/auto-support/control': {
+    why: 'Stop or pause automatic answers quickly: for everything, one panel, or one topic. Turn on approval mode or an incident message.',
+    where: 'MADP’s automation switches. Changes reach every server within seconds; tickets already being answered re-check the switches before posting.',
+    how: [
+      'Write a reason first; every change is kept with who made it and why.',
+      'Use a timed pause (1 to 24 h) for short outages: it turns itself back on.',
+      'Approval mode makes the engine write drafts that an agent sends.',
+      'Global and panel switches, approval and incident messages need a Super Admin; topic switches can be changed by a Support Lead.',
+    ],
+  },
+  '/auto-support/bank': {
+    why: 'Teach the matcher which words mean which topic, fix common spellings, and list words that must always reach a person.',
+    where: 'MADP’s intent bank. Used for every new ticket on the panels each intent is scoped to.',
+    how: ['Try a message in the test box first.', 'Add keywords with a weight (a clear match needs 6 points and a 2-point lead).', 'Add synonyms for spellings members use.', 'Removing a sensitive word needs a Super Admin and a reason.'],
+  },
+  '/auto-support/rules': {
+    why: 'Decide, for each topic, what reply and which automatic fix a member gets, based on their own account data.',
+    where: 'MADP’s rule table. The member data comes from each panel’s status API (Panel API Contract 1.6, admin.support.status).',
+    how: ['Pick a topic; rules run top to bottom and the first that fits wins.', 'Edit conditions, the action and the reply template, then save as a new version.', 'Use Versions to restore an earlier one in one click.', 'Run the dry run with changed member data to check the result.'],
+  },
+  '/auto-support/templates': {
+    why: 'Write the replies members read, warm and clear, with two or more versions of each.',
+    where: 'MADP’s template table, per panel and language. Placeholders are filled from the member data; a reply with an empty value is never sent.',
+    how: ['Pick a panel and a template.', 'Click a field to insert it.', 'Preview with the sample member, then save.', 'Hindi versions should be written by a native writer.'],
+  },
+  '/auto-support/faq': {
+    why: 'Answer common questions on the panel’s Help page, before the member raises a ticket.',
+    where: 'MADP’s FAQ table; panels search it through the signed ticket API.',
+    how: ['Pick the panel and add or edit an article.', 'Add search words members use.', 'Watch views and “helped” counts to see what works.'],
+  },
+  '/auto-support/limits': {
+    why: 'Caps that keep automatic fixes safe: how often, how much and how much in a day.',
+    where: 'MADP’s limits table, checked before every automatic credit or resend. Every action is logged with an idempotency key.',
+    how: ['Super Admin only: change a cap with a reason.', 'Any change clears the finance sign-off; record it again once finance agrees.'],
+  },
+  '/auto-support/reports': {
+    why: 'See whether automation is working: the share solved with no person, reply speed, reopen and no-topic rates, per topic and per week.',
+    where: 'MADP’s support tables. Live and DEMO are counted apart. A ticket counts as automatic only if no person touched it and it was not reopened.',
+    how: ['Pick the dates and panel.', 'Look at topics with a high “No” rate first.', 'In Unmatched review, add the missing words to a topic.'],
+  },
+  '/auto-support/import': {
+    why: 'Load the content packs (intents, keywords, rules, templates, FAQ) from CSV, and check the bank is ready before launch.',
+    where: 'MADP’s support bank. A file is saved only when every row is valid; rules and templates get a version each.',
+    how: ['Pick the file type, paste or choose the CSV and run the dry run.', 'Fix the rows with errors, then save.', 'Run the replay test with real member questions: aim for 90% or more.'],
+  },
+  '/auto-support/settings': {
+    why: 'Reply times, working hours, each panel’s signature and links, e-mail, and the keys panels use to send tickets.',
+    where: 'MADP’s support settings. Passwords and keys are stored encrypted and never shown again.',
+    how: [
+      'Write a reason, change the values and save.',
+      'E-mail to members stays off until a Super Admin saves the SMTP details and ticks “Send e-mail to members”.',
+      'Make a key for each panel and give it to the panel’s developer for the server .env.',
+      'Approve or reject agents’ suggestions.',
+    ],
+  },
   '/content': {
     why: 'Edit the brand’s privacy, terms, cookie and other site pages.',
     where: 'The panel’s site. Until a page is published, the site shows its built-in text. Legal pages need a second admin.',

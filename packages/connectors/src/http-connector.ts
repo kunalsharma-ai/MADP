@@ -591,6 +591,9 @@ export const PANEL_ADMIN_ROUTES = {
   // the token MADP calls with: lifetime and renew (contract 1.5.0, admin.token)
   token: adm('token'),
   tokenRenew: adm('tokenRenew'),
+  // automated support (contract 1.6.0): the member snapshot and the approved auto-fixes
+  supportSnapshot: (id: string) => adm('supportSnapshot', { id }),
+  supportAction: adm('supportAction'),
 } as const;
 
 export interface PanelAdminConfig {
