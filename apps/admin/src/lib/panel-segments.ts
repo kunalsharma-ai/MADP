@@ -33,23 +33,33 @@ const sort = (keys: string[]) =>
   );
 
 /**
- * The brand's segments: the panel's segment list when it offers one, else the categories its profiles use. A panel
- * that offers neither keeps the three classic segments.
+ * The brand's segments: the panel's segment list together with the categories its profiles use. Both count, because a
+ * panel's segment list can miss one its profiles use: MyFrequentRewards serves its teen profiles (teen-music and the
+ * other teen-* topics) under "b2c-minor" without listing that segment, so the Teen tab was missing on Profiles (Kunal,
+ * 2 Dec 2026). A panel that offers neither keeps the three classic segments.
  */
 export async function panelSegments(): Promise<PanelSegment[]> {
-  let keys: string[] = [];
-  try {
-    keys = (await api<{ name: string }[]>('/panel/segments')).map((s) => s.name);
-  } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-  }
-  if (!keys.length) {
+  const read = async <T>(path: string): Promise<T[]> => {
     try {
-      keys = (await api<{ category: string }[]>('/panel/profiles')).map((p) => p.category);
+      return await api<T[]>(path);
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
+      return [];
     }
-  }
-  if (!keys.length) keys = ['b2c', 'b2b', 'b2c-minor'];
-  return sort(keys).map((key) => ({ key, label: segmentLabel(key) }));
+  };
+  const [segments, profiles] = await Promise.all([
+    read<{ name: string }>('/panel/segments'),
+    read<{ category: string }>('/panel/profiles'),
+  ]);
+  let keys = [...segments.map((s) => s.name), ...profiles.map((p) => p.category)]
+    .filter((k): k is string => typeof k === 'string')
+    .map((k) => k.trim().toLowerCase());
+  if (!keys.some(Boolean)) keys = ['b2c', 'b2b', 'b2c-minor'];
+  const out = sort(keys);
+  // MyFrequentRewards keeps its older "minor" profiles (switched off) next to the "b2c-minor" teen profiles
+  const twoTeens = out.includes('minor') && out.includes('b2c-minor');
+  return out.map((key) => ({
+    key,
+    label: twoTeens && key === 'minor' ? 'Teen (older "minor" profiles)' : segmentLabel(key),
+  }));
 }
