@@ -22,6 +22,12 @@ export class HealthController {
       .command({ ping: 1 })
       .then(() => 'up')
       .catch(() => 'down');
-    return { status: pg === 'up' && mongo === 'up' ? 'ok' : 'degraded', postgres: pg, mongodb: mongo };
+    return {
+      status: pg === 'up' && mongo === 'up' ? 'ok' : 'degraded',
+      postgres: pg,
+      mongodb: mongo,
+      // the commit the running image was built from (Dockerfile ARG MADP_BUILD)
+      build: process.env.MADP_BUILD || 'unknown',
+    };
   }
 }
