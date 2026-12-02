@@ -18,6 +18,8 @@ type Filter = (typeof FILTERS)[number];
 
 interface Completion {
   profiles: CompletionRow[];
+  /** Set when the panel's completion report could not be read: the list still shows, without finish counts. */
+  failed?: string;
 }
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
 
@@ -97,12 +99,17 @@ export default async function ProfilesPage({
           </div>
         );
         const q = `?category=${encodeURIComponent(category)}`;
+        // Only the profile list is required. The finish counts and the About You lock are extras: a panel without
+        // the lock (T2O and MHO answer 404 or 501), or a completion report that fails or times out on a big panel,
+        // must not hide the profiles themselves (Kunal, 2 Dec 2026: T2O and MHO Profiles didn't open).
         const [rows, completion, aboutYou] = await Promise.all([
           api<ProfileRow[]>(`/panel/profiles${q}`),
-          api<Completion>(`/panel/profiles/completion${q}`),
-          // a panel backend without the About You lock yet (MFR#122 not deployed) answers 404 or 501
+          api<Completion>(`/panel/profiles/completion${q}`).catch((e: unknown) => {
+            if (e instanceof ApiError) return { profiles: [], failed: e.message } as Completion;
+            throw e;
+          }),
           api<AboutYouView & { canEdit: boolean }>(`/panel/about-you`).catch((e: unknown) => {
-            if (e instanceof ApiError && [404, 501].includes(e.status)) return null;
+            if (e instanceof ApiError) return null;
             throw e;
           }),
         ]);
@@ -168,6 +175,13 @@ export default async function ProfilesPage({
                 hint="Members don't see how long it takes"
               />
             </div>
+
+            {completion.failed ? (
+              <p className="rounded-xl border border-warn/40 bg-warn-soft px-4 py-2 text-[13px] text-fg-2">
+                Finish counts are not available right now ({completion.failed}). The profiles below are the
+                panel&apos;s own list.
+              </p>
+            ) : null}
 
             <Card>
               <CardHeader
