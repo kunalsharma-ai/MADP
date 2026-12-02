@@ -20,7 +20,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const brand = (await currentBrand()) ?? user.brands[0]!;
   const panels = await getPanels();
   return (
-    <Shell user={user} signOut={signOut} brand={brand} allowAll={allowAll} panels={panels}>
+    <Shell
+      user={user}
+      signOut={signOut}
+      brand={brand}
+      allowAll={allowAll}
+      panels={panels}
+      build={process.env.MADP_BUILD || 'dev'}
+    >
       {children}
     </Shell>
   );

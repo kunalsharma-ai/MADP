@@ -32,6 +32,7 @@ export function Shell({
   brand,
   allowAll,
   panels,
+  build,
 }: {
   user: SessionUser;
   /** Active panels, for the brand switcher and client components (usePanels). */
@@ -41,6 +42,8 @@ export function Shell({
   /** Brand picked in the switcher: t2o, mfr, mho or all. */
   brand: string;
   allowAll: boolean;
+  /** The commit the running admin image was built from, so an old deploy is visible at a glance. */
+  build: string;
 }) {
   const path = usePathname();
   const router = useRouter();
@@ -183,6 +186,12 @@ export function Shell({
                   </p>
                 </div>
               </div>
+              <p
+                className="mx-4 mb-3 -mt-1 font-mono text-[10px] text-fg-3"
+                title="The MADP build running now"
+              >
+                Build {build}
+              </p>
             </div>
           </aside>
 
