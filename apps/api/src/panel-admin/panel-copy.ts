@@ -3,9 +3,28 @@ import { sql } from 'drizzle-orm';
 import type { PanelCode } from '@madp/contracts';
 import { Database } from '../db/database.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
+import { FieldCrypto } from '../crypto/field-crypto.js';
 
 const DAY = 86_400_000;
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);
+
+/** A synced date of birth (YYYY-MM-DD or an ISO time), or null. */
+function teenDob(v: string | null): Date | null {
+  if (!v) return null;
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T00:00:00Z` : v);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Age in whole years on a day, from a date of birth (UTC). */
+function ageOn(dob: Date, now: Date): number {
+  let a = now.getUTCFullYear() - dob.getUTCFullYear();
+  if (
+    now.getUTCMonth() < dob.getUTCMonth() ||
+    (now.getUTCMonth() === dob.getUTCMonth() && now.getUTCDate() < dob.getUTCDate())
+  )
+    a -= 1;
+  return a;
+}
 
 /**
  * Panel screens (Engagement streaks, Rewards redemptions, Data requests) from what MADP itself holds, for a panel
@@ -21,6 +40,7 @@ export class PanelCopy {
   constructor(
     private readonly database: Database,
     private readonly registry: ConnectorRegistry,
+    private readonly crypto: FieldCrypto,
   ) {}
 
   private mode(panel: PanelCode) {
@@ -160,5 +180,75 @@ export class PanelCopy {
         ageDays: Math.max(0, Math.floor((Date.now() - new Date(r.received).getTime()) / DAY)),
       })),
     };
+  }
+
+  /**
+   * Teen members of the panel from MADP's synced copy: every member whose panel category names a minor ("b2c-minor",
+   * T2O's "minor", MFR's older "minor", MHO's "minor patient"). Used when the panel's own Teen list doesn't answer, or
+   * answers with nobody while MADP holds synced teens (for example teens still on the older "minor" category, which
+   * the panel's Teen list leaves out). Read-only: no registration, guardian or adult-terms data is synced, so those
+   * stay empty and the console hides the actions. The name is first name and last initial, as on the panel's list.
+   */
+  async teens(panel: PanelCode, q: { turning18?: number; stage?: string }) {
+    const mode = this.mode(panel);
+    if (q.stage) return { source: 'madp_copy' as const, total: 0, due: 0, items: [] };
+    const rows = (
+      await this.database.db.execute<{
+        id: string;
+        first: string | null;
+        last: string | null;
+        dob: string | null;
+        birthYear: number | null;
+        status: string;
+      }>(sql`
+        select si.source_member_id as id, si.first_name_enc as first, si.last_name_enc as last,
+          si.date_of_birth_enc as dob, si.birth_year as "birthYear", pm.status
+        from source_identity si join panel_membership pm on pm.source_identity_id = si.id
+        where si.data_mode = ${mode} and si.panel = ${panel} and lower(si.source_category) like '%minor%'
+          and pm.status <> 'deleted'
+        order by si.birth_year asc nulls last, si.source_member_id
+        limit 500`)
+    ).rows;
+    const now = new Date();
+    const items = rows
+      .map((r) => {
+        const first = this.crypto.decrypt(r.first) ?? '';
+        const last = this.crypto.decrypt(r.last) ?? '';
+        const dob = teenDob(this.crypto.decrypt(r.dob));
+        const birthYear = dob ? dob.getUTCFullYear() : (r.birthYear ?? null);
+        const turns18 = dob
+          ? new Date(Date.UTC(dob.getUTCFullYear() + 18, dob.getUTCMonth(), dob.getUTCDate()))
+          : null;
+        return {
+          id: r.id,
+          name: [first, last ? `${last[0]}.` : ''].filter(Boolean).join(' ') || 'Teen member',
+          birthYear,
+          age: dob ? ageOn(dob, now) : birthYear ? now.getUTCFullYear() - birthYear : null,
+          turns18: turns18 ? turns18.toISOString() : null,
+          daysTo18: turns18 ? Math.ceil((turns18.getTime() - now.getTime()) / DAY) : null,
+          memberStatus: r.status,
+          adultMove: null,
+          registration: null,
+          guardian: null,
+        };
+      })
+      .filter((t) => q.turning18 === undefined || (t.daysTo18 !== null && t.daysTo18 <= q.turning18));
+    return {
+      source: 'madp_copy' as const,
+      total: items.length,
+      due: items.filter((x) => x.age !== null && x.age >= 18).length,
+      items,
+    };
+  }
+
+  /** How many teen members MADP's synced copy holds for the panel. */
+  async teenCount(panel: PanelCode): Promise<number> {
+    const [r] = (
+      await this.database.db.execute<{ n: number }>(sql`
+        select count(*)::int as n from source_identity si join panel_membership pm on pm.source_identity_id = si.id
+        where si.data_mode = ${this.mode(panel)} and si.panel = ${panel} and lower(si.source_category) like '%minor%'
+          and pm.status <> 'deleted'`)
+    ).rows;
+    return Number(r?.n ?? 0);
   }
 }

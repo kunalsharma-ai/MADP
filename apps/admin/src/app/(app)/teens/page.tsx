@@ -39,15 +39,16 @@ interface Teen {
 }
 
 type View = 'turning' | 'waiting' | 'all';
+// "Every teen" first and by default: a list that opens on "Turning 18 in 30 days" read as "no teens" (Kunal, 2 Dec 2026)
 const VIEWS: { key: View; label: string; query: string }[] = [
+  { key: 'all', label: 'Every teen', query: '' },
   { key: 'turning', label: 'Turning 18 in 30 days', query: '?turning18=30' },
   { key: 'waiting', label: 'Waiting to accept adult terms', query: '?stage=turning_adult' },
-  { key: 'all', label: 'Every teen', query: '' },
 ];
 
 export default async function TeensPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const v = (await searchParams).view;
-  const view: View = v === 'waiting' || v === 'all' ? v : 'turning';
+  const view: View = v === 'waiting' || v === 'turning' ? v : 'all';
   const all = view === 'all';
   return (
     <>
@@ -65,7 +66,7 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
         {VIEWS.map((x) => (
           <a
             key={x.key}
-            href={x.key === 'turning' ? '/teens' : `/teens?view=${x.key}`}
+            href={x.key === 'all' ? '/teens' : `/teens?view=${x.key}`}
             aria-current={x.key === view ? 'page' : undefined}
             className={pill(x.key === view)}
           >
@@ -74,9 +75,14 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
         ))}
       </nav>
       {await withPanel(async () => {
-        const r = await api<{ total: number; due: number; items: Teen[] }>(
-          `/panel/teens${VIEWS.find((x) => x.key === view)!.query}`,
-        );
+        const r = await api<{
+          total: number;
+          due: number;
+          items: Teen[];
+          everyTeen?: number | null;
+          source?: 'madp_copy';
+        }>(`/panel/teens${VIEWS.find((x) => x.key === view)!.query}`);
+        const copy = r.source === 'madp_copy';
         const ages = [...new Set(r.items.map((t) => t.age).filter((a): a is number => a !== null))]
           .sort((a, b) => a - b)
           .map((a) => ({ label: `${a} yrs`, value: r.items.filter((t) => t.age === a).length }));
@@ -86,7 +92,21 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
         }));
         return (
           <div className="grid gap-4">
+            {copy ? (
+              <p className="rounded-xl border border-border bg-accent-soft px-4 py-3 text-[13px] text-fg-2">
+                From MADP&apos;s synced copy of this panel: the panel&apos;s own Teen list doesn&apos;t
+                include these members. Registration, guardian and adult-terms details are not synced, so they
+                show as a dash and the actions are hidden. Open a teen on Members for their profile answers.
+              </p>
+            ) : null}
             <div className="grid gap-3 grid-cols-2 md:grid-cols-3">
+              {!all ? (
+                <Stat
+                  label="Every teen"
+                  value={r.everyTeen == null ? '—' : fmt(r.everyTeen)}
+                  hint="All teens on this panel"
+                />
+              ) : null}
               <Stat label={VIEWS.find((x) => x.key === view)!.label} value={fmt(r.total)} />
               <Stat
                 label="Already 18"
@@ -196,8 +216,8 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
                       </td>
                       <td className="px-5 py-2.5">
                         <div className="flex flex-wrap gap-1">
-                          {t.age !== null && t.age >= 18 ? <Graduate id={t.id} /> : null}
-                          {t.adultMove?.stage === 'turning_adult' ? (
+                          {copy ? null : t.age !== null && t.age >= 18 ? <Graduate id={t.id} /> : null}
+                          {!copy && t.adultMove?.stage === 'turning_adult' ? (
                             <ReasonAction
                               op={{ op: 'teen-close', id: t.id }}
                               label="Close account"
@@ -205,12 +225,21 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
                               danger
                             />
                           ) : null}
-                          <ReasonAction
-                            op={{ op: 'teen-revoke', id: t.id }}
-                            label="Stop guardian links"
-                            done="Guardian links stopped"
-                            danger
-                          />
+                          {copy ? (
+                            <a
+                              className="text-[12px] text-accent"
+                              href={`/members/${encodeURIComponent(t.id)}`}
+                            >
+                              Open member
+                            </a>
+                          ) : (
+                            <ReasonAction
+                              op={{ op: 'teen-revoke', id: t.id }}
+                              label="Stop guardian links"
+                              done="Guardian links stopped"
+                              danger
+                            />
+                          )}
                         </div>
                       </td>
                     </tr>

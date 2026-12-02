@@ -681,11 +681,39 @@ export class RewardsAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const r = await this.panel.call<{ total: number; due: number }>(brand, p.id, 'GET', R.teens, q);
+    // The panel's Teen list when it serves one. A panel without the route (T2O, MHO), or one that lists nobody while
+    // MADP holds synced teens (teens on an older category such as "minor" are not on MFR's list), is answered from
+    // MADP's synced copy, read-only.
+    let r = await this.panel
+      .call<{ total: number; due: number; source?: string }>(brand, p.id, 'GET', R.teens, q)
+      .catch((e: unknown) => {
+        if (panelLacksRoute(e)) return null;
+        throw e;
+      });
+    if (!r || (r.total === 0 && !q.stage && (await this.copy.teenCount(brand)) > 0)) {
+      const copy = await this.copy.teens(brand, q);
+      // a view the panel answered stays the panel's answer unless the copy really has someone on it
+      if (!r || copy.total > 0) r = copy;
+    }
+    // every teen on the panel, for the tile shown on every view
+    const everyTeen =
+      q.turning18 === undefined && !q.stage
+        ? r.total
+        : r.source === 'madp_copy'
+          ? await this.copy.teenCount(brand)
+          : await this.panel
+              .call<{ total: number }>(brand, p.id, 'GET', R.teens, {})
+              .then(async (x) => (x.total === 0 ? this.copy.teenCount(brand) : x.total))
+              .catch(() => null);
     await this.log(req, brand, 'teens.search', 'member', undefined, {
-      metadata: { turning18: q.turning18 ?? null, stage: q.stage ?? null, total: r.total },
+      metadata: {
+        turning18: q.turning18 ?? null,
+        stage: q.stage ?? null,
+        total: r.total,
+        source: r.source ?? 'panel',
+      },
     });
-    return r;
+    return { ...r, everyTeen };
   }
 
   /**
