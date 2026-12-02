@@ -253,7 +253,10 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 Read-only: it never calls a route that writes. It checks discovery; that a call without credentials, a wrong token, a
 wrong secret, a 10-minute-old timestamp, a replayed nonce (409 or 401) and a changed brand header are all refused; the 404 error
 envelope; every declared read route and record shape; that changes feeds page with a moving cursor and honour `since`;
-and every declared admin list route. Routes with personal data are probed only with live approval, with `limit` 1 or 2,
+and every declared admin list route. Admin routes are read signed when a secret is given; with `PANEL_ADMIN_TOKEN` (default:
+the sync token) they are read with the admin token (section 4) when no secret is given, or when the panel refuses signed
+calls. A panel that takes only the token (T2O and MHO) then gets a warning on "A signed call is accepted", the other
+signed checks are skipped, and it is not failed for it. Routes with personal data are probed only with live approval, with `limit` 1 or 2,
 and the report keeps counts and problems, never records.
 
 From a terminal (any panel team):

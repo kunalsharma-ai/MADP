@@ -278,6 +278,36 @@ describe('panel API contract', () => {
     expect(check.body.capabilities).toEqual(expect.arrayContaining(['admin.members', 'admin.question_bank']));
   });
 
+  it('runs the conformance kit on a token-only panel with a saved secret without false failures (issue #150)', async () => {
+    const r = await db.query<{ origins: string[] }>(`select origins from brand_setting where panel = 'mho'`);
+    const mhoOrigin = r.rows[0]!.origins[0]!;
+    // Like MHO on contract 1.2.0: one backend, sync and admin routes take the app token, never a signed call.
+    const one = await serve(createReferencePanel({ brands: [mhoOrigin], syncToken: TOKEN }));
+    servers.push(one.server);
+    await request(t.server)
+      .put('/api/v1/panel-connections/mho')
+      .set('authorization', `Bearer ${boss.token}`)
+      .send({
+        syncBaseUrl: one.url,
+        syncToken: TOKEN,
+        adminBaseUrl: one.url,
+        adminSecret: SECRET,
+        reason: 'token-only panel, one host, old secret saved',
+        code: await code(),
+      })
+      .expect(200);
+    const conf = await request(t.server)
+      .post('/api/v1/panel-connections/mho/conformance')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    const by = (id: string) => conf.body.results.find((x: { id: string }) => x.id === id);
+    expect(conf.body.results.filter((x: { status: string }) => x.status === 'fail')).toEqual([]);
+    expect(conf.body.conformant).toBe(true);
+    expect(by('auth.signed.valid').status).toBe('warn');
+    expect(by('admin.questions').status).toBe('pass');
+    expect(by('admin.questions').detail).toContain('admin token');
+  });
+
   it('only a Super Admin checks a contract or runs the kit', async () => {
     const ba = await t.adminToken('brand_admin', 'contract-ba@example.invalid');
     await request(t.server)
