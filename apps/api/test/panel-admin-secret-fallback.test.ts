@@ -57,7 +57,7 @@ describe('a wrong saved admin secret falls back to the panel token', () => {
     server?.close();
   });
 
-  it('retries with the token after the signed call is refused, then uses the token first', async () => {
+  it('calls with the token first, so a wrong saved secret is never sent while the token works', async () => {
     const admin = await t.adminToken('super_admin');
     const get = () =>
       request(t.server)
@@ -66,14 +66,14 @@ describe('a wrong saved admin secret falls back to the panel token', () => {
         .expect(200);
 
     await get();
-    expect(seen).toHaveLength(2);
-    expect(seen[0]!.signature).not.toBe('');
-    expect(seen[1]!.auth).toBe(`Bearer ${TOKEN}`);
-    expect(seen[1]!.signature).toBe('');
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.auth).toBe(`Bearer ${TOKEN}`);
+    expect(seen[0]!.signature).toBe('');
 
     await get();
-    expect(seen).toHaveLength(3);
-    expect(seen[2]!.auth).toBe(`Bearer ${TOKEN}`);
+    expect(seen).toHaveLength(2);
+    expect(seen[1]!.auth).toBe(`Bearer ${TOKEN}`);
+    expect(seen[1]!.signature).toBe('');
   });
 
   it("keeps the panel's 404 for a screen it lacks, so MADP answers from its copy instead of 'refused'", async () => {

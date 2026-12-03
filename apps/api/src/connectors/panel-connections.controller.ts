@@ -278,18 +278,22 @@ export class PanelConnectionsController {
         unknown += c.unknown.length;
       }
     }
-    // The admin API as the screens reach it: signed when a secret is saved, else (or when the panel refuses the
-    // secret, as T2O and MHO do: they take the token only) the sync token. Without a separate admin address this is
-    // the sync address, which the sync check above already read, so it is checked only when it is a different place.
+    // The admin API as the screens reach it: with the panel token first (all three panels take it; T2O and MHO take
+    // nothing else), then signed with the secret if the panel refuses the token. A stale secret, saved here or set in
+    // the server's PANEL_ADMIN_API_SECRET, then can't fail the check. Without a separate admin address this is the
+    // sync address, which the sync check above already read, so it is checked only when it is a different place.
     const admin = this.registry.adminConfig(panel);
     if (admin && origin && (cur.adminBaseUrl || !(cur.syncBaseUrl && cur.syncToken))) {
       const ask = (cred: { secret: string } | { token: string }) =>
         new PanelAdminClient(panel, { baseUrl: admin.baseUrl, origin, ...cred }).discover(p.id, {
           requireCore: false,
         });
-      let c = await ask(admin.secret ? { secret: admin.secret } : { token: admin.token! });
-      if (!c.ok && admin.secret && admin.token && [401, 403, 404].includes(c.httpStatus ?? 0))
-        c = await ask({ token: admin.token });
+      let c = await ask(admin.token ? { token: admin.token } : { secret: admin.secret! });
+      if (!c.ok && admin.token && admin.secret && [401, 403, 404].includes(c.httpStatus ?? 0)) {
+        const signed = await ask({ secret: admin.secret });
+        // keep the token's answer when the secret is refused too: it says more than the secret's 401
+        if (signed.ok || ![401, 403].includes(signed.httpStatus ?? 0)) c = signed;
+      }
       problems.push(...c.problems.map((x) => `Admin API: ${x}`));
       if (c.ok && c.discovery) {
         if (!c.discovery.brands.some((b) => b.origin === origin))
