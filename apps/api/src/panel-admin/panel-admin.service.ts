@@ -35,12 +35,13 @@ export class PanelAdminService {
     return this.registry.adminConfig(panel) !== null;
   }
 
-  /** Brands whose saved secret the panel refused while the token worked; later calls go straight to the token. */
-  private readonly tokenFirst = new Set<PanelCode>();
+  /** Brands whose panel refused the token while the signed secret worked; later calls go straight to the secret. */
+  private readonly secretFirst = new Set<PanelCode>();
 
   /**
-   * The clients to try, in order: the signed one when a secret is saved, then the token one. A secret the panel
-   * refuses (an old or mistyped value) then no longer blocks the screens while the token works.
+   * The clients to try, in order: the token one first (T2O, MFR and MHO all take the panel token; T2O and MHO take
+   * nothing else), then the signed one when a secret is saved. A stale secret, saved on Panel connections or set in
+   * the server's PANEL_ADMIN_API_SECRET, then can't block the screens while the token works (Kunal, 3 Dec 2026).
    */
   private async clients(panel: PanelCode): Promise<PanelAdminClient[]> {
     const cfg = this.registry.adminConfig(panel);
@@ -56,9 +57,9 @@ export class PanelAdminService {
     const origin = row?.origins[0];
     if (!origin) throw new ServiceUnavailableException(`No hostname set for ${panel} in Brands & settings`);
     const list: PanelAdminClient[] = [];
-    if (secret) list.push(new PanelAdminClient(panel, { baseUrl, origin, secret }));
     if (token) list.push(new PanelAdminClient(panel, { baseUrl, origin, token }));
-    if (list.length === 2 && this.tokenFirst.has(panel)) list.reverse();
+    if (secret) list.push(new PanelAdminClient(panel, { baseUrl, origin, secret }));
+    if (list.length === 2 && this.secretFirst.has(panel)) list.reverse();
     return list;
   }
 
@@ -99,8 +100,8 @@ export class PanelAdminService {
           throw e2;
         }
         // The second credential worked, so it goes first next time.
-        if (this.tokenFirst.has(panel)) this.tokenFirst.delete(panel);
-        else this.tokenFirst.add(panel);
+        if (this.secretFirst.has(panel)) this.secretFirst.delete(panel);
+        else this.secretFirst.add(panel);
         return result;
       }
     } catch (e) {
