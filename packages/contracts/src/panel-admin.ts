@@ -311,6 +311,11 @@ export const ProfileUpdate = z
     icon: z.string().max(200).optional(),
     sortOrder: z.number().int().min(0).max(10_000).optional(),
     isActive: z.boolean().optional(),
+    /**
+     * Primary ("finish first") profile. T2O, MFR and MHO all lock surveys and the other profiles until the primary
+     * profiles of a segment are complete, and where a segment has primary profiles they win over the About You list.
+     */
+    isPrimary: z.boolean().optional(),
     points: z.number().int().min(0).max(10_000).nullable().optional(),
     estimatedMinutes: z.number().int().min(1).max(120).nullable().optional(),
     pages: z
@@ -352,7 +357,8 @@ export const AboutYouSave = z
 export type AboutYouSave = z.infer<typeof AboutYouSave>;
 export interface AboutYouCategory {
   category: string;
-  source: 'category' | 'brand' | 'default';
+  /** 'primary': the segment has profiles flagged primary, and the panel locks with those, not with the lists. */
+  source: 'category' | 'brand' | 'default' | 'primary';
   ownGroups: string[][] | null;
   aboutYou: { slug: string; name: string }[];
   locked: number;

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Header, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, Body, Controller, Get, Header, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import { z } from 'zod';
 import {
   AboutYouSave,
@@ -27,6 +27,7 @@ import { PanelAdminService } from './panel-admin.service.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { bankToXlsx, xlsxToBank } from './bank-workbook.js';
 import { bankOverview } from './bank-overview.js';
+import { primaryChanges, withPrimary, type PanelProfile } from './about-you-primary.js';
 
 const QuestionName = z
   .string()
@@ -433,8 +434,12 @@ export class QuestionBankController {
   @Get('about-you')
   async aboutYou(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal) {
     const brand = b as PanelCode;
-    const r = await this.panel.call<AboutYouView>(brand, p.id, 'GET', R.aboutYou);
-    return { ...r, canEdit: hasOn(p, brand, ['profiles.manage']) };
+    const [r, profiles] = await Promise.all([
+      this.panel.call<AboutYouView>(brand, p.id, 'GET', R.aboutYou),
+      this.panel.call<PanelProfile[]>(brand, p.id, 'GET', R.profiles),
+    ]);
+    // a segment with primary profiles locks with those on the panel, whatever the list says: show that
+    return { ...withPrimary(r, profiles), canEdit: hasOn(p, brand, ['profiles.manage']) };
   }
 
   @RequirePermissions('profiles.manage')
@@ -448,13 +453,34 @@ export class QuestionBankController {
     const brand = b as PanelCode;
     const before = await this.panel.call<AboutYouView>(brand, p.id, 'GET', R.aboutYou);
     const after = await this.panel.call<AboutYouView>(brand, p.id, 'PUT', R.aboutYou, undefined, body);
+    // The panel only uses the list for a segment without primary profiles. Set the flags to what the list picks, so
+    // the saved list is what members get (the flags were set on 30 Nov 2026 and made every list save a no-op).
+    const profiles = await this.panel.call<PanelProfile[]>(brand, p.id, 'GET', R.profiles);
+    const changes = primaryChanges(after, profiles);
+    const failed: string[] = [];
+    for (const c of changes) {
+      try {
+        await this.panel.call(brand, p.id, 'PUT', R.profile(c.id), undefined, { isPrimary: c.isPrimary });
+        const row = profiles.find((x) => x.id === c.id);
+        if (row) row.isPrimary = c.isPrimary;
+      } catch (e) {
+        failed.push(`${c.category}/${c.slug}: ${e instanceof Error ? e.message : 'failed'}`);
+      }
+    }
     await this.log(req, brand, 'qb.about_you.update', 'about_you', brand, {
       metadata: {
         reason: body.reason,
         before: { saved: before.saved, groups: before.groups, byCategory: before.byCategory },
         after: { saved: after.saved, groups: after.groups, byCategory: after.byCategory },
+        primary: changes.map((c) => ({ category: c.category, slug: c.slug, isPrimary: c.isPrimary })),
+        ...(failed.length ? { primaryFailed: failed } : {}),
       },
     });
-    return after;
+    if (failed.length)
+      throw new BadGatewayException({
+        code: 'about_you_primary',
+        message: `The list is saved, but ${failed.length} profile${failed.length === 1 ? '' : 's'} could not be set as first (${failed[0]}). Save again to retry.`,
+      });
+    return withPrimary(after, profiles);
   }
 }

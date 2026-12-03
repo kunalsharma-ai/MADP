@@ -30,6 +30,7 @@ import {
   Home,
   IdCard,
   Laptop,
+  Lock,
   type LucideIcon,
   Pill,
   Plane,
@@ -46,6 +47,7 @@ import {
 } from 'lucide-react';
 import { profileSaveAction } from '@/app/panel-actions';
 import { Badge, btn, fmt, input } from '@/components/ui';
+import { orderWrites } from '@/lib/profile-order';
 
 export interface ProfileRow {
   id: string;
@@ -55,6 +57,8 @@ export interface ProfileRow {
   icon: string | null;
   sortOrder: number;
   isActive: boolean;
+  /** Finish first: surveys and the other profiles stay locked until the segment's primary profiles are done. */
+  isPrimary?: boolean;
   points: number | null;
   estimatedMinutes: number | null;
   questions: number;
@@ -67,7 +71,9 @@ export interface CompletionRow {
   dropOff: { question: string; members: number } | null;
   stops?: { question: string; members: number }[];
 }
-type Patch = Partial<Pick<ProfileRow, 'sortOrder' | 'isActive' | 'points' | 'estimatedMinutes'>>;
+type Patch = Partial<
+  Pick<ProfileRow, 'sortOrder' | 'isActive' | 'isPrimary' | 'points' | 'estimatedMinutes'>
+>;
 
 /** The panels store Font Awesome class names ("fa-house-chimney"); the console shows a matching icon instead. */
 const ICONS: [RegExp, LucideIcon][] = [
@@ -197,15 +203,13 @@ export function ProfileRows({
       n.splice(to, 0, x);
       return n;
     });
-  // the order on screen becomes sortOrder 1..n for every row whose place changed
-  const orderChanges = order
-    .map((id, i) => ({ id, sortOrder: i + 1 }))
-    .filter(({ id, sortOrder }) => {
-      const orig = [...rows].sort((a, b) => a.sortOrder - b.sortOrder).findIndex((r) => r.id === id) + 1;
-      return orig !== sortOrder;
-    });
+  // the order on screen becomes sortOrder 1..n, written for every row whose stored value differs (lib/profile-order)
+  const orderChanges = useMemo(() => orderWrites(rows, order), [rows, order]);
   const changed = new Set([
-    ...Object.keys(edits).filter((id) => Object.keys(edits[id]).length),
+    ...Object.keys(edits).filter((id) => {
+      const row = byId.get(id);
+      return Object.entries(edits[id]).some(([k, v]) => !row || row[k as keyof ProfileRow] !== v);
+    }),
     ...orderChanges.map((o) => o.id),
   ]);
 
@@ -214,7 +218,11 @@ export function ProfileRows({
       let done = 0;
       const failed: string[] = [];
       for (const id of changed) {
-        const patch: Record<string, unknown> = { ...edits[id] };
+        const row = byId.get(id);
+        // only what differs from the panel's value (a switch turned off and on again is no change)
+        const patch: Record<string, unknown> = Object.fromEntries(
+          Object.entries(edits[id] ?? {}).filter(([k, v]) => !row || row[k as keyof ProfileRow] !== v),
+        );
         const o = orderChanges.find((x) => x.id === id);
         if (o) patch.sortOrder = o.sortOrder;
         patch.reason = reason.trim();
@@ -297,6 +305,12 @@ export function ProfileRows({
               <th className="px-3 py-2.5 font-semibold">Minutes</th>
               <th className="w-56 px-3 py-2.5 font-semibold">Finish rate</th>
               <th className="px-3 py-2.5 font-semibold">Most stop at</th>
+              <th
+                className="px-3 py-2.5 font-semibold"
+                title="Finish first: surveys and the other profiles open once these are done"
+              >
+                First
+              </th>
               <th className="px-3 py-2.5 font-semibold">Status</th>
             </tr>
           </thead>
@@ -441,6 +455,23 @@ export function ProfileRows({
                       >
                         {c.dropOff.question} <span className="num text-fg-3">({fmt(c.dropOff.members)})</span>
                       </Link>
+                    ) : (
+                      <span className="text-fg-3">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    {p.isPrimary !== undefined ? (
+                      <button
+                        aria-pressed={p.isPrimary}
+                        disabled={!canEdit}
+                        onClick={() => set(id, { isPrimary: !p.isPrimary })}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${p.isPrimary ? 'border-warn/40 bg-warn-soft text-warn' : 'border-border text-fg-3 hover:border-accent/50'}`}
+                        aria-label={`${p.name} is ${p.isPrimary ? '' : 'not '}a finish-first profile`}
+                        title="Finish first: surveys and the other profiles stay locked until these are done"
+                      >
+                        <Lock className="size-3" aria-hidden />
+                        {p.isPrimary ? 'First' : 'No'}
+                      </button>
                     ) : (
                       <span className="text-fg-3">—</span>
                     )}
@@ -653,6 +684,17 @@ function ProfilePanel({
               onChange={(e) => set({ isActive: e.target.checked })}
             />
           </label>
+          {p.isPrimary !== undefined ? (
+            <label className="flex items-center justify-between gap-3">
+              Finish first (surveys and other profiles open after it)
+              <input
+                type="checkbox"
+                disabled={!canEdit}
+                checked={p.isPrimary}
+                onChange={(e) => set({ isPrimary: e.target.checked })}
+              />
+            </label>
+          ) : null}
           <p className="text-[12px] text-fg-3">Changes join the Save bar under the list.</p>
           <Link className={`${btn.secondary} w-fit`} href="/questions">
             Edit its questions

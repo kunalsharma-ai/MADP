@@ -189,11 +189,20 @@ export default async function ProfilesPage({
                 hint="What a member must finish before surveys and the other profiles open. The panel checks it on every survey link and API call."
               />
               {aboutYou ? (
-                <AboutYouLock view={aboutYou} canEdit={aboutYou.canEdit} focus={category} />
+                <AboutYouLock
+                  // a fresh editor after every save, so it starts from what the panel now holds
+                  key={`${aboutYou.updatedAt ?? ''}|${aboutYou.categories.map((c) => c.aboutYou.map((x) => x.slug).join(',')).join(';')}`}
+                  view={aboutYou}
+                  canEdit={aboutYou.canEdit}
+                  focus={category}
+                />
               ) : (
-                <EmptyState title="This panel does not offer the About You lock yet">
-                  The panel backend gets it with its next deploy. Until then only the member screen shows the
-                  lock.
+                <EmptyState title="Pick the finish-first profiles in the list below">
+                  This panel has no separate About You list. Members finish the profiles marked First (the
+                  First column below) before surveys and the other profiles open. A profile that was never
+                  marked keeps the panel&apos;s default (Basic, Educational, Financial and Professional), and
+                  the panel does not tell MADP which ones were never marked, so the column shows only saved
+                  marks.
                 </EmptyState>
               )}
             </Card>

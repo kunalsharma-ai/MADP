@@ -21,6 +21,7 @@ const SOURCE: Record<string, string> = {
   default: 'Default list',
   brand: 'Brand list',
   category: 'Own list',
+  primary: 'Profiles marked First',
 };
 
 /**
@@ -120,6 +121,8 @@ export function AboutYouLock({
   const brandList = useDefault ? view.defaultGroups : brand;
   /** What a segment would lock with the lists on screen: the first slug of each group the segment has. */
   const preview = (c: AboutYouView['categories'][number]) => {
+    // not editing: what the panel really locks with (profiles marked First win over the lists)
+    if (!editing) return { names: c.aboutYou.map((p) => p.name), locked: c.locked };
     const groups = own[c.category] ?? brandList;
     const have = new Map(c.profiles.map((p) => [p.slug, p.name]));
     const picked = groups.map((g) => g.find((s) => have.has(s))).filter((s): s is string => !!s);
@@ -135,14 +138,17 @@ export function AboutYouLock({
       if (!r.ok) return void toast.error(r.error);
       setReason('');
       setEditing(false);
-      toast.success('Saved. The panel uses the new list from the next survey or profile a member opens.');
+      toast.success(
+        'Saved, and the profiles marked First now match. Members get the new list from the next survey or profile they open.',
+      );
     });
 
   return (
     <div className="grid gap-4 p-5 text-[13px]">
       <p className="text-fg-2">
         A member must finish these profiles first. Until then the panel opens no survey (not even from a
-        direct link) and no other profile.
+        direct link) and no other profile. The panel locks with the profiles marked First in the list below;
+        saving a list here marks them for you.
       </p>
       <div className="grid gap-3 lg:grid-cols-2">
         {cats.map((c) => {
@@ -156,8 +162,12 @@ export function AboutYouLock({
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <span className="text-[14px] font-semibold">{SEGMENTS[c.category] ?? c.category}</span>
                 <span className="font-mono text-[11px] text-fg-3">{c.category}</span>
-                <Badge tone={hasOwn ? 'teal' : 'neutral'}>
-                  {hasOwn ? 'Own list' : SOURCE[useDefault ? 'default' : 'brand']}
+                <Badge tone={hasOwn ? 'teal' : c.source === 'primary' && !editing ? 'warn' : 'neutral'}>
+                  {!editing && c.source === 'primary'
+                    ? SOURCE.primary
+                    : hasOwn
+                      ? 'Own list'
+                      : SOURCE[useDefault ? 'default' : 'brand']}
                 </Badge>
               </div>
               <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface-2/70 px-3 py-2">
