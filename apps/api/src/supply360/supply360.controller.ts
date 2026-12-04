@@ -118,7 +118,22 @@ export class ServiceClientsController {
   constructor(
     private readonly s360: Supply360Service,
     private readonly audience: AudienceService,
+    private readonly registry: ConnectorRegistry,
   ) {}
+
+  /**
+   * What a client created now would read: its data mode is fixed at creation, so the console warns before a DEMO
+   * client is handed to Supply360, and shows which panels hold live data.
+   */
+  @RequirePermissions('service_clients.manage')
+  @Get('setup')
+  setup() {
+    return {
+      newClientDataMode: this.audience.defaultMode(),
+      panels: this.registry.all().map((s) => ({ panel: s.panel, dataMode: s.dataMode, reason: s.reason })),
+      apiPath: '/api/v1/supply360',
+    };
+  }
 
   @RequirePermissions('service_clients.manage')
   @Post()

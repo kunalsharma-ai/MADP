@@ -79,6 +79,12 @@ describe('service clients', () => {
     const [row] = await q<{ secret_enc: string }>(sql`select secret_enc from service_client where id = ${main.id}`);
     expect(row!.secret_enc).not.toContain(main.secret);
     await request(t.server).get('/api/v1/service-clients').set(as('analyst')).expect(403);
+    await request(t.server).get('/api/v1/service-clients/setup').set(as('analyst')).expect(403);
+    const setup = await request(t.server).get('/api/v1/service-clients/setup').set(as('platform_admin')).expect(200);
+    expect(setup.body.newClientDataMode).toBe('demo');
+    expect(setup.body.apiPath).toBe('/api/v1/supply360');
+    expect(setup.body.panels.map((p: { panel: string }) => p.panel).sort()).toEqual([...PANELS].sort());
+    for (const p of setup.body.panels) expect(p.dataMode).toBe('demo');
     await request(t.server).post('/api/v1/service-clients').set(as('analyst')).send({ name: 'x', scopes: ALL, panels: PANELS }).expect(403);
     // A Supply360 route never accepts an admin session in place of a signature.
     await request(t.server).get('/api/v1/supply360/attributes').set(as('super_admin')).expect(401);
