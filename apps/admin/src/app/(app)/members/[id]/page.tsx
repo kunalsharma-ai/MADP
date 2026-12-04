@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { api, ApiError, currentBrand } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
+import { madpQualityNumbers } from '@/lib/quality-thresholds';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, fmt, fmtDate } from '@/components/ui';
 import { STATUS_TONE, marketingLabel, type MemberRow } from '../shared';
 import { MemberAccess } from './member-access';
@@ -292,7 +293,7 @@ export default async function MemberPage({
                   canResendEmail={Boolean(m.canResendEmail)}
                   canLoginAs={Boolean(m.canLoginAs)}
                 />
-                <PointsQuality member={m.id} score={m.qualityScore ?? null} />
+                <PointsQuality member={m.id} score={m.qualityScore ?? null} suggested={(await madpQualityNumbers()).ruleDeltas} />
               </div>
             </div>
           </>

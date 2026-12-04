@@ -7,7 +7,14 @@ import { surveyCreateAction } from '@/app/panel-actions';
 import { Card, CardHeader, btn, input } from '@/components/ui';
 
 /** `segments` are the brand's own member segments (lib/panel-segments.ts): MHO has no "b2c". */
-export function NewSurvey({ segments }: { segments: { key: string; label: string }[] }) {
+export function NewSurvey({
+  segments,
+  minQualityDefault = null,
+}: {
+  segments: { key: string; label: string }[];
+  /** A new survey's minimum quality score from Quality thresholds (none until one is set). */
+  minQualityDefault?: number | null;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [f, setF] = useState({
@@ -18,7 +25,7 @@ export function NewSurvey({ segments }: { segments: { key: string; label: string
     points: '100',
     loi: '10',
     link: '',
-    minQualityScore: '',
+    minQualityScore: minQualityDefault != null ? String(minQualityDefault) : '',
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF({ ...f, [k]: e.target.value });

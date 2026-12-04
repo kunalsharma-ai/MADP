@@ -1239,3 +1239,12 @@ background jobs, reports and the weekly unmatched review, CSV import with dry ru
 Contract 1.6.0 adds two optional panel routes (support status and actions); no panel serves them yet, so live tickets
 go to a person until a panel does. Tested on DEMO: `apps/api/src/support/engine/engine.test.ts`,
 `apps/api/test/support.test.ts`. Not deployed; no message sent.
+
+## Quality thresholds from MADP (2026-12-04)
+
+Kunal asked to manage the quality-score numbers of all three panels from MADP. New screen Panel → Quality thresholds
+(`docs/QUALITY_THRESHOLDS.md`): per panel, with a reason, four eyes and audit. MADP's own numbers (flag limit, the
+points each rule suggests, a new survey's minimum score) apply on approval. The panel numbers (scale, starting score,
+tiers, +per profile, +per survey) are stored in MADP and sent through the new optional contract capability
+`admin.quality_settings` (contract 1.7.0) once a panel serves it; none does yet, and no panel repo was changed.
+Tested on DEMO for T2O, MFR and MHO (`apps/api/test/quality-thresholds.test.ts`). Not deployed.

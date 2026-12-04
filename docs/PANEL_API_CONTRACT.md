@@ -201,6 +201,14 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.7.0** (2026-12-04): one optional capability for the Quality thresholds screen (see
+  [QUALITY_THRESHOLDS.md](QUALITY_THRESHOLDS.md)). Not assumed for the shared backend: a panel offers it only by
+  declaring it in discovery.
+  - `admin.quality_settings`: `GET /api/v1/admin/quality/settings` answers
+    `{scale, startScore, tiers: [{key, label, min}], perProfile, perSurvey}`: the numbers the panel itself uses for
+    the quality score. `PUT` takes the same body plus `{reason, approvedBy}` and answers `{before, after}`. MADP sends a
+    PUT only after a second MADP admin approved the change. The panel should keep scores already earned as they are
+    (a new scale or tiers apply from then on; a score above a smaller scale is cut to it when it next changes).
 - **1.6.0** (2026-12-02): two optional capabilities for MADP's automated support tickets (see
   [SUPPORT_AUTOMATION.md](SUPPORT_AUTOMATION.md)). Neither is assumed for the shared backend: a panel offers them only
   by declaring them in discovery.

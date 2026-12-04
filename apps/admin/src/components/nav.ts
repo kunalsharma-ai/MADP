@@ -86,6 +86,13 @@ export const NAV: NavGroup[] = [
         brandScoped: true,
       },
       {
+        href: '/quality-thresholds',
+        label: 'Quality thresholds',
+        icon: 'SlidersHorizontal',
+        permission: 'quality.manage',
+        brandScoped: true,
+      },
+      {
         href: '/experts',
         label: 'Expert verification',
         icon: 'BadgeCheck',

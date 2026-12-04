@@ -53,12 +53,14 @@ import {
   CalendarDays,
   Siren,
   Archive,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { NAV } from './nav';
 
 /** The menu icon of each screen, by the name used in nav.ts. */
 export const ICONS = {
   Archive,
+  SlidersHorizontal,
   Activity,
   CalendarDays,
   Siren,

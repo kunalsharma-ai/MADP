@@ -151,6 +151,11 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     where: 'The panel’s quality scores and referrals. Nothing here changes data.',
     how: ['Sort by score.', 'Change a score on the member page, with a rule and a note.'],
   },
+  '/quality-thresholds': {
+    why: 'Decide every number behind a panel’s quality score from one place: the flag limit, the points each rule takes off, a new survey’s minimum score, the tiers, and what a finished profile or survey adds.',
+    where: 'Saved in MADP per panel. MADP’s own numbers apply as soon as a second admin approves; the panel’s numbers are sent to the panel when it supports it (Panel API Contract 1.7.0), otherwise they wait in MADP.',
+    how: ['Pick the brand at the top.', 'Change the numbers and write why.', 'A second admin approves or rejects it.', 'Every step is in the audit log with the old and new values.'],
+  },
   '/experts': {
     why: 'Verify professionals who asked to be shown as experts.',
     where: 'The panel’s expert requests. Every look and decision is audited; nothing is e-mailed.',

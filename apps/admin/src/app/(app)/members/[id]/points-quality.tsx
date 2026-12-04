@@ -28,13 +28,22 @@ const RULES = [
 const label = (s: string) => s.replaceAll('_', ' ');
 
 /** Points adjustment (points.adjust) and quality score change (quality.manage). The API refuses what the role lacks. */
-export function PointsQuality({ member, score }: { member: string; score: number | null }) {
+export function PointsQuality({
+  member,
+  score,
+  suggested,
+}: {
+  member: string;
+  score: number | null;
+  /** Points each rule suggests (Quality thresholds). Picking a rule fills its number in. */
+  suggested?: Partial<Record<string, number>>;
+}) {
   const [pending, start] = useTransition();
   const [points, setPoints] = useState('');
   const [code, setCode] = useState('goodwill');
   const [note, setNote] = useState('');
   const [rule, setRule] = useState('manual_review');
-  const [delta, setDelta] = useState('');
+  const [delta, setDelta] = useState(suggested?.manual_review != null ? String(suggested.manual_review) : '');
   const [qnote, setQnote] = useState('');
   const adjust = () =>
     start(async () => {
@@ -53,7 +62,7 @@ export function PointsQuality({ member, score }: { member: string; score: number
       const r = await qualityChangeAction(member, rule, Number(delta), qnote);
       if (!r.ok) return void toast.error(r.error);
       toast.success(`Quality ${r.data.before.score} → ${r.data.after.score}`);
-      setDelta('');
+      setDelta(suggested?.[rule] != null ? String(suggested[rule]) : '');
       setQnote('');
     });
   return (
@@ -98,7 +107,15 @@ export function PointsQuality({ member, score }: { member: string; score: number
         <div className="grid gap-2 border-t border-border pt-4">
           <p className="font-medium">Quality score {score ?? 100}</p>
           <div className="grid grid-cols-2 gap-2">
-            <select className={input} value={rule} onChange={(e) => setRule(e.target.value)}>
+            <select
+              className={input}
+              value={rule}
+              onChange={(e) => {
+                setRule(e.target.value);
+                const n = suggested?.[e.target.value];
+                if (n != null) setDelta(String(n));
+              }}
+            >
               {RULES.map((r) => (
                 <option key={r} value={r}>
                   {label(r)}

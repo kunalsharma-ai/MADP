@@ -295,6 +295,13 @@
       "when": 1796236149427,
       "tag": "0041_support_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796360666352,
+      "tag": "0042_quality_thresholds",
+      "breakpoints": true
     }
   ]
 }
