@@ -140,8 +140,19 @@ Admins with `service_clients.manage` (super admin, platform admin) create, list 
 `/service-clients`. The secret is returned once and stored encrypted. The admin screen is Supply360 → Supply360
 console.
 
-Not built: OAuth2 client credentials (HMAC signing covers authentication), and reminders for invitations that were
-not clicked, which wait until MADP sends invitations.
+`GET /service-clients/setup` (`service_clients.manage`) tells the console which data mode a client created now would
+get (a client keeps it for life) and each panel's data mode, so the Supply360 console can warn before a DEMO client is
+handed over.
+
+**Connecting Supply360 (browser only).** 1) Panel connections: live sync on for T2O, MFR and MHO. 2) Supply360 console:
+create a client with the three panels ticked (no `health.aggregate` unless needed). 3) Copy the MADP address, client id
+and secret. 4) In Supply360 (`kunalsharma-ai/Supply360new`), Integrations → MADP → add a LIVE connection, paste them
+and press Check. Supply360 talks only to MADP; it never calls a panel.
+
+Not built: OAuth2 client credentials (HMAC signing covers authentication); an invitation send endpoint
+(`invitations/dispatch`) and delivery callbacks, which Supply360 needs before it can really send (its LIVE delivery
+stops as blocked until then); a reward-event route; full attribute descriptors and nested criteria. Reminders for
+invitations that were not clicked wait for the send endpoint.
 
 ## 5. Consent and preference center (implemented on DEMO data, 2026-11-24)
 | Route | Permission | Notes |

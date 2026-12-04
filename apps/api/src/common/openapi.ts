@@ -318,6 +318,13 @@ export function openApiDocument() {
           responses: ok('Client'),
         },
       },
+      '/service-clients/setup': {
+        get: {
+          security: secured,
+          summary: 'The data mode a new service client would get, and each panel\'s data mode',
+          responses: ok('Setup'),
+        },
+      },
       '/service-clients/{id}/revoke': {
         post: { security: secured, summary: 'Revoke a service client', responses: ok('Client') },
       },

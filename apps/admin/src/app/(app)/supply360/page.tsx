@@ -14,7 +14,7 @@ import {
   fmt,
   fmtDate,
 } from '@/components/ui';
-import { CreateClient, RevokeClient } from './supply360-forms';
+import { ConnectGuide, CreateClient, RevokeClient, type Supply360Setup } from './supply360-forms';
 import { DownloadMenu } from '@/components/files';
 
 export const metadata: Metadata = { title: 'Supply360 console' };
@@ -41,11 +41,13 @@ interface ServiceClient {
 
 export default async function Supply360Page() {
   const panelList = await getPanels();
-  const [me, clients] = await Promise.all([
+  const [me, clients, setup] = await Promise.all([
     api<SessionUser>('/auth/me'),
     api<ServiceClient[]>('/service-clients'),
+    api<Supply360Setup>('/service-clients/setup'),
   ]);
   const canManage = me.permissions.includes('service_clients.manage');
+  const demoClients = clients.filter((c) => c.status === 'active' && c.dataMode === 'demo');
   return (
     <>
       <PageHeader
@@ -53,6 +55,13 @@ export default async function Supply360Page() {
         title="Supply360 console"
         description="Supply360 calls MADP as a signed service client. It gets counts, eligibility and pseudonymous references only, never names, addresses, answers or health data. MADP alone contacts members."
       />
+      {canManage ? <ConnectGuide setup={setup} /> : null}
+      {canManage && setup.newClientDataMode === 'live' && demoClients.length ? (
+        <p className="mb-4 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[13px]" role="alert">
+          {demoClients.map((c) => c.name).join(', ')} {demoClients.length === 1 ? 'reads' : 'read'} DEMO data. Create a new client for
+          Supply360 and revoke the DEMO one once Supply360 uses the new id.
+        </p>
+      ) : null}
       {canManage ? <CreateClient panels={panelList.map((x) => x.code)} /> : null}
       <Card className="mt-4">
         <CardHeader

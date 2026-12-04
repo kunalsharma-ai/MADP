@@ -375,7 +375,12 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/supply360': {
     why: 'Manage the Supply360 service clients that ask MADP for counts and eligibility.',
     where: 'MADP. Supply360 gets counts and pseudonymous references only, never names, answers or health data.',
-    how: ['Create a client and give it scopes.', 'Rotate or revoke its secret when needed.'],
+    how: [
+      'Switch live sync on for T2O, MFR and MHO in Panel connections first: a client keeps the data mode it was created with.',
+      'Create a client with the three panels ticked, then copy the MADP address, client id and secret.',
+      'In Supply360 open Integrations → MADP, add a LIVE connection, paste the three values and press Check.',
+      'Rotate by creating a new client and revoking the old one.',
+    ],
   },
   '/consent': {
     why: 'See consent as each panel reports it, and members’ channel opt-outs.',
