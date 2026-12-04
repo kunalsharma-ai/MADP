@@ -848,6 +848,15 @@ const ADMIN: Record<string, ResourceSpec> = {
       POST: 'Run an approved support action: body {action_code, member_id, ref, value, reason, ticket_no, idempotency_key}',
     },
   },
+  // quality score settings (since 1.7.0): the numbers the panel itself uses for the quality score
+  qualitySettings: {
+    path: `${A}/quality/settings`,
+    capability: 'admin.quality_settings',
+    methods: {
+      GET: 'Quality score settings the panel uses: {scale, startScore, tiers [{key,label,min}], perProfile, perSurvey}',
+      PUT: 'Set the quality score settings (approved by two MADP admins): same body as GET, plus {reason, approvedBy}',
+    },
+  },
 };
 
 function expand(specs: Record<string, ResourceSpec>, defaultAuth: Auth, prefix: string): Operation[] {

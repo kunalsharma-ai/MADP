@@ -5,6 +5,7 @@ import { withPanel } from '@/lib/panel';
 import { Card, CardHeader, EmptyState, PageHeader, Stat, Table, btn, fmt, input } from '@/components/ui';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { NewSurvey } from './new-survey';
+import { madpQualityNumbers } from '@/lib/quality-thresholds';
 import { StatusSelect } from './[id]/survey-actions';
 import { panelSegments } from '@/lib/panel-segments';
 import type { SurveyRow } from './shared';
@@ -200,7 +201,7 @@ export default async function SurveysPage({
                 </Table>
               )}
             </Card>
-            <NewSurvey segments={await panelSegments()} />
+            <NewSurvey segments={await panelSegments()} minQualityDefault={(await madpQualityNumbers()).surveyMinDefault} />
           </div>
         );
       })}

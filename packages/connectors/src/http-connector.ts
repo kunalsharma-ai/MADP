@@ -594,6 +594,8 @@ export const PANEL_ADMIN_ROUTES = {
   // automated support (contract 1.6.0): the member snapshot and the approved auto-fixes
   supportSnapshot: (id: string) => adm('supportSnapshot', { id }),
   supportAction: adm('supportAction'),
+  // quality score settings the panel uses (contract 1.7.0, admin.quality_settings)
+  qualitySettings: adm('qualitySettings'),
 } as const;
 
 export interface PanelAdminConfig {

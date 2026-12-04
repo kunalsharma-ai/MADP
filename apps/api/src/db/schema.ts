@@ -1765,6 +1765,33 @@ export const qualityRules = pgTable('quality_rule', {
 });
 
 /**
+ * Quality thresholds per panel (2026-12-04): one row per proposed change, holding the whole set of numbers. Drafted
+ * with a reason by one admin, approved or rejected by another; the newest approved row of a panel is what applies.
+ * `push_state` records what the panel said when MADP sent the panel-side numbers after approval.
+ */
+export const qualityThresholds = pgTable(
+  'quality_threshold',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    settings: jsonb('settings').notNull(),
+    reason: text('reason').notNull(),
+    /** draft, approved, rejected. */
+    status: text('status').notNull().default('draft'),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedBy: uuid('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionNote: text('decision_note'),
+    /** applied, not_supported, failed, unchanged; null until approved. */
+    pushState: text('push_state'),
+    pushMessage: text('push_message'),
+  },
+  (t) => [index('quality_threshold_panel_idx').on(t.dataMode, t.panel, t.status, t.decidedAt)],
+);
+
+/**
  * A rule-based fix to MADP's copy of member records (e.g. time zone from a single-zone country). Previewed by one
  * admin, applied only when a second approves. Changes MADP's copy only, never the panel.
  */

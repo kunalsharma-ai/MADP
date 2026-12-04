@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
+import { madpQualityNumbers } from '@/lib/quality-thresholds';
 import {
   Badge,
   Card,
@@ -61,7 +62,9 @@ export default async function QualityPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const below = Number(sp.below ?? 60) || 60;
+  // the flag limit from Quality thresholds (60 until a change is approved); the page's own filter can still override it
+  const flag = Math.min(200, (await madpQualityNumbers()).flagBelow);
+  const below = sp.below !== undefined && Number.isFinite(Number(sp.below)) ? Number(sp.below) : flag;
   return (
     <>
       <PageHeader

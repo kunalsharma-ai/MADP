@@ -274,6 +274,13 @@ export const CAPABILITIES = {
       'The automated support engine asks the panel to do an approved fix (resend a voucher, send a reset link, credit points within limits), each with an idempotency key.',
     surface: 'admin',
   },
+  // ---- quality score settings (since 1.7.0) ----------------------------------------------------------------------
+  'admin.quality_settings': {
+    title: 'Quality score settings',
+    purpose:
+      'MADP reads and sets the numbers the panel uses for the quality score: the scale, the starting score, the tiers and the points a finished profile or survey adds. Every change is approved by two MADP admins first.',
+    surface: 'admin',
+  },
 } as const satisfies Record<string, CapabilityInfo>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -295,6 +302,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'webhooks.push',
   'admin.support.status',
   'admin.support.actions',
+  'admin.quality_settings',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(

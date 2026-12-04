@@ -1,4 +1,5 @@
-import { ForbiddenException, HttpException, Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, HttpException, Inject, Injectable, Optional } from '@nestjs/common';
+import { QUALITY_DEFAULT_MADP } from '@madp/contracts';
 import { sql } from 'drizzle-orm';
 import type { ApiEnv } from '@madp/config';
 import type {
@@ -17,6 +18,7 @@ import { VerificationService } from '../verification/verification.service.js';
 import { FreshnessService, DEFAULT_STALE_DAYS } from '../profiles/freshness.service.js';
 import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import { PanelAdminService } from '../panel-admin/panel-admin.service.js';
+import { QualityThresholdsService } from '../verification/quality-thresholds.service.js';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 
 type Row = Record<string, string | number | null>;
@@ -96,6 +98,7 @@ export class ReportsService {
     private readonly freshness: FreshnessService,
     private readonly loyalty: LoyaltyService,
     private readonly panelAdmin: PanelAdminService,
+    @Optional() private readonly thresholds?: QualityThresholdsService,
   ) {
     const q = async <R extends Row>(query: ReturnType<typeof sql>) =>
       (await this.database.db.execute<R>(query)).rows;
@@ -230,6 +233,10 @@ export class ReportsService {
       });
     };
     const localQuality = async (panel: PanelCode, c: Ctx): Promise<Row[]> => {
+      // the panel's flag limit from Quality thresholds (60 until a change is approved)
+      const flagBelow = this.thresholds
+        ? (await this.thresholds.effective(c.mode, panel)).settings.madp.flagBelow
+        : QUALITY_DEFAULT_MADP.flagBelow;
       const rows = await q<{
         segment: string;
         country: string;
@@ -245,7 +252,7 @@ export class ReportsService {
           count(*) filter (where coalesce(si.quality_score, 100) >= 50 and coalesce(si.quality_score, 100) < 100)::int as b1,
           count(*) filter (where coalesce(si.quality_score, 100) >= 100 and coalesce(si.quality_score, 100) < 150)::int as b2,
           count(*) filter (where coalesce(si.quality_score, 100) >= 150)::int as b3,
-          count(*) filter (where coalesce(si.quality_score, 100) < 60)::int as flagged
+          count(*) filter (where coalesce(si.quality_score, 100) < ${flagBelow})::int as flagged
         from panel_membership pm join source_identity si on si.id = pm.source_identity_id
         where pm.data_mode = ${c.mode} and pm.panel = ${panel} and pm.status <> 'deleted'
         group by 1, 2 order by members desc limit 500`);
@@ -767,7 +774,7 @@ export class ReportsService {
           col('score50to99', 'Score 50-99'),
           col('score100to149', 'Score 100-149'),
           col('score150to200', 'Score 150-200'),
-          col('flaggedBelow60', 'Flagged (below 60)'),
+          col('flaggedBelow60', 'Flagged (below the flag limit, 60 by default)'),
         ],
         run: fromPanels('quality', {
           countryCounts: [

@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.6.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.7.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -235,6 +235,15 @@ Quality tiers, review queue, per-member quality and referral fraud.
 | GET | `/api/v1/admin/quality/tiers` | either |  | yes | Members per quality tier |
 | GET | `/api/v1/admin/quality/review` | either |  | yes | Members to review |
 | GET | `/api/v1/admin/referrals/fraud` | either |  | yes | Suspicious referral chains |
+
+## `admin.quality_settings` Quality score settings
+
+MADP reads and sets the numbers the panel uses for the quality score: the scale, the starting score, the tiers and the points a finished profile or survey adds. Every change is approved by two MADP admins first.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/quality/settings` | either |  |  | Quality score settings the panel uses: {scale, startScore, tiers [{key,label,min}], perProfile, perSurvey} |
+| PUT | `/api/v1/admin/quality/settings` | either | yes |  | Set the quality score settings (approved by two MADP admins): same body as GET, plus {reason, approvedBy} |
 
 ## `admin.question_bank` Question bank
 
