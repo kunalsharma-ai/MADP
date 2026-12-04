@@ -152,9 +152,12 @@ export const QUALITY_DEFAULT_PANEL: QualityPanelThresholds = {
   perProfile: 1,
   perSurvey: 0,
 };
-/** MHO's member area adds 1 for every completed survey too (its hooks/useRewardsRefresh.js). */
+/**
+ * MFR's server also adds 1 for every completed survey that is not a profile (member/profileCredit.js). MHO's member
+ * area adds 1 per finished profile (5 in the HCP section) and nothing per survey.
+ */
 export const QUALITY_DEFAULT_PANEL_BY_CODE: Record<string, Partial<QualityPanelThresholds>> = {
-  mho: { perSurvey: 1 },
+  mfr: { perSurvey: 1 },
 };
 
 export interface QualityThresholdChange {

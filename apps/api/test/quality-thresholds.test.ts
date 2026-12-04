@@ -32,7 +32,7 @@ describe('quality thresholds', () => {
       expect(v.source).toBe('default');
       expect(v.effective.madp.flagBelow).toBe(60);
       expect(v.effective.panel.tiers.map((x: { min: number }) => x.min)).toEqual([0, 90, 120, 160]);
-      expect(v.effective.panel.perSurvey).toBe(panel === 'mho' ? 1 : 0);
+      expect(v.effective.panel.perSurvey).toBe(panel === 'mfr' ? 1 : 0);
       expect(v.panelTakesSettings).toBe(false);
       expect(v.pending).toEqual([]);
     }

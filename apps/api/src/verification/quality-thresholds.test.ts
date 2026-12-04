@@ -8,9 +8,9 @@ describe('quality thresholds', () => {
     expect(t2o.panel).toMatchObject({ scale: 200, startScore: 100, perProfile: 1, perSurvey: 0 });
     expect(t2o.panel.tiers.map((t) => t.min)).toEqual([0, 90, 120, 160]);
     expect(t2o.madp.flagBelow).toBe(60);
-    // MHO's member area also adds 1 per completed survey
-    expect(defaultsFor('mho').panel.perSurvey).toBe(1);
-    expect(defaultsFor('mfr').panel.perSurvey).toBe(0);
+    // MFR's server also adds 1 per completed survey
+    expect(defaultsFor('mho').panel.perSurvey).toBe(0);
+    expect(defaultsFor('mfr').panel.perSurvey).toBe(1);
     expect(QualityThresholds.safeParse(t2o).success).toBe(true);
   });
 

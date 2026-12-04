@@ -11,8 +11,8 @@ same table is on the screen (`apps/admin/src/app/(app)/quality-thresholds/source
 | Source | T2O | MFR | MHO | From MADP |
 | --- | --- | --- | --- | --- |
 | Admin score change (rule + number + note) | QualityEvent | QualityEvent | QualityEvent | Yes, member page; the number each rule suggests is set here |
-| Finished profile | +1, server constant | +1, server constant | +1, member area in the browser | Saved in MADP, panel must accept (1.7.0) |
-| Completed survey | nothing | nothing | +1, member area in the browser | Saved in MADP, panel must accept |
+| Finished profile | +1, server constant | +1, server constant | +1 from the browser (+5 in the HCP section) | Saved in MADP, panel must accept (1.7.0) |
+| Completed survey | nothing | +1, server constant | nothing | Saved in MADP, panel must accept |
 | Scale / starting score | 0-200 / 100 (segment `qualityScoreScale` in DB, no admin route) | 0-200 / 100, constant | 0-200 / 100, constant | Saved in MADP, panel must accept |
 | Tiers | 0/90/120/160, constant | 0/90/120/160, server config file (`ENGAGEMENT_CONFIG`) | 0/90/120/160, constant | Saved in MADP, panel must accept; MADP reads the live tiers |
 | Survey minimum score | per survey, admin route | per survey, admin route | per survey, admin route | Yes (each survey); a new survey's starting value is set here |
@@ -37,10 +37,12 @@ Table `quality_threshold` (migration 0042). Code: `apps/api/src/verification/qua
 `packages/contracts/src/quality-thresholds.ts`. Tests: `apps/api/src/verification/quality-thresholds.test.ts`,
 `apps/api/test/quality-thresholds.test.ts` (all three panels, DEMO).
 
-## What still needs the panels (not done, needs Kunal's OK)
+## Panel side (Kunal approved code changes, 2026-12-04)
 
-No panel serves `admin.quality_settings` yet, so MADP cannot change what a panel itself adds or which tier it shows a
-member. Each panel backend would need: the GET/PUT route, a stored settings document, and its profile credit (T2O
-`utils/profileRewards.js`, MFR `member/profileCredit.js`), tiers (`admin/quality.js`, MFR `engagement/quality.js`) and
-scale reading it. MHO's +1 per profile/survey runs in the browser (`web/src/hooks/useRewardsRefresh.js`) and caps at
-+5 per save on the server, so MHO would also need that credit moved to the server to follow a different number.
+Each panel backend serves `admin.quality_settings` in its own PR (code only, not deployed): turn2opinion, MFR and MHO
+branch `claude/quality-settings`. One `QualitySetting` document per brand; without one the panel behaves exactly as
+before. Once MADP sends settings, the panel uses them for tiers, the review limit, the score cap, a new member's
+starting score and the points per finished profile and per completed survey (T2O `utils/qualitySettings.js`, MFR
+`engagement/qualitySettings.js` + `member/profileCredit.js`, MHO `lib/qualityCredit.js`, where the credit moves from
+the browser to the server). Scores already earned are never recomputed. After deploying a panel, press Check contract on
+Panel connections, then "Send again" on Quality thresholds.
