@@ -22,6 +22,7 @@ import { SupportEngine } from './support-engine.js';
 import { SupportTickets } from './support-tickets.js';
 import { SupportMailer } from './support-mailer.js';
 import { SupportReports } from './support-reports.js';
+import { LINK_CHECK_MS, SupportLinker } from './support-link.js';
 
 const JOB_ATTEMPTS = 3;
 const IST = 330 * 60_000;
@@ -56,6 +57,8 @@ export class SupportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     { name: 'daily', everyMs: 5 * 60_000, run: (n) => this.runDailyMetrics(n) },
     { name: 'weekly', everyMs: 15 * 60_000, run: (n) => this.runWeeklyReport(n) },
     { name: 'retention', everyMs: 6 * 3_600_000, run: (n) => this.runRetention(n) },
+    // each live panel's help desk link over the panel token (contract 1.8.0): no MADP_SUPPORT_* on the panel
+    { name: 'link', everyMs: LINK_CHECK_MS, run: () => this.linker.runAll() },
   ];
 
   constructor(
@@ -66,6 +69,7 @@ export class SupportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly mailer: SupportMailer,
     private readonly reports: SupportReports,
     private readonly audit: AuditService,
+    private readonly linker: SupportLinker,
   ) {}
 
   private get db() {

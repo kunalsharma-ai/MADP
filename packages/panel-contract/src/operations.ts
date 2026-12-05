@@ -848,6 +848,16 @@ const ADMIN: Record<string, ResourceSpec> = {
       POST: 'Run an approved support action: body {action_code, member_id, ref, value, reason, ticket_no, idempotency_key}',
     },
   },
+  // where the panel's member help desk sends tickets (since 1.8.0): set by MADP over this same token, so the panel
+  // server needs no MADP address or ticket key in its environment
+  supportLink: {
+    path: `${A}/support/link`,
+    capability: 'admin.support.link',
+    methods: {
+      GET: 'Where the member help desk sends tickets: {linked, source (madp|env|null), madp_url, panel_code, key_last4, linked_at}. Never the key',
+      PUT: 'Link the member help desk to MADP: body {madp_url, panel_code, key}; answers like GET',
+    },
+  },
   // quality score settings (since 1.7.0): the numbers the panel itself uses for the quality score
   qualitySettings: {
     path: `${A}/quality/settings`,

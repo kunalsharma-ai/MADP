@@ -274,6 +274,12 @@ export const CAPABILITIES = {
       'The automated support engine asks the panel to do an approved fix (resend a voucher, send a reset link, credit points within limits), each with an idempotency key.',
     surface: 'admin',
   },
+  'admin.support.link': {
+    title: 'Support help desk link',
+    purpose:
+      'MADP tells the panel, over the same token, where its Ticket API is, which panel code to sign as and the key to sign with, so the panel server needs no MADP address or ticket key in its environment. MADP checks it every few minutes and sends it again when anything differs.',
+    surface: 'admin',
+  },
   // ---- quality score settings (since 1.7.0) ----------------------------------------------------------------------
   'admin.quality_settings': {
     title: 'Quality score settings',
@@ -303,6 +309,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.support.status',
   'admin.support.actions',
   'admin.quality_settings',
+  'admin.support.link',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(
