@@ -49,10 +49,32 @@ sends them to a person (no guessing).
 | `admin.support.status` | `GET /api/v1/admin/support/members/{id}/snapshot?survey_ref=&redemption_ref=` | The member snapshot of `SupportSnapshot` (`packages/contracts/src/support.ts`): account status, fraud flag, points balance and threshold, the survey and redemption named by the refs, last 90 days of ledger, profile bonus, referral, HCP verification, reward options. Masked contact details only. 3 s budget. |
 | `admin.support.actions` | `POST /api/v1/admin/support/actions` | One action from the approved list (`RESEND_VOUCHER`, `REOPEN_REDEMPTION`, `CREDIT_POINTS`, `CREDIT_BONUS`, `SEND_RESET_LINK`, `SEND_CHANGE_CONTACT_LINK`, `RESEND_OTP`, `SEND_FRESH_SURVEY_LINK`, `UNSUBSCRIBE_EMAILS`) with `idempotency_key`: a repeat returns the first result. 5 s budget. |
 
-### B. Ticket pages on the panel site, calling MADP's Ticket API
+### B. One token for everything: the help desk link (contract 1.8.0)
+
+Kunal's rule (2026-12-05): MADP and a panel talk in one way only, through the panel connection token saved on Panel
+connections. So the panel server needs **no** `MADP_SUPPORT_*` environment values and nobody copies a ticket key:
+
+| Capability | Route | What it does |
+|---|---|---|
+| `admin.support.link` | `GET /api/v1/admin/support/link` | `{linked, source: "madp"\|"env"\|null, madp_url, panel_code, key_last4, linked_at}`, never the key |
+| | `PUT /api/v1/admin/support/link` with `{madp_url, panel_code, key}` | The panel keeps MADP's address, its code in MADP and the key, per brand |
+
+`SupportLinker` (`apps/api/src/support/support-link.ts`) runs in the support worker every 5 minutes for every live
+panel: it makes the panel's ticket key when there is none (or keeps the one that exists, so a panel still on the old
+`.env` key agrees), asks the panel what it has, and sends the link only when something differs. `madp_url` is MADP's
+own address (`ADMIN_ORIGIN`; the gateway sends `/api/` to the API). Every push is audited as
+`support.intake_link.push`. Support settings → **Panel help desk** shows each panel in plain words (connected through
+the panel token, waiting for the panel's new image, DEMO, or not connected with the reason), with **Check now** and
+**New key** (a new key goes to the panel over the token at once; it is shown only for a panel on an older image).
+
+At deploy: deploy the panel's new image, press **Check contract** on Panel connections, and within 5 minutes (or press
+Check now) the panel is connected. Panels that already have `MADP_SUPPORT_URL/KEY/PANEL` in their environment keep
+working the whole time; once linked the link wins and those lines can be deleted.
+
+### C. Ticket pages on the panel site, calling MADP's Ticket API
 
 The member's browser never calls MADP. The panel's own backend calls these MADP routes, signed with the panel's
-**ticket key** (Support settings → Panel ticket keys; shown once, kept in the panel backend's server `.env`):
+**ticket key**, which it got from MADP over the token (section B):
 
 Headers: `x-madp-origin: <panel code>`, `x-madp-actor: panel`, `x-madp-timestamp`, `x-madp-nonce` (32–64 hex, once),
 `x-madp-signature` = hex HMAC-SHA256 over the same canonical string as the contract (`signedHeaders()` in
@@ -74,7 +96,7 @@ Headers: `x-madp-origin: <panel code>`, `x-madp-actor: panel`, `x-madp-timestamp
 Errors: `{ error, message, fields? }` with 401 (signature), 404 (not this member's ticket), 409 (replayed call or closed
 ticket), 422 (validation), 429 (5 tickets per member per day).
 
-### C. Reply by e-mail (optional)
+### D. Reply by e-mail (optional)
 
 Each panel's support inbox (IMAP) can be connected in Support settings. Replies are matched by `support+TICKET@`,
 `In-Reply-To` or the ticket number in the subject, and accepted only from the ticket's own member address.
@@ -105,4 +127,4 @@ Each panel's support inbox (IMAP) can be connected in Support settings. Replies 
 - `support.manage` (new, **Support Lead** role `support_lead`): rules, templates, intents, FAQ, ready replies,
   suggestions, topic switches, import.
 - `support.automation` (new, Super Admin only): global and panel switches, approval mode, incident messages, limits,
-  SMTP, inboxes and panel ticket keys.
+  SMTP, inboxes and the panel help desk link (Check now, New key).

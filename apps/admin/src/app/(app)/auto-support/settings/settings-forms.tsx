@@ -50,7 +50,29 @@ export interface SettingsData {
     } | null
   >;
   intakeKeys: Record<string, { set: boolean; createdAt: string | null }>;
+  /** Each panel's help desk link over the panel token (contract 1.8.0), as MADP last checked it. */
+  links?: Record<string, LinkStatus | null>;
+  madpUrl?: string;
   outbox: Record<string, number>;
+}
+
+export interface LinkStatus {
+  state: 'linked' | 'not_offered' | 'demo' | 'error';
+  madpUrl: string | null;
+  keyLast4: string | null;
+  linkedAt: string | null;
+  checkedAt: string;
+  detail: string | null;
+}
+
+/** One panel's help desk link in plain words. */
+function LinkBadge({ s }: { s: LinkStatus | null | undefined }) {
+  if (!s) return <Badge tone="neutral">Not checked yet</Badge>;
+  if (s.state === 'linked')
+    return <Badge tone="teal">Connected through the panel token · key …{s.keyLast4}</Badge>;
+  if (s.state === 'not_offered') return <Badge tone="warn">Waiting for the panel&apos;s new image</Badge>;
+  if (s.state === 'demo') return <Badge tone="demo">DEMO panel: nothing sent</Badge>;
+  return <Badge tone="danger">Not connected</Badge>;
 }
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -519,47 +541,88 @@ export function SettingsForms({
           <CardHeader
             title={
               <span className="inline-flex items-center gap-2">
-                <KeyRound className="size-4 text-accent" aria-hidden /> Panel ticket keys — Super Admin
+                <KeyRound className="size-4 text-accent" aria-hidden /> Panel help desk — Super Admin
               </span>
             }
-            hint="Each panel's backend signs its ticket calls with its own key. A new key is shown once and stops the old one at once."
+            hint="One way for everything: MADP sends each panel its address and ticket key over the same panel token as Panel connections, and checks it every 5 minutes. Nothing to copy, nothing to put in the panel's .env."
           />
-          <ul className="grid gap-2 px-5 py-4 text-[13px]">
-            {panels.map((p) => (
-              <li key={p.code} className="flex flex-wrap items-center gap-2">
-                <span className="w-44 font-semibold">{p.name}</span>
-                {data.intakeKeys[p.code]?.set ? (
-                  <Badge tone="teal">Key made {fmtDate(data.intakeKeys[p.code]?.createdAt ?? null)}</Badge>
-                ) : (
-                  <Badge tone="warn">No key yet</Badge>
-                )}
-                <button
-                  className={`${btn.secondary} ml-auto`}
-                  disabled={pending || !ok}
-                  onClick={() =>
-                    run<{ key: string }>(
-                      'POST',
-                      `/support/config/intake-key/${p.code}`,
-                      { reason },
-                      { then: (r) => setNewKey({ panel: p.name, key: r.key }) },
-                    )
-                  }
-                >
-                  {data.intakeKeys[p.code]?.set ? 'Make a new key' : 'Make key'}
-                </button>
-              </li>
-            ))}
+          <ul className="grid gap-3 px-5 py-4 text-[13px]">
+            {panels.map((p) => {
+              const s = data.links?.[p.code];
+              return (
+                <li key={p.code} className="grid gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="w-44 font-semibold">{p.name}</span>
+                    <LinkBadge s={s} />
+                    <span className="ml-auto flex gap-2">
+                      <button
+                        className={btn.secondary}
+                        disabled={pending}
+                        onClick={() =>
+                          run<LinkStatus>(
+                            'POST',
+                            `/support/config/link/${p.code}`,
+                            {},
+                            {
+                              then: (r) =>
+                                r.state === 'linked'
+                                  ? toast.success(`${p.name}: connected through the panel token`)
+                                  : toast.error(r.detail ?? `${p.name}: not connected`),
+                            },
+                          )
+                        }
+                      >
+                        Check now
+                      </button>
+                      <button
+                        className={btn.secondary}
+                        disabled={pending || !ok}
+                        title="Makes a new ticket key and sends it to the panel at once. Write a reason first."
+                        onClick={() =>
+                          run<{ key: string | null; note: string }>(
+                            'POST',
+                            `/support/config/intake-key/${p.code}`,
+                            { reason },
+                            {
+                              then: (r) => {
+                                if (r.key) setNewKey({ panel: p.name, key: r.key });
+                                else toast.success(r.note);
+                              },
+                            },
+                          )
+                        }
+                      >
+                        New key
+                      </button>
+                    </span>
+                  </div>
+                  {s && s.state !== 'linked' && s.detail ? (
+                    <p className="pl-44 text-[12px] text-fg-3">{s.detail}</p>
+                  ) : null}
+                  {s?.checkedAt ? (
+                    <p className="pl-44 text-[11.5px] text-fg-3">Last checked {fmtDate(s.checkedAt)}</p>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
+          {data.madpUrl ? (
+            <p className="px-5 pb-3 text-[12px] text-fg-3">
+              Panels send tickets to <code className="font-mono">{data.madpUrl}</code>.
+            </p>
+          ) : null}
           {newKey ? (
             <div className="mx-5 mb-4 rounded-xl border border-warn/40 bg-warn-soft p-3 text-[12.5px]">
               <p className="font-semibold">
-                New key for {newKey.panel} — copy it now, it is not shown again:
+                {newKey.panel} runs an older image, so this key could not be sent over the token. Copy it now,
+                it is not shown again:
               </p>
               <code className="mt-1 block break-all rounded bg-surface px-2 py-1 font-mono text-[12px]">
                 {newKey.key}
               </code>
               <p className="mt-1 text-fg-2">
-                Put it in the panel backend&apos;s server .env (never in the website code).
+                Better: deploy the panel&apos;s new image and press Check contract on Panel connections. MADP
+                then sends the key itself.
               </p>
             </div>
           ) : null}

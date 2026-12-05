@@ -201,6 +201,15 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.8.0** (2026-12-05): one optional capability so the panel's member help desk needs nothing in the panel server's
+  environment (see [SUPPORT_AUTOMATION.md](SUPPORT_AUTOMATION.md)). Not assumed for the shared backend.
+  - `admin.support.link`: `GET /api/v1/admin/support/link` answers
+    `{linked, source: "madp"|"env"|null, madp_url, panel_code, key_last4, linked_at}` (never the key). `PUT` with
+    `{madp_url, panel_code, key}` stores, per brand, MADP's address (scheme and host only; https, or http to a local
+    or internal name), the panel's code in MADP and the key the help desk signs its Ticket API calls with, and answers
+    like `GET`. MADP makes the key itself, checks the link every few minutes over the panel token and sends it again
+    when anything differs. A panel that keeps the old `MADP_SUPPORT_*` environment values reports `source: "env"`
+    until MADP links it; the link then wins.
 - **1.7.0** (2026-12-04): one optional capability for the Quality thresholds screen (see
   [QUALITY_THRESHOLDS.md](QUALITY_THRESHOLDS.md)). Not assumed for the shared backend: a panel offers it only by
   declaring it in discovery.

@@ -104,6 +104,7 @@ import { SupportTickets } from './support/support-tickets.js';
 import { SupportMailer } from './support/support-mailer.js';
 import { SupportReports } from './support/support-reports.js';
 import { SupportWorker } from './support/support-worker.js';
+import { SupportLinker } from './support/support-link.js';
 import { SupportImporter } from './support/support-import.js';
 import { IntakeAuth } from './support/intake-auth.js';
 import { SupportIntakeController } from './support/support-intake.controller.js';
@@ -229,6 +230,7 @@ export class AppModule {
         SupportMailer,
         SupportReports,
         SupportWorker,
+        SupportLinker,
         SupportImporter,
         IntakeAuth,
         { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.7.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.8.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -317,6 +317,15 @@ The automated support engine asks the panel to do an approved fix (resend a vouc
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
 | POST | `/api/v1/admin/support/actions` | either | yes |  | Run an approved support action: body {action_code, member_id, ref, value, reason, ticket_no, idempotency_key} |
+
+## `admin.support.link` Support help desk link
+
+MADP tells the panel, over the same token, where its Ticket API is, which panel code to sign as and the key to sign with, so the panel server needs no MADP address or ticket key in its environment. MADP checks it every few minutes and sends it again when anything differs.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/support/link` | either |  |  | Where the member help desk sends tickets: {linked, source (madp|env|null), madp_url, panel_code, key_last4, linked_at}. Never the key |
+| PUT | `/api/v1/admin/support/link` | either | yes |  | Link the member help desk to MADP: body {madp_url, panel_code, key}; answers like GET |
 
 ## `admin.support.status` Support member snapshot
 

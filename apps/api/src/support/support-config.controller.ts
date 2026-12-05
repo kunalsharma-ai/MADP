@@ -68,6 +68,7 @@ import { SupportReports } from './support-reports.js';
 import { SupportImporter } from './support-import.js';
 import { SupportPanelGateway } from './panel-gateway.js';
 import { IntakeAuth } from './intake-auth.js';
+import { SupportLinker } from './support-link.js';
 import { detectIntent } from './engine/detect-intent.js';
 import { evaluateRules } from './engine/evaluate-rules.js';
 import { buildContext, knownFields, ruleContext, RULE_FIELDS, SAMPLE_SNAPSHOT } from './engine/context.js';
@@ -127,8 +128,8 @@ export class SupportConfigController {
     private readonly importer: SupportImporter,
     private readonly gateway: SupportPanelGateway,
     private readonly audit: AuditService,
+    private readonly linker: SupportLinker,
   ) {}
-
 
   private log(
     req: Request,
@@ -278,7 +279,10 @@ export class SupportConfigController {
   @Get('bank')
   async bank() {
     const [intents, keywords, synonyms, sensitive] = await Promise.all([
-      this.store.db.select().from(supportIntents).orderBy(asc(supportIntents.sortOrder), asc(supportIntents.code)),
+      this.store.db
+        .select()
+        .from(supportIntents)
+        .orderBy(asc(supportIntents.sortOrder), asc(supportIntents.code)),
       this.store.db
         .select()
         .from(supportIntentKeywords)
@@ -299,7 +303,9 @@ export class SupportConfigController {
   ) {
     if (b.code !== code) throw new BadRequestException('The code in the path and the body differ');
     this.checkPanels(b.panelScope);
-    const before = await this.store.db.query.supportIntents.findFirst({ where: eq(supportIntents.code, code) });
+    const before = await this.store.db.query.supportIntents.findFirst({
+      where: eq(supportIntents.code, code),
+    });
     const values = { ...b, memberLabelHi: b.memberLabelHi ?? null, updatedBy: p.id, updatedAt: new Date() };
     const [after] = await this.store.db
       .insert(supportIntents)
@@ -367,7 +373,10 @@ export class SupportConfigController {
   @RequirePermissions('support.manage')
   @Delete('synonyms/:word')
   async deleteSynonym(@Param('word') word: string, @Req() req: Request) {
-    const [row] = await this.store.db.delete(supportSynonyms).where(eq(supportSynonyms.word, word)).returning();
+    const [row] = await this.store.db
+      .delete(supportSynonyms)
+      .where(eq(supportSynonyms.word, word))
+      .returning();
     if (!row) throw new NotFoundException();
     this.store.clearCache();
     await this.log(req, 'support.synonym.delete', 'support_synonym', word, { before: row });
@@ -824,7 +833,9 @@ export class SupportConfigController {
     @Req() req: Request,
   ) {
     this.checkPanels([b.panel]);
-    const before = await this.store.db.query.supportFaqArticles.findFirst({ where: eq(supportFaqArticles.id, id) });
+    const before = await this.store.db.query.supportFaqArticles.findFirst({
+      where: eq(supportFaqArticles.id, id),
+    });
     if (!before) throw new NotFoundException();
     const [row] = await this.store.db
       .update(supportFaqArticles)
@@ -935,6 +946,8 @@ export class SupportConfigController {
       smtp: smtp.value ? { ...smtp.value, passwordSet: !!smtp.secret } : null,
       imap,
       intakeKeys: keys,
+      links: await this.linker.statuses(),
+      madpUrl: this.linker.madpUrl(),
       outbox: Object.fromEntries(outbox.map((o) => [o.status, o.n])),
     };
   }
@@ -1018,8 +1031,31 @@ export class SupportConfigController {
   }
 
   /**
-   * A new intake key for a panel: the panel's backend signs its ticket calls with it. Shown once; making a new one
-   * stops the old one at once.
+   * Links one panel's help desk now, over the panel token (contract 1.8.0, `admin.support.link`): MADP's address, the
+   * panel code and the intake key (made if there is none). The support worker does the same every few minutes.
+   */
+  @RequirePermissions('support.automation')
+  @Post('link/:panel')
+  @HttpCode(200)
+  async linkNow(
+    @Param('panel', new ZodPipe(Panel)) panel: string,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    this.checkPanels([panel]);
+    const r = await this.linker.check(panel, p.id);
+    await this.log(req, 'support.intake_link.check', 'panel', panel, {
+      panel,
+      outcome: r.state === 'error' ? 'failure' : 'success',
+      metadata: { state: r.state },
+    });
+    return r;
+  }
+
+  /**
+   * A new intake key for a panel: the panel's backend signs its ticket calls with it, and making a new one stops the
+   * old one at once. A panel on contract 1.8.0 gets it over its token at once, so the key is never shown; only a
+   * panel on an older image gets it shown once, for its server environment (the old way).
    */
   @RequirePermissions('support.automation')
   @Post('intake-key/:panel')
@@ -1034,10 +1070,19 @@ export class SupportConfigController {
     const key = IntakeAuth.newKey();
     await this.store.saveSetting(`intake.${panel}`, { createdAt: new Date().toISOString() }, p.id, key);
     await this.log(req, 'support.intake_key.rotate', 'panel', panel, { reason: b.reason, panel });
+    const link = await this.linker.check(panel, p.id);
+    if (link.state === 'linked')
+      return {
+        panel,
+        key: null,
+        link,
+        note: 'The new key was sent to the panel over its token. Nothing to copy.',
+      };
     return {
       panel,
       key,
-      note: 'Copy this key into the panel backend now (server .env). It is not shown again.',
+      link,
+      note: 'This panel can’t take the key over its token yet (older image). Copy it into the panel backend now (server .env). It is not shown again.',
     };
   }
 
@@ -1124,15 +1169,13 @@ export class SupportConfigController {
             .values({ intentCode: s.intentCode, keyword: k, language: 'en', weight: 3 })
             .onConflictDoNothing();
         if (s.body)
-          await tx
-            .insert(supportReadyReplies)
-            .values({
-              title: s.subject || `Reply for ${s.intentCode}`,
-              body: s.body,
-              panel: s.panel,
-              intentCode: s.intentCode,
-              updatedBy: p.id,
-            });
+          await tx.insert(supportReadyReplies).values({
+            title: s.subject || `Reply for ${s.intentCode}`,
+            body: s.body,
+            panel: s.panel,
+            intentCode: s.intentCode,
+            updatedBy: p.id,
+          });
       }
       await tx
         .update(supportSuggestions)
