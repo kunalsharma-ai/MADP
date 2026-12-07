@@ -40,6 +40,19 @@ export async function withPanel(
           </EmptyState>
         </Card>
       );
+    if (e instanceof ApiError && e.status === 504)
+      return (
+        <Card>
+          <EmptyState title={`${brand.toUpperCase()} is slow to answer right now`}>
+            {e.message || 'The panel did not answer in time.'} Nothing was lost: reload this page in a minute.
+            If it keeps happening, press Test connection on{' '}
+            <Link href="/panel-connections" className="font-semibold text-accent hover:underline">
+              Panel connections
+            </Link>{' '}
+            to see how fast the panel answers.
+          </EmptyState>
+        </Card>
+      );
     if (e instanceof ApiError && (e.status === 503 || e.status === 502))
       return (
         <Card>

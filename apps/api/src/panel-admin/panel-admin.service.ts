@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   ConflictException,
   ForbiddenException,
+  GatewayTimeoutException,
   HttpException,
   Injectable,
   NotFoundException,
@@ -22,6 +23,14 @@ import { brandSettings } from '../db/schema.js';
 const EXPORT_PATH = R.qbExport;
 const EXPORT_TTL_MS = 3 * 60 * 1000;
 const EXPORT_TIMEOUT_MS = 100_000;
+const READ_FRESH_MS = 15_000;
+const READ_STALE_MS = 10 * 60 * 1000;
+const READ_MAX_KEPT = 300;
+interface ReadEntry {
+  panel: PanelCode;
+  ok?: { at: number; data: unknown };
+  pending?: Promise<{ data: unknown; staleSince?: string }>;
+}
 
 /**
  * Calls the shared panel backend's signed admin API for one brand. The brand's hostname is the first origin in its
@@ -84,7 +93,10 @@ export class PanelAdminService {
   ): Promise<T> {
     this.requireCapability(panel, method, path);
     // Any write can change the bank, so the cached export of that panel is read fresh next time.
-    if (method !== 'GET') this.exports.delete(panel);
+    if (method !== 'GET') {
+      this.exports.delete(panel);
+      this.dropReads(panel);
+    }
     const [first, second] = await this.clients(panel, opts.timeoutMs);
     try {
       try {
@@ -126,6 +138,7 @@ export class PanelAdminService {
           message:
             "The panel refused MADP's credential. On Panel connections, save the panel's current app token and clear the Admin secret (T2O and MHO take the token only), then press Test connection.",
         });
+      if (e.code === 'panel_timeout') throw new GatewayTimeoutException(payload);
       if (e.httpStatus >= 500 || e.code === 'unreachable') throw new BadGatewayException(payload);
       throw new HttpException(payload, e.httpStatus);
     }
@@ -155,14 +168,19 @@ export class PanelAdminService {
 
   /**
    * The whole question bank export (GET qb/export), shared by every screen that needs it. A real bank carries about
-   * 300k options, so one read can take longer than the usual 30 s: it gets 100 s (the gateway allows 120 s), callers
-   * waiting at the same time share one read, and the result is kept for a few minutes. Any write to the panel clears it.
+   * 300k options, so one read can take longer than the usual 20 s: it gets 100 s, callers waiting at the same time
+   * share one read, and the result is kept for a few minutes. Any write to the panel clears it. The front proxy gives
+   * up after 60 s, so a request still waiting at the API's deadline answers "still loading, try again in a minute"
+   * (see request-deadline.ts) while this read carries on and fills the copy for the next try.
    */
   async bankExport<T>(panel: PanelCode, actor: string, opts: { fresh?: boolean } = {}): Promise<T> {
     const hit = this.exports.get(panel);
     // `fresh` (apply's drift check) never takes a kept copy: a change made on the panel itself must be seen.
-    if (hit && !opts.fresh && (hit.pending || Date.now() - hit.at < EXPORT_TTL_MS)) return hit.data as Promise<T>;
-    const data = this.call<T>(panel, actor, 'GET', EXPORT_PATH, undefined, undefined, { timeoutMs: EXPORT_TIMEOUT_MS });
+    if (hit && !opts.fresh && (hit.pending || Date.now() - hit.at < EXPORT_TTL_MS))
+      return hit.data as Promise<T>;
+    const data = this.call<T>(panel, actor, 'GET', EXPORT_PATH, undefined, undefined, {
+      timeoutMs: EXPORT_TIMEOUT_MS,
+    });
     const entry = { at: Date.now(), pending: true, data: data as Promise<unknown> };
     this.exports.set(panel, entry);
     data.then(
@@ -177,6 +195,62 @@ export class PanelAdminService {
     return data;
   }
   private readonly exports = new Map<PanelCode, { at: number; pending: boolean; data: Promise<unknown> }>();
+
+  /**
+   * A GET that several parts of one screen ask for at once (the member page reads the member for its own card and
+   * again for the ledger's teen check) goes to the panel once: callers within `freshMs` share the answer. When the
+   * panel then times out or can't be reached, the last good answer (up to `staleMs` old) is served instead, with
+   * `staleSince`, so the screen shows it with a "panel is slow" note rather than failing. Any write to that panel
+   * through MADP drops the kept answers, so a change is seen on the next load.
+   */
+  async cachedRead<T>(
+    panel: PanelCode,
+    actor: string,
+    path: string,
+    query?: Record<string, string | number | boolean | undefined>,
+    opts: { freshMs?: number; staleMs?: number } = {},
+  ): Promise<{ data: T; staleSince?: string }> {
+    const freshMs = opts.freshMs ?? READ_FRESH_MS;
+    const staleMs = opts.staleMs ?? READ_STALE_MS;
+    const key = `${panel} ${path}?${new URLSearchParams(
+      Object.entries(query ?? {})
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, String(v)] as [string, string])
+        .sort(),
+    )}`;
+    const hit = this.reads.get(key);
+    if (hit?.pending) return (await hit.pending) as { data: T; staleSince?: string };
+    if (hit?.ok && Date.now() - hit.ok.at < freshMs) return { data: hit.ok.data as T };
+    const entry: ReadEntry = { panel, ok: hit?.ok };
+    entry.pending = this.call<T>(panel, actor, 'GET', path, query).then(
+      (data) => {
+        entry.ok = { at: Date.now(), data };
+        return { data };
+      },
+      (e: unknown) => {
+        const slow = e instanceof GatewayTimeoutException || e instanceof BadGatewayException;
+        if (slow && entry.ok && Date.now() - entry.ok.at < staleMs)
+          return { data: entry.ok.data, staleSince: new Date(entry.ok.at).toISOString() };
+        if (!entry.ok && this.reads.get(key) === entry) this.reads.delete(key);
+        throw e;
+      },
+    );
+    this.reads.set(key, entry);
+    try {
+      return (await entry.pending) as { data: T; staleSince?: string };
+    } finally {
+      entry.pending = undefined;
+      this.trimReads();
+    }
+  }
+  private readonly reads = new Map<string, ReadEntry>();
+  private dropReads(panel: PanelCode) {
+    for (const [k, v] of this.reads) if (v.panel === panel) this.reads.delete(k);
+  }
+  private trimReads() {
+    // a small, short-lived copy: never more than a few hundred answers in memory
+    while (this.reads.size > READ_MAX_KEPT) this.reads.delete(this.reads.keys().next().value!);
+  }
 
   /** Whether the panel offers a capability (for screens that hide what a panel can't do). */
   offers(panel: PanelCode, capability: keyof typeof CAPABILITIES): boolean {

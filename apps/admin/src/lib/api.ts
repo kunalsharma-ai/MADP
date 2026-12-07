@@ -42,22 +42,37 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * How long a screen waits for the API. The API answers by itself within 50 s ("still working"); this is the backstop
+ * that still beats the front proxy's 60 s, so the admin sees MADP's message, never the proxy's bare 504 page.
+ */
+const API_WAIT_MS = Number(process.env.MADP_API_WAIT_MS) || 56_000;
+
 /** Server-side call to the MADP API with the admin's session token (kept in an httpOnly cookie). */
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const brand = await currentBrand();
-  const res = await fetch(`${API}${path}`, {
-    ...init,
-    cache: 'no-store',
-    headers: {
-      accept: 'application/json',
-      ...(init.json !== undefined ? { 'content-type': 'application/json' } : {}),
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-      ...(brand ? { 'x-madp-brand': brand } : {}),
-      ...init.headers,
-    },
-    ...(init.json !== undefined ? { body: JSON.stringify(init.json) } : {}),
-  });
+  const signal = init.signal ?? AbortSignal.timeout(API_WAIT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, {
+      ...init,
+      signal,
+      cache: 'no-store',
+      headers: {
+        accept: 'application/json',
+        ...(init.json !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(brand ? { 'x-madp-brand': brand } : {}),
+        ...init.headers,
+      },
+      ...(init.json !== undefined ? { body: JSON.stringify(init.json) } : {}),
+    });
+  } catch (e) {
+    if (signal.aborted)
+      throw new ApiError(504, 'MADP took too long to answer (the panel is slow). Try again in a minute.');
+    throw e;
+  }
   if (res.status === 401) redirect('/login');
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {

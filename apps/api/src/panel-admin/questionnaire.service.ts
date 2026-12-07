@@ -227,17 +227,24 @@ export class QuestionnaireService {
   private async withAdded(panel: PanelCode, actor: string, base: BuilderSource, spec: DraftSpec): Promise<BuilderSource> {
     const names = new Set([...spec.pages.flatMap((p) => p.questions), ...Object.values(spec.rules).map((r) => r.parent ?? '')]);
     const questions = { ...base.questions };
-    for (let round = 0; round < 2; round++)
-      for (const n of [...names]) {
-        if (!n || questions[n] || Object.keys(questions).length > 1000) continue;
-        try {
-          const q = await this.panel.call<Row & { options?: Row[] }>(panel, actor, 'GET', R.question(n));
-          questions[n] = this.question(q, q.options ?? []);
-          if (questions[n]!.parent) names.add(questions[n]!.parent!);
-        } catch (e) {
-          if (!(e instanceof NotFoundException)) throw e;
+    // Up to 6 questions are read at once (one after the other, 20 added questions took longer than the proxy waits).
+    for (let round = 0; round < 2; round++) {
+      const todo = [...names].filter((n) => n && !questions[n]).slice(0, Math.max(0, 1000 - Object.keys(questions).length));
+      let next = 0;
+      const worker = async () => {
+        while (next < todo.length) {
+          const n = todo[next++]!;
+          try {
+            const q = await this.panel.call<Row & { options?: Row[] }>(panel, actor, 'GET', R.question(n));
+            questions[n] = this.question(q, q.options ?? []);
+            if (questions[n]!.parent) names.add(questions[n]!.parent!);
+          } catch (e) {
+            if (!(e instanceof NotFoundException)) throw e;
+          }
         }
-      }
+      };
+      await Promise.all(Array.from({ length: Math.min(6, todo.length) }, worker));
+    }
     return { ...base, questions };
   }
 

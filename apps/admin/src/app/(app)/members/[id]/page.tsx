@@ -19,6 +19,8 @@ import { DownloadMenu } from '@/components/files';
 export const metadata: Metadata = { title: 'Member' };
 
 interface Detail extends MemberRow {
+  /** Set when the panel was too slow and this is MADP's last good copy. */
+  staleSince?: string;
   fullName: string;
   gender: string | null;
   timezone: string | null;
@@ -79,19 +81,25 @@ export default async function MemberPage({
   const sp = await searchParams;
   const tab = sp.tab === 'engagement' ? 'engagement' : 'overview';
   return withPanel(async () => {
-    const m = await api<Detail>(`/panel/members/${encodeURIComponent(id)}`);
-    const [tn, known, me] = await Promise.all([
+    // Everything at once: one after the other, a slow panel made this page wait longer than the proxy allows (504).
+    // The API shares one panel read of the member between the card and the ledger's check.
+    let ledgerSlow = false;
+    const [m, tn, known, me, ledger] = await Promise.all([
+      api<Detail>(`/panel/members/${encodeURIComponent(id)}`),
       api<MemberTagsNotes>(`/panel/members/${encodeURIComponent(id)}/notes`).catch(() => null),
       api<{ tags: { tag: string }[] }>('/member-tags').catch(() => ({ tags: [] })),
       api<{ permissions: string[] }>('/auth/me').catch(() => null),
+      api<Ledger>(`/panel/members/${encodeURIComponent(id)}/ledger`).catch((e: unknown) => {
+        // no permission (403), or a panel build without the ledger route (404/501): the rest of the member still shows
+        if (e instanceof ApiError && [403, 404, 501].includes(e.status)) return null;
+        // the panel was slow on the ledger alone: the member still shows, the ledger card says so
+        if (e instanceof ApiError && [502, 504].includes(e.status)) {
+          ledgerSlow = true;
+          return null;
+        }
+        throw e;
+      }),
     ]);
-    let ledger: Ledger | null = null;
-    try {
-      ledger = await api<Ledger>(`/panel/members/${encodeURIComponent(id)}/ledger`);
-    } catch (e) {
-      // no permission (403), or a panel build without the ledger route (404/501): the rest of the member still shows
-      if (!(e instanceof ApiError && [403, 404, 501].includes(e.status))) throw e;
-    }
     const row = (k: string, v: React.ReactNode) => (
       <Fragment key={k}>
         <dt className="text-fg-3">{k}</dt>
@@ -105,6 +113,12 @@ export default async function MemberPage({
           title={m.fullName || m.name}
           description={`Member ${m.memberId ?? m.id}. Masked values stay masked until someone with the PII permission unmasks them with a reason.`}
         />
+        {m.staleSince ? (
+          <div className="mb-4 rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] text-fg-2">
+            The panel is slow to answer right now, so this is MADP&apos;s copy from {fmtDate(m.staleSince)}.
+            Reload in a minute for the latest.
+          </div>
+        ) : null}
         <MemberTabs id={m.id} current={tab} />
         {tab === 'engagement' ? (
           await engagementTab(m.id, Number(sp.page) || 1)
@@ -190,7 +204,13 @@ export default async function MemberPage({
                 <Card>
                   <CardHeader
                     title="Points ledger"
-                    hint={ledger ? `${fmt(ledger.entries.length)} lines, newest first` : 'Needs points.read'}
+                    hint={
+                      ledger
+                        ? `${fmt(ledger.entries.length)} lines, newest first`
+                        : ledgerSlow
+                          ? 'The panel was too slow to send the ledger. Reload in a minute.'
+                          : 'Needs points.read'
+                    }
                     action={
                       ledger?.entries.length ? (
                         <DownloadMenu

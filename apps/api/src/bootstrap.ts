@@ -7,6 +7,7 @@ import type { NextFunction, Request, Response } from 'express';
 import './auth/auth.types.js';
 import type { ApiEnv } from '@madp/config';
 import { AppModule } from './app.module.js';
+import { requestDeadline } from './common/request-deadline.js';
 
 export async function createApp(env: ApiEnv, opts: { logger?: boolean } = {}) {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), {
@@ -48,6 +49,8 @@ export async function createApp(env: ApiEnv, opts: { logger?: boolean } = {}) {
     res.setHeader('x-request-id', req.requestId);
     next();
   });
+  // Answer before the front proxy's 60 s limit, so the console never shows a bare "504 Gateway Time-out" page.
+  app.use(requestDeadline(env.API_REQUEST_DEADLINE_SECONDS));
   // Question bank imports are files of several MB; every other route keeps the default 100 kB JSON limit.
   app.use('/api/v1/panel/qb/import', largeJson(25 * 1024 * 1024));
   // Network uploads (CSV or Excel, base64) and pushes are large too; the push signature needs the raw body.
