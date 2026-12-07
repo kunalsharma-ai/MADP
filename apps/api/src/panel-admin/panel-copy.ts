@@ -4,6 +4,7 @@ import type { PanelCode } from '@madp/contracts';
 import { Database } from '../db/database.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
+import { activityDaysSql } from './activity-days.js';
 
 const DAY = 86_400_000;
 const dayOf = (d: Date) => d.toISOString().slice(0, 10);
@@ -29,7 +30,7 @@ function ageOn(dob: Date, now: Date): number {
 /**
  * Panel screens (Engagement streaks, Rewards redemptions, Data requests) from what MADP itself holds, for a panel
  * whose admin API doesn't serve them (T2O and MHO today). Only data MADP really has is shown:
- * - streaks: days a member had survey activity, from the synced survey_participation;
+ * - streaks: a member's activity days (sign-up, surveys, points) in their own time zone, see activity-days.ts;
  * - redemptions: points the panel recorded as redeemed, from the synced reward ledger (history, not a queue: the sync
  *   carries no request status or payout details, so nothing here can be approved or paid);
  * - data requests: MADP's own privacy requests that name the panel.
@@ -47,30 +48,31 @@ export class PanelCopy {
     return this.registry.get(panel).dataMode;
   }
 
-  /** Same shape as the panel's GET /admin/engagement/streaks, built from survey activity days. */
+  /** Same shape as the panel's GET /admin/engagement/streaks, built from members' activity days. */
   async streaks(panel: PanelCode, daysParam?: string) {
     const days = Math.max(7, Math.min(90, Number(daysParam) || 30));
     const mode = this.mode(panel);
     const db = this.database.db;
     const activity = sql`
-      select distinct sp.panel_membership_id as m,
-        (coalesce(sp.source_updated_at, sp.ended_at, sp.started_at, sp.updated_at) at time zone 'UTC')::date as day
-      from survey_participation sp
-      where sp.data_mode = ${mode} and sp.panel = ${panel}
-        and coalesce(sp.source_updated_at, sp.ended_at, sp.started_at, sp.updated_at) >= now() - interval '400 days'`;
+      select distinct m, day, today from (${activityDaysSql(
+        sql`si.data_mode = ${mode} and si.panel = ${panel}`,
+        sql`now() - interval '400 days'`,
+      )}) a`;
     const perDayRows = (
       await db.execute<{ day: string; members: number }>(sql`
-        with d as (${activity})
-        select to_char(day, 'YYYY-MM-DD') as day, count(*)::int as members from d
+        with d as (${activity}),
+        -- the chart's days are UTC days; a member whose own day is already tomorrow (east of UTC) counts on today
+        c as (select m, least(day, (now() at time zone 'UTC')::date) as day from d)
+        select to_char(day, 'YYYY-MM-DD') as day, count(distinct m)::int as members from c
         where day > (now() at time zone 'UTC')::date - ${days}::int group by day`)
     ).rows;
     const lengths = (
       await db.execute<{ bucket: string; n: number }>(sql`
         with d as (${activity}),
-        g as (select m, day, day - (row_number() over (partition by m order by day))::int as grp from d),
-        runs as (select m, max(day) as last, count(*)::int as len from g group by m, grp)
+        g as (select m, day, today, day - (row_number() over (partition by m order by day))::int as grp from d),
+        runs as (select m, max(day) as last, max(today) as today, count(*)::int as len from g group by m, grp)
         select case when len >= 30 then '30+' when len >= 7 then '7-29' else '1-6' end as bucket, count(*)::int as n
-        from runs where last >= (now() at time zone 'UTC')::date - 1 group by 1`)
+        from runs where last >= today - 1 group by 1`)
     ).rows;
     const byDay = new Map(perDayRows.map((r) => [r.day, Number(r.members)]));
     const perDay = Array.from({ length: days }, (_, i) => {

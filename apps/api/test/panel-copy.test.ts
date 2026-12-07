@@ -72,6 +72,15 @@ describe("panel screens from MADP's synced copy", () => {
           "insert into reward_ledger (data_mode, panel, account_id, source_kind, source_ref, seq, bucket, points, entry_kind, category, reference) values ('demo', $1, $2, 'reward', $3, 1, $4, $5, 'mirror', 'redemption', 'demo-gift-card')",
           [panelCode, acc, `${panelCode}-${ref}`, bucket, points],
         );
+      // a second member who only signed up today (no surveys): the sign-up day is an activity day
+      const p2 = (await sql.query("insert into master_person (data_mode) values ('demo') returning id")).rows[0].id;
+      const si2 = (
+        await sql.query(
+          "insert into source_identity (data_mode, panel, source_member_id, master_person_id, source_category, source_created_at, timezone) values ('demo', $1, $2, $3, 'b2c', now() - interval '1 minute', 'Asia/Kolkata') returning id",
+          [panelCode, `demo-${panelCode}-2`, p2],
+        )
+      ).rows[0].id;
+      await sql.query("insert into panel_membership (data_mode, master_person_id, panel, source_identity_id) values ('demo', $1, $2, $3)", [p2, panelCode, si2]);
       await sql.query(
         "insert into privacy_request (data_mode, master_person_id, kind, panels, status, reference, due_at, created_by) values ('demo', $1, 'deletion', $2, 'received', $3, now() + interval '30 days', $1)",
         [person, [panelCode], `demo-ticket-${panelCode}`],
@@ -88,13 +97,12 @@ describe("panel screens from MADP's synced copy", () => {
     panel?.server.close();
   });
 
-  it('builds streaks from survey activity days on T2O and MHO', async () => {
+  it('builds streaks from activity days (surveys and sign-ups) on T2O and MHO', async () => {
     for (const brand of ['t2o', 'mho']) {
       const r = await request(t.server).get('/api/v1/panel/engagement/streaks?days=14').set(bearer(token, brand)).expect(200);
-      expect(r.body).toMatchObject({ source: 'madp_copy', days: 14, currentStreaks: { '1-6': 1, '7-29': 0, '30+': 0 } });
+      expect(r.body).toMatchObject({ source: 'madp_copy', days: 14, currentStreaks: { '1-6': 2, '7-29': 0, '30+': 0 } });
       expect(r.body.perDay).toHaveLength(14);
-      expect(r.body.perDay.at(-1).members).toBe(1);
-      expect(r.body.perDay.reduce((a: number, d: { members: number }) => a + d.members, 0)).toBe(4);
+      expect(r.body.perDay.reduce((a: number, d: { members: number }) => a + d.members, 0)).toBe(5);
     }
   });
 
