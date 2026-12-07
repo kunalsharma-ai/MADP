@@ -251,6 +251,25 @@ describe('conformance kit against the reference panel', () => {
     expect(r.results.find((x) => x.id === 'admin.tickets')?.detail).toBe('not declared');
   });
 
+  it('probes core routes a panel serves but did not declare, and says so (MFR declares only its admin API)', async () => {
+    const adminOnly = CAPABILITY_IDS.filter((c) => c.startsWith('admin.') || c === 'contract.discovery');
+    const fetchImpl = panel({ declared: adminOnly });
+    const quiet = await run(fetchImpl);
+    expect(status(quiet, 'sync.question')).toBe('skip');
+    const r = await run(fetchImpl, { probeUndeclared: CORE_CAPABILITIES });
+    expect(status(r, 'sync.question')).toBe('pass');
+    expect(status(r, 'sync.changesMembers')).toBe('pass');
+    expect(r.results.find((x) => x.id === 'sync.question')?.detail).toContain(
+      'not declared by the panel; probed',
+    );
+    // a route that is really missing fails with a plain reason
+    const missing = await run(panel({ declared: adminOnly, capabilities: adminOnly }), {
+      probeUndeclared: CORE_CAPABILITIES,
+    });
+    expect(status(missing, 'sync.question')).toBe('fail');
+    expect(missing.results.find((x) => x.id === 'sync.question')?.detail).not.toContain('declared but');
+  });
+
   it.each([
     ['acceptReplay', 'auth.signed.replay'],
     ['acceptStale', 'auth.signed.stale'],

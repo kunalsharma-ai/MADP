@@ -37,6 +37,9 @@ export function ContractCard({ connection: c }: { connection: PanelConnectionVie
         </p>
         {k.source === 'discovered' ? (
           <Badge tone="teal">Contract {k.version}</Badge>
+        ) : k.lastCheck ? (
+          // checked, but the answer was not good enough: say so, not "Not checked"
+          <Badge tone="danger">Check failed: assumes the shared backend</Badge>
         ) : (
           <Badge tone="warn">Not checked: assumes the shared backend</Badge>
         )}
@@ -44,7 +47,9 @@ export function ContractCard({ connection: c }: { connection: PanelConnectionVie
       <p className="mt-1 text-fg-2">
         {k.source === 'discovered'
           ? `The panel declared ${k.capabilities.length} capabilities${k.implementation ? ` (${k.implementation})` : ''}. MADP calls only these.`
-          : 'Until the panel answers “Check contract”, MADP assumes the shared T2O/MFR/MHO backend and its capabilities.'}
+          : k.lastCheck
+            ? 'The last “Check contract” did not pass (the reason is below), so MADP still assumes the shared T2O/MFR/MHO backend and the capabilities listed here. Nothing stops working because of this.'
+            : 'Until the panel answers “Check contract”, MADP assumes the shared T2O/MFR/MHO backend and its capabilities.'}
       </p>
       {k.lastCheck ? (
         <p className={`mt-1 ${k.lastCheck.ok ? 'text-teal' : 'text-danger'}`}>

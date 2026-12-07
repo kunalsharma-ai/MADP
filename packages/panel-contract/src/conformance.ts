@@ -42,6 +42,12 @@ export interface ConformanceOptions {
   allowPersonalData?: boolean;
   /** False for a backend that serves only the signed admin API (core capabilities are then checked elsewhere). */
   requireCore?: boolean;
+  /**
+   * Capabilities to probe although the panel did not declare them. A panel can serve a route and still leave it out
+   * of its discovery answer (MFR's backend serves the read and sync routes but declares only its admin API). Their
+   * checks run like any declared one and say "not declared"; a pass is live evidence that the route works.
+   */
+  probeUndeclared?: readonly Capability[];
   fetchImpl?: typeof fetch;
   /** Milliseconds. Injected in tests. */
   now?: () => number;
@@ -204,6 +210,19 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
         });
     }
   }
+
+  // Undeclared capabilities the caller asked to probe anyway (only once the panel answered discovery).
+  const probed = new Set<Capability>(
+    discovery ? (o.probeUndeclared ?? []).filter((c) => !declared.has(c)) : [],
+  );
+  for (const c of probed) declared.add(c);
+  const served = (a: Answer, c: Capability) =>
+    a.status === 404
+      ? probed.has(c)
+        ? ' (not declared, and not served)'
+        : ' (declared but not served)'
+      : '';
+  const undeclaredNote = (c: Capability) => (probed.has(c) ? ' (not declared by the panel; probed)' : '');
 
   // ---- 2. authentication ---------------------------------------------------------------------------------------
   let tokenOnly = false;
@@ -369,7 +388,7 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
           id: `sync.${op.resource}`,
           title,
           status: 'fail',
-          detail: `${describe(a)}${a.status === 404 ? ' (declared but not served)' : ''}`,
+          detail: `${describe(a)}${served(a, op.capability)}`,
           capability: op.capability,
         });
         continue;
@@ -427,7 +446,7 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
         id: `sync.${op.resource}`,
         title,
         status: issue ? 'fail' : 'pass',
-        detail: issue ?? note,
+        detail: `${issue ?? note}${undeclaredNote(op.capability)}`,
         capability: op.capability,
       });
     }
@@ -450,7 +469,7 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
       const path = op.query?.includes('limit') ? `${op.path}?limit=1` : op.path;
       const a = await send(path, adminAuth);
       const issue = !success(a)
-        ? `${describe(a)}${a.status === 404 ? ' (declared but not served)' : ''}`
+        ? `${describe(a)}${served(a, op.capability)}`
         : op.answer === 'adminList'
           ? problem(AdminList, data(a))
           : null;
@@ -459,7 +478,8 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
         title,
         status: issue ? 'fail' : 'pass',
         detail:
-          issue ?? `success envelope (records not kept)${withToken ? ', read with the admin token' : ''}`,
+          (issue ?? `success envelope (records not kept)${withToken ? ', read with the admin token' : ''}`) +
+          undeclaredNote(op.capability),
         capability: op.capability,
       });
     }

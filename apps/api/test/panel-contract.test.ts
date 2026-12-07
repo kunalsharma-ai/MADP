@@ -315,6 +315,67 @@ describe('panel API contract', () => {
     expect(by('admin.questions').detail).toContain('admin token');
   });
 
+  it('a panel that serves the core routes but declares only its admin API passes once MADP reads them (MFR)', async () => {
+    const r = await db.query<{ origins: string[] }>(`select origins from brand_setting where panel = 'mfr'`);
+    const mfrOrigin = r.rows[0]!.origins[0]!;
+    const adminOnly = ['contract.discovery', 'admin.members', 'admin.tickets'] as const;
+    // Like MFR's backend: one host serves the read, sync and admin routes, but discovery lists only the admin API.
+    const one = await serve(
+      createReferencePanel({
+        brands: [mfrOrigin],
+        syncToken: TOKEN,
+        capabilities: [...CORE_CAPABILITIES, 'admin.members', 'admin.tickets'],
+        declared: [...adminOnly],
+      }),
+    );
+    servers.push(one.server);
+    await request(t.server)
+      .put('/api/v1/panel-connections/mfr')
+      .set('authorization', `Bearer ${boss.token}`)
+      .send({
+        syncBaseUrl: one.url,
+        syncToken: TOKEN,
+        adminBaseUrl: null,
+        adminSecret: null,
+        reason: 'one backend that under-declares',
+        code: await code(),
+      })
+      .expect(200);
+    // without live approval the member-data feeds are not read, so the check says what is missing and why
+    await db.query(`update panel_connection set live_approved = false where panel = 'mfr'`);
+    const before = await request(t.server)
+      .post('/api/v1/panel-connections/mfr/contract-check')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    expect(before.body.ok).toBe(false);
+    expect(before.body.message).toContain('answered contract');
+    expect(before.body.message).toContain('changes.members');
+    expect(before.body.message).not.toContain('questions.read,');
+    const view = await request(t.server)
+      .get('/api/v1/panel-connections')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    const mfr = view.body.panels.find((p: { panel: string }) => p.panel === 'mfr').contract;
+    expect(mfr.source).toBe('assumed');
+    expect(mfr.lastCheck.ok).toBe(false);
+
+    await db.query(`update panel_connection set live_approved = true where panel = 'mfr'`);
+    const check = await request(t.server)
+      .post('/api/v1/panel-connections/mfr/contract-check')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    expect(check.body.ok).toBe(true);
+    expect(check.body.capabilities).toEqual(expect.arrayContaining([...CORE_CAPABILITIES, 'admin.members']));
+    expect(check.body.message).toContain('not declared but read successfully');
+    const conf = await request(t.server)
+      .post('/api/v1/panel-connections/mfr/conformance')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    const q = conf.body.results.find((x: { id: string }) => x.id === 'sync.question');
+    expect(q.status).toBe('pass');
+    expect(q.detail).toContain('not declared by the panel');
+  });
+
   it('only a Super Admin checks a contract or runs the kit', async () => {
     const ba = await t.adminToken('brand_admin', 'contract-ba@example.invalid');
     await request(t.server)

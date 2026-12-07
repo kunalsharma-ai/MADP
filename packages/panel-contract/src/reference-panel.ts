@@ -15,6 +15,8 @@ export interface ReferencePanelOptions {
   syncToken?: string;
   adminSecret?: string;
   capabilities?: readonly Capability[];
+  /** What the discovery answer lists, when it differs from what is served (a panel that under-declares, like MFR). */
+  declared?: readonly Capability[];
   now?: () => number;
   faults?: {
     acceptReplay?: boolean;
@@ -167,7 +169,7 @@ export function createReferencePanel(opts: ReferencePanelOptions = {}): typeof f
         return ok(
           makeDiscovery({
             brands: origin ? [origin] : brands,
-            capabilities: [...caps],
+            capabilities: [...(opts.declared ?? caps)],
             implementation: { name: 'madp-reference-panel', version: '1.0.0' },
           }),
         );
