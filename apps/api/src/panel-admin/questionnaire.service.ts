@@ -56,7 +56,7 @@ export class QuestionnaireService {
   async source(panel: PanelCode, actor: string, category: string, slug: string): Promise<BuilderSource> {
     const [profiles, bank] = await Promise.all([
       this.panel.call<Row[]>(panel, actor, 'GET', R.profiles, { category }),
-      this.panel.call<{ exportedAt?: string; Profile?: Row[]; Question?: Row[]; Option?: Row[] }>(panel, actor, 'GET', R.qbExport),
+      this.panel.bankExport<{ exportedAt?: string; Profile?: Row[]; Question?: Row[]; Option?: Row[] }>(panel, actor),
     ]);
     const listed = profiles.find((p) => low(p.slug) === slug && low(p.category) === category);
     const prof = (bank.Profile ?? []).find((p) => low(p.slug) === slug && low(p.category) === category);
