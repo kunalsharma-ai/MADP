@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 import { CORE_CAPABILITIES, PANEL_CONTRACT_VERSION, createReferencePanel } from '@madp/panel-contract';
 import { PanelAdminService } from '../src/panel-admin/panel-admin.service.js';
+import { ConnectorRegistry } from '../src/connectors/connector-registry.js';
 import { startTestApp } from './helpers.js';
 
 const TOKEN = 'demo-contract-token-0000-abcd';
@@ -343,6 +344,7 @@ describe('panel API contract', () => {
       .expect(200);
     // without live approval the member-data feeds are not read, so the check says what is missing and why
     await db.query(`update panel_connection set live_approved = false where panel = 'mfr'`);
+    await t.app.get(ConnectorRegistry).reload();
     const before = await request(t.server)
       .post('/api/v1/panel-connections/mfr/contract-check')
       .set('authorization', `Bearer ${boss.token}`)
@@ -363,6 +365,7 @@ describe('panel API contract', () => {
     expect(mfr.lastCheck.ok).toBe(false);
 
     await db.query(`update panel_connection set live_approved = true where panel = 'mfr'`);
+    await t.app.get(ConnectorRegistry).reload();
     const check = await request(t.server)
       .post('/api/v1/panel-connections/mfr/contract-check')
       .set('authorization', `Bearer ${boss.token}`)
