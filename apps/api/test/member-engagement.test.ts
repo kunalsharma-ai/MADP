@@ -47,9 +47,9 @@ function fakePanel() {
     const m = /^\/api\/v1\/admin\/members\/([a-f0-9]{24})(\/.*)?$/.exec(p);
     if (!m) return err(404, 'not_found', 'Not found');
     const [, id, rest = ''] = m;
-    if (id !== ADULT && id !== TEEN && id !== COPY) return err(404, 'not_found', 'Member not found');
-    if (id === COPY && rest) return err(404, 'not_found', 'Not a route of this panel\'s admin API');
-    if (!rest) return ok({ id, segment: id === TEEN ? 'teen' : 'consumer', status: 'active' });
+    if (id !== ADULT && id !== TEEN && id !== COPY && id !== JOINED) return err(404, 'not_found', 'Member not found');
+    if ((id === COPY || id === JOINED) && rest) return err(404, 'not_found', 'Not a route of this panel\'s admin API');
+    if (!rest) return ok({ id, segment: id === TEEN || id === JOINED ? 'teen' : 'consumer', status: 'active' });
     if (rest === '/engagement')
       return ok({ member: { id }, surveys: { byStatus: { complete: 3, terminate: 1 }, completeRate: 0.75, points: 900 }, streak: { current: 4, best: 9 }, payout: { current: 'upi', used: [] } });
     if (rest === '/responses')
