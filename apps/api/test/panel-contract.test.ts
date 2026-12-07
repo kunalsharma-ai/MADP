@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 import { CORE_CAPABILITIES, PANEL_CONTRACT_VERSION, createReferencePanel } from '@madp/panel-contract';
 import { PanelAdminService } from '../src/panel-admin/panel-admin.service.js';
+import { ConnectorRegistry } from '../src/connectors/connector-registry.js';
 import { startTestApp } from './helpers.js';
 
 const TOKEN = 'demo-contract-token-0000-abcd';
@@ -313,6 +314,72 @@ describe('panel API contract', () => {
     expect(by('auth.signed.valid').status).toBe('warn');
     expect(by('admin.questions').status).toBe('pass');
     expect(by('admin.questions').detail).toContain('admin token');
+  });
+
+  it('a panel that serves the core routes but declares only its admin API passes once MADP reads them (MFR)', async () => {
+    const r = await db.query<{ origins: string[] }>(`select origins from brand_setting where panel = 'mfr'`);
+    const mfrOrigin = r.rows[0]!.origins[0]!;
+    const adminOnly = ['contract.discovery', 'admin.members', 'admin.tickets'] as const;
+    // Like MFR's backend: one host serves the read, sync and admin routes, but discovery lists only the admin API.
+    const one = await serve(
+      createReferencePanel({
+        brands: [mfrOrigin],
+        syncToken: TOKEN,
+        capabilities: [...CORE_CAPABILITIES, 'admin.members', 'admin.tickets'],
+        declared: [...adminOnly],
+      }),
+    );
+    servers.push(one.server);
+    await request(t.server)
+      .put('/api/v1/panel-connections/mfr')
+      .set('authorization', `Bearer ${boss.token}`)
+      .send({
+        syncBaseUrl: one.url,
+        syncToken: TOKEN,
+        adminBaseUrl: null,
+        adminSecret: null,
+        reason: 'one backend that under-declares',
+        code: await code(),
+      })
+      .expect(200);
+    // without live approval the member-data feeds are not read, so the check says what is missing and why
+    await db.query(`update panel_connection set live_approved = false where panel = 'mfr'`);
+    await t.app.get(ConnectorRegistry).reload();
+    const before = await request(t.server)
+      .post('/api/v1/panel-connections/mfr/contract-check')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    expect(before.body.ok).toBe(false);
+    expect(before.body.message).toContain('answered contract');
+    // the question routes were read and counted; only the member-data feeds stay missing
+    expect(before.body.message).toContain('not declared but read successfully (questions.read');
+    expect(before.body.message).toMatch(
+      /Missing core capabilities: changes\.members, changes\.answers, changes\.deletions/,
+    );
+    const view = await request(t.server)
+      .get('/api/v1/panel-connections')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    const mfr = view.body.panels.find((p: { panel: string }) => p.panel === 'mfr').contract;
+    expect(mfr.source).toBe('assumed');
+    expect(mfr.lastCheck.ok).toBe(false);
+
+    await db.query(`update panel_connection set live_approved = true where panel = 'mfr'`);
+    await t.app.get(ConnectorRegistry).reload();
+    const check = await request(t.server)
+      .post('/api/v1/panel-connections/mfr/contract-check')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    expect(check.body.ok).toBe(true);
+    expect(check.body.capabilities).toEqual(expect.arrayContaining([...CORE_CAPABILITIES, 'admin.members']));
+    expect(check.body.message).toContain('not declared but read successfully');
+    const conf = await request(t.server)
+      .post('/api/v1/panel-connections/mfr/conformance')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    const q = conf.body.results.find((x: { id: string }) => x.id === 'sync.question');
+    expect(q.status).toBe('pass');
+    expect(q.detail).toContain('not declared by the panel');
   });
 
   it('only a Super Admin checks a contract or runs the kit', async () => {

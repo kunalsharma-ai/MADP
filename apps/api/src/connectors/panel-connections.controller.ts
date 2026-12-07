@@ -308,16 +308,48 @@ export class PanelConnectionsController {
       }
     }
     const capabilities = [...new Set(found.flatMap((f) => f.capabilities))];
-    const missingCore = CORE_CAPABILITIES.filter((c) => !capabilities.includes(c));
+    let missingCore = CORE_CAPABILITIES.filter((c) => !capabilities.includes(c));
+    // A backend can serve the read and sync routes and still leave them out of its answer: MFR's backend declares only
+    // its admin API (its contract.js says the T2O backend declares the rest, but MFR runs its own). MADP then reads
+    // those routes once, read-only, with the sync token, under the same rules as Run conformance (member-data routes
+    // only once live sync is approved). A capability whose every route answered correctly counts as served.
+    let proven: Capability[] = [];
+    if (found.length && missingCore.length && cur.syncBaseUrl && cur.syncToken) {
+      const probe = await runConformance({
+        baseUrl: cur.syncBaseUrl,
+        syncToken: cur.syncToken,
+        allowPersonalData: cur.liveApproved,
+        requireCore: false,
+        probeUndeclared: missingCore,
+      });
+      proven = missingCore.filter((cap) => {
+        const checks = probe.results.filter((r) => r.capability === cap);
+        return checks.length > 0 && checks.every((r) => r.status === 'pass');
+      });
+      capabilities.push(...proven);
+      missingCore = missingCore.filter((c) => !proven.includes(c));
+    }
     if (found.length && missingCore.length)
-      problems.push(`Missing core capabilities: ${missingCore.join(', ')}`);
+      problems.push(
+        `Missing core capabilities: ${missingCore.join(', ')}${cur.liveApproved ? '' : ' (member-data routes are read only once live sync is approved)'}`,
+      );
     const ok = found.length > 0 && problems.length === 0;
     // the lowest version speaks for the panel: MADP must not use anything newer than every backend knows
     const version =
       found.map((f) => f.version).sort((x, y) => x.localeCompare(y, 'en', { numeric: true }))[0] ?? null;
+    // What the panel answered, failed or not: the version tells which build is running.
+    const answered = found
+      .map(
+        (f) =>
+          `${f.implementation ?? 'panel'} answered contract ${f.version} with ${f.capabilities.length} capabilities`,
+      )
+      .join(' · ');
+    const provenNote = proven.length
+      ? `${proven.length} more not declared but read successfully (${proven.join(', ')})`
+      : '';
     const message = ok
-      ? `Contract ${version}, ${capabilities.length} capabilities${unknown ? `, ${unknown} newer ones ignored` : ''}`
-      : problems.join(' · ').slice(0, 500) || 'No answer';
+      ? `Contract ${version}, ${capabilities.length} capabilities${unknown ? `, ${unknown} newer ones ignored` : ''}${provenNote ? `; ${provenNote}` : ''}`
+      : [answered, provenNote, ...problems].filter(Boolean).join(' · ').slice(0, 500) || 'No answer';
     const set = {
       contractCheckedAt: new Date(),
       contractOk: ok,
@@ -382,6 +414,8 @@ export class PanelConnectionsController {
           ...(sameHost ? adminCreds : {}),
           allowPersonalData: cur.liveApproved,
           requireCore: false,
+          // the core read and sync routes are checked even when the panel left them out of its answer (MFR)
+          probeUndeclared: CORE_CAPABILITIES,
         }),
       });
     if (adminOn && !sameHost)
