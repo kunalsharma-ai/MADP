@@ -139,7 +139,8 @@ export class PanelAdminService {
       throw new NotImplementedException({
         code: 'capability_not_supported',
         capability: m.op.capability,
-        message: `${panel.toUpperCase()} does not offer "${CAPABILITIES[m.op.capability].title}" in its panel API contract`,
+        // Said in plain words: the admin pressed a button, and the panel is simply not updated for it yet.
+        message: `${panel.toUpperCase()} can't do "${CAPABILITIES[m.op.capability].title}" yet. Its panel needs an update first; nothing was changed. Once the panel is updated, press Check contract on Panel connections and try again.`,
       });
     return m.op;
   }
