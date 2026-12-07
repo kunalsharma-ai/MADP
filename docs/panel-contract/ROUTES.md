@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.8.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.9.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -134,6 +134,14 @@ Archive inactive members and restore them.
 |---|---|---|---|---|---|
 | POST | `/api/v1/admin/members/archive-run` | either | yes | yes | Six-month check: archive inactive members (dry run first) |
 | POST | `/api/v1/admin/members/restore` | either | yes | yes | Restore archived members |
+
+## `admin.members.contact` Member contact details
+
+An admin changes a member’s e-mail, phone, date of birth or address from MADP when the member asks (for example in a support ticket), with a reason. The panel checks the new values, refuses an e-mail or phone another member already uses, and asks the member to verify a changed e-mail or phone again.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| PUT | `/api/v1/admin/members/{id}/contact` | either | yes | yes | Change e-mail, phone, date of birth or address: body {email?, phone?, dob? (YYYY-MM-DD), address? {house, street, city, state, country, zipcode}, reason, ticket_no?}; answers {changed, before, after} with masked values |
 
 ## `admin.members.delete` Delete and restore members
 

@@ -33,6 +33,7 @@ panel admin API (`/api/v1/admin`) is one API on the shared backend (MFR `main`) 
 | Profile freshness and missing attributes (6-month check) | 🟡 DEMO, `test/freshness.test.ts` | 🟡 DEMO | 🟡 DEMO; health questions hidden without health access |
 | Verification and data quality center, four-eyes evidence | 🟡 DEMO, `test/verification.test.ts` | 🟡 DEMO | 🟡 DEMO; HCP licence evidence |
 | Quality thresholds (MADP numbers live; panel numbers wait for `admin.quality_settings`) | 🟡 DEMO, `test/quality-thresholds.test.ts` | 🟡 DEMO | 🟡 DEMO |
+| Edit member details (name; e-mail, phone, DOB, address need `admin.members.contact`) | 🟡 DEMO, `test/member-contact.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Reports and CSV/XLSX exports (9 reports, audited) | 🟡 DEMO, `test/reports.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | AI insights (rule-based, reviewed by a person) | 🟡 DEMO, `test/insights.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Geography explorer, world map, panel and category overlap | 🟡 DEMO, `test/geo.test.ts` | 🟡 DEMO | 🟡 DEMO |

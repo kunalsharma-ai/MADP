@@ -201,6 +201,15 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.9.0** (2026-12-07): one optional capability so an admin can change a member's contact details from MADP when the
+  member asks (see [MEMBER_DETAILS_EDIT.md](MEMBER_DETAILS_EDIT.md)). Not assumed for the shared backend.
+  - `admin.members.contact`: `PUT /api/v1/admin/members/{id}/contact` with any of `{email, phone, dob, address}` plus
+    `{reason, ticket_no?}`. `dob` is `YYYY-MM-DD`; `address` is `{house, street, city, state, country, zipcode}` (each
+    optional, replaces the member's first address). The panel validates each value, answers 409 `email_in_use` or
+    `phone_in_use` when another member of the same brand has it, 409 `dob_changes_age_group` when the new date of birth
+    would move the member across 18 (that goes through the teen path), and sets `isVerified.email` / `isVerified.phone`
+    back to `unverified` for a changed e-mail or phone. It answers `{changed: [fields], before, after}` with masked
+    values (e-mail and phone masked, birth year only, city and country only) for MADP's audit entry.
 - **1.8.0** (2026-12-05): one optional capability so the panel's member help desk needs nothing in the panel server's
   environment (see [SUPPORT_AUTOMATION.md](SUPPORT_AUTOMATION.md)). Not assumed for the shared backend.
   - `admin.support.link`: `GET /api/v1/admin/support/link` answers

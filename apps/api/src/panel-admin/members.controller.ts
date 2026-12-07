@@ -27,6 +27,7 @@ import {
   MemberStatusChange,
   MemberUnmask,
   MemberUpdate,
+  MemberContactUpdate,
   MemberTypeRules,
   type BrandSelection,
   type PanelCode,
@@ -269,6 +270,10 @@ export class MembersController {
       canUnmask: hasOn(p, brand, ['pii.view']),
       canResendEmail: hasOn(p, brand, ['members.resend_email']),
       canLoginAs: hasOn(p, brand, ['members.impersonate']),
+      canEdit: hasOn(p, brand, ['members.edit']),
+      canEditContact: hasOn(p, brand, ['members.edit', 'pii.view']),
+      // whether this panel's build takes contact changes (contract 1.9.0); the form says so when it doesn't
+      contactEditOffered: this.panel.offers(brand, 'admin.members.contact'),
     };
   }
 
@@ -315,6 +320,45 @@ export class MembersController {
       before: r.before,
       after: r.after,
       reason,
+    });
+    return r;
+  }
+
+  /**
+   * E-mail, phone, date of birth or address, changed on the member's request (contract 1.9.0, admin.members.contact).
+   * Needs members.edit and pii.view, a reason, and goes into the audit log with masked old and new values and the
+   * ticket number. The panel validates again, refuses a value another member uses and asks for verification again.
+   */
+  @RequirePermissions('members.edit', 'pii.view')
+  @Put(':id/contact')
+  async updateContact(
+    @Param('id', new ZodPipe(MemberId)) id: string,
+    @Body(new ZodPipe(MemberContactUpdate)) body: MemberContactUpdate,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const brand = b as PanelCode;
+    await this.guardTeen(p, brand, id, req);
+    const { reason, ticketNo, ...fields } = body;
+    const r = await this.panel.call<Change & { changed: string[] }>(
+      brand,
+      p.id,
+      'PUT',
+      R.memberContact(id),
+      undefined,
+      { ...fields, reason, ...(ticketNo ? { ticket_no: ticketNo } : {}) },
+    );
+    await this.audit.record({
+      ...AuditService.fromRequest(req),
+      action: 'members.contact.edit',
+      panel: brand,
+      targetType: 'member',
+      targetId: id,
+      before: r.before,
+      after: r.after,
+      reason,
+      metadata: { fields: r.changed ?? Object.keys(fields), ...(ticketNo ? { ticketNo } : {}) },
     });
     return r;
   }

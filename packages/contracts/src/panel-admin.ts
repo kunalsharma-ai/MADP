@@ -135,6 +135,50 @@ export const MemberUpdate = z
   .strict();
 export type MemberUpdate = z.infer<typeof MemberUpdate>;
 
+/**
+ * Contact details an admin changes on the member's request (contract 1.9.0, admin.members.contact). At least one of
+ * e-mail, phone, date of birth or address. An empty phone removes it. The panel checks the values again, refuses an
+ * e-mail or phone another member of the brand uses, and asks the member to verify a changed e-mail or phone again.
+ */
+const AddressPart = z.string().trim().max(120);
+export const MemberContactUpdate = z
+  .object({
+    email: z.string().trim().toLowerCase().pipe(z.email().max(254)).optional(),
+    phone: z
+      .string()
+      .trim()
+      .max(24)
+      .regex(/^$|^\+?[0-9 ()-]{6,24}$/, 'a phone number with the country code, like +91 98765 43210')
+      .optional(),
+    dob: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'a date like 1990-04-21')
+      .optional(),
+    address: z
+      .object({
+        house: AddressPart.optional(),
+        street: AddressPart.optional(),
+        city: AddressPart.optional(),
+        state: AddressPart.optional(),
+        country: AddressPart.optional(),
+        zipcode: z.string().trim().max(20).optional(),
+      })
+      .strict()
+      .optional(),
+    /** The support ticket the member asked in, so the audit entry links to it. */
+    ticketNo: z.string().trim().max(40).optional(),
+    reason: Reason,
+  })
+  .strict()
+  .refine(
+    (b) => b.email !== undefined || b.phone !== undefined || b.dob !== undefined || b.address !== undefined,
+    {
+      message: 'Change at least one of e-mail, phone, date of birth or address',
+    },
+  );
+export type MemberContactUpdate = z.infer<typeof MemberContactUpdate>;
+export const CONTACT_FIELDS = ['email', 'phone', 'dob', 'address'] as const;
+
 export const MemberAction = z.enum(['suspend', 'ban', 'reactivate', 'archive', 'restore']);
 export const MemberStatusChange = z.object({ action: MemberAction, reason: Reason });
 export type MemberStatusChange = z.infer<typeof MemberStatusChange>;
@@ -1451,7 +1495,13 @@ export interface BankQuestion {
   issues: BankIssue[];
 }
 
-export const BANK_ISSUES = ['no_key', 'no_wording', 'no_options', 'missing_parent', 'not_in_profile'] as const;
+export const BANK_ISSUES = [
+  'no_key',
+  'no_wording',
+  'no_options',
+  'missing_parent',
+  'not_in_profile',
+] as const;
 export type BankIssue = (typeof BANK_ISSUES)[number];
 
 export interface BankOverview {

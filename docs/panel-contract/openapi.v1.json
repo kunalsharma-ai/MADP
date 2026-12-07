@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.8.0",
+    "version": "1.9.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -208,6 +208,10 @@
     {
       "name": "admin.quality_settings",
       "description": "Quality score settings. MADP reads and sets the numbers the panel uses for the quality score: the scale, the starting score, the tiers and the points a finished profile or survey adds. Every change is approved by two MADP admins first."
+    },
+    {
+      "name": "admin.members.contact",
+      "description": "Member contact details. An admin changes a member’s e-mail, phone, date of birth or address from MADP when the member asks (for example in a support ticket), with a reason. The panel checks the new values, refuses an e-mail or phone another member already uses, and asks the member to verify a changed e-mail or phone again."
     }
   ],
   "components": {
@@ -2150,6 +2154,107 @@
             "name": "full",
             "in": "query",
             "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/members/{id}/contact": {
+      "put": {
+        "operationId": "admin.memberContact.put",
+        "summary": "Change e-mail, phone, date of birth or address: body {email?, phone?, dob? (YYYY-MM-DD), address? {house, street, city, state, country, zipcode}, reason, ticket_no?}; answers {changed, before, after} with masked values",
+        "tags": [
+          "admin.members.contact"
+        ],
+        "x-madp-capability": "admin.members.contact",
+        "x-madp-writes": true,
+        "x-madp-personal-data": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
             "schema": {
               "type": "string"
             }

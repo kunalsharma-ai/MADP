@@ -151,6 +151,14 @@ const ADMIN: Record<string, ResourceSpec> = {
     query: ['full'],
     methods: { GET: 'One member (masked)', PUT: 'Change member fields' },
   },
+  // contact details on the member's request (since 1.9.0)
+  memberContact: {
+    path: `${A}/members/{id}/contact`,
+    capability: 'admin.members.contact',
+    methods: {
+      PUT: 'Change e-mail, phone, date of birth or address: body {email?, phone?, dob? (YYYY-MM-DD), address? {house, street, city, state, country, zipcode}, reason, ticket_no?}; answers {changed, before, after} with masked values',
+    },
+  },
   memberLedger: {
     path: `${A}/members/{id}/ledger`,
     capability: 'admin.members',
