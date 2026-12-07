@@ -17,6 +17,8 @@ const ADULT = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const TEEN = 'bbbbbbbbbbbbbbbbbbbbbbbb';
 /** A member of a panel whose admin API has no engagement routes (T2O and MHO today): MADP answers from its copy. */
 const COPY = 'cccccccccccccccccccccccc';
+/** An MHO teen on MADP's copy with no surveys: signed up today, plus a profile bonus from three days ago. */
+const JOINED = 'eeeeeeeeeeeeeeeeeeeeeeee';
 type Seen = { method: string; path: string; origin: string; actor: string; body: unknown };
 
 function fakePanel() {
@@ -159,6 +161,30 @@ describe('member engagement through the panel admin API', () => {
     expect(r.body.items[0]).toMatchObject({ id: 'r1', survey: 'food-2026', status: 'complete', points: 300 });
     // a member MADP has no copy of still answers 404
     await request(t.server).get('/api/v1/panel/members/dddddddddddddddddddddddd/engagement').set(bearer(tok.super!, 't2o')).expect(404);
+  });
+
+  it('counts the sign-up day and points days in the streak, in the member\'s own time zone, not only surveys', async () => {
+    const at = (ms: number) => new Date(Date.now() - ms).toISOString();
+    const person = (await sql.query("insert into master_person (data_mode) values ('demo') returning id")).rows[0].id;
+    const si = (
+      await sql.query(
+        "insert into source_identity (data_mode, panel, source_member_id, master_person_id, source_category, source_created_at, timezone) values ('demo', 'mho', $1, $2, 'b2c-minor', $3, 'Asia/Kolkata') returning id",
+        [JOINED, person, at(60_000)],
+      )
+    ).rows[0].id;
+    const pm = (await sql.query("insert into panel_membership (data_mode, master_person_id, panel, source_identity_id) values ('demo', $1, 'mho', $2) returning id", [person, si])).rows[0].id;
+    const acc = (await sql.query("insert into loyalty_account (data_mode, panel, panel_membership_id, source_member_id) values ('demo', 'mho', $1, $2) returning id", [pm, JOINED])).rows[0].id;
+    // a profile bonus earned three days ago and cleared today: it counts once, on the day it was earned
+    for (const [seq, bucket, ago] of [[1, 'pending', 3 * 86_400_000], [2, 'approved', 30_000]] as const)
+      await sql.query(
+        "insert into reward_ledger (data_mode, panel, account_id, source_kind, source_ref, seq, bucket, points, entry_kind, category, source_updated_at) values ('demo', 'mho', $1, 'reward', 'mho-profile-1', $2, $3, 400, 'mirror', 'profile', $4)",
+        [acc, seq, bucket, at(ago)],
+      );
+    const e = await request(t.server).get(`/api/v1/panel/members/${JOINED}/engagement`).set(bearer(tok.super!, 'mho')).expect(200);
+    expect(e.body).toMatchObject({ source: 'madp_copy', member: { teen: true }, streak: { current: 1, best: 1, todayDone: true } });
+    const local = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    expect(e.body.streak.strip.at(-1)).toEqual({ day: local, active: true });
+    expect(e.body.streak.strip.filter((d: { active: boolean }) => d.active)).toHaveLength(2);
   });
 
   it('keeps teens behind teen.read', async () => {

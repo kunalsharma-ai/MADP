@@ -67,8 +67,8 @@ export default async function EngagementPage() {
           <div className="grid gap-4">
             {streaks.source === 'madp_copy' ? (
               <FromCopy brand={brand}>
-                A streak day here is a day the member had survey activity (started, finished or updated a
-                survey).
+                A streak day here is a day the member did something MADP&apos;s copy can see: joined, took
+                part in a survey, or earned or spent points. The panel doesn&apos;t send plain log-ins.
               </FromCopy>
             ) : null}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

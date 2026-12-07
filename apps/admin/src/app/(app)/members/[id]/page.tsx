@@ -392,8 +392,9 @@ async function engagementTab(id: string, page: number) {
       {copy ? (
         <p className="mb-3 rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm text-fg-2">
           This panel doesn&apos;t serve this screen, so it shows MADP&apos;s synced copy: surveys, points and
-          activity days. Alert settings, referrals and payout methods aren&apos;t synced, so they are empty
-          and read-only here.
+          activity days. An activity day is a day the member joined, took part in a survey, or earned or
+          spent points; the panel doesn&apos;t send plain log-ins. Alert settings, referrals and payout methods
+          aren&apos;t synced, so they are empty and read-only here.
         </p>
       ) : null}
       <MemberEngagement
