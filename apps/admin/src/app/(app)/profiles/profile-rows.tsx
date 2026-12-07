@@ -33,6 +33,7 @@ import {
   type LucideIcon,
   Pill,
   Plane,
+  Plus,
   Search,
   Shirt,
   ShoppingCart,
@@ -388,7 +389,16 @@ export function ProfileRows({
                       </div>
                     </div>
                   </td>
-                  <td className="num px-3 py-2.5 text-right">{fmt(p.questions)}</td>
+                  <td className="num px-3 py-2.5 text-right">
+                    {fmt(p.questions)}
+                    <Link
+                      href={`/questionnaires?${new URLSearchParams({ category: p.category, slug: p.slug })}`}
+                      className="ml-2 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent hover:underline"
+                      title="Add or move questions in this profile (Questionnaire builder, a second admin approves)"
+                    >
+                      <Plus className="size-3" aria-hidden /> Add question
+                    </Link>
+                  </td>
                   <td className="px-3 py-2.5">
                     <input
                       type="number"

@@ -11,9 +11,15 @@ export const metadata: Metadata = { title: 'Questionnaire builder' };
 export default async function QuestionnairesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; category?: string; slug?: string; add?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, category, slug, add } = await searchParams;
+  // "Add to profile" links from the question registry and the Profiles screen open that profile's start dialog.
+  const KEY = /^[a-z0-9][a-z0-9_.-]{0,79}$/i;
+  const startAt =
+    category && slug && KEY.test(category) && KEY.test(slug)
+      ? { category, slug, add: add && KEY.test(add) ? add.toLowerCase() : undefined }
+      : undefined;
   return (
     <>
       <PageHeader
@@ -30,7 +36,7 @@ export default async function QuestionnairesPage({
             .then((o) => o.questions.filter((q) => q.name))
             .catch(() => []),
         ]);
-        return <StudioHome brand={brand} profiles={profiles} drafts={drafts} bank={bank} error={error} />;
+        return <StudioHome brand={brand} profiles={profiles} drafts={drafts} bank={bank} error={error} startAt={startAt} />;
       })}
     </>
   );
