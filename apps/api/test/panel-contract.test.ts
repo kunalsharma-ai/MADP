@@ -349,8 +349,11 @@ describe('panel API contract', () => {
       .expect(200);
     expect(before.body.ok).toBe(false);
     expect(before.body.message).toContain('answered contract');
-    expect(before.body.message).toContain('changes.members');
-    expect(before.body.message).not.toContain('questions.read,');
+    // the question routes were read and counted; only the member-data feeds stay missing
+    expect(before.body.message).toContain('not declared but read successfully (questions.read');
+    expect(before.body.message).toMatch(
+      /Missing core capabilities: changes\.members, changes\.answers, changes\.deletions/,
+    );
     const view = await request(t.server)
       .get('/api/v1/panel-connections')
       .set('authorization', `Bearer ${boss.token}`)
