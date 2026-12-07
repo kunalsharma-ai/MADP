@@ -1248,3 +1248,14 @@ points each rule suggests, a new survey's minimum score) apply on approval. The 
 tiers, +per profile, +per survey) are stored in MADP and sent through the new optional contract capability
 `admin.quality_settings` (contract 1.7.0) once a panel serves it; none does yet, and no panel repo was changed.
 Tested on DEMO for T2O, MFR and MHO (`apps/api/test/quality-thresholds.test.ts`). Not deployed.
+
+## Edit member details from MADP (2026-12-07)
+
+Kunal asked that a member's phone, name or other details, when the member asks, are changed from MADP. Members → a
+member → Edit details changes name, gender and timezone (existing `admin.members` route) and, with `pii.view`, e-mail,
+phone, date of birth and address through the new optional capability `admin.members.contact` (contract 1.9.0,
+`docs/MEMBER_DETAILS_EDIT.md`). Reason, ticket number and audit with masked values; the panel validates, refuses an
+e-mail or phone another member uses and asks for verification again. Support tickets have a "Change member details"
+button. Panel routes in turn2opinion, MFR and MHO (code only). Tested with a stand-in panel for all three brands
+(`apps/api/test/member-contact.test.ts`) and in each panel's own tests. Not deployed.
+

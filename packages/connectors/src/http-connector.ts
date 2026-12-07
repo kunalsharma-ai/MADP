@@ -596,6 +596,8 @@ export const PANEL_ADMIN_ROUTES = {
   supportAction: adm('supportAction'),
   // quality score settings the panel uses (contract 1.7.0, admin.quality_settings)
   qualitySettings: adm('qualitySettings'),
+  // e-mail, phone, date of birth and address on the member's request (contract 1.9.0, admin.members.contact)
+  memberContact: (id: string) => adm('memberContact', { id }),
   // where the panel's member help desk sends tickets, set by MADP over the token (contract 1.8.0, admin.support.link)
   supportLink: adm('supportLink'),
 } as const;

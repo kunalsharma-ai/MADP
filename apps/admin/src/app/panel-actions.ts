@@ -22,6 +22,27 @@ export async function memberEditAction(member: string, patch: Record<string, str
     `/members/${member}`,
   );
 }
+/** E-mail, phone, date of birth or address on the member's request (contract 1.9.0), with a reason and ticket. */
+export async function memberContactAction(
+  member: string,
+  fields: {
+    email?: string;
+    phone?: string;
+    dob?: string;
+    address?: Record<string, string>;
+    ticketNo?: string;
+  },
+  reason: string,
+) {
+  return run(
+    () =>
+      api<{ changed: string[] }>(`/panel/members/${id(member)}/contact`, {
+        method: 'PUT',
+        json: { ...fields, reason },
+      }),
+    `/members/${member}`,
+  );
+}
 export async function memberStatusAction(member: string, action: string, reason: string) {
   return run(
     () => api(`/panel/members/${id(member)}/status`, { method: 'POST', json: { action, reason } }),

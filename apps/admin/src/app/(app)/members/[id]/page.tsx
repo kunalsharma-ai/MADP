@@ -6,6 +6,7 @@ import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, fmt, fmtDate } 
 import { STATUS_TONE, marketingLabel, type MemberRow } from '../shared';
 import { MemberAccess } from './member-access';
 import { MemberActions } from './member-actions';
+import { EditDetails } from './edit-details';
 import { PointsQuality } from './points-quality';
 import { HealthBreakdown } from '../health-badge';
 import { TagsNotes } from './tags-notes';
@@ -51,6 +52,9 @@ interface Detail extends MemberRow {
   canUnmask: boolean;
   canResendEmail?: boolean;
   canLoginAs?: boolean;
+  canEdit?: boolean;
+  canEditContact?: boolean;
+  contactEditOffered?: boolean;
 }
 interface Ledger {
   entries: {
@@ -69,7 +73,7 @@ export default async function MemberPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; page?: string }>;
+  searchParams: Promise<{ tab?: string; page?: string; edit?: string; ticket?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -275,6 +279,18 @@ export default async function MemberPage({
                     canEdit={!!me?.permissions.includes('members.edit')}
                   />
                 ) : null}
+                {m.canEdit ? (
+                  <EditDetails
+                    member={m.id}
+                    fullName={m.fullName}
+                    gender={m.gender}
+                    timezone={m.timezone}
+                    canEditContact={Boolean(m.canEditContact)}
+                    contactOffered={Boolean(m.contactEditOffered)}
+                    open={sp.edit === '1'}
+                    ticketNo={(sp.ticket ?? '').slice(0, 40)}
+                  />
+                ) : null}
                 <MemberActions
                   member={{
                     id: m.id,
@@ -293,7 +309,11 @@ export default async function MemberPage({
                   canResendEmail={Boolean(m.canResendEmail)}
                   canLoginAs={Boolean(m.canLoginAs)}
                 />
-                <PointsQuality member={m.id} score={m.qualityScore ?? null} suggested={(await madpQualityNumbers()).ruleDeltas} />
+                <PointsQuality
+                  member={m.id}
+                  score={m.qualityScore ?? null}
+                  suggested={(await madpQualityNumbers()).ruleDeltas}
+                />
               </div>
             </div>
           </>
@@ -351,8 +371,9 @@ async function engagementTab(id: string, page: number) {
     <>
       {copy ? (
         <p className="mb-3 rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm text-fg-2">
-          This panel doesn&apos;t serve this screen, so it shows MADP&apos;s synced copy: surveys, points and activity
-          days. Alert settings, referrals and payout methods aren&apos;t synced, so they are empty and read-only here.
+          This panel doesn&apos;t serve this screen, so it shows MADP&apos;s synced copy: surveys, points and
+          activity days. Alert settings, referrals and payout methods aren&apos;t synced, so they are empty
+          and read-only here.
         </p>
       ) : null}
       <MemberEngagement

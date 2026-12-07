@@ -6,6 +6,7 @@ import { Badge, Card, CardHeader, PageHeader, btn, fmtDate } from '@/components/
 import { SubNav } from '../sub-nav';
 import { STATUS_TONE, words } from '../shared';
 import { DeskActions, DraftCard } from './desk-actions';
+import { EditMemberButton } from './edit-member-button';
 
 export const metadata: Metadata = { title: 'Support ticket' };
 
@@ -146,6 +147,14 @@ export default async function SupportTicketPage({ params }: { params: Promise<{ 
           <Badge tone={t.slaBreachedAt ? 'danger' : 'neutral'}>Reply due {fmtDate(t.slaDueAt)}</Badge>
         ) : null}
         <span className="ml-auto" />
+        {t.dataMode === 'live' ? (
+          <EditMemberButton
+            panel={t.panel}
+            memberId={t.memberId}
+            ticketNo={t.ticketNo}
+            primary={t.intentCode === 'A2'}
+          />
+        ) : null}
         <Link href="/auto-support" className={btn.ghost}>
           Back to inbox
         </Link>

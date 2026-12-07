@@ -101,6 +101,13 @@ ticket), 422 (validation), 429 (5 tickets per member per day).
 Each panel's support inbox (IMAP) can be connected in Support settings. Replies are matched by `support+TICKET@`,
 `In-Reply-To` or the ticket number in the subject, and accepted only from the ticket's own member address.
 
+### Change e-mail or mobile number (intent A2)
+
+None of the three panels can send a "change contact" link (`SEND_CHANGE_CONTACT_LINK` answers not supported), so an A2
+ticket goes to a person. The ticket page has a **Change member details** button: it opens the member page with the
+Edit details form and the ticket number, and the admin changes the e-mail, phone, date of birth or address from MADP
+(contract 1.9.0, `admin.members.contact`; see [MEMBER_DETAILS_EDIT.md](MEMBER_DETAILS_EDIT.md)).
+
 ## Choices made where the spec left room (or clashed with MADP)
 
 - **No new infrastructure**: a Postgres job queue and advisory locks instead of BullMQ/Redis; own strict template

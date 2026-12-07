@@ -287,6 +287,14 @@ export const CAPABILITIES = {
       'MADP reads and sets the numbers the panel uses for the quality score: the scale, the starting score, the tiers and the points a finished profile or survey adds. Every change is approved by two MADP admins first.',
     surface: 'admin',
   },
+  // ---- member contact details (since 1.9.0) -----------------------------------------------------------------------
+  'admin.members.contact': {
+    title: 'Member contact details',
+    purpose:
+      'An admin changes a member’s e-mail, phone, date of birth or address from MADP when the member asks (for example in a support ticket), with a reason. The panel checks the new values, refuses an e-mail or phone another member already uses, and asks the member to verify a changed e-mail or phone again.',
+    surface: 'admin',
+    personal: true,
+  },
 } as const satisfies Record<string, CapabilityInfo>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -310,6 +318,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.support.actions',
   'admin.quality_settings',
   'admin.support.link',
+  'admin.members.contact',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(
