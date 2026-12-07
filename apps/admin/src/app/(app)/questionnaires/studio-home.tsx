@@ -127,12 +127,15 @@ export function StudioHome({
   drafts,
   bank,
   error,
+  startAt,
 }: {
   brand: string;
   profiles: ProfileCard[];
   drafts: DraftSummary[];
   bank: BankQuestion[];
   error?: string;
+  /** Opened from an "Add to profile" link: this profile's start dialog opens at once, with the question to add. */
+  startAt?: { category: string; slug: string; add?: string };
 }) {
   const segments = useMemo(
     () => [...new Set(profiles.map((p) => p.category))].sort((a, b) => a.localeCompare(b)),
@@ -140,12 +143,19 @@ export function StudioHome({
   );
   const [segment, setSegment] = useState<string | null>(null);
   const [find, setFind] = useState('');
-  const [picked, setPicked] = useState<ProfileCard | null>(null);
   const open = new Map(
     drafts
       .filter((d) => ['draft', 'review', 'approved'].includes(d.status))
       .map((d) => [`${d.category}|${d.slug}`, d]),
   );
+  const target = startAt
+    ? (profiles.find(
+        (p) => p.slug.toLowerCase() === startAt.slug.toLowerCase() && p.category.toLowerCase() === startAt.category.toLowerCase(),
+      ) ?? null)
+    : null;
+  const targetDraft = target ? open.get(`${target.category}|${target.slug}`) : undefined;
+  const [picked, setPicked] = useState<ProfileCard | null>(target && !targetDraft ? target : null);
+  const [adding, setAdding] = useState<string | undefined>(startAt?.add);
   const shownProfiles = profiles.filter((p) => !segment || p.category === segment);
   const nameOf = (tag: string) => {
     const [slug, cat] = [tag.replace(/ \(.*\)$/, ''), tag.match(/\((.*)\)$/)?.[1] ?? ''];
@@ -162,6 +172,24 @@ export function StudioHome({
       {error ? (
         <p className="rounded-2xl bg-danger-soft px-4 py-3 text-[13px] font-medium text-danger" role="alert">
           {error}
+        </p>
+      ) : null}
+      {startAt && targetDraft ? (
+        <p className="rounded-2xl bg-accent-soft px-4 py-3 text-[13px] text-accent" role="status">
+          {cap(targetDraft.name)} already has an open draft. Open it and press <b>Add a question</b> on the page you want
+          {startAt.add ? (
+            <>
+              {' '}(search for <b>{startAt.add}</b>)
+            </>
+          ) : null}
+          .{' '}
+          <Link href={`/questionnaires/${targetDraft.id}`} className="font-semibold underline">
+            Open the draft
+          </Link>
+        </p>
+      ) : startAt && !target ? (
+        <p className="rounded-2xl bg-warn-soft px-4 py-3 text-[13px] text-warn" role="status">
+          {brand.toUpperCase()} has no {startAt.slug} profile in {startAt.category}. Check the brand picked at the top.
         </p>
       ) : null}
       <StepGuide at={1} />
@@ -418,7 +446,16 @@ export function StudioHome({
         ) : null}
       </section>
 
-      {picked ? <StartDraft p={picked} onClose={() => setPicked(null)} /> : null}
+      {picked ? (
+        <StartDraft
+          p={picked}
+          add={adding}
+          onClose={() => {
+            setPicked(null);
+            setAdding(undefined);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -499,7 +536,7 @@ function EmptyGuide() {
   );
 }
 
-function StartDraft({ p, onClose }: { p: ProfileCard; onClose: () => void }) {
+function StartDraft({ p, add, onClose }: { p: ProfileCard; add?: string; onClose: () => void }) {
   const [pending, start] = useTransition();
   const ideas = [
     'Ask car questions only of car owners',
@@ -507,7 +544,7 @@ function StartDraft({ p, onClose }: { p: ProfileCard; onClose: () => void }) {
     'Add new questions from the bank',
     'Fix the order of the pages',
   ];
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(add ? `Add the question “${add}”` : '');
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4 backdrop-blur-[1px]"
@@ -533,6 +570,14 @@ function StartDraft({ p, onClose }: { p: ProfileCard; onClose: () => void }) {
         <div className="grid gap-3 px-5 py-4 text-[13px]">
           <input type="hidden" name="category" value={p.category} />
           <input type="hidden" name="slug" value={p.slug} />
+          {add ? (
+            <>
+              <input type="hidden" name="add" value={add} />
+              <p className="rounded-xl bg-accent-soft px-3 py-2 text-[12.5px] text-accent">
+                <b>{add}</b> goes at the end of the last page. You can move it to any page in the draft.
+              </p>
+            </>
+          ) : null}
           <label className="grid gap-1.5">
             <span className="font-semibold text-fg">What do you want to change? (optional)</span>
             <input

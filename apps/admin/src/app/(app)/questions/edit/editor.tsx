@@ -40,6 +40,7 @@ import {
   type SegmentRuleInfo,
 } from '@madp/contracts';
 import { cn } from '@/lib/cn';
+import { setBrand } from '@/app/super-admin-actions';
 import { PANEL_TONES } from '@/lib/panel-tones';
 import type { Attribute } from '@/lib/types';
 import {
@@ -152,6 +153,7 @@ export function RegistryEditor({
   attributes,
   copies,
   mappings,
+  profiles = {},
 }: {
   name: string | null;
   opened: string | null;
@@ -161,6 +163,8 @@ export function RegistryEditor({
   attributes: Attribute[];
   copies: PanelCopy[];
   mappings: Record<string, { id: string; status: string; attributeKey: string | null; suggestedAttributeKey: string | null }>;
+  /** Each panel's profiles, for the "Add to profile" buttons. */
+  profiles?: Record<string, ProfileLite[]>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -816,6 +820,14 @@ export function RegistryEditor({
             Place it on a profile page (Questionnaires, with a second admin’s review)
           </Link>
         </div>
+        {found.length ? (
+          <AddToProfile
+            name={name ?? ''}
+            copies={found.map((c) => ({ panel: c.panel, category: c.question.category, inProfiles: c.question.profiles }))}
+            profiles={profiles}
+            panelName={(code) => panelName(panels, code)}
+          />
+        ) : null}
       </Section>
 
       {/* Save bar */}
@@ -899,6 +911,78 @@ function AttributeLink({
           </button>
         </>
       )}
+    </div>
+  );
+}
+
+export interface ProfileLite {
+  slug: string;
+  name: string;
+  category: string;
+  questions: number;
+}
+
+/**
+ * "Add to profile": one button per profile in the question's own segment (its category words) that doesn't ask it
+ * yet. A press switches to that panel and opens the Questionnaire builder's start dialog with the question added;
+ * the panel only changes after a second admin approves the draft.
+ */
+function AddToProfile({
+  name,
+  copies,
+  profiles,
+  panelName: nameOf,
+}: {
+  name: string;
+  copies: { panel: string; category: string[]; inProfiles: { slug: string; category: string }[] }[];
+  profiles: Record<string, ProfileLite[]>;
+  panelName: (code: string) => string;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const low = (x: string) => x.toLowerCase();
+  const offers = copies.flatMap((c) => {
+    const cats = new Set(c.category.map(low));
+    const has = new Set(c.inProfiles.map((p) => `${low(p.category)}|${low(p.slug)}`));
+    return (profiles[c.panel] ?? [])
+      .filter((p) => cats.has(low(p.category)) && !has.has(`${low(p.category)}|${low(p.slug)}`))
+      .map((p) => ({ panel: c.panel, ...p }));
+  });
+  const go = (o: (typeof offers)[number]) =>
+    start(async () => {
+      await setBrand(o.panel);
+      router.push(`/questionnaires?${new URLSearchParams({ category: o.category, slug: o.slug, add: name })}`);
+    });
+  return (
+    <div className="mt-3 rounded-xl bg-surface-2/60 px-3 py-2.5">
+      <p className="mb-2 text-[12.5px] font-semibold text-fg">Add it to a profile</p>
+      {offers.length ? (
+        <div className="flex flex-wrap gap-2">
+          {offers.map((o) => (
+            <button
+              key={`${o.panel}|${o.category}|${o.slug}`}
+              type="button"
+              disabled={pending}
+              onClick={() => go(o)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-[12.5px] font-semibold text-accent transition hover:-translate-y-px disabled:opacity-60"
+            >
+              <Plus className="size-3.5" aria-hidden />
+              Add to {o.name.charAt(0).toUpperCase() + o.name.slice(1)}
+              <span className="font-normal opacity-80">
+                ({nameOf(o.panel)} · {o.category})
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="text-[12px] text-fg-3">
+          No other profile in this question’s segment. Change the segment in step 1 to offer it to another profile.
+        </p>
+      )}
+      <p className="mt-2 text-[11.5px] text-fg-3">
+        Opens a draft in the Questionnaire builder with the question on the last page. A second admin approves it before
+        the panel changes.
+      </p>
     </div>
   );
 }

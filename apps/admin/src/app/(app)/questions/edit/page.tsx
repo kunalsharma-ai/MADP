@@ -7,7 +7,7 @@ import { getPanels } from '@/lib/panels';
 import type { Attribute, QuestionRow } from '@/lib/types';
 import { loadCopies } from '@/app/registry-question-actions';
 import { PageHeader, btn } from '@/components/ui';
-import { RegistryEditor } from './editor';
+import { RegistryEditor, type ProfileLite } from './editor';
 
 export const metadata: Metadata = { title: 'Edit question' };
 
@@ -31,6 +31,19 @@ export default async function EditQuestionPage({
       ? api<{ dataMode: DataMode; items: QuestionRow[] }>(`/questions?${new URLSearchParams({ search: name })}`).catch(() => ({ items: [] as QuestionRow[] }))
       : Promise.resolve({ items: [] as QuestionRow[] }),
   ]);
+  // The profiles each panel has, so the editor can offer "Add to <profile>" for the question's own segment.
+  const profiles = Object.fromEntries(
+    await Promise.all(
+      copies
+        .filter((c) => c.state === 'found')
+        .map(async (c) =>
+          [
+            c.panel,
+            await api<ProfileLite[]>('/panel/profiles', { headers: { 'x-madp-brand': c.panel } }).catch(() => []),
+          ] as const,
+        ),
+    ),
+  );
   const mappings = Object.fromEntries(
     registry.items.filter((q) => q.sourceQuestionId === name && q.mapping).map((q) => [q.panel, q.mapping!]),
   );
@@ -55,6 +68,7 @@ export default async function EditQuestionPage({
         attributes={attrs.attributes}
         copies={copies}
         mappings={mappings}
+        profiles={profiles}
       />
     </>
   );
