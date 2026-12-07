@@ -16,6 +16,7 @@ import {
 import { ReasonAction } from '@/components/reason-action';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { Graduate } from './graduate';
+import { guardianLine, teenName } from '@/lib/teen-view';
 
 export const metadata: Metadata = { title: 'Teen Panel' };
 
@@ -29,7 +30,8 @@ interface Teen {
   turns18: string | null;
   daysTo18: number | null;
   registration: { reference: string; status: string } | null;
-  guardian: { relation: string; email: string; firstName: string } | null;
+  // relation is null on T2O when the guardian gave none
+  guardian: { relation: string | null; email: string; firstName: string } | null;
   adultMove: {
     stage: string | null;
     since?: string | null;
@@ -157,7 +159,7 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
                       { key: 'gEmail', label: 'Guardian e-mail' },
                     ]}
                     rows={r.items.map((t) => ({
-                      name: t.name,
+                      name: teenName(t.name),
                       born: t.birthYear,
                       age: t.age,
                       turns18: t.turns18,
@@ -180,7 +182,7 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
                   {r.items.map((t) => (
                     <tr key={t.id}>
                       <td className="px-5 py-2.5 font-medium">
-                        {t.name}
+                        {teenName(t.name)}
                         <p className="text-[11px] text-fg-3">born {t.birthYear ?? '—'}</p>
                       </td>
                       <td className="num px-5 py-2.5">{t.age ?? '—'}</td>
@@ -211,9 +213,7 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
                       <td className="px-5 py-2.5 text-[12px]">
                         {t.registration ? `${t.registration.reference} · ${t.registration.status}` : '—'}
                       </td>
-                      <td className="px-5 py-2.5 text-[12px]">
-                        {t.guardian ? `${t.guardian.relation.replace('_', ' ')} · ${t.guardian.email}` : '—'}
-                      </td>
+                      <td className="px-5 py-2.5 text-[12px]">{guardianLine(t.guardian)}</td>
                       <td className="px-5 py-2.5">
                         <div className="flex flex-wrap gap-1">
                           {copy ? null : t.age !== null && t.age >= 18 ? <Graduate id={t.id} /> : null}
