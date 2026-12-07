@@ -126,7 +126,14 @@ describe('panel API contract', () => {
       svc.call('t2o', 'a0000000-0000-4000-8000-000000000001', 'GET', R.tickets),
     ).rejects.toMatchObject({
       status: 501,
-      response: { code: 'capability_not_supported', capability: 'admin.tickets' },
+      response: {
+        code: 'capability_not_supported',
+        capability: 'admin.tickets',
+        // said in plain words for the admin who pressed the button, not as a contract error
+        message: expect.stringMatching(
+          /^T2O can't do "Support tickets" yet\. Its panel needs an update first; nothing was changed\./,
+        ),
+      },
     });
     // a route outside the contract is a programming error, refused before anything is sent
     await expect(
