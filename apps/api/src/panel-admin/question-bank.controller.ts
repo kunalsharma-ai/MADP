@@ -289,7 +289,7 @@ export class QuestionBankController {
     const hit = this.overviews.get(brand);
     if (hit && Date.now() - hit.at < OVERVIEW_TTL_MS) return hit.data;
     // The export carries every option (about 300k on a real bank), so it is summed up once and kept for a short while.
-    const r = await this.panel.call<{ Profile?: Row[]; Question?: Row[]; Option?: Row[] }>(brand, p.id, 'GET', R.qbExport);
+    const r = await this.panel.bankExport<{ Profile?: Row[]; Question?: Row[]; Option?: Row[] }>(brand, p.id);
     const data = bankOverview(r);
     this.overviews.set(brand, { at: Date.now(), data });
     return data;
@@ -301,7 +301,7 @@ export class QuestionBankController {
   @Header('cache-control', 'no-store')
   async export(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal, @Req() req: Request) {
     const brand = b as PanelCode;
-    const r = await this.panel.call<{ counts: unknown }>(brand, p.id, 'GET', R.qbExport);
+    const r = await this.panel.bankExport<{ counts: unknown }>(brand, p.id);
     await this.log(req, brand, 'qb.export', 'question_bank', brand, { metadata: { counts: r.counts } });
     return r;
   }
@@ -311,12 +311,7 @@ export class QuestionBankController {
   @Get('qb/export/xlsx')
   async exportXlsx(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal, @Req() req: Request, @Res() res: Response) {
     const brand = b as PanelCode;
-    const r = await this.panel.call<{ exportedAt?: string; counts?: unknown; Profile?: Record<string, unknown>[]; Question?: Record<string, unknown>[]; Option?: Record<string, unknown>[] }>(
-      brand,
-      p.id,
-      'GET',
-      R.qbExport,
-    );
+    const r = await this.panel.bankExport<{ exportedAt?: string; counts?: unknown; Profile?: Record<string, unknown>[]; Question?: Record<string, unknown>[]; Option?: Record<string, unknown>[] }>(brand, p.id);
     const dataMode = this.registry.get(brand).dataMode;
     await this.log(req, brand, 'qb.export', 'question_bank', brand, { metadata: { counts: r.counts, format: 'xlsx', dataMode } });
     const name = `question-bank-${brand}${dataMode === 'demo' ? '-DEMO' : ''}-${new Date().toISOString().slice(0, 10)}.xlsx`;

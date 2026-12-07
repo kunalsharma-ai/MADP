@@ -13,11 +13,15 @@ import {
 } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import type { PanelCode } from '@madp/contracts';
-import { PanelAdminClient, PanelAdminError } from '@madp/connectors';
+import { PANEL_ADMIN_ROUTES as R, PanelAdminClient, PanelAdminError } from '@madp/connectors';
 import { CAPABILITIES, matchOperation } from '@madp/panel-contract';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { Database } from '../db/database.js';
 import { brandSettings } from '../db/schema.js';
+
+const EXPORT_PATH = R.qbExport;
+const EXPORT_TTL_MS = 3 * 60 * 1000;
+const EXPORT_TIMEOUT_MS = 100_000;
 
 /**
  * Calls the shared panel backend's signed admin API for one brand. The brand's hostname is the first origin in its
@@ -43,7 +47,7 @@ export class PanelAdminService {
    * nothing else), then the signed one when a secret is saved. A stale secret, saved on Panel connections or set in
    * the server's PANEL_ADMIN_API_SECRET, then can't block the screens while the token works (Kunal, 3 Dec 2026).
    */
-  private async clients(panel: PanelCode): Promise<PanelAdminClient[]> {
+  private async clients(panel: PanelCode, timeoutMs?: number): Promise<PanelAdminClient[]> {
     const cfg = this.registry.adminConfig(panel);
     if (!cfg)
       throw new ServiceUnavailableException({
@@ -57,8 +61,9 @@ export class PanelAdminService {
     const origin = row?.origins[0];
     if (!origin) throw new ServiceUnavailableException(`No hostname set for ${panel} in Brands & settings`);
     const list: PanelAdminClient[] = [];
-    if (token) list.push(new PanelAdminClient(panel, { baseUrl, origin, token }));
-    if (secret) list.push(new PanelAdminClient(panel, { baseUrl, origin, secret }));
+    const t = timeoutMs ? { timeoutMs } : {};
+    if (token) list.push(new PanelAdminClient(panel, { baseUrl, origin, token, ...t }));
+    if (secret) list.push(new PanelAdminClient(panel, { baseUrl, origin, secret, ...t }));
     if (list.length === 2 && this.secretFirst.has(panel)) list.reverse();
     return list;
   }
@@ -75,9 +80,12 @@ export class PanelAdminService {
     path: string,
     query?: Record<string, string | number | boolean | undefined>,
     body?: unknown,
+    opts: { timeoutMs?: number } = {},
   ): Promise<T> {
     this.requireCapability(panel, method, path);
-    const [first, second] = await this.clients(panel);
+    // Any write can change the bank, so the cached export of that panel is read fresh next time.
+    if (method !== 'GET') this.exports.delete(panel);
+    const [first, second] = await this.clients(panel, opts.timeoutMs);
     try {
       try {
         return await first!.call<T>(actor, method, path, query, body);
@@ -144,6 +152,30 @@ export class PanelAdminService {
       });
     return m.op;
   }
+
+  /**
+   * The whole question bank export (GET qb/export), shared by every screen that needs it. A real bank carries about
+   * 300k options, so one read can take longer than the usual 30 s: it gets 100 s (the gateway allows 120 s), callers
+   * waiting at the same time share one read, and the result is kept for a few minutes. Any write to the panel clears it.
+   */
+  async bankExport<T>(panel: PanelCode, actor: string): Promise<T> {
+    const hit = this.exports.get(panel);
+    if (hit && (hit.pending || Date.now() - hit.at < EXPORT_TTL_MS)) return hit.data as Promise<T>;
+    const data = this.call<T>(panel, actor, 'GET', EXPORT_PATH, undefined, undefined, { timeoutMs: EXPORT_TIMEOUT_MS });
+    const entry = { at: Date.now(), pending: true, data: data as Promise<unknown> };
+    this.exports.set(panel, entry);
+    data.then(
+      () => {
+        entry.pending = false;
+        entry.at = Date.now();
+      },
+      () => {
+        if (this.exports.get(panel) === entry) this.exports.delete(panel);
+      },
+    );
+    return data;
+  }
+  private readonly exports = new Map<PanelCode, { at: number; pending: boolean; data: Promise<unknown> }>();
 
   /** Whether the panel offers a capability (for screens that hide what a panel can't do). */
   offers(panel: PanelCode, capability: keyof typeof CAPABILITIES): boolean {

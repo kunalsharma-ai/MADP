@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import type { BankQuestion } from '@madp/contracts';
 import {
@@ -545,6 +545,14 @@ function StartDraft({ p, add, onClose }: { p: ProfileCard; add?: string; onClose
     'Fix the order of the pages',
   ];
   const [note, setNote] = useState(add ? `Add the question “${add}”` : '');
+  const [failed, setFailed] = useState<string | null>(null);
+  // Starting reads the profile and the panel's whole question bank, which can take a while on a big bank: say so.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!pending) return setSlow(false);
+    const t = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(t);
+  }, [pending]);
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-black/30 p-4 backdrop-blur-[1px]"
@@ -555,7 +563,13 @@ function StartDraft({ p, add, onClose }: { p: ProfileCard; add?: string; onClose
         aria-modal="true"
         aria-label="Start a draft"
         onClick={(e) => e.stopPropagation()}
-        action={(f) => start(() => startDraftAction(f))}
+        action={(f) => {
+          setFailed(null);
+          start(async () => {
+            const r = await startDraftAction(f);
+            if (r && !r.ok) setFailed(r.error);
+          });
+        }}
         className="pop-in w-full max-w-lg overflow-hidden rounded-2xl bg-surface shadow-2xl"
       >
         <header className="bg-gradient-to-r from-[#6366f1] to-[#8b5cf6] px-5 py-4 text-white">
@@ -607,6 +621,16 @@ function StartDraft({ p, add, onClose }: { p: ProfileCard; add?: string; onClose
             </p>
           ) : null}
         </div>
+        {failed ? (
+          <p className="mx-5 mb-3 rounded-xl bg-danger-soft px-3 py-2 text-[12.5px] font-medium text-danger" role="alert">
+            The draft could not start: {failed}
+          </p>
+        ) : pending && slow ? (
+          <p className="mx-5 mb-3 rounded-xl bg-accent-soft px-3 py-2 text-[12.5px] text-accent" role="status">
+            Reading this profile and the panel’s whole question bank. On a big bank this can take up to a minute; please
+            keep this window open.
+          </p>
+        ) : null}
         <footer className="flex justify-end gap-2 border-t border-border px-5 py-3">
           <button type="button" className={btn.secondary} onClick={onClose}>
             Cancel

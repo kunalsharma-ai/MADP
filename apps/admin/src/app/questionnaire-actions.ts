@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
+import { redirect, unstable_rethrow } from 'next/navigation';
 import type { DraftSpec } from '@madp/contracts';
 import { api, ApiError } from '@/lib/api';
 
@@ -18,7 +18,8 @@ async function run<T>(fn: () => Promise<T>, path?: string): Promise<Result<T>> {
 }
 const at = (id: string) => `/questionnaires/${encodeURIComponent(id)}`;
 
-export async function startDraftAction(form: FormData) {
+/** Starts a draft and opens it. On failure the reason comes back so the start dialog can show it (no endless spinner). */
+export async function startDraftAction(form: FormData): Promise<{ ok: false; error: string }> {
   let id: string;
   try {
     const note = String(form.get('note') ?? '').trim();
@@ -28,7 +29,8 @@ export async function startDraftAction(form: FormData) {
     });
     id = d.id;
   } catch (e) {
-    redirect(`/questionnaires?error=${encodeURIComponent(e instanceof ApiError ? e.message : 'Could not start the draft')}`);
+    unstable_rethrow(e);
+    return { ok: false, error: e instanceof ApiError ? e.message : 'Could not start the draft. Please try again.' };
   }
   // "Add to profile" from the question registry: put the question at the end of the last page. The draft is only a
   // draft, so nothing reaches the panel until a second admin approves it. If this step fails the draft still opens
