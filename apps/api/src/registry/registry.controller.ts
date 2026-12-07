@@ -63,6 +63,9 @@ export class RegistryController {
       .aggregate<{ _id: { panel: string; q: string }; doc: Record<string, unknown>; versions: number }>([
         { $match: match },
         { $sort: { version: -1 } },
+        // The list needs only the option count: a real bank has about 300k options, so they never leave Mongo.
+        { $set: { optionCount: { $size: { $ifNull: ['$options', []] } } } },
+        { $unset: 'options' },
         {
           $group: {
             _id: { panel: '$panel', q: '$sourceQuestionId' },
@@ -82,7 +85,6 @@ export class RegistryController {
       dataMode: mode,
       items: latest.map(({ doc, versions }) => {
         const m = byKey.get(`${doc.panel}|${doc.sourceQuestionId}|${doc.version}`);
-        const options = (doc.options as unknown[]) ?? [];
         return {
           panel: doc.panel,
           sourceQuestionId: doc.sourceQuestionId,
@@ -94,7 +96,7 @@ export class RegistryController {
           sensitivity: doc.sensitivity,
           version: doc.version,
           versions,
-          optionCount: options.length,
+          optionCount: Number(doc.optionCount ?? 0),
           firstSeenAt: doc.firstSeenAt,
           mapping: m
             ? {

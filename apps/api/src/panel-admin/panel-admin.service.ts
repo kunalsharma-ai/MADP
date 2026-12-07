@@ -158,9 +158,10 @@ export class PanelAdminService {
    * 300k options, so one read can take longer than the usual 30 s: it gets 100 s (the gateway allows 120 s), callers
    * waiting at the same time share one read, and the result is kept for a few minutes. Any write to the panel clears it.
    */
-  async bankExport<T>(panel: PanelCode, actor: string): Promise<T> {
+  async bankExport<T>(panel: PanelCode, actor: string, opts: { fresh?: boolean } = {}): Promise<T> {
     const hit = this.exports.get(panel);
-    if (hit && (hit.pending || Date.now() - hit.at < EXPORT_TTL_MS)) return hit.data as Promise<T>;
+    // `fresh` (apply's drift check) never takes a kept copy: a change made on the panel itself must be seen.
+    if (hit && !opts.fresh && (hit.pending || Date.now() - hit.at < EXPORT_TTL_MS)) return hit.data as Promise<T>;
     const data = this.call<T>(panel, actor, 'GET', EXPORT_PATH, undefined, undefined, { timeoutMs: EXPORT_TIMEOUT_MS });
     const entry = { at: Date.now(), pending: true, data: data as Promise<unknown> };
     this.exports.set(panel, entry);
