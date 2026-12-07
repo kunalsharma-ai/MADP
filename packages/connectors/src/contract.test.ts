@@ -179,6 +179,55 @@ describe('admin client with the panel token (no secret) against the reference pa
   });
 });
 
+describe('admin client timeouts', () => {
+  // a panel that never answers: the fetch only ends when MADP's own timer aborts it
+  const hang: typeof fetch = (_input, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+    });
+
+  it('stops waiting and says the panel was slow (504 panel_timeout), not "unreachable"', async () => {
+    const c = new PanelAdminClient('mfr', {
+      baseUrl: BASE,
+      origin: ORIGIN,
+      token: TOKEN,
+      timeoutMs: 30,
+      fetchImpl: hang,
+    });
+    const t0 = Date.now();
+    await expect(c.call('actor', 'GET', PANEL_ADMIN_ROUTES.members)).rejects.toMatchObject({
+      httpStatus: 504,
+      code: 'panel_timeout',
+      message: expect.stringMatching(/MFR took longer than/),
+    });
+    expect(Date.now() - t0).toBeLessThan(2_000);
+  });
+
+  it('counts a body that is still arriving when the time runs out as a timeout', async () => {
+    const slowBody: typeof fetch = async (_input, init) =>
+      new Response(
+        new ReadableStream({
+          start(ctrl) {
+            ctrl.enqueue(new TextEncoder().encode('{"status":"success","data":['));
+            init?.signal?.addEventListener('abort', () => ctrl.error(init.signal!.reason));
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    const c = new PanelAdminClient('mho', {
+      baseUrl: BASE,
+      origin: ORIGIN,
+      token: TOKEN,
+      timeoutMs: 30,
+      fetchImpl: slowBody,
+    });
+    await expect(c.call('actor', 'GET', PANEL_ADMIN_ROUTES.members)).rejects.toMatchObject({
+      httpStatus: 504,
+      code: 'panel_timeout',
+    });
+  });
+});
+
 describe('signed admin client against the reference panel', () => {
   it('discovers with a signed call and is refused for a brand the panel does not serve', async () => {
     const fetchImpl = createReferencePanel({ brands: [ORIGIN], syncToken: TOKEN, adminSecret: SECRET });

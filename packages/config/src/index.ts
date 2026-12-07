@@ -88,6 +88,11 @@ export const ApiEnv = z.object({
   ADMIN_IDLE_MINUTES: z.coerce.number().int().min(5).max(720).default(120),
   /** How long MADP waits for one panel request before retrying it. A full member list on a big panel is slow. */
   PANEL_REQUEST_TIMEOUT_SECONDS: z.coerce.number().int().min(5).max(900).default(120),
+  /**
+   * The API answers every request within this many seconds ("still working, try again in a minute") so the front
+   * proxy (openresty, 60 s by default) never cuts it off with its own 504 page. Keep it below proxy_read_timeout.
+   */
+  API_REQUEST_DEADLINE_SECONDS: z.coerce.number().int().min(10).max(900).default(50),
   /** Allowed browser origin for the admin app. */
   ADMIN_ORIGIN: z.string().url().default('http://localhost:3000'),
   /**

@@ -143,6 +143,25 @@ export class MembersController {
     return m;
   }
 
+  /**
+   * Loads the member for a read screen and refuses teen records to admins without teen.read. The member page asks for
+   * the member and its ledger at the same time; both share one panel read (kept 15 s), and when the panel is slow the
+   * last good copy is served with `staleSince` instead of an error (504 fix, 7 Dec 2026).
+   */
+  private async readMember(p: Principal, brand: PanelCode, id: string, req: Request) {
+    // with pii.view the full contact is read; the ledger's check reads the same, so the two share one call
+    const full = hasOn(p, brand, ['pii.view']);
+    const { data: m, staleSince } = await this.panel.cachedRead<Row>(
+      brand,
+      p.id,
+      R.member(id),
+      full ? { full: 1 } : undefined,
+    );
+    if (m.segment === 'teen' && !hasOn(p, brand, ['teen.read']))
+      await this.deny(req, brand, id, ['teen.read']);
+    return { m, full, staleSince };
+  }
+
   @RequirePermissions('members.read')
   @Get()
   async search(
@@ -255,8 +274,7 @@ export class MembersController {
   ) {
     const brand = b as PanelCode;
     // Admins with pii.view see the full e-mail and phone (Kunal, 30 Nov 2026); the audit entry says so.
-    const full = hasOn(p, brand, ['pii.view']);
-    const m = await this.guardTeen(p, brand, id, req, full);
+    const { m, full, staleSince } = await this.readMember(p, brand, id, req);
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.view',
@@ -274,6 +292,8 @@ export class MembersController {
       canEditContact: hasOn(p, brand, ['members.edit', 'pii.view']),
       // whether this panel's build takes contact changes (contract 1.9.0); the form says so when it doesn't
       contactEditOffered: this.panel.offers(brand, 'admin.members.contact'),
+      // set when the panel was too slow and this is MADP's last good copy; the page says so
+      ...(staleSince ? { staleSince } : {}),
     };
   }
 
@@ -286,8 +306,11 @@ export class MembersController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    await this.guardTeen(p, brand, id, req);
-    const data = await this.panel.call<unknown>(brand, p.id, 'GET', R.memberLedger(id));
+    await this.readMember(p, brand, id, req);
+    // a ledger is never served from an old copy: points change, and a stale balance would mislead
+    const { data } = await this.panel.cachedRead<unknown>(brand, p.id, R.memberLedger(id), undefined, {
+      staleMs: 0,
+    });
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.ledger.view',

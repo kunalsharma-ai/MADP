@@ -649,6 +649,10 @@ export async function signPanelAdmin(
   return sign(secret, p);
 }
 
+/** Default wait for one panel admin read, and for one write (see PanelAdminClient.call). */
+export const PANEL_ADMIN_READ_TIMEOUT_MS = 20_000;
+export const PANEL_ADMIN_WRITE_TIMEOUT_MS = 30_000;
+
 export class PanelAdminClient {
   constructor(
     readonly panel: PanelCode,
@@ -688,12 +692,23 @@ export class PanelAdminClient {
       throw new PanelAdminError(`${this.panel} admin API has no secret or token`, 503, 'not_configured');
     }
     const doFetch = this.cfg.fetchImpl ?? fetch;
+    // A read gets 20 s and a write 30 s unless the caller asks for more: the console's front proxy gives up after
+    // 60 s, so a screen that waits on a panel must hear back well before that (504 fix, 7 Dec 2026).
+    const timeoutMs =
+      this.cfg.timeoutMs ?? (method === 'GET' ? PANEL_ADMIN_READ_TIMEOUT_MS : PANEL_ADMIN_WRITE_TIMEOUT_MS);
+    const signal = AbortSignal.timeout(timeoutMs);
+    const timedOut = () =>
+      new PanelAdminError(
+        `${this.panel.toUpperCase()} took longer than ${Math.round(timeoutMs / 1000)} s to answer, so MADP stopped waiting. The panel may be busy; try again in a minute.`,
+        504,
+        'panel_timeout',
+      );
     let res: Response;
     try {
       res = await doFetch(new URL(full, this.cfg.baseUrl), {
         method,
         body: raw || undefined,
-        signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 30_000),
+        signal,
         // never follow a redirect: the signed headers must only ever reach the panel itself
         redirect: 'error',
         headers: {
@@ -706,6 +721,7 @@ export class PanelAdminClient {
         },
       });
     } catch (e) {
+      if (signal.aborted) throw timedOut();
       throw new PanelAdminError(
         `${this.panel} admin API unreachable: ${(e as Error).message}`,
         502,
@@ -716,6 +732,8 @@ export class PanelAdminClient {
     try {
       json = (await res.json()) as typeof json;
     } catch {
+      // the body was still arriving when the time ran out: a timeout, not an odd answer
+      if (signal.aborted) throw timedOut();
       /* not JSON */
     }
     if (!res.ok || json.status !== 'success')
