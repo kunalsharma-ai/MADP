@@ -45,6 +45,9 @@ import { EngagementService } from './engagement/engagement.service.js';
 import { EngagementController } from './engagement/engagement.controller.js';
 import { AutomationService } from './engagement/automation.service.js';
 import { AutomationController } from './engagement/automation.controller.js';
+import { MailSender } from './engagement/mail-sender.js';
+import { MailWorker } from './engagement/mail-worker.js';
+import { MailController, UnsubscribeController } from './engagement/mail.controller.js';
 import { LoyaltyService } from './loyalty/loyalty.service.js';
 import { LoyaltyController } from './loyalty/loyalty.controller.js';
 import { ParticipationController } from './loyalty/participation.controller.js';
@@ -161,6 +164,8 @@ export class AppModule {
         WebhookController,
         EngagementController,
         AutomationController,
+        MailController,
+        UnsubscribeController,
         LoyaltyController,
         ParticipationController,
         Supply360Controller,
@@ -212,6 +217,8 @@ export class AppModule {
         WebhookService,
         EngagementService,
         AutomationService,
+        MailSender,
+        MailWorker,
         LoyaltyService,
         ParticipationService,
         Supply360Service,

@@ -1,0 +1,173 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import type { DataMode, MailControlView, MailQueueItem, PanelCode } from '@madp/contracts';
+import { api } from '@/lib/api';
+import { Badge, Card, CardHeader, DataModeBadge, DemoBanner, EmptyState, PageHeader, PanelChip, Table, fmt, fmtDate, pill } from '@/components/ui';
+import { StepGuide } from '@/components/step-guide';
+import { FlaskConical, Power, Send, ShieldCheck } from 'lucide-react';
+import { CancelMail, ManualSend, MasterSwitch, PanelSending, StopAll, TestAddresses, TestSend, type VersionOption } from './sending-forms';
+
+export const metadata: Metadata = { title: 'Sending control' };
+
+const STATUS_TONE: Record<string, 'teal' | 'warn' | 'danger' | 'neutral'> = {
+  sent: 'teal',
+  queued: 'warn',
+  sending: 'warn',
+  failed: 'danger',
+  cancelled: 'neutral',
+  skipped: 'neutral',
+};
+const STATUSES = ['queued', 'sent', 'failed', 'cancelled', 'skipped'] as const;
+
+export default async function SendingPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const sp = await searchParams;
+  const status = STATUSES.includes(sp.status as (typeof STATUSES)[number]) ? sp.status : undefined;
+  const [view, queue, tpl] = await Promise.all([
+    api<MailControlView>('/communications/sending'),
+    api<{ items: MailQueueItem[] }>(`/communications/sending/queue?limit=100${status ? `&status=${status}` : ''}`),
+    api<{ items: { id: string; panel: PanelCode; name: string; versions: { id: string; version: number; status: string }[] }[] }>(
+      '/communications/templates',
+    ),
+  ]);
+  const approved: VersionOption[] = tpl.items.flatMap((t) =>
+    t.versions
+      .filter((v) => v.status === 'approved')
+      .map((v) => ({ id: v.id, panel: t.panel, label: `${t.panel.toUpperCase()} · ${t.name} v${v.version}` })),
+  );
+  const testable: VersionOption[] = tpl.items.flatMap((t) =>
+    t.versions
+      .filter((v) => v.status !== 'retired' && v.status !== 'rejected')
+      .map((v) => ({ id: v.id, panel: t.panel, label: `${t.panel.toUpperCase()} · ${t.name} v${v.version} (${v.status.replace('_', ' ')})` })),
+  );
+  const anyBrandLive = view.panels.some((p) => p.live);
+  return (
+    <>
+      <PageHeader
+        eyebrow="Engagement"
+        title="Sending control"
+        description="The one place that decides whether MADP's mails reach real members. Nothing goes out unless the master switch, the brand's switch and (for an automation) its own switch are on. All start off. Stop all halts everything at once."
+        actions={
+          <>
+            <DataModeBadge mode={view.dataMode as DataMode} />
+            <Badge tone={view.live ? 'teal' : 'warn'}>{view.live ? 'Live' : 'Sending off'}</Badge>
+          </>
+        }
+      />
+      <DemoBanner mode={view.dataMode as DataMode} />
+      <StepGuide
+        steps={[
+          { icon: ShieldCheck, title: 'SMTP ready', body: 'Saved and switched on in Support settings.', done: view.smtpReady },
+          { icon: FlaskConical, title: 'Test mail', body: 'Add your address and send yourself a test.', done: view.testAddresses.length > 0 },
+          { icon: Power, title: 'One brand live', body: 'Turn on the master switch and one brand.', done: view.live && anyBrandLive },
+          { icon: Send, title: 'Automations live', body: 'On Lifecycle automations, switch on the ones you want.', done: false },
+        ]}
+      />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Master switch" hint="Super Admin only. Every change asks for a reason and is audited." action={<StopAll canSend={view.canSend} queued={view.totals.queued} />} />
+          <div className="grid gap-3 px-5 py-4">
+            <MasterSwitch live={view.live} canFlip={view.canFlip} smtpReady={view.smtpReady} />
+            {view.reason ? (
+              <p className="text-[12px] text-fg-3">
+                Last change {fmtDate(view.updatedAt)}: {view.reason}
+              </p>
+            ) : null}
+            <p className="text-[12px] text-fg-3">
+              Waiting {fmt(view.totals.queued)} · sent {fmt(view.totals.sent)} · failed {fmt(view.totals.failed)} · cancelled{' '}
+              {fmt(view.totals.cancelled)}
+              {view.totals.skipped ? ` · DEMO skipped ${fmt(view.totals.skipped)}` : ''}
+            </p>
+            {!view.smtpReady ? (
+              <p className="text-[12px] text-warn">
+                SMTP is not ready. Set it in <Link className="font-semibold underline" href="/auto-support/settings">Support settings</Link>.
+              </p>
+            ) : null}
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="Test list" hint="Test mails go only to these addresses, never to members, even while sending is off." />
+          <div className="grid gap-4 px-5 py-4">
+            <TestAddresses addresses={view.testAddresses} canFlip={view.canFlip} />
+            <TestSend versions={testable} addresses={view.testAddresses} />
+          </div>
+        </Card>
+      </div>
+      <Card className="mt-4">
+        <CardHeader title="Brands" hint="Each brand has its own switch and a daily limit. Teens are never e-mailed; marketing mail only goes to members who opted in." />
+        <ul className="divide-y divide-border">
+          {view.panels.map((p) => (
+            <li key={p.panel} className="grid gap-2 px-5 py-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <PanelChip panel={p.panel as PanelCode} />
+                <span className="font-medium">{p.name}</span>
+                <span className="text-[12px] text-fg-3">From: {p.from ?? 'not set'}</span>
+                <span className="ml-auto text-[12px] text-fg-3">
+                  Sent in 24 h {fmt(p.sentLast24h)} / {fmt(p.dailyLimit)} · waiting {fmt(p.queued)}
+                </span>
+              </div>
+              <PanelSending panel={p.panel} name={p.name} live={p.live} dailyLimit={p.dailyLimit} canFlip={view.canFlip} />
+              <p className="text-[12px] text-fg-3">
+                Rules: at most {p.policy.maxPerWeek} a week and {p.policy.maxPerMonth} a month per member; nothing between{' '}
+                {String(p.policy.quietStartHour).padStart(2, '0')}:00 and {String(p.policy.quietEndHour).padStart(2, '0')}:00 in the member&apos;s time
+                zone.
+              </p>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <Card className="mt-4">
+        <CardHeader
+          title="Send by hand"
+          hint="One mail to one member. Check first shows whether it would go and why not. For a segment or audience, use a campaign in the Engagement studio (Dry run, then Send now)."
+        />
+        <div className="px-5 py-4">
+          <ManualSend versions={approved} canSend={view.canSend} />
+        </div>
+      </Card>
+      <Card className="mt-4">
+        <CardHeader
+          title="Queue and log"
+          hint="Every mail MADP sends: waiting, sent, failed, cancelled. Addresses are masked."
+          action={
+            <span className="flex flex-wrap gap-1.5">
+              <Link className={pill(!status)} href="/communications/sending">
+                All
+              </Link>
+              {STATUSES.map((s) => (
+                <Link key={s} className={pill(status === s)} href={`/communications/sending?status=${s}`}>
+                  {s}
+                </Link>
+              ))}
+            </span>
+          }
+        />
+        {queue.items.length === 0 ? (
+          <EmptyState title="Nothing here yet">Mails appear here when they are queued.</EmptyState>
+        ) : (
+          <Table head={['Brand', 'From', 'To', 'Subject', 'Status', 'When', '']}>
+            {queue.items.map((m) => (
+              <tr key={m.id}>
+                <td className="px-5 py-2.5">
+                  <PanelChip panel={m.panel as PanelCode} />
+                </td>
+                <td className="px-5 py-2.5 text-fg-2">
+                  {m.source === 'automation' ? `${m.automation ?? 'automation'} · day ${m.step}` : m.source === 'campaign' ? (m.campaign ?? 'campaign') : m.source}
+                </td>
+                <td className="px-5 py-2.5 font-mono text-[12px]">{m.to}</td>
+                <td className="max-w-72 truncate px-5 py-2.5" title={m.subject}>
+                  {m.subject}
+                </td>
+                <td className="px-5 py-2.5">
+                  <Badge tone={STATUS_TONE[m.status] ?? 'neutral'}>{m.status}</Badge>
+                  {m.lastError ? <span className="block text-[11px] text-fg-3">{m.lastError}</span> : null}
+                </td>
+                <td className="px-5 py-2.5 text-[12px] text-fg-2">{fmtDate(m.sentAt ?? m.notBefore)}</td>
+                <td className="px-5 py-2.5">{m.status === 'queued' && view.canSend ? <CancelMail id={m.id} /> : null}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+    </>
+  );
+}

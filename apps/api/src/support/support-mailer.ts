@@ -63,6 +63,16 @@ export class SupportMailer {
     return this.transport.t;
   }
 
+  /** The SMTP connection set in Support settings, or null while it is not saved or switched off. */
+  transporter(): Promise<Transporter | null> {
+    return this.smtp();
+  }
+
+  /** The From address of a brand's member mails (Support settings, else Brands & settings). */
+  async fromFor(panel: string): Promise<string | null> {
+    return (await this.store.config()).panels[panel]?.mailFrom ?? null;
+  }
+
   async verifySmtp(): Promise<{ ok: boolean; message: string }> {
     const t = await this.smtp();
     if (!t) return { ok: false, message: 'Sending is off or the SMTP server is not set' };

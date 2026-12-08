@@ -7,6 +7,7 @@ import {
   SUPPRESSION_REASONS,
   type BrandKit,
   type DataMode,
+  type MailControlView,
   type PanelCode,
 } from '@madp/contracts';
 import { api, currentBrand } from '@/lib/api';
@@ -25,6 +26,7 @@ import {
 import { StepGuide } from '@/components/step-guide';
 import { Megaphone, PenLine, PlayCircle, UserCheck } from 'lucide-react';
 import { CampaignButtons, NewCampaign, NewTemplate, NewVersion, VersionButtons } from './studio-forms';
+import { CampaignSendButton } from './sending/sending-forms';
 import { DownloadMenu } from '@/components/files';
 
 export const metadata: Metadata = { title: 'Engagement studio' };
@@ -48,9 +50,11 @@ interface Template {
 }
 interface Run {
   startedAt: string;
+  dryRun?: boolean;
   counts: {
     audience: number;
     planned: number;
+    queued?: number;
     suppressed: number;
     delayedByQuietHours: number;
     reasons: Record<string, number>;
@@ -97,9 +101,10 @@ export default async function CommunicationsPage({
   const picked = sp.panel ?? (brand && brand !== 'all' ? brand : undefined);
   const panel = panelList.map((x) => x.code).includes(picked ?? '') ? (picked as PanelCode) : undefined;
   const qs = panel ? `?panel=${panel}` : '';
-  const [tpl, camp] = await Promise.all([
+  const [tpl, camp, sending] = await Promise.all([
     api<{ brandKits: Record<PanelCode, BrandKit>; items: Template[] }>(`/communications/templates${qs}`),
     api<{ dataMode: DataMode; sendingEnabled: boolean; items: Campaign[] }>(`/communications/campaigns${qs}`),
+    api<MailControlView>('/communications/sending'),
   ]);
   const approved = tpl.items.flatMap((t) =>
     t.versions
@@ -301,15 +306,19 @@ export default async function CommunicationsPage({
                     <span className="font-medium">{c.name}</span>
                     <Badge>{c.kind.replace('_', ' ')}</Badge>
                     <Badge tone={TONE[c.status] ?? 'neutral'}>{c.status}</Badge>
-                    <span className="ml-auto">
+                    <span className="ml-auto flex flex-wrap items-center gap-1">
                       <CampaignButtons id={c.id} status={c.status} />
+                      {c.status === 'approved' && sending.canSend ? (
+                        <CampaignSendButton id={c.id} live={sending.live && (sending.panels.find((p) => p.panel === c.panel)?.live ?? false)} />
+                      ) : null}
                     </span>
                   </div>
                   {c.lastRun?.counts ? (
                     <div className="mt-2 text-[12px] text-fg-2">
                       <p>
-                        Last dry run {fmtDate(c.lastRun.startedAt)}: {fmt(c.lastRun.counts.planned)} of{' '}
-                        {fmt(c.lastRun.counts.audience)} would get it
+                        {c.lastRun.dryRun === false
+                          ? `Sent ${fmtDate(c.lastRun.startedAt)}: ${fmt(c.lastRun.counts.queued ?? 0)} of ${fmt(c.lastRun.counts.audience)} queued`
+                          : `Last dry run ${fmtDate(c.lastRun.startedAt)}: ${fmt(c.lastRun.counts.planned)} of ${fmt(c.lastRun.counts.audience)} would get it`}
                         {c.lastRun.counts.delayedByQuietHours
                           ? `, ${fmt(c.lastRun.counts.delayedByQuietHours)} held until after quiet hours`
                           : ''}

@@ -16,6 +16,9 @@ import {
 } from './automation-forms';
 import { WelcomeJourney } from './welcome-journey';
 import { WinBack } from './win-back';
+import { AutomationSending } from '../sending/sending-forms';
+import type { MailControlView } from '@madp/contracts';
+import Link from 'next/link';
 import type { SessionUser, WelcomeJourneyPanel, WinBackPanel } from '@madp/contracts';
 
 export const metadata: Metadata = { title: 'Lifecycle automations' };
@@ -40,6 +43,7 @@ interface Version {
 }
 interface Run {
   startedAt: string;
+  dryRun: boolean;
   error: string | null;
   counts: {
     due: number;
@@ -50,6 +54,7 @@ interface Run {
     reasons: Record<string, number>;
     stepsSkipped: number[];
     consentsRequired: string[];
+    queued?: number;
   } | null;
 }
 interface Automation {
@@ -59,6 +64,8 @@ interface Automation {
   trigger: string;
   status: string;
   currentVersionId: string | null;
+  sendLive: boolean;
+  skipSteps: number[];
   versions: Version[];
   lastRun: Run | null;
 }
@@ -134,7 +141,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const panel = panelList.map((x) => x.code).includes(sp.panel ?? '') ? (sp.panel as PanelCode) : undefined;
   const qs = panel ? `?panel=${panel}` : '';
-  const [cal, auto, tpl, journey, winBack, me] = await Promise.all([
+  const [cal, auto, tpl, journey, winBack, me, sending] = await Promise.all([
     api<{ items: Celebration[]; rule: string }>(`/communications/calendar${qs}`),
     api<{ dataMode: DataMode; qualifyingActivity: string[]; items: Automation[] }>(`/communications/automations${qs}`),
     api<{ items: { id: string; panel: PanelCode; name: string; kind: string; versions: { id: string; version: number; status: string }[] }[] }>(
@@ -143,7 +150,9 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
     api<WelcomeJourneyPanel[]>('/communications/automations/welcome-journey'),
     api<WinBackPanel[]>('/communications/automations/win-back'),
     api<SessionUser>('/auth/me'),
+    api<MailControlView>('/communications/sending'),
   ]);
+  const brandLive = new Map(sending.panels.map((p) => [p.panel, sending.live && p.live]));
   const options: TemplateOption[] = tpl.items.flatMap((t) =>
     t.versions.filter((v) => v.status === 'approved').map((v) => ({ id: v.id, panel: t.panel, kind: t.kind, label: `${t.name} v${v.version}` })),
   );
@@ -157,11 +166,13 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       <PageHeader
         eyebrow="Engagement"
         title="Lifecycle automations"
-        description="Rules that follow each member's journey on one panel: win-back after inactivity, profile completion, onboarding, birthdays and reviewed calendar greetings. A second person approves every version. Runs are dry runs; nothing is sent."
+        description="Rules that follow each member's journey on one panel: win-back after inactivity, profile completion, onboarding, birthdays and reviewed calendar greetings. A second person approves every version. Dry runs send nothing; an automation sends only when its own Live switch and the brand and master switches in Sending control are on."
         actions={
           <>
             <DataModeBadge mode={auto.dataMode} />
-            <Badge tone="warn">Sending off</Badge>
+            <Link href="/communications/sending">
+              <Badge tone={sending.live ? 'teal' : 'warn'}>{sending.live ? 'Live sending on' : 'Sending off'}</Badge>
+            </Link>
           </>
         }
       />
@@ -202,6 +213,18 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
                       </span>
                     </div>
                     {current ? <Pipeline a={a} v={current} templates={templateNames} celebrations={celebrationNames} /> : null}
+                    {current && a.status !== 'archived' ? (
+                      <AutomationSending
+                        id={a.id}
+                        live={a.sendLive}
+                        skipSteps={a.skipSteps ?? []}
+                        steps={current.steps.map((s) => s.atDays)}
+                        active={a.status === 'active'}
+                        brandLive={brandLive.get(a.panel) ?? false}
+                        canFlip={sending.canFlip}
+                        canSend={sending.canSend}
+                      />
+                    ) : null}
                     <ul className="mt-2 space-y-1 text-[12px]">
                       {a.versions.map((v) => (
                         <li key={v.id} className="flex flex-wrap items-center gap-2">
@@ -220,7 +243,9 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
                         ) : c ? (
                           <>
                             <p>
-                              Last dry run {fmtDate(a.lastRun.startedAt)}: {fmt(c.planned)} of {fmt(c.due)} due would get a message
+                              {a.lastRun.dryRun
+                                ? `Last dry run ${fmtDate(a.lastRun.startedAt)}: ${fmt(c.planned)} of ${fmt(c.due)} due would get a message`
+                                : `Last real run ${fmtDate(a.lastRun.startedAt)}: ${fmt(c.queued ?? 0)} of ${fmt(c.due)} due were queued`}
                               {c.delayedByQuietHours ? `, ${fmt(c.delayedByQuietHours)} after quiet hours` : ''}; {fmt(c.notDue)} not due.
                               {c.consentsRequired.length ? ` Needs consent: ${c.consentsRequired.join(', ')}.` : ''}
                               {c.stepsSkipped.length ? ` Skipped steps with a retired template: day ${c.stepsSkipped.join(', ')}.` : ''}

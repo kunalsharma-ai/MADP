@@ -464,8 +464,24 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/communications/automations': {
     why: 'Set up lifecycle rules such as win-back, onboarding and birthdays.',
-    where: 'MADP. A second person approves every version. Runs are dry runs; nothing is sent.',
-    how: ['Create a rule for one panel.', 'Have it approved, then run it dry to check who it reaches.'],
+    where:
+      'MADP. A second person approves every version. Dry runs send nothing; an automation sends only when its own Live switch and the brand and master switches in Sending control are on.',
+    how: [
+      'Create a rule for one panel.',
+      'Have it approved, then run it dry to check who it reaches.',
+      'Turn its Live switch on when you are ready; untick a step to skip it.',
+    ],
+  },
+  '/communications/sending': {
+    why: 'Decide yourself, at any time, whether MADP e-mails real members, and send a mail by hand.',
+    where:
+      'MADP, through the SMTP server in Support settings. Nothing reaches a member unless the master switch, the brand switch and (for an automation) its own switch are on. All start off.',
+    how: [
+      'Add your own address to the test list and send yourself a test mail.',
+      'Turn on the master switch and one brand. Set its daily limit.',
+      'Switch on the automations you want on Lifecycle automations, or send one campaign with Send now.',
+      'Stop all turns everything off and cancels waiting mails at once.',
+    ],
   },
   '/participation': {
     why: 'See every survey each member started or finished on T2O, MFR and MHO, with the result and the points it earned.',

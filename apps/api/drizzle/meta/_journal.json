@@ -309,6 +309,13 @@
       "when": 1796718782631,
       "tag": "0043_social_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796730375109,
+      "tag": "0044_mail_sending",
+      "breakpoints": true
     }
   ]
 }
