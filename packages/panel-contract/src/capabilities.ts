@@ -310,6 +310,14 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  // ---- member ratings and reviews (since 1.12.0) ------------------------------------------------------------------
+  'admin.ratings': {
+    title: 'Member ratings',
+    purpose:
+      'Members rate the panel (1 to 5 stars and a few words) from the About section of its site. A rating waits until an admin approves it in MADP; only approved ratings show on the site. An admin can also take an approved rating down again, always with a reason.',
+    surface: 'admin',
+    personal: true,
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -343,6 +351,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.profiles.create',
   'admin.question_bank.option',
   'admin.social_follows',
+  'admin.ratings',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(
