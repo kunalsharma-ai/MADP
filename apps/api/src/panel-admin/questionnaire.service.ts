@@ -66,15 +66,23 @@ export class QuestionnaireService {
    * "Add a question" lists the bank from MADP's short summary of it.
    */
   async source(panel: PanelCode, actor: string, category: string, slug: string, fresh = false): Promise<BuilderSource> {
-    const [profiles, prof, summary] = await Promise.all([
-      this.panel.call<Row[]>(panel, actor, 'GET', R.profiles, { category }),
-      this.profilePages(panel, actor, category, slug, fresh),
-      // apply's drift check needs no bank list, so it never waits on the summary
-      fresh ? Promise.resolve(null) : this.panel.bankSummary(panel, actor),
-    ]);
+    // apply's drift check needs no bank list, so it never waits on the summary
+    const summaryRead = fresh ? Promise.resolve(null) : this.panel.bankSummary(panel, actor);
+    summaryRead.catch(() => undefined); // awaited below; never an unhandled rejection meanwhile
+    const profiles = await this.panel.call<Row[]>(panel, actor, 'GET', R.profiles, { category });
     const listed = profiles.find((p) => low(p.slug) === slug && low(p.category) === category);
-    if (!listed || !prof) throw new NotFoundException({ code: 'not_found', message: `No ${category} profile ${slug} on ${panel.toUpperCase()}` });
-    const pages = prof.pages;
+    // A profile just added from MADP (contract 1.10.0) is switched off and has no questions yet. The admin list says
+    // so, and its pages are not read at all: the members' read route doesn't list a switched-off profile, and waiting
+    // for a newer bank copy after the add could take longer than the gateway allows.
+    const empty = listed && Number(listed.questions) === 0;
+    const [prof, summary] = await Promise.all([
+      listed && !empty ? this.profilePages(panel, actor, category, slug, fresh) : Promise.resolve(null),
+      summaryRead,
+    ]);
+    const pagesOf: BankProfile | null =
+      prof ?? (empty ? { slug, category, name: str(listed.name), isActive: listed.isActive !== false, pages: [] } : null);
+    if (!listed || !pagesOf) throw new NotFoundException({ code: 'not_found', message: `No ${category} profile ${slug} on ${panel.toUpperCase()}` });
+    const pages = pagesOf.pages;
     const asked = new Set(pages.flatMap((p) => p.questions));
     const questions = await this.readQuestions(panel, actor, asked, {}, fresh);
     const bankList = (summary?.overview.questions ?? [])
@@ -86,8 +94,8 @@ export class QuestionnaireService {
       profileId: str(listed.id),
       slug,
       category,
-      name: prof.name,
-      isActive: listed.isActive !== undefined ? listed.isActive !== false : prof.isActive,
+      name: pagesOf.name,
+      isActive: listed.isActive !== undefined ? listed.isActive !== false : pagesOf.isActive,
       pages,
       questions,
       bank: bankList,

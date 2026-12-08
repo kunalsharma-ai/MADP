@@ -201,6 +201,19 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.10.0** (2026-12-08): two optional capabilities so an admin adds a profile and changes one answer of a question
+  from MADP. Not assumed for the shared backend; a panel without them answers 501 in MADP before anything is sent.
+  - `admin.profiles.create`: `POST /api/v1/admin/profiles` with `{slug, name, category, icon?, points?,
+    estimatedMinutes?, sortOrder?, reason}`. The panel creates it switched off (`isActive: false`) with no pages, so
+    members see nothing until the questionnaire builder fills it (second-admin approval) and it is switched on with
+    `PUT /profiles/{id}`. 409 `duplicate` when the slug or name is taken in that segment (MHO matches segment
+    spellings such as "Caregiver" / "care giver"). Answers `{id, before: null, after}`.
+  - `admin.question_bank.option`: `POST /api/v1/admin/questions/{name}/options` adds one answer `{value, label,
+    parentValue?, isExclusive?, describeLabel?, countries?, sortOrder?, reason}` (a retired answer with the same value
+    and wording comes back; 409 `duplicate` if it is already there); `PUT .../options/{id}` changes one answer, never
+    its value; `POST .../options/{id}/retire` hides one (`isDeleted`, never removed; members' answers keep it). Only
+    that answer is read and written, so lists like city (~129k answers) stay fast. Option ids come from
+    `GET /questions/{name}`.
 - **1.9.0** (2026-12-07): one optional capability so an admin can change a member's contact details from MADP when the
   member asks (see [MEMBER_DETAILS_EDIT.md](MEMBER_DETAILS_EDIT.md)). Not assumed for the shared backend.
   - `admin.members.contact`: `PUT /api/v1/admin/members/{id}/contact` with any of `{email, phone, dob, address}` plus

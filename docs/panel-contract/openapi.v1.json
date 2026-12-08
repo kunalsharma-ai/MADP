@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.9.0",
+    "version": "1.10.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -212,6 +212,14 @@
     {
       "name": "admin.members.contact",
       "description": "Member contact details. An admin changes a member’s e-mail, phone, date of birth or address from MADP when the member asks (for example in a support ticket), with a reason. The panel checks the new values, refuses an e-mail or phone another member already uses, and asks the member to verify a changed e-mail or phone again."
+    },
+    {
+      "name": "admin.profiles.create",
+      "description": "New profiles. An admin adds a new profile to a segment from MADP. The panel creates it switched off and empty, so members see nothing until its questions are added through the questionnaire builder (approved by a second admin) and it is switched on."
+    },
+    {
+      "name": "admin.question_bank.option",
+      "description": "Add, change or retire one answer. An admin adds, changes or retires one answer of a question without sending the whole list again, so very long lists such as cities can be kept up to date. A retired answer is hidden from members, never deleted, and members’ saved answers keep it."
     }
   ],
   "components": {
@@ -6121,6 +6129,104 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "admin.questionOptionAdd.post",
+        "summary": "Add one answer: body {value, label, parentValue?, isExclusive?, describeLabel?, countries?, sortOrder?, reason}; a retired answer with the same value and wording comes back. Answers {id, before: null, after}; 409 duplicate when it is already there",
+        "tags": [
+          "admin.question_bank.option"
+        ],
+        "x-madp-capability": "admin.question_bank.option",
+        "x-madp-writes": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/questions/{name}/translations": {
@@ -6799,6 +6905,95 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "admin.profileCreate.post",
+        "summary": "Add a profile: body {slug, name, category, icon?, points?, estimatedMinutes?, sortOrder?, reason}; it starts switched off with no pages, so members see nothing until it is filled and switched on. Answers {id, before: null, after}; 409 duplicate when the slug or name is taken in that segment",
+        "tags": [
+          "admin.profiles.create"
+        ],
+        "x-madp-capability": "admin.profiles.create",
+        "x-madp-writes": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/profiles/completion": {
@@ -6900,6 +7095,222 @@
           }
         ],
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/questions/{name}/options/{id}": {
+      "put": {
+        "operationId": "admin.questionOption.put",
+        "summary": "Change one answer: body {label?, parentValue?, isExclusive?, describeLabel?, countries?, sortOrder?, reason}. The value never changes (members’ answers keep it). Answers {id, before, after}",
+        "tags": [
+          "admin.question_bank.option"
+        ],
+        "x-madp-capability": "admin.question_bank.option",
+        "x-madp-writes": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/questions/{name}/options/{id}/retire": {
+      "post": {
+        "operationId": "admin.questionOptionRetire.post",
+        "summary": "Retire one answer: body {reason}. It is hidden from members, never deleted, and members’ answers keep it. Answers {id, before, after}",
+        "tags": [
+          "admin.question_bank.option"
+        ],
+        "x-madp-capability": "admin.question_bank.option",
+        "x-madp-writes": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "id",
             "in": "path",

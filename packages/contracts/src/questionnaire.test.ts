@@ -7,7 +7,7 @@ import {
   specFromSource,
   type BuilderQuestion,
   type BuilderSource,
-  type DraftSpec,
+  DraftSpec,
 } from './questionnaire.js';
 
 const q = (name: string, type: string, extra: Partial<BuilderQuestion> = {}): BuilderQuestion => ({
@@ -60,6 +60,12 @@ describe('questionnaire builder: the panel rule', () => {
     expect(liveRule(s.questions['children-count']!)).toEqual({ parent: 'has-children', values: [] });
     expect(liveRule(s.questions['car-brand']!)).toEqual({ parent: null, values: [] });
     expect(liveRule(s.questions.state!)).toBe('dependent');
+  });
+
+  it('a new empty profile starts its draft with one empty page named after it', () => {
+    const spec = specFromSource({ ...source(), name: 'Travel habits', pages: [] });
+    expect(spec.pages).toEqual([{ title: 'Travel habits', questions: [] }]);
+    expect(DraftSpec.safeParse(spec).success).toBe(true);
   });
 
   it('preview: hidden until the parent is answered, then by value for choice questions', () => {

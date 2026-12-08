@@ -1259,3 +1259,16 @@ e-mail or phone another member uses and asks for verification again. Support tic
 button. Panel routes in turn2opinion, MFR and MHO (code only). Tested with a stand-in panel for all three brands
 (`apps/api/test/member-contact.test.ts`) and in each panel's own tests. Not deployed.
 
+## New profile and one answer at a time from MADP (2026-12-08)
+
+Kunal asked to add a whole new profile and to add or change single answers of a question from MADP, for T2O, MFR and
+MHO, without slowing the sites down. Contract 1.10.0 adds `admin.profiles.create` and `admin.question_bank.option`
+(panel routes in turn2opinion, MFR and MHO, code only). Profiles → New profile adds a profile switched off and empty
+(reason, audit `qb.profile.create`) and opens the questionnaire builder for it; its questions go in through the usual
+four-eyes draft, and it is switched on from Profiles. The builder opens an empty profile from the admin list without
+reading the bank export. On a long answer list (more than 2,000 answers, e.g. city) the question page now has Add an
+answer, Edit and Retire per row, each with a reason (audit `qb.option.add`, `qb.option.update`, `qb.option.retire`);
+the value of an answer never changes and a retired answer is hidden, not deleted. A panel build without 1.10.0 shows
+a plain message and nothing is sent. Tested with a stand-in panel for all three brands
+(`apps/api/test/profile-create-one-answer.test.ts`) and in each panel's own tests. Not deployed.
+

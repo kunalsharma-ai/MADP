@@ -21,7 +21,10 @@ export interface OptionsPage {
   matched: number;
   page: number;
   pages: number;
-  items: { value: string; label: string; parentValue: string[] }[];
+  /** The panel's build takes one answer at a time (contract 1.10.0), and this admin may edit answers. */
+  oneAnswer?: boolean;
+  canEdit?: boolean;
+  items: { id: string | null; value: string; label: string; parentValue: string[]; isExclusive?: boolean }[];
 }
 /** One page of a long answer list (a city question has ~129k), searched on the server. */
 export async function optionsPageAction(

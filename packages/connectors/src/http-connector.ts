@@ -487,7 +487,13 @@ export const PANEL_ADMIN_ROUTES = {
   questions: adm('questions'),
   question: (name: string) => adm('question', { name }),
   questionOptions: (name: string) => adm('questionOptions', { name }),
+  // one answer at a time (contract 1.10.0, admin.question_bank.option)
+  questionOptionAdd: (name: string) => adm('questionOptionAdd', { name }),
+  questionOption: (name: string, id: string) => adm('questionOption', { name, id }),
+  questionOptionRetire: (name: string, id: string) => adm('questionOptionRetire', { name, id }),
   profiles: adm('profiles'),
+  // a new profile, created switched off and empty (contract 1.10.0, admin.profiles.create)
+  profileCreate: adm('profileCreate'),
   profileCompletion: adm('profileCompletion'),
   profile: (id: string) => adm('profile', { id }),
   aboutYou: adm('aboutYou'),

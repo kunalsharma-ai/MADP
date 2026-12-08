@@ -5,6 +5,10 @@ import {
   BankFile,
   MissingTranslations,
   OptionsSet,
+  OptionAdd,
+  OptionChange,
+  OptionRetire,
+  ProfileCreate,
   TranslationSet,
   VersionAction,
   VersionCreate,
@@ -33,6 +37,7 @@ const QuestionName = z
   .toLowerCase()
   .regex(/^[a-z0-9][a-z0-9_.-]{0,79}$/, 'a question key');
 const ProfileId = z.string().regex(/^[a-f0-9]{24}$/i, 'a profile id');
+const OptionId = z.string().regex(/^[a-f0-9]{24}$/i, 'an answer id');
 const ListQuery = z.object({
   q: z.string().trim().max(100).optional(),
   category: z.string().trim().max(40).optional(),
@@ -105,9 +110,11 @@ export class QuestionBankController {
   ) {
     const { data: q } = await this.panel.cachedRead<Row & { options?: Row[] }>(b as PanelCode, p.id, R.question(name));
     const options = Array.isArray(q.options) ? q.options : [];
+    // whether this panel's build takes one answer at a time (contract 1.10.0); the long-list editor says so if not
+    const oneAnswer = this.panel.offers(b as PanelCode, 'admin.question_bank.option');
     // A city list has about 129k answers: the page gets the first few and reads the rest page by page.
-    if (options.length <= EDITOR_MAX_OPTIONS) return q;
-    return { ...q, options: options.slice(0, EDITOR_SAMPLE), optionsTotal: options.length };
+    if (options.length <= EDITOR_MAX_OPTIONS) return { ...q, oneAnswer };
+    return { ...q, options: options.slice(0, EDITOR_SAMPLE), optionsTotal: options.length, oneAnswer };
   }
 
   /** One page of a question's answers, optionally only those whose value or wording has `q`. For very long lists. */
@@ -132,12 +139,104 @@ export class QuestionBankController {
       matched: hits.length,
       page,
       pages,
+      oneAnswer: this.panel.offers(b as PanelCode, 'admin.question_bank.option'),
+      canEdit: hasOn(p, b as PanelCode, ['qb.edit']),
       items: hits.slice((page - 1) * OPTIONS_PAGE, page * OPTIONS_PAGE).map((o) => ({
+        id: typeof o.id === 'string' ? o.id : null,
         value: String(o.value ?? ''),
         label: String(o.label ?? o.value ?? ''),
         parentValue: Array.isArray(o.parentValue) ? o.parentValue.map(String) : [],
+        isExclusive: o.isExclusive === true,
       })),
     };
+  }
+
+  // ---- one answer at a time (contract 1.10.0, admin.question_bank.option) ------------------------------------------
+  // For lists too long to send whole (city ~129k). Only that answer is sent and written; every change needs a reason
+  // and is audited. A panel build without 1.10.0 answers 501 capability_not_supported before anything is sent.
+  @RequirePermissions('qb.edit')
+  @Post('questions/:name/options')
+  async addOption(
+    @Param('name', new ZodPipe(QuestionName)) name: string,
+    @Body(new ZodPipe(OptionAdd)) body: OptionAdd,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const brand = b as PanelCode;
+    const { reason, ...option } = body;
+    const r = await this.panel.call<Change & { id: string; restored?: boolean }>(
+      brand,
+      p.id,
+      'POST',
+      R.questionOptionAdd(name),
+      undefined,
+      { ...option, reason },
+    );
+    await this.log(req, brand, 'qb.option.add', 'question', name, {
+      before: null,
+      after: r.after,
+      reason,
+      metadata: { optionId: r.id, value: option.value, restored: r.restored === true },
+    });
+    return r;
+  }
+
+  @RequirePermissions('qb.edit')
+  @Put('questions/:name/options/:id')
+  async changeOption(
+    @Param('name', new ZodPipe(QuestionName)) name: string,
+    @Param('id', new ZodPipe(OptionId)) id: string,
+    @Body(new ZodPipe(OptionChange)) body: OptionChange,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const brand = b as PanelCode;
+    const { reason, ...patch } = body;
+    const r = await this.panel.call<Change & { id: string; value?: string }>(
+      brand,
+      p.id,
+      'PUT',
+      R.questionOption(name, id),
+      undefined,
+      { ...patch, reason },
+    );
+    await this.log(req, brand, 'qb.option.update', 'question', name, {
+      before: r.before,
+      after: r.after,
+      reason,
+      metadata: { optionId: id, value: r.value ?? null },
+    });
+    return r;
+  }
+
+  @RequirePermissions('qb.edit')
+  @Post('questions/:name/options/:id/retire')
+  async retireOption(
+    @Param('name', new ZodPipe(QuestionName)) name: string,
+    @Param('id', new ZodPipe(OptionId)) id: string,
+    @Body(new ZodPipe(OptionRetire)) body: OptionRetire,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const brand = b as PanelCode;
+    const r = await this.panel.call<Change & { id: string; value?: string }>(
+      brand,
+      p.id,
+      'POST',
+      R.questionOptionRetire(name, id),
+      undefined,
+      { reason: body.reason },
+    );
+    await this.log(req, brand, 'qb.option.retire', 'question', name, {
+      before: r.before,
+      after: r.after,
+      reason: body.reason,
+      metadata: { optionId: id, value: r.value ?? null },
+    });
+    return r;
   }
 
   @RequirePermissions('qb.edit')
@@ -417,6 +516,54 @@ export class QuestionBankController {
     @CurrentPrincipal() p: Principal,
   ) {
     return this.panel.call(b as PanelCode, p.id, 'GET', R.profiles, q);
+  }
+
+  /** What the Profiles and Question bank screens may offer on this panel: its build (contract 1.10.0) and the admin. */
+  @RequirePermissions('qb.read')
+  @Get('qb/features')
+  features(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal) {
+    const brand = b as PanelCode;
+    return {
+      profileCreate: this.panel.offers(brand, 'admin.profiles.create'),
+      oneAnswer: this.panel.offers(brand, 'admin.question_bank.option'),
+      canCreateProfile: hasOn(p, brand, ['profiles.manage']),
+      canEditAnswers: hasOn(p, brand, ['qb.edit']),
+    };
+  }
+
+  /**
+   * A new profile (contract 1.10.0, admin.profiles.create). The panel creates it switched off and empty, so members
+   * see nothing yet: its questions go in through the questionnaire builder, which a second admin approves, and it is
+   * switched on from Profiles afterwards. Needs a reason and is audited.
+   */
+  @RequirePermissions('profiles.manage')
+  @Post('profiles')
+  async createProfile(
+    @Body(new ZodPipe(ProfileCreate)) body: ProfileCreate,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const brand = b as PanelCode;
+    const { reason, ...profile } = body;
+    const r = await this.panel.call<Change & { id: string }>(
+      brand,
+      p.id,
+      'POST',
+      R.profileCreate,
+      undefined,
+      {
+        ...profile,
+        reason,
+      },
+    );
+    await this.log(req, brand, 'qb.profile.create', 'profile', r.id, {
+      before: null,
+      after: r.after,
+      reason,
+      metadata: { slug: profile.slug, category: profile.category },
+    });
+    return r;
   }
 
   @RequirePermissions('qb.read')

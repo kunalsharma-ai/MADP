@@ -295,6 +295,19 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  // ---- new profiles and one answer at a time (since 1.10.0) ------------------------------------------------------
+  'admin.profiles.create': {
+    title: 'New profiles',
+    purpose:
+      'An admin adds a new profile to a segment from MADP. The panel creates it switched off and empty, so members see nothing until its questions are added through the questionnaire builder (approved by a second admin) and it is switched on.',
+    surface: 'admin',
+  },
+  'admin.question_bank.option': {
+    title: 'Add, change or retire one answer',
+    purpose:
+      'An admin adds, changes or retires one answer of a question without sending the whole list again, so very long lists such as cities can be kept up to date. A retired answer is hidden from members, never deleted, and members’ saved answers keep it.',
+    surface: 'admin',
+  },
 } as const satisfies Record<string, CapabilityInfo>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -319,6 +332,8 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.quality_settings',
   'admin.support.link',
   'admin.members.contact',
+  'admin.profiles.create',
+  'admin.question_bank.option',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(

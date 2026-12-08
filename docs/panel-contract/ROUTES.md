@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.9.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.10.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -232,6 +232,14 @@ Profile questionnaires and completion rates.
 | GET | `/api/v1/admin/profiles/completion` | either |  |  | Completion per profile |
 | PUT | `/api/v1/admin/profiles/{id}` | either | yes |  | Change a profile |
 
+## `admin.profiles.create` New profiles
+
+An admin adds a new profile to a segment from MADP. The panel creates it switched off and empty, so members see nothing until its questions are added through the questionnaire builder (approved by a second admin) and it is switched on.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| POST | `/api/v1/admin/profiles` | either | yes |  | Add a profile: body {slug, name, category, icon?, points?, estimatedMinutes?, sortOrder?, reason}; it starts switched off with no pages, so members see nothing until it is filled and switched on. Answers {id, before: null, after}; 409 duplicate when the slug or name is taken in that segment |
+
 ## `admin.quality` Quality and referral checks
 
 Quality tiers, review queue, per-member quality and referral fraud.
@@ -273,6 +281,16 @@ Questions, options, translations, rules, Excel import and export, and versions w
 | POST | `/api/v1/admin/qb/versions` | either | yes |  | Start a new version |
 | GET | `/api/v1/admin/qb/versions/{n}` | either |  |  | One version with its changes |
 | POST | `/api/v1/admin/qb/versions/{n}/{action}` | either | yes |  | Review, publish or discard a version (second person) |
+
+## `admin.question_bank.option` Add, change or retire one answer
+
+An admin adds, changes or retires one answer of a question without sending the whole list again, so very long lists such as cities can be kept up to date. A retired answer is hidden from members, never deleted, and members’ saved answers keep it.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| POST | `/api/v1/admin/questions/{name}/options` | either | yes |  | Add one answer: body {value, label, parentValue?, isExclusive?, describeLabel?, countries?, sortOrder?, reason}; a retired answer with the same value and wording comes back. Answers {id, before: null, after}; 409 duplicate when it is already there |
+| PUT | `/api/v1/admin/questions/{name}/options/{id}` | either | yes |  | Change one answer: body {label?, parentValue?, isExclusive?, describeLabel?, countries?, sortOrder?, reason}. The value never changes (members’ answers keep it). Answers {id, before, after} |
+| POST | `/api/v1/admin/questions/{name}/options/{id}/retire` | either | yes |  | Retire one answer: body {reason}. It is hidden from members, never deleted, and members’ answers keep it. Answers {id, before, after} |
 
 ## `admin.reminders` Auto reminders and channels
 
