@@ -1,6 +1,17 @@
-import { Body, Controller, ForbiddenException, Get, Param, Post, Put, Query, Req } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { z } from 'zod';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import {
   HelpCreate,
   HelpStatus,
@@ -66,7 +77,13 @@ export class SupportAdminController {
 
   /** A ticket from a teen needs teen.read, like the teen's member page. */
   private async ticket(p: Principal, brand: PanelCode, id: string, req: Request, full = false) {
-    const t = await this.panel.call<Ticket & Record<string, unknown>>(brand, p.id, 'GET', R.ticket(id), full ? { full: 1 } : undefined);
+    const t = await this.panel.call<Ticket & Record<string, unknown>>(
+      brand,
+      p.id,
+      'GET',
+      R.ticket(id),
+      full ? { full: 1 } : undefined,
+    );
     if (t.member?.segment === 'teen' && !hasOn(p, brand, ['teen.read'])) {
       await this.log(req, brand, 'authz.denied', 'ticket', id, {
         outcome: 'denied',
@@ -96,9 +113,43 @@ export class SupportAdminController {
       ...(full ? { full: 1 } : {}),
     });
     await this.log(req, brand, 'support.tickets.search', 'ticket', undefined, {
-      metadata: { status: q.status ?? null, tag: q.tag ?? null, total: r.total, page: r.page, ...(full ? { fullContact: true } : {}) },
+      metadata: {
+        status: q.status ?? null,
+        tag: q.tag ?? null,
+        total: r.total,
+        page: r.page,
+        ...(full ? { fullContact: true } : {}),
+      },
     });
-    return { ...r, teensHidden: !teens, me: p.email, canReply: hasOn(p, brand, ['support.reply']) };
+    // the panels keep assignees in lower case, so "me" must be too or "Take" never turns into "you"
+    return {
+      ...r,
+      teensHidden: !teens,
+      me: p.email.toLowerCase(),
+      canReply: hasOn(p, brand, ['support.reply']),
+    };
+  }
+
+  /**
+   * Who a ticket of this brand can be assigned to: active admins whose role lets them reply to tickets on this brand
+   * (a grant for every brand, or one that names it). Panels keep the assignee as an e-mail address.
+   */
+  private async assignees(brand: PanelCode) {
+    const rows = await this.database.db.execute<{ email: string; name: string }>(sql`
+      select lower(a.email) as email, min(a.display_name) as name from admin_user a
+      join admin_role_grant g on g.admin_id = a.id
+      join admin_role r on r.key = g.role_key
+      where a.is_active and 'support.reply' = any(r.permissions) and (g.brands is null or ${brand} = any(g.brands))
+      group by lower(a.email) order by 2, 1`);
+    return rows.rows;
+  }
+
+  /** The assign picker on the Ticket desk and the ticket page. Must stay above tickets/:id. */
+  @RequirePermissions('support.read')
+  @Get('tickets/assignees')
+  async ticketAssignees(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal) {
+    const items = await this.assignees(b as PanelCode);
+    return { items, me: p.email.toLowerCase() };
   }
 
   @RequirePermissions('support.read')
@@ -112,7 +163,9 @@ export class SupportAdminController {
     const brand = b as PanelCode;
     const full = hasOn(p, brand, ['pii.view']);
     const t = await this.ticket(p, brand, id, req, full);
-    await this.log(req, brand, 'support.ticket.view', 'ticket', id, { metadata: { no: t.no, ...(full ? { fullContact: true } : {}) } });
+    await this.log(req, brand, 'support.ticket.view', 'ticket', id, {
+      metadata: { no: t.no, ...(full ? { fullContact: true } : {}) },
+    });
     return t;
   }
 
@@ -182,9 +235,24 @@ export class SupportAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    await this.ticket(p, brand, id, req);
-    const r = await this.panel.call<Change>(brand, p.id, 'PUT', R.ticket(id), undefined, body);
-    await this.log(req, brand, 'support.ticket.update', 'ticket', id, { before: r.before, after: r.after });
+    const patch = { ...body };
+    if (patch.assignedTo !== undefined) {
+      patch.assignedTo = patch.assignedTo.toLowerCase();
+      // only an admin who can work tickets on this brand; '' takes the assignment off
+      if (patch.assignedTo && !(await this.assignees(brand)).some((a) => a.email === patch.assignedTo))
+        throw new BadRequestException({
+          code: 'not_an_agent',
+          message: `${patch.assignedTo} is not an active MADP admin who can reply to tickets on this brand`,
+        });
+    }
+    const t = await this.ticket(p, brand, id, req);
+    const r = await this.panel.call<Change>(brand, p.id, 'PUT', R.ticket(id), undefined, patch);
+    const assigning = patch.assignedTo !== undefined;
+    await this.log(req, brand, assigning ? 'support.ticket.assign' : 'support.ticket.update', 'ticket', id, {
+      before: r.before,
+      after: r.after,
+      metadata: { no: t.no, ...(assigning ? { assignedTo: patch.assignedTo || null } : {}) },
+    });
     return r;
   }
 

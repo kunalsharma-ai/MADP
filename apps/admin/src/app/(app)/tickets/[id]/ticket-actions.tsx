@@ -4,21 +4,25 @@ import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { ticketReplyAction, ticketStatusAction, ticketUpdateAction } from '@/app/panel-actions';
 import { Card, CardHeader, btn, input } from '@/components/ui';
+import { AssignSelect, type Assignee } from '../assign-picker';
 
 export function TicketActions({
   id,
   status,
   priority,
   assignedTo,
+  assignees,
+  me,
 }: {
   id: string;
   status: string;
   priority: string;
   assignedTo: string;
+  assignees: Assignee[];
+  me: string;
 }) {
   const [pending, start] = useTransition();
   const [text, setText] = useState('');
-  const [assignee, setAssignee] = useState(assignedTo);
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>, msg: string, after?: () => void) =>
     start(async () => {
       const r = await fn();
@@ -94,19 +98,28 @@ export function TicketActions({
           <label className="col-span-2">
             Assigned to
             <div className="flex gap-2">
-              <input
-                className={input}
-                value={assignee}
-                onChange={(e) => setAssignee(e.target.value)}
-                placeholder="agent@yourcompany"
-              />
-              <button
-                className={btn.secondary}
+              <AssignSelect
+                value={assignedTo}
+                assignees={assignees}
+                me={me}
                 disabled={pending}
-                onClick={() => act(() => ticketUpdateAction(id, { assignedTo: assignee }), 'Assigned')}
-              >
-                Save
-              </button>
+                className={input}
+                onAssign={(to, name) =>
+                  act(
+                    () => ticketUpdateAction(id, { assignedTo: to }),
+                    to ? `Assigned to ${name}` : 'Unassigned',
+                  )
+                }
+              />
+              {me && assignedTo.toLowerCase() !== me ? (
+                <button
+                  className={btn.secondary}
+                  disabled={pending}
+                  onClick={() => act(() => ticketUpdateAction(id, { assignedTo: me }), 'Assigned to you')}
+                >
+                  Take
+                </button>
+              ) : null}
             </div>
           </label>
         </div>
