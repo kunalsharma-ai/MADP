@@ -354,7 +354,7 @@ describe('panel API contract', () => {
     // the question routes were read and counted; only the member-data feeds stay missing
     expect(before.body.message).toContain('not declared but read successfully (questions.read');
     expect(before.body.message).toMatch(
-      /Missing core capabilities: changes\.members, changes\.answers, changes\.deletions/,
+      /Missing core capabilities: changes\.members, changes\.answers, changes\.deletions \(member-data routes/,
     );
     const view = await request(t.server)
       .get('/api/v1/panel-connections')
@@ -380,6 +380,95 @@ describe('panel API contract', () => {
     const q = conf.body.results.find((x: { id: string }) => x.id === 'sync.question');
     expect(q.status).toBe('pass');
     expect(q.detail).toContain('not declared by the panel');
+  });
+
+  it('counts a real MFR question bank (null fields, city first) read the way sync reads it, and says why one is missing', async () => {
+    const r = await db.query<{ origins: string[] }>(`select origins from brand_setting where panel = 'mfr'`);
+    const mfrOrigin = r.rows[0]!.origins[0]!;
+    const ref = createReferencePanel({
+      brands: [mfrOrigin],
+      syncToken: TOKEN,
+      capabilities: [...CORE_CAPABILITIES, 'admin.members'],
+      declared: ['contract.discovery', 'admin.members'],
+    });
+    const ok = (data: unknown) => Response.json({ status: 'success', data });
+    const optionCalls: string[] = [];
+    let profileRoute = true;
+    // Like MFR's real bank: Mongo nulls the strict record schema refuses, `city` first (129k options) and profiles
+    // without a category. Sync reads all of this fine.
+    const mfrLike: typeof fetch = async (input, init) => {
+      const url = new URL(String(input));
+      const auth = new Headers(init?.headers).get('authorization');
+      if (
+        url.pathname.startsWith('/api/v1/') &&
+        !url.pathname.startsWith('/api/v1/changes') &&
+        !url.pathname.startsWith('/api/v1/contract') &&
+        auth !== `Bearer ${TOKEN}`
+      )
+        return ref(input, init);
+      if (url.pathname === '/api/v1/question')
+        return ok([
+          {
+            name: 'city',
+            label: null,
+            type: 'select',
+            isRequired: null,
+            category: null,
+            maxSelections: null,
+          },
+          { name: 'gender', label: 'Gender', type: 'radio', isRequired: true, parent: null, hasOthers: null },
+        ]);
+      if (url.pathname.startsWith('/api/v1/option/')) {
+        optionCalls.push(url.pathname);
+        return url.pathname.endsWith('/city')
+          ? new Response('too big', { status: 504 })
+          : ok([{ question: 'gender', label: 'Male', value: 'male', parentValue: null }]);
+      }
+      if (url.pathname === '/api/v1/profile')
+        return profileRoute
+          ? ok([{ name: 'About you', category: null, points: null, pages: [['Basics', 'gender']] }])
+          : Response.json({ status: 'error', message: 'Not found' }, { status: 404 });
+      return ref(input, init);
+    };
+    const one = await serve(mfrLike);
+    servers.push(one.server);
+    await request(t.server)
+      .put('/api/v1/panel-connections/mfr')
+      .set('authorization', `Bearer ${boss.token}`)
+      .send({
+        syncBaseUrl: one.url,
+        syncToken: TOKEN,
+        adminBaseUrl: null,
+        adminSecret: null,
+        reason: 'real-shaped MFR bank',
+        code: await code(),
+      })
+      .expect(200);
+    await db.query(`update panel_connection set live_approved = true where panel = 'mfr'`);
+    await t.app.get(ConnectorRegistry).reload();
+    const check = await request(t.server)
+      .post('/api/v1/panel-connections/mfr/contract-check')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    expect(check.body.message).not.toContain('Missing core');
+    expect(check.body.ok).toBe(true);
+    expect(check.body.capabilities).toEqual(expect.arrayContaining([...CORE_CAPABILITIES]));
+    expect(check.body.message).toMatch(
+      /read successfully \(.*questions\.read.*options\.read.*questionnaires\.read/,
+    );
+    // options were read for a small question, never for the city list
+    expect(optionCalls).toEqual(['/api/v1/option/gender']);
+
+    // a route the panel really does not serve stays missing, and the message says why
+    profileRoute = false;
+    const bad = await request(t.server)
+      .post('/api/v1/panel-connections/mfr/contract-check')
+      .set('authorization', `Bearer ${boss.token}`)
+      .expect(200);
+    expect(bad.body.ok).toBe(false);
+    expect(bad.body.message).toMatch(
+      /Missing core capabilities: questionnaires\.read \(GET \/profile: Source error 404/,
+    );
   });
 
   it('only a Super Admin checks a contract or runs the kit', async () => {

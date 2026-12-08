@@ -213,6 +213,19 @@ describe('conformance kit against the reference panel', () => {
     expect(status(r, 'admin.members')).toBe('pass');
   });
 
+  it('reads options of a question that is not on the skip list (no 100k-option location list)', async () => {
+    const asked: string[] = [];
+    const inner = panel();
+    const spy: typeof fetch = (input, init) => {
+      const p = new URL(String(input)).pathname;
+      if (p.startsWith('/api/v1/option/')) asked.push(p);
+      return inner(input, init);
+    };
+    const r = await run(spy, { skipOptionsOf: ['GENDER'] });
+    expect(asked).toEqual(['/api/v1/option/COUNTRY']);
+    expect(r.results.find((x) => x.id === 'sync.option')?.detail).toContain('"COUNTRY"');
+  });
+
   it('never calls a route that writes', async () => {
     const methods: string[] = [];
     const inner = panel();
