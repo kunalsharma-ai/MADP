@@ -10,7 +10,8 @@ import { EditDetails } from './edit-details';
 import { PointsQuality } from './points-quality';
 import { HealthBreakdown } from '../health-badge';
 import { TagsNotes } from './tags-notes';
-import type { MemberTagsNotes, SocialFollowItem } from '@madp/contracts';
+import type { MemberTagsNotes, RatingItem, SocialFollowItem } from '@madp/contracts';
+import { Stars } from '@/components/rating-stars';
 import { MemberEngagement, type Engagement, type Responses } from './engagement';
 import Link from 'next/link';
 import { Fragment } from 'react';
@@ -85,7 +86,8 @@ export default async function MemberPage({
     // The API shares one panel read of the member between the card and the ledger's check.
     let ledgerSlow = false;
     let socialNote: string | null = null;
-    const [m, tn, known, me, ledger, social] = await Promise.all([
+    let ratingNote: string | null = null;
+    const [m, tn, known, me, ledger, social, ratings] = await Promise.all([
       api<Detail>(`/panel/members/${encodeURIComponent(id)}`),
       api<MemberTagsNotes>(`/panel/members/${encodeURIComponent(id)}/notes`).catch(() => null),
       api<{ tags: { tag: string }[] }>('/member-tags').catch(() => ({ tags: [] })),
@@ -108,6 +110,16 @@ export default async function MemberPage({
           socialNote = 'This panel needs its update before MADP can show social follows.';
         else if (e instanceof ApiError && e.status !== 403)
           socialNote = 'The panel did not answer for social follows; reload in a minute.';
+        return null;
+      }),
+      // ratings from the site's About section (contract 1.12.0); never blocks the member page
+      api<{ items: RatingItem[] }>(
+        `/panel/ratings?member=${encodeURIComponent(id)}&status=all&limit=20`,
+      ).catch((e: unknown) => {
+        if (e instanceof ApiError && e.status === 501)
+          ratingNote = 'This panel needs its update before MADP can show ratings.';
+        else if (e instanceof ApiError && e.status !== 403)
+          ratingNote = 'The panel did not answer for ratings; reload in a minute.';
         return null;
       }),
     ]);
@@ -346,6 +358,7 @@ export default async function MemberPage({
                   suggested={(await madpQualityNumbers()).ruleDeltas}
                 />
                 <SocialFollowsCard items={social?.items ?? null} note={socialNote} />
+                <RatingsCard items={ratings?.items ?? null} note={ratingNote} />
               </div>
             </div>
           </>
@@ -397,6 +410,49 @@ function SocialFollowsCard({ items, note }: { items: SocialFollowItem[] | null; 
         </ul>
       ) : (
         <p className="px-5 pb-4 text-[12.5px] text-fg-3">This member has not sent a social follow.</p>
+      )}
+    </Card>
+  );
+}
+
+/** The member's ratings of this panel (Ratings screen), newest first. */
+function RatingsCard({ items, note }: { items: RatingItem[] | null; note: string | null }) {
+  if (!items && !note) return null;
+  const live = (items ?? []).filter((x) => x.status === 'approved').length;
+  return (
+    <Card>
+      <CardHeader
+        title="Ratings"
+        hint={items ? (live ? `${live} on the site` : 'None on the site') : undefined}
+        action={
+          <Link className="text-[12.5px] text-accent hover:underline" href="/ratings?status=all">
+            Open Ratings
+          </Link>
+        }
+      />
+      {note ? (
+        <p className="px-5 pb-4 text-[12.5px] text-fg-3">{note}</p>
+      ) : items && items.length ? (
+        <ul className="flex flex-col gap-2 px-5 pb-4 text-[12.5px]">
+          {items.map((x) => (
+            <li key={x.id} className="flex flex-col gap-0.5">
+              <span className="flex flex-wrap items-center gap-2">
+                <Stars n={x.rating} />
+                <Badge
+                  tone={x.status === 'approved' ? 'teal' : x.status === 'rejected' ? 'danger' : 'accent'}
+                >
+                  {x.status === 'pending' ? 'waiting' : x.status === 'approved' ? 'on the site' : x.status}
+                </Badge>
+                <Link className="text-fg-3 hover:text-accent" href={`/ratings?status=all&id=${x.id}`}>
+                  {fmtDate(x.decidedAt ?? x.createdAt)}
+                </Link>
+              </span>
+              <span className="line-clamp-2 text-fg-2">{x.message}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-5 pb-4 text-[12.5px] text-fg-3">This member has not rated the panel.</p>
       )}
     </Card>
   );

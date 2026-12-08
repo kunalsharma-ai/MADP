@@ -140,6 +140,13 @@ export const NAV: NavGroup[] = [
         permission: 'members.read',
         brandScoped: true,
       },
+      {
+        href: '/ratings',
+        label: 'Ratings',
+        icon: 'Star',
+        permission: 'members.read',
+        brandScoped: true,
+      },
       { href: '/rewards', label: 'Rewards', icon: 'Gift', permission: 'rewards.manage', brandScoped: true },
       {
         href: '/prize-machines',

@@ -198,6 +198,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Verify, or decline with a note the member sees.',
     ],
   },
+  '/ratings': {
+    why: 'Members rate the panel with 1 to 5 stars and a few words from the About section of its site. A rating only shows on the site after an admin approves it, so this is where they are checked.',
+    where:
+      'Read live from the panel (Panel API Contract 1.12.0). Approving shows the rating on the panel’s site; rejecting hides it. Both can be changed later, always with a reason. No points move and nothing is e-mailed. Every look and decision is in the audit log; MADP keeps no copy.',
+    how: [
+      'Pick the brand at the top, then Waiting, Approved, Rejected or All, and a star count if you like.',
+      'Read the words. Approve the fair ones, reject spam, abuse or personal details.',
+      'To take a live rating down, open Approved and reject it with a reason.',
+      'An old panel build says it needs the update; nothing is changed then.',
+    ],
+  },
   '/social-follows': {
     why: 'Members follow the panel on Instagram, Facebook, LinkedIn, YouTube or X and send their username with a screenshot to earn bonus points. This is where those requests are checked, so they no longer sit unseen on the panel.',
     where:

@@ -36,6 +36,7 @@ panel admin API (`/api/v1/admin`) is one API on the shared backend (MFR `main`) 
 | Edit member details (name; e-mail, phone, DOB, address need `admin.members.contact`) | 🟡 DEMO, `test/member-contact.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | New profile and one answer at a time (`admin.profiles.create`, `admin.question_bank.option`, contract 1.10.0) | 🟡 DEMO, `test/profile-create-one-answer.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Social follows: queue, screenshot, approve/reject, four eyes, Panellists filter (`admin.social_follows`, contract 1.11.0) | 🟡 DEMO, `test/social-follows.test.ts` | 🟡 DEMO | 🟡 DEMO |
+| Ratings: queue, stars, approve/reject/take down, member card (`admin.ratings`, contract 1.12.0) | 🟡 DEMO, `test/ratings.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Reports and CSV/XLSX exports (9 reports, audited) | 🟡 DEMO, `test/reports.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | AI insights (rule-based, reviewed by a person) | 🟡 DEMO, `test/insights.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Geography explorer, world map, panel and category overlap | 🟡 DEMO, `test/geo.test.ts` | 🟡 DEMO | 🟡 DEMO |

@@ -201,6 +201,17 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.12.0** (2026-12-08): one optional capability so the ratings members give from the About section of each site
+  are approved in MADP. Not assumed for the shared backend; a panel without it answers 501 in MADP before anything is
+  sent.
+  - `admin.ratings`: `GET /api/v1/admin/ratings?status=pending|approved|rejected|all&rating=1-5&member=&page=&limit=`
+    (newest first; `limit` 1-100, default 50) answers `{total, page, pageSize, counts {pending, approved, rejected},
+    average (approved only, or null), items}`; an item is `{id, member {id, name, email (masked), segment, country},
+    rating (1-5), message, status, createdAt, decidedAt, decidedBy, reason}`. `GET .../ratings/{id}` answers one item.
+    `POST .../ratings/{id}/decision` with `{decision: approve|reject, reason}` answers `{id, member, before {status},
+    after {status}}`. Approve shows the rating on the panel's public list (`GET /api/v1/testimonial`), reject hides
+    it; either can be reversed later, the same decision twice is 409 `bad_transition`, a reason of at least 5
+    characters is required. No points move.
 - **1.11.0** (2026-12-08): one optional capability so members' "I follow you on social media" requests land in MADP.
   Not assumed for the shared backend; a panel without it answers 501 in MADP before anything is sent.
   - `admin.social_follows`: `GET /api/v1/admin/social-follows?status=pending|approved|rejected|all&platform=&member=&page=&limit=`

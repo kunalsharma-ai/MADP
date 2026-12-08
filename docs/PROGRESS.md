@@ -1309,3 +1309,21 @@ has a "Social follow verified" filter. The member page shows the member's follow
 a plain "needs an update" message and nothing is sent. Tested with a stand-in panel for all three brands
 (`apps/api/test/social-follows.test.ts`) and in each panel's own tests. Not deployed.
 
+
+## Member ratings in MADP (2026-12-08)
+
+Kunal: members rate each panel from the About section of its site and an admin must approve the ratings, but MADP
+had no screen for it. Audit: all three public sites send the rating to `/api/v1/testimonial` and read the approved
+ones back for the testimonials wall (MFR and MHO send `PUT {rate, message}`, T2O sends `POST {rating, text}`). The
+T2O backend had a Testimonial model but only admins could add one (members got 403), it had no status and its list
+showed everything. The MFR and MHO backends had no route at all, so members' ratings were lost.
+
+Contract 1.12.0 adds `admin.ratings` (panel routes in turn2opinion, MFR and MHO, code only, approved by Kunal on a
+decision card: members can now save a rating, it starts as waiting, and the public list shows approved ones only).
+New console screen Panel → Ratings: per brand, Waiting / Approved / Rejected / All and per star count, newest first,
+one page of 50, the stars and words, average of the approved ones, approve or reject with a reason
+(`content.manage`, because approving publishes the member's words on the site; audit `ratings.queue.view`,
+`rating.view`, `rating.approve`, `rating.reject`). An approved rating can be taken down later. No points move and
+MADP keeps no copy. The member page shows the member's ratings. A panel build without 1.12.0 shows a plain "needs an
+update" message and nothing is sent. Tested with a stand-in panel for all three brands (`apps/api/test/ratings.test.ts`)
+and in each panel's own tests. Not deployed.

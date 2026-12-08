@@ -796,6 +796,52 @@ export interface SocialFollowDetail extends SocialFollowItem {
   fourEyesAt: number;
 }
 
+// ---- member ratings (Panel API Contract 1.12.0, admin.ratings) -----------------------------------------------------
+export const RatingStatus = z.enum(['pending', 'approved', 'rejected']);
+export type RatingStatus = z.infer<typeof RatingStatus>;
+export const RatingList = z.object({
+  status: z.enum(['pending', 'approved', 'rejected', 'all']).default('pending'),
+  /** Only ratings with this many stars. */
+  rating: z.coerce.number().int().min(1).max(5).optional(),
+  /** The panel's member id: one member's ratings (the member page). */
+  member: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/i, 'a member id')
+    .optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type RatingList = z.infer<typeof RatingList>;
+/** Approve shows the rating on the panel's site; reject hides it. Either can be undone later, always with a reason. */
+export const RatingDecision = z
+  .object({
+    decision: z.enum(['approve', 'reject']),
+    reason: Reason,
+  })
+  .strict();
+export type RatingDecision = z.infer<typeof RatingDecision>;
+/** One member rating as the panel sends it. */
+export interface RatingItem {
+  id: string;
+  member: { id: string; name: string; email: string; segment?: string; country?: string };
+  rating: number;
+  message: string;
+  status: RatingStatus;
+  createdAt: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  reason: string;
+}
+export interface RatingPage {
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Record<string, number>;
+  /** Average stars of the approved ratings, or null when none is approved. */
+  average: number | null;
+  items: RatingItem[];
+}
+
 // ---- step 3b: ticket desk, portal messages, help centre ------------------------------------------------------------
 export const TicketStatus = z.enum(['new', 'open', 'pending', 'resolved', 'closed']);
 export const TicketPriority = z.enum(['low', 'normal', 'high', 'urgent']);

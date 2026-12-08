@@ -929,6 +929,30 @@ const ADMIN: Record<string, ResourceSpec> = {
       POST: 'Approve or reject: body {decision: approve|reject, reason}. Approving credits the points once; an approved request is final. Answers {id, member, before {status}, after {status}, points, credited}',
     },
   },
+  // members' ratings and reviews from the site's About section (since 1.12.0)
+  ratings: {
+    path: `${A}/ratings`,
+    capability: 'admin.ratings',
+    methods: {
+      GET: 'Member ratings, newest first, one page at a time: {total, page, pageSize, counts {pending, approved, rejected}, average (approved only, or null), items [{id, member {id, name, email (masked), segment, country}, rating (1-5), message, status, createdAt, decidedAt, decidedBy, reason}]}',
+    },
+    query: ['status', 'rating', 'member', 'page', 'limit'],
+    answer: 'adminList',
+  },
+  rating: {
+    path: `${A}/ratings/{id}`,
+    capability: 'admin.ratings',
+    methods: {
+      GET: 'One rating: the list item',
+    },
+  },
+  ratingDecision: {
+    path: `${A}/ratings/{id}/decision`,
+    capability: 'admin.ratings',
+    methods: {
+      POST: 'Approve (show on the site) or reject (hide): body {decision: approve|reject, reason}. An approved rating can be rejected later and the other way round; the same decision twice answers 409 bad_transition. Answers {id, member, before {status}, after {status}}',
+    },
+  },
 };
 
 function expand(specs: Record<string, ResourceSpec>, defaultAuth: Auth, prefix: string): Operation[] {

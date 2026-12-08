@@ -532,6 +532,10 @@ export const PANEL_ADMIN_ROUTES = {
   socialFollows: adm('socialFollows'),
   socialFollow: (id: string) => adm('socialFollow', { id }),
   socialFollowDecision: (id: string) => adm('socialFollowDecision', { id }),
+  // members' ratings from the site's About section (contract 1.12.0, admin.ratings)
+  ratings: adm('ratings'),
+  rating: (id: string) => adm('rating', { id }),
+  ratingDecision: (id: string) => adm('ratingDecision', { id }),
   tickets: adm('tickets'),
   ticket: (id: string) => adm('ticket', { id }),
   ticketReply: (id: string) => adm('ticketReply', { id }),

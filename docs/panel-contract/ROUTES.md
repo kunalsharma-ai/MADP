@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.11.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.12.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -291,6 +291,16 @@ An admin adds, changes or retires one answer of a question without sending the w
 | POST | `/api/v1/admin/questions/{name}/options` | either | yes |  | Add one answer: body {value, label, parentValue?, isExclusive?, describeLabel?, countries?, sortOrder?, reason}; a retired answer with the same value and wording comes back. Answers {id, before: null, after}; 409 duplicate when it is already there |
 | PUT | `/api/v1/admin/questions/{name}/options/{id}` | either | yes |  | Change one answer: body {label?, parentValue?, isExclusive?, describeLabel?, countries?, sortOrder?, reason}. The value never changes (members’ answers keep it). Answers {id, before, after} |
 | POST | `/api/v1/admin/questions/{name}/options/{id}/retire` | either | yes |  | Retire one answer: body {reason}. It is hidden from members, never deleted, and members’ answers keep it. Answers {id, before, after} |
+
+## `admin.ratings` Member ratings
+
+Members rate the panel (1 to 5 stars and a few words) from the About section of its site. A rating waits until an admin approves it in MADP; only approved ratings show on the site. An admin can also take an approved rating down again, always with a reason.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/ratings` | either |  | yes | Member ratings, newest first, one page at a time: {total, page, pageSize, counts {pending, approved, rejected}, average (approved only, or null), items [{id, member {id, name, email (masked), segment, country}, rating (1-5), message, status, createdAt, decidedAt, decidedBy, reason}]} |
+| GET | `/api/v1/admin/ratings/{id}` | either |  | yes | One rating: the list item |
+| POST | `/api/v1/admin/ratings/{id}/decision` | either | yes | yes | Approve (show on the site) or reject (hide): body {decision: approve|reject, reason}. An approved rating can be rejected later and the other way round; the same decision twice answers 409 bad_transition. Answers {id, member, before {status}, after {status}} |
 
 ## `admin.reminders` Auto reminders and channels
 
