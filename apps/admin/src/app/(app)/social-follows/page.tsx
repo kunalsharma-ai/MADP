@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { SocialFollowItem } from '@madp/contracts';
+import type { SocialFollowDetail, SocialFollowItem } from '@madp/contracts';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import {
@@ -18,6 +18,7 @@ import {
 import { Donut3D } from '@/components/dashboard/charts-kit';
 import { SocialFollowDecision, SocialFollowRefresh } from '@/components/social-follow-decision';
 import { DownloadMenu } from '@/components/files';
+import { SocialFollowShot } from '@/components/social-follow-shot';
 
 export const metadata: Metadata = { title: 'Social follows' };
 
@@ -28,10 +29,6 @@ interface Page {
   counts: Record<string, number>;
   platforms: string[];
   items: SocialFollowItem[];
-  fourEyesAt: number;
-}
-interface Detail extends SocialFollowItem {
-  screenshot: { contentType: string; data: string } | null;
   fourEyesAt: number;
 }
 const TABS = [
@@ -69,14 +66,16 @@ export default async function SocialFollowsPage({
       <PageHeader
         eyebrow="Panel"
         title="Social follows"
-        description="Members who say they follow the panel on social media, with their username and a screenshot. Check the screenshot, then approve (the page’s points are added once on the panel) or reject, each with a reason. Approved is final; a rejected member can send it again. Nothing is e-mailed, and every look and decision is in the audit log."
+        description="Members who say they follow the panel on social media, with their username and a screenshot. Check the screenshot (click it to open it full size), then approve (the page’s points are added once on the panel) or reject, each with a reason. Approved is final; a rejected member can send it again. Nothing is e-mailed, and every look and decision is in the audit log."
       />
       {await withPanel(async (brand) => {
         const q = new URLSearchParams({ status, page: String(page), limit: '50' });
         if (platform) q.set('platform', platform);
         const r = await api<Page>(`/panel/social-follows?${q}`);
         const detail =
-          sp.id && /^[a-f0-9]{24}$/i.test(sp.id) ? await api<Detail>(`/panel/social-follows/${sp.id}`) : null;
+          sp.id && /^[a-f0-9]{24}$/i.test(sp.id)
+            ? await api<SocialFollowDetail>(`/panel/social-follows/${sp.id}`)
+            : null;
         const pages = Math.max(1, Math.ceil(r.total / (r.pageSize || 50)));
         const decided = (r.counts.approved ?? 0) + (r.counts.rejected ?? 0);
         return (
@@ -181,17 +180,24 @@ export default async function SocialFollowsPage({
                   </div>
                   <div>
                     <p className="text-[11px] uppercase tracking-wide text-fg-3">Screenshot</p>
-                    {detail.screenshot ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- a data URL from the panel, never a remote image
-                      <img
-                        src={`data:${detail.screenshot.contentType};base64,${detail.screenshot.data}`}
-                        alt={`Screenshot ${detail.member.name} sent for ${title(detail.platform)}`}
-                        className="mt-1 max-h-[28rem] w-auto max-w-full rounded-xl border border-border object-contain"
-                      />
+                    {detail.shotState === 'ok' ? (
+                      <>
+                        <SocialFollowShot
+                          id={detail.id}
+                          brand={brand}
+                          alt={`Screenshot ${detail.member.name} sent for ${title(detail.platform)}`}
+                        />
+                        <a
+                          className="mt-1 inline-block text-[12.5px] text-accent hover:underline"
+                          href={`/social-follows/${detail.id}/screenshot?brand=${brand}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Open full size ({Math.max(1, Math.round(detail.screenshot.bytes / 1024))} KB)
+                        </a>
+                      </>
                     ) : (
-                      <p className="text-fg-3">
-                        No screenshot can be shown: none was sent, or the panel no longer has the file.
-                      </p>
+                      <p className="text-fg-3">{detail.screenshot.note}</p>
                     )}
                   </div>
                 </div>
@@ -236,9 +242,21 @@ export default async function SocialFollowsPage({
                     : null}
                 </EmptyState>
               ) : (
-                <Table head={['Member', 'Follow', 'Sent', 'Status', '']}>
+                <Table head={['Screenshot', 'Member', 'Follow', 'Sent', 'Status', '']}>
                   {r.items.map((x) => (
                     <tr key={x.id}>
+                      <td className="px-5 py-2.5">
+                        {x.hasScreenshot ? (
+                          <SocialFollowShot
+                            id={x.id}
+                            brand={brand}
+                            alt={`Screenshot ${x.member.name} sent for ${title(x.platform)}`}
+                            thumb
+                          />
+                        ) : (
+                          <p className="text-[11.5px] text-fg-3">none sent</p>
+                        )}
+                      </td>
                       <td className="px-5 py-2.5">
                         <Link className="text-accent hover:underline" href={href({ page, id: x.id })}>
                           {x.member.name}
@@ -252,7 +270,6 @@ export default async function SocialFollowsPage({
                         <p className="truncate font-mono text-fg-2" style={{ maxWidth: '16rem' }}>
                           {x.handle}
                         </p>
-                        {x.hasScreenshot ? null : <p className="text-fg-3">no screenshot</p>}
                       </td>
                       <td className="px-5 py-2.5 text-[12px] text-fg-2">{fmtDate(x.createdAt)}</td>
                       <td className="px-5 py-2.5">

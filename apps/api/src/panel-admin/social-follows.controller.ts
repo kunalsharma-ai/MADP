@@ -1,4 +1,15 @@
-import { Body, ConflictException, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  ConflictException,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
@@ -9,7 +20,7 @@ import {
   type SocialFollowItem,
 } from '@madp/contracts';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { BrandScoped, CurrentBrand, CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
 import type { Principal } from '../auth/auth.types.js';
 import { ZodPipe } from '../common/zod.pipe.js';
@@ -39,6 +50,46 @@ interface PanelDecision {
 }
 /** "Refresh from the panel" reads at most this many pages of 100. */
 const REFRESH_PAGES = 100;
+/** The panels keep screenshots up to 5 MB (socialShots.js); anything bigger is not shown. */
+export const SHOT_MAX_BYTES = 5 * 1024 * 1024;
+/** One screenshot read waits at most this long, well inside the gateway's 50 s budget (MADP#172). */
+export const SHOT_TIMEOUT_MS = 20_000;
+
+type PanelShot = { contentType?: string; data?: string } | null | undefined;
+export type ShotState = 'ok' | 'none' | 'missing' | 'too_large' | 'not_an_image';
+export const SHOT_NOTE: Record<Exclude<ShotState, 'ok'>, string> = {
+  none: 'The member sent no screenshot with this request.',
+  missing:
+    'The panel has this request but not its screenshot file any more. Usually the file was kept inside the panel container and a redeploy removed it: give the panel a mounted folder for screenshots (T2O_SOCIAL_SHOTS, MFR_SOCIAL_SHOTS or MHO_SOCIAL_SHOTS). Ask the member to send it again if needed.',
+  too_large: 'The screenshot is larger than 5 MB, so MADP does not show it.',
+  not_an_image: 'The file the panel keeps is not a PNG, JPEG, WebP or GIF image, so MADP does not show it.',
+};
+
+/** The real type of an image from its first bytes; never the type the panel (or the member's browser) claimed. */
+export function sniffImage(b: Buffer): string | null {
+  if (b.length >= 8 && b.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) return 'image/png';
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length >= 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP')
+    return 'image/webp';
+  if (b.length >= 6 && /^GIF8[79]a$/.test(b.toString('latin1', 0, 6))) return 'image/gif';
+  return null;
+}
+
+/** Checks a screenshot the panel sent: images only, 5 MB at most, type from the bytes. */
+export function readShot(
+  hasScreenshot: boolean,
+  shot: PanelShot,
+): { state: ShotState; type?: string; bytes?: Buffer } {
+  if (!shot || typeof shot.data !== 'string' || !shot.data)
+    return { state: hasScreenshot ? 'missing' : 'none' };
+  // base64 is 4/3 of the size: refuse before decoding anything huge
+  if (shot.data.length > Math.ceil(SHOT_MAX_BYTES / 3) * 4 + 4) return { state: 'too_large' };
+  const bytes = Buffer.from(shot.data, 'base64');
+  if (bytes.length > SHOT_MAX_BYTES) return { state: 'too_large' };
+  const type = sniffImage(bytes);
+  if (!type) return { state: 'not_an_image' };
+  return { state: 'ok', type, bytes };
+}
 
 /**
  * Social follows (Panel API Contract 1.11.0, admin.social_follows), 2026-12-08. Members tell a panel they follow it on
@@ -47,6 +98,9 @@ const REFRESH_PAGES = 100;
  * with a reason. Approving credits the page's points once on the panel. An approval at or above the brand's four-eyes
  * amount (Brands & settings, the same one points adjustments use) waits here for a second admin before the panel is
  * called. Every look (the screenshot shows a member's social account) and every decision is audited.
+ *
+ * The screenshot comes through MADP's own server (GET :id/screenshot, MADP#186): read from the panel over the panel
+ * token, checked (images only, 5 MB, 20 s) and passed on, so the browser never gets a panel URL or token.
  *
  * MADP keeps a small copy (who, platform, status, points; never the handle or the screenshot) so Panellists can filter
  * on "social follow verified" across brands. It is refreshed on every read and by Refresh from the panel.
@@ -207,7 +261,26 @@ export class SocialFollowsController {
     return { read, total, complete: read >= total };
   }
 
-  /** One request with its screenshot. The screenshot shows the member's social account: audited. */
+  /** One request from the panel, read once for both the details and the file. */
+  private async one(brand: PanelCode, actor: string, id: string, timeoutMs?: number) {
+    const r = await this.panel.call<PanelItem & { screenshot?: PanelShot }>(
+      brand,
+      actor,
+      'GET',
+      R.socialFollow(id),
+      undefined,
+      undefined,
+      timeoutMs ? { timeoutMs } : {},
+    );
+    const { screenshot, ...item } = r;
+    await this.remember(brand, [item]);
+    return { item, shot: readShot(Boolean(item.hasScreenshot), screenshot) };
+  }
+
+  /**
+   * One request. The screenshot itself is not in this answer: the screen loads it from GET :id/screenshot (lazily, as
+   * an image). This answer says whether there is one to show and, when not, why. Audited.
+   */
   @RequirePermissions('members.read')
   @Get(':id')
   async get(
@@ -217,23 +290,53 @@ export class SocialFollowsController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const r = await this.panel.call<PanelItem & { screenshot: { contentType: string; data: string } | null }>(
-      brand,
-      p.id,
-      'GET',
-      R.socialFollow(id),
-    );
-    await this.remember(brand, [r]);
+    const { item, shot } = await this.one(brand, p.id, id);
     await this.log(req, brand, 'social_follow.view', id, {
-      metadata: { member: r.member?.id ?? null, screenshot: Boolean(r.screenshot) },
+      metadata: { member: item.member?.id ?? null, screenshot: shot.state === 'ok' },
     });
-    const ok = r.screenshot && /^image\/(png|jpeg|webp|gif)$/.test(r.screenshot.contentType);
     return {
-      ...r,
-      screenshot: ok ? r.screenshot : null,
+      ...item,
+      screenshot:
+        shot.state === 'ok'
+          ? { contentType: shot.type!, bytes: shot.bytes!.length, note: null }
+          : { contentType: null, bytes: 0, note: SHOT_NOTE[shot.state] },
+      shotState: shot.state,
       awaiting: (await this.awaiting(brand, [id])).get(id) ?? null,
       fourEyesAt: await this.fourEyesAt(brand),
     };
+  }
+
+  /**
+   * The screenshot file, as an image. MADP's server reads it from the panel over the panel token and passes the bytes
+   * on, so the browser never sees a panel address or token. Images only (type checked from the bytes), 5 MB at most,
+   * 20 s at most. The screenshot shows a member's social account, so every look is audited (social_follow.view).
+   */
+  @RequirePermissions('members.read')
+  @Get(':id/screenshot')
+  async screenshot(
+    @Param('id', new ZodPipe(Id)) id: string,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const brand = b as PanelCode;
+    const { item, shot } = await this.one(brand, p.id, id, SHOT_TIMEOUT_MS);
+    await this.log(req, brand, 'social_follow.view', id, {
+      metadata: { member: item.member?.id ?? null, file: true, screenshot: shot.state },
+    });
+    if (shot.state !== 'ok')
+      throw new NotFoundException({ code: `screenshot_${shot.state}`, message: SHOT_NOTE[shot.state] });
+    res.setHeader('content-type', shot.type!);
+    res.setHeader('content-length', String(shot.bytes!.length));
+    res.setHeader(
+      'content-disposition',
+      `inline; filename="social-follow-${id}.${shot.type!.split('/')[1]}"`,
+    );
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('cache-control', 'private, max-age=300');
+    res.setHeader('content-security-policy', "default-src 'none'");
+    res.end(shot.bytes);
   }
 
   /**

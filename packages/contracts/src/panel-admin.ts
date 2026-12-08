@@ -784,6 +784,18 @@ export interface SocialFollowItem {
   awaiting?: { by: string; reason: string; at: string } | null;
 }
 
+/** Whether MADP can show a request's screenshot, and if not, why. */
+export type SocialFollowShotState = 'ok' | 'none' | 'missing' | 'too_large' | 'not_an_image';
+/**
+ * One request in detail. The screenshot file itself is loaded as an image from
+ * GET /panel/social-follows/{id}/screenshot; this only says whether there is one and, when not, why (`note`).
+ */
+export interface SocialFollowDetail extends SocialFollowItem {
+  screenshot: { contentType: string | null; bytes: number; note: string | null };
+  shotState: SocialFollowShotState;
+  fourEyesAt: number;
+}
+
 // ---- step 3b: ticket desk, portal messages, help centre ------------------------------------------------------------
 export const TicketStatus = z.enum(['new', 'open', 'pending', 'resolved', 'closed']);
 export const TicketPriority = z.enum(['low', 'normal', 'high', 'urgent']);
