@@ -98,11 +98,18 @@ export async function apiPublic<T>(
 
 /** Raw server-side GET (CSV downloads), with the same session and brand headers. */
 /** A raw API response (files). With `json`, a POST with that body. */
-export async function apiRaw(path: string, json?: unknown): Promise<Response> {
+export async function apiRaw(
+  path: string,
+  json?: unknown,
+  opts: { brand?: string; timeoutMs?: number } = {},
+): Promise<Response> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const brand = await currentBrand();
+  // A file a page links to names its brand, so switching brands in another tab can't swap it (the API still checks
+  // the admin's grants for that brand).
+  const brand = opts.brand ?? (await currentBrand());
   return fetch(`${API}${path}`, {
     cache: 'no-store',
+    ...(opts.timeoutMs ? { signal: AbortSignal.timeout(opts.timeoutMs) } : {}),
     ...(json === undefined ? {} : { method: 'POST', body: JSON.stringify(json) }),
     headers: {
       ...(token ? { authorization: `Bearer ${token}` } : {}),

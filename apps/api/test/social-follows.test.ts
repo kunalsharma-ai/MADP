@@ -21,6 +21,9 @@ const B = 'bbbbbbbbbbbbbbbbbbbbbbbb';
 const MEMBER = 'cccccccccccccccccccccccc';
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
 
+/** What the stand-in panel sends as A's screenshot (tests change it). undefined: the normal PNG. */
+let shotA: { contentType: string; data: string } | null | undefined;
+
 function fakePanel() {
   const seen: { method: string; path: string; body: Record<string, unknown>; query: string }[] = [];
   const rows = () => [
@@ -95,7 +98,15 @@ function fakePanel() {
       const row = list.find((x) => x.id === one[1]);
       if (!row) return err(404, 'not_found', 'Not found');
       if (req.method === 'GET' && !one[2])
-        return ok({ ...row, screenshot: row.hasScreenshot ? { contentType: 'image/png', data: PNG } : null });
+        return ok({
+          ...row,
+          screenshot:
+            row.id === A && shotA !== undefined
+              ? shotA
+              : row.hasScreenshot
+                ? { contentType: 'image/png', data: PNG }
+                : null,
+        });
       if (req.method === 'POST' && one[2]) {
         if (row.status === 'approved') return err(409, 'bad_transition', 'Already approved');
         const before = row.status;
@@ -215,14 +226,93 @@ describe('social follows in MADP (contract 1.11.0)', () => {
       .expect(400);
   });
 
-  it('shows one request with its screenshot; the look is audited', async () => {
+  it('shows one request; the screenshot comes as an image through MADP, checked and audited', async () => {
     const r = await request(t.server)
       .get(`/api/v1/panel/social-follows/${A}`)
       .set(bearer(tok.support!, 'mho'))
       .expect(200);
-    expect(r.body.screenshot).toEqual({ contentType: 'image/png', data: PNG });
+    // the details say there is a file to show, but never carry the file or a panel address
+    expect(r.body.shotState).toBe('ok');
+    expect(r.body.screenshot).toEqual({ contentType: 'image/png', bytes: 8, note: null });
+    expect(JSON.stringify(r.body)).not.toContain(PNG);
     const a = await audit('social_follow.view', 'mho');
     expect(a).toMatchObject({ target_id: A, metadata: { member: MEMBER, screenshot: true } });
+
+    for (const brand of ['t2o', 'mfr', 'mho'] as const) {
+      const img = await request(t.server)
+        .get(`/api/v1/panel/social-follows/${A}/screenshot`)
+        .set(bearer(tok.support!, brand))
+        .buffer(true)
+        .parse((res, cb) => {
+          const parts: Buffer[] = [];
+          res.on('data', (c: Buffer) => parts.push(c));
+          res.on('end', () => cb(null, Buffer.concat(parts)));
+        })
+        .expect(200);
+      expect(img.headers['content-type']).toBe('image/png');
+      expect(img.headers['x-content-type-options']).toBe('nosniff');
+      expect(img.headers['cache-control']).toBe('private, max-age=300');
+      expect((img.body as Buffer).equals(Buffer.from(PNG, 'base64'))).toBe(true);
+      const v = await audit('social_follow.view', brand);
+      expect(v).toMatchObject({ target_id: A, metadata: { member: MEMBER, file: true, screenshot: 'ok' } });
+    }
+  });
+
+  it('a screenshot that is gone, not an image, or too large is not shown, with the reason', async () => {
+    const cases: [typeof shotA, string, RegExp][] = [
+      [null, 'missing', /redeploy/],
+      [
+        { contentType: 'image/png', data: Buffer.from('<svg onload=alert(1)>').toString('base64') },
+        'not_an_image',
+        /not a PNG/,
+      ],
+      [{ contentType: 'image/png', data: 'A'.repeat(7_100_000) }, 'too_large', /5 MB/],
+    ];
+    try {
+      for (const [shot, state, why] of cases) {
+        shotA = shot;
+        const d = await request(t.server)
+          .get(`/api/v1/panel/social-follows/${A}`)
+          .set(bearer(tok.super!, 'mfr'))
+          .expect(200);
+        expect(d.body.shotState).toBe(state);
+        expect(d.body.screenshot.note).toMatch(why);
+        const img = await request(t.server)
+          .get(`/api/v1/panel/social-follows/${A}/screenshot`)
+          .set(bearer(tok.super!, 'mfr'))
+          .expect(404);
+        expect(img.body.code).toBe(`screenshot_${state}`);
+        expect(img.headers['content-type']).toMatch(/json/);
+      }
+    } finally {
+      shotA = undefined;
+    }
+    // a request without a screenshot says so
+    const none = await request(t.server)
+      .get(`/api/v1/panel/social-follows/${B}`)
+      .set(bearer(tok.super!, 'mfr'))
+      .expect(200);
+    expect(none.body.shotState).toBe('none');
+  });
+
+  it('the screenshot needs members.read, a proper id, and a panel build with 1.11.0', async () => {
+    await request(t.server).get(`/api/v1/panel/social-follows/${A}/screenshot`).expect(401);
+    await request(t.server)
+      .get('/api/v1/panel/social-follows/nope/screenshot')
+      .set(bearer(tok.super!, 't2o'))
+      .expect(400);
+    offer('t2o', false);
+    try {
+      const before = panel.seen.length;
+      const r = await request(t.server)
+        .get(`/api/v1/panel/social-follows/${A}/screenshot`)
+        .set(bearer(tok.super!, 't2o'))
+        .expect(501);
+      expect(r.body.message).toMatch(/needs an update/);
+      expect(panel.seen.length).toBe(before);
+    } finally {
+      offer('t2o', true);
+    }
   });
 
   it('a decision needs points.adjust and a reason', async () => {
