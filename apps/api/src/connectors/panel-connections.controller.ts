@@ -36,7 +36,8 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import { API_ENV } from '../common/tokens.js';
 import { Database } from '../db/database.js';
 import { adminRoleGrants, adminUsers, brandSettings, panelConnections } from '../db/schema.js';
-import { PanelAdminClient } from '@madp/connectors';
+import { PanelAdminClient, PanelApiConnector } from '@madp/connectors';
+import { REFERENCE_LISTS } from '../ingestion/reference-lists.js';
 import {
   CORE_CAPABILITIES,
   runConformance,
@@ -67,6 +68,65 @@ function isSuperAdminOn(p: Principal, panel: PanelCode) {
  * change waits for that second person (four eyes). Tokens and secrets are field-encrypted, never returned and never
  * written to the audit trail; the screen shows only whether one is set and its last four characters.
  */
+/** The question catalogue: no personal data, read by sync with the panel token. */
+const CATALOGUE: readonly Capability[] = ['questions.read', 'options.read', 'questionnaires.read'];
+/** One read of Check contract. Several run side by side; together they stay under the 50 s request deadline. */
+const PROBE_TIMEOUT_MS = 15_000;
+
+/**
+ * Reads the question catalogue once, as sync reads it (GET /question, /profile, and /option/{name} for one question
+ * that is not a location list), and says which of the wanted capabilities answered. Nothing read is kept.
+ */
+export async function readCatalogue(
+  panel: PanelCode,
+  baseUrl: string,
+  token: string,
+  wanted: readonly Capability[],
+  fetchImpl?: typeof fetch,
+): Promise<{ proven: Capability[]; reasons: Map<Capability, string> }> {
+  const c = new PanelApiConnector(panel, {
+    baseUrl,
+    tenantHost: new URL(baseUrl).host,
+    bearerToken: token,
+    timeoutMs: PROBE_TIMEOUT_MS,
+    maxRetries: 0,
+    minIntervalMs: 0,
+    ...(fetchImpl ? { fetchImpl } : {}),
+  });
+  const proven: Capability[] = [];
+  const reasons = new Map<Capability, string>();
+  const why = (e: unknown) => (e as Error).message;
+  const needQuestions = wanted.includes('questions.read') || wanted.includes('options.read');
+  const [qs, ps] = await Promise.allSettled([
+    needQuestions ? c.listQuestions() : Promise.resolve([]),
+    wanted.includes('questionnaires.read') ? c.listQuestionnaires() : Promise.resolve([]),
+  ]);
+  if (wanted.includes('questionnaires.read')) {
+    if (ps.status === 'fulfilled') proven.push('questionnaires.read');
+    else reasons.set('questionnaires.read', `GET /profile: ${why(ps.reason)}`);
+  }
+  if (!needQuestions) return { proven, reasons };
+  if (qs.status === 'rejected') {
+    reasons.set('questions.read', `GET /question: ${why(qs.reason)}`);
+    if (wanted.includes('options.read'))
+      reasons.set('options.read', 'not read: the question list did not answer');
+    return { proven, reasons };
+  }
+  if (wanted.includes('questions.read')) proven.push('questions.read');
+  if (wanted.includes('options.read')) {
+    const small = qs.value.find((q) => !REFERENCE_LISTS.has(q.sourceQuestionId));
+    if (!small) reasons.set('options.read', 'not read: the panel has no question to ask options for');
+    else
+      try {
+        await c.listOptions(small.sourceQuestionId);
+        proven.push('options.read');
+      } catch (e) {
+        reasons.set('options.read', `GET /option/${small.sourceQuestionId}: ${why(e)}`);
+      }
+  }
+  return { proven, reasons };
+}
+
 @Controller('panel-connections')
 export class PanelConnectionsController {
   constructor(
@@ -311,27 +371,51 @@ export class PanelConnectionsController {
     let missingCore = CORE_CAPABILITIES.filter((c) => !capabilities.includes(c));
     // A backend can serve the read and sync routes and still leave them out of its answer: MFR's backend declares only
     // its admin API (its contract.js says the T2O backend declares the rest, but MFR runs its own). MADP then reads
-    // those routes once, read-only, with the sync token, under the same rules as Run conformance (member-data routes
-    // only once live sync is approved). A capability whose every route answered correctly counts as served.
+    // those routes once, read-only, with the sync token, and counts a capability that answered.
+    // - The question catalogue (questions, options, questionnaires) is read the way sync reads it: the same connector and
+    //   the same tolerant mapping, so a real bank with null fields counts, and options are read for one small question,
+    //   never a location list such as city (129k options).
+    // - The member-data feeds go through the conformance kit, under its rules (only once live sync is approved). A
+    //   capability whose every route answered correctly counts as served.
+    // Both run side by side, each read with a short timeout and no retry, so the whole check stays under the deadline.
     let proven: Capability[] = [];
+    const reasons = new Map<Capability, string>();
     if (found.length && missingCore.length && cur.syncBaseUrl && cur.syncToken) {
-      const probe = await runConformance({
-        baseUrl: cur.syncBaseUrl,
-        syncToken: cur.syncToken,
-        allowPersonalData: cur.liveApproved,
-        requireCore: false,
-        probeUndeclared: missingCore,
+      const catalogue = missingCore.filter((c) => CATALOGUE.includes(c));
+      const feeds = missingCore.filter((c) => !CATALOGUE.includes(c));
+      const [cat, probe] = await Promise.all([
+        catalogue.length
+          ? readCatalogue(panel, cur.syncBaseUrl, cur.syncToken, catalogue)
+          : { proven: [] as Capability[], reasons: new Map<Capability, string>() },
+        feeds.length
+          ? runConformance({
+              baseUrl: cur.syncBaseUrl,
+              syncToken: cur.syncToken,
+              allowPersonalData: cur.liveApproved,
+              requireCore: false,
+              probeUndeclared: feeds,
+              timeoutMs: PROBE_TIMEOUT_MS,
+            })
+          : null,
+      ]);
+      const fromKit = feeds.filter((cap) => {
+        const checks = probe?.results.filter((r) => r.capability === cap) ?? [];
+        const bad = checks.find((r) => r.status !== 'pass');
+        if (bad?.status === 'fail') reasons.set(cap, bad.detail);
+        return checks.length > 0 && !bad;
       });
-      proven = missingCore.filter((cap) => {
-        const checks = probe.results.filter((r) => r.capability === cap);
-        return checks.length > 0 && checks.every((r) => r.status === 'pass');
-      });
+      for (const [cap, why] of cat.reasons) reasons.set(cap, why);
+      proven = missingCore.filter((c) => cat.proven.includes(c) || fromKit.includes(c));
       capabilities.push(...proven);
       missingCore = missingCore.filter((c) => !proven.includes(c));
     }
     if (found.length && missingCore.length)
       problems.push(
-        `Missing core capabilities: ${missingCore.join(', ')}${cur.liveApproved ? '' : ' (member-data routes are read only once live sync is approved)'}`,
+        `Missing core capabilities: ${missingCore
+          .map((c) => (reasons.has(c) ? `${c} (${reasons.get(c)!.slice(0, 90)})` : c))
+          .join(
+            ', ',
+          )}${cur.liveApproved ? '' : ' (member-data routes are read only once live sync is approved)'}`,
       );
     const ok = found.length > 0 && problems.length === 0;
     // the lowest version speaks for the panel: MADP must not use anything newer than every backend knows
@@ -416,6 +500,8 @@ export class PanelConnectionsController {
           requireCore: false,
           // the core read and sync routes are checked even when the panel left them out of its answer (MFR)
           probeUndeclared: CORE_CAPABILITIES,
+          // options are read for a small question, never a location list (city holds over 100k options)
+          skipOptionsOf: REFERENCE_LISTS,
         }),
       });
     if (adminOn && !sameHost)

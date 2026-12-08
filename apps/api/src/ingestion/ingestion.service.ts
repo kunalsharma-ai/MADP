@@ -40,21 +40,9 @@ import { FieldCrypto, maskEmail } from '../crypto/field-crypto.js';
 import { AuditService } from '../audit/audit.service.js';
 import { LoyaltyService, type LoyaltySyncCounts } from '../loyalty/loyalty.service.js';
 import { recomputePerson } from '../identity/precedence.js';
+import { REFERENCE_LISTS } from './reference-lists.js';
 import { DIRECT_IDENTIFIER_QUESTIONS, NAME_SUGGESTIONS, categoriesFor, sensitivityFor } from './canonical.js';
 
-/** Location reference lists (tens of thousands of options) are not copied into the question registry. */
-const REFERENCE_LISTS = new Set([
-  'city',
-  'state',
-  'zipcode',
-  'org-city',
-  'org-state',
-  'org-zipcode',
-  'state_of_practice',
-  'jobrole',
-  'employment-jobrole',
-  'patient-jobrole',
-]);
 const PAGE_SIZE = 200;
 
 export interface ImportCounts {

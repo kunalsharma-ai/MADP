@@ -48,6 +48,11 @@ export interface ConformanceOptions {
    * checks run like any declared one and say "not declared"; a pass is live evidence that the route works.
    */
   probeUndeclared?: readonly Capability[];
+  /**
+   * Question names whose options are not read for the options check (location lists such as `city` hold over 100k
+   * options). The first other question is asked instead.
+   */
+  skipOptionsOf?: Iterable<string>;
   fetchImpl?: typeof fetch;
   /** Milliseconds. Injected in tests. */
   now?: () => number;
@@ -399,7 +404,8 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
       if (op.answer === 'questions') {
         issue = Array.isArray(d) ? problem(QuestionRecord.array(), d) : 'data is not an array';
         if (!issue) {
-          firstQuestion = (d as { name: string }[])[0]?.name ?? null;
+          const skip = new Set(o.skipOptionsOf ?? []);
+          firstQuestion = (d as { name: string }[]).find((q) => !skip.has(q.name))?.name ?? null;
           note = `${(d as unknown[]).length} questions`;
         }
       } else if (op.answer === 'options') {
