@@ -228,11 +228,13 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
   let tokenOnly = false;
   {
     const a = await send(discoveryPath, 'none');
+    // A 404 refuses too and gives nothing away (MFR hides its admin API that way when no signed secret is set), but
+    // the contract asks for 401 or 403, so it is a warning, not a pass.
     add({
       id: 'auth.required',
       title: 'A call without credentials is refused',
-      status: refused(a) ? 'pass' : 'fail',
-      detail: `GET ${discoveryPath} without credentials: ${describe(a)} (want 401 or 403)`,
+      status: refused(a) ? 'pass' : a.status === 404 ? 'warn' : 'fail',
+      detail: `GET ${discoveryPath} without credentials: ${describe(a)} (want 401 or 403)${a.status === 404 ? '. Refused with 404, which hides the route; nothing was returned' : ''}`,
     });
   }
   if (o.syncToken) {
@@ -256,7 +258,12 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
       });
     const good = sign();
     const first = await send(discoveryPath, { headers: good });
-    if (refused(first) && tokenAuth && success(await send(discoveryPath, tokenAuth))) {
+    // A panel whose signed calls are off answers them 401/403, or 404 as MFR does when it has no signed secret set.
+    if (
+      (refused(first) || first.status === 404) &&
+      tokenAuth &&
+      success(await send(discoveryPath, tokenAuth))
+    ) {
       // The panel takes its admin token and no signed call at all (T2O and MHO). Contract 1.2.0 allows that, so this
       // is not a failure: the admin routes below are read with the token, and the signed checks don't apply.
       tokenOnly = true;
@@ -264,7 +271,7 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
         id: 'auth.signed.valid',
         title: 'A signed call is accepted',
         status: 'warn',
-        detail: `${describe(first)}. This panel takes only its admin token, which works, so the admin routes are checked with the token. The saved admin secret is not needed for this panel.`,
+        detail: `${describe(first)}. This panel takes only its admin token, which works, so the admin routes are checked with the token. The saved admin secret is not needed for this panel: clear it on Panel connections.`,
       });
       for (const [id, title] of [
         ['auth.signed.replay', 'A replayed nonce is refused'],
@@ -316,16 +323,21 @@ export async function runConformance(o: ConformanceOptions): Promise<Conformance
   if (discoveryAuth) {
     const a = await send('/api/v1/madp-contract-probe-unknown-route', discoveryAuth);
     const envelope = ErrorEnvelope.safeParse(a.json).success;
+    // MFR's catch-all answers 200 {status:"error", message:"Fallback route: ..."}. MADP reads the envelope's status, so
+    // it is never taken for data; it is a warning, not a failure.
+    const errorAt200 = a.status === 200 && envelope;
     add({
       id: 'errors.not_found',
       title: 'An unknown route answers 404 with the error envelope',
-      status: a.status === 404 ? (envelope ? 'pass' : 'warn') : 'fail',
+      status: a.status === 404 ? (envelope ? 'pass' : 'warn') : errorAt200 ? 'warn' : 'fail',
       detail:
         a.status === 404
           ? envelope
             ? '404 {status:"error", message}'
             : '404 without the {status:"error", message} envelope'
-          : describe(a),
+          : errorAt200
+            ? `${describe(a)}. The panel answers an unknown route with status "error" but HTTP 200 (want 404); MADP reads it as an error`
+            : describe(a),
     });
   }
 

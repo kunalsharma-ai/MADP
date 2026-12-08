@@ -304,6 +304,38 @@ describe('conformance kit against the reference panel', () => {
     expect(status(adminOnly, 'admin.members')).toBe('pass');
   });
 
+  it('reads MFR with its token when signed calls answer 404 (no signed secret on the panel), and only warns on its quirks', async () => {
+    // Like MFR on 2026-12-08: the token works, a signed call or no credentials answer 404 "Not found" (the admin API
+    // hides itself while MADP_ADMIN_API_SECRETS is empty) and an unknown route answers 200 "Fallback route".
+    const inner = createReferencePanel({ brands: [ORIGIN], syncToken: TOKEN, now: () => NOW });
+    const mfrLike = (async (u: URL | string, init?: RequestInit) => {
+      const url = new URL(String(u));
+      const h = new Headers(init?.headers);
+      const json = (status: number, body: unknown) =>
+        new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+      if (url.pathname === '/api/v1/madp-contract-probe-unknown-route')
+        return json(200, { status: 'error', message: `Fallback route: ${url.pathname} is not available` });
+      if (h.has('x-madp-signature') || !h.has('authorization'))
+        return json(404, { status: 'error', message: 'Not found' });
+      return inner(u, init);
+    }) as typeof fetch;
+
+    const r = await run(mfrLike, { adminToken: TOKEN });
+    expect(r.results.filter((x) => x.status === 'fail')).toEqual([]);
+    expect(status(r, 'auth.signed.valid')).toBe('warn');
+    expect(status(r, 'auth.signed.replay')).toBe('skip');
+    expect(status(r, 'auth.required')).toBe('warn');
+    expect(status(r, 'errors.not_found')).toBe('warn');
+    expect(status(r, 'admin.members')).toBe('pass');
+
+    // a 200 that is real data on an unknown route still fails
+    const lax = (async (u: URL | string, init?: RequestInit) =>
+      new URL(String(u)).pathname === '/api/v1/madp-contract-probe-unknown-route'
+        ? new Response(JSON.stringify({ status: 'success', data: [] }), { status: 200 })
+        : inner(u, init)) as typeof fetch;
+    expect(status(await run(lax, { adminToken: TOKEN }), 'errors.not_found')).toBe('fail');
+  });
+
   it('still checks signed calls when the panel accepts them, even with a token given', async () => {
     const r = await run(panel(), { adminToken: TOKEN });
     expect(r.conformant).toBe(true);
