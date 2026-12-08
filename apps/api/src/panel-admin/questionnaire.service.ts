@@ -16,9 +16,17 @@ import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 import { Database } from '../db/database.js';
 import { questionnaireDrafts } from '../db/schema.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
-import { PanelAdminService } from './panel-admin.service.js';
+import { bankProfiles, PanelAdminService, type BankProfile } from './panel-admin.service.js';
 
 type Row = Record<string, unknown>;
+/** Most questions one draft reads from the panel, and how many at the same time. */
+const MAX_QUESTIONS = 1000;
+const READ_AT_ONCE = 6;
+/** A question with more options than this keeps a sample in the builder (see `question`). */
+const MAX_OPTIONS = 6000;
+const SAMPLE_OPTIONS = 300;
+/** How long the builder waits for a live panel's profile list before using MADP's copy. */
+const PAGES_WAIT_MS = 15_000;
 type Draft = typeof questionnaireDrafts.$inferSelect;
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
 const low = (v: unknown) => str(v).trim().toLowerCase();
@@ -52,62 +60,132 @@ export class QuestionnaireService {
     return this.registry.get(panel).dataMode;
   }
 
-  /** The profile as the panel has it now. */
+  /**
+   * The profile as the panel has it now. Only what this profile needs is read: its pages, and each question it asks
+   * (with its parents) one by one, six at a time. The whole bank export (about 300k options) is never read here;
+   * "Add a question" lists the bank from MADP's short summary of it.
+   */
   async source(panel: PanelCode, actor: string, category: string, slug: string, fresh = false): Promise<BuilderSource> {
-    const [profiles, bank] = await Promise.all([
+    const [profiles, prof, summary] = await Promise.all([
       this.panel.call<Row[]>(panel, actor, 'GET', R.profiles, { category }),
-      this.panel.bankExport<{ exportedAt?: string; Profile?: Row[]; Question?: Row[]; Option?: Row[] }>(panel, actor, { fresh }),
+      this.profilePages(panel, actor, category, slug, fresh),
+      // apply's drift check needs no bank list, so it never waits on the summary
+      fresh ? Promise.resolve(null) : this.panel.bankSummary(panel, actor),
     ]);
     const listed = profiles.find((p) => low(p.slug) === slug && low(p.category) === category);
-    const prof = (bank.Profile ?? []).find((p) => low(p.slug) === slug && low(p.category) === category);
     if (!listed || !prof) throw new NotFoundException({ code: 'not_found', message: `No ${category} profile ${slug} on ${panel.toUpperCase()}` });
-    const pages = (Array.isArray(prof.pages) ? prof.pages : [])
-      .filter((pg): pg is unknown[] => Array.isArray(pg) && pg.length >= 1)
-      .map((pg) => ({ title: str(pg[0]), questions: pg.slice(1).map(low) }));
-    const inCat = (q: Row) => (Array.isArray(q.category) ? q.category.map(low) : [low(q.category)]).includes(category);
-    // A question key is unique per category set; the profile asks the one in its own category.
-    const byName = new Map<string, Row>();
-    for (const q of bank.Question ?? []) {
-      const n = low(q.name);
-      if (!byName.has(n) || inCat(q)) byName.set(n, q);
-    }
-    const optionsOf = new Map<string, Row[]>();
-    for (const o of bank.Option ?? []) {
-      const n = low(o.question);
-      optionsOf.set(n, [...(optionsOf.get(n) ?? []), o]);
-    }
+    const pages = prof.pages;
     const asked = new Set(pages.flatMap((p) => p.questions));
-    // The questions the profile asks, and the parents they depend on (which may be asked elsewhere).
-    const wanted = new Set(asked);
-    for (const n of asked) {
-      const parent = low(byName.get(n)?.parent);
-      if (parent) wanted.add(parent);
-    }
-    const questions: Record<string, BuilderQuestion> = {};
-    for (const n of wanted) {
-      const q = byName.get(n);
-      if (q) questions[n] = this.question(q, optionsOf.get(n) ?? []);
-    }
-    const bankList = [...byName.values()]
-      .filter((q) => inCat(q) && !asked.has(low(q.name)) && q.isActive !== false)
-      .map((q) => ({ name: low(q.name), label: str(q.label), type: low(q.type) }))
+    const questions = await this.readQuestions(panel, actor, asked, {}, fresh);
+    const bankList = (summary?.overview.questions ?? [])
+      .filter((q) => q.name && q.active && q.category.includes(category) && !asked.has(q.name))
+      .map((q) => ({ name: q.name, label: q.label, type: q.type }))
       .sort((a, b) => a.name.localeCompare(b.name));
     return BuilderSource.parse({
       panel,
       profileId: str(listed.id),
       slug,
       category,
-      name: str(prof.name),
-      isActive: prof.isActive !== false,
+      name: prof.name,
+      isActive: listed.isActive !== undefined ? listed.isActive !== false : prof.isActive,
       pages,
       questions,
       bank: bankList,
-      exportedAt: bank.exportedAt ?? null,
+      exportedAt: summary ? new Date(summary.at).toISOString() : null,
     });
   }
 
+  /**
+   * A profile's pages. A live panel's read route (GET /profile) lists just the profiles, so that is asked first; a
+   * panel without it falls back to the bank summary (or, for apply's drift check, a fresh export).
+   */
+  private async profilePages(panel: PanelCode, actor: string, category: string, slug: string, fresh: boolean): Promise<BankProfile | null> {
+    const slot = this.registry.get(panel);
+    if (slot.dataMode === 'live') {
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        const list = await Promise.race([
+          slot.connector.listQuestionnaires(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('slow')), PAGES_WAIT_MS);
+          }),
+        ]);
+        const p = list.find((x) => low(x.slug) === slug && low(x.sourceCategory) === category);
+        if (p)
+          return {
+            slug,
+            category,
+            name: p.name,
+            isActive: true,
+            pages: p.pages.map((pg) => ({ title: str(pg[0]), questions: pg.slice(1).map(low).filter(Boolean) })),
+          };
+      } catch {
+        // the read route is slow or missing: the admin route's copy below answers instead
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    const profiles = fresh
+      ? bankProfiles((await this.panel.bankExport<{ Profile?: Row[] }>(panel, actor, { fresh: true })).Profile)
+      : (await this.panel.bankSummary(panel, actor, { current: true })).profiles;
+    return profiles.find((p) => p.slug === slug && p.category === category) ?? null;
+  }
+
+  /**
+   * The named questions with their options (GET /questions/:name), and the parents they depend on, six at a time.
+   * Questions already in `have` are not read again. A name the panel doesn't know is left out.
+   */
+  private async readQuestions(
+    panel: PanelCode,
+    actor: string,
+    wanted: Iterable<string>,
+    have: Record<string, BuilderQuestion>,
+    fresh: boolean,
+  ): Promise<Record<string, BuilderQuestion>> {
+    const names = new Set([...wanted].filter(Boolean));
+    const questions = { ...have };
+    const missing = new Set<string>();
+    // Each round reads what is still missing; parents found in one round are read in the next (a chain of three at most).
+    for (let round = 0; round < 3; round++) {
+      const todo = [...names]
+        .filter((n) => !questions[n] && !missing.has(n))
+        .slice(0, Math.max(0, MAX_QUESTIONS - Object.keys(questions).length));
+      if (!todo.length) break;
+      let next = 0;
+      const worker = async () => {
+        while (next < todo.length) {
+          const n = todo[next++]!;
+          try {
+            const q = fresh
+              ? await this.panel.call<Row & { options?: Row[] }>(panel, actor, 'GET', R.question(n))
+              : (await this.panel.cachedRead<Row & { options?: Row[] }>(panel, actor, R.question(n))).data;
+            const built = this.question(q, q.options ?? []);
+            questions[n] = built;
+            if (built.parent) names.add(built.parent);
+          } catch (e) {
+            if (!(e instanceof NotFoundException)) throw e;
+            missing.add(n);
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(READ_AT_ONCE, todo.length) }, worker));
+    }
+    return questions;
+  }
+
   private question(q: Row, options: Row[]): BuilderQuestion {
-    return {
+    const all = options
+      .slice()
+      .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0))
+      .map((o) => ({
+        value: str(o.value),
+        label: str(o.label ?? o.value),
+        parentValue: Array.isArray(o.parentValue) ? o.parentValue.map(str) : [],
+        ...(typeof o.isExclusive === 'boolean' ? { isExclusive: o.isExclusive } : {}),
+        ...(o.describeLabel ? { describeLabel: str(o.describeLabel) } : {}),
+        ...(Array.isArray(o.countries) && o.countries.length ? { countries: o.countries.map(low) } : {}),
+      }));
+    const base = {
       name: low(q.name),
       label: str(q.label),
       type: low(q.type),
@@ -115,18 +193,18 @@ export class QuestionnaireService {
       isRequired: q.isRequired !== false,
       category: Array.isArray(q.category) ? q.category.map(low) : [low(q.category)],
       topic: low(q.topic) || null,
-      options: options
-        .slice()
-        .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0))
-        .map((o) => ({
-          value: str(o.value),
-          label: str(o.label ?? o.value),
-          parentValue: Array.isArray(o.parentValue) ? o.parentValue.map(str) : [],
-          ...(typeof o.isExclusive === 'boolean' ? { isExclusive: o.isExclusive } : {}),
-          ...(o.describeLabel ? { describeLabel: str(o.describeLabel) } : {}),
-          ...(Array.isArray(o.countries) && o.countries.length ? { countries: o.countries.map(low) } : {}),
-        })),
     };
+    if (all.length <= MAX_OPTIONS) return { ...base, options: all };
+    // A city list (about 129k answers) is not kept whole in the draft or sent to the browser: the first answers, and
+    // one for each different parent answer, so the show logic and its checks still read the same.
+    const seen = new Set<string>();
+    const sample = all.filter((o, i) => {
+      const k = JSON.stringify([...o.parentValue].sort());
+      const keep = i < SAMPLE_OPTIONS || !seen.has(k);
+      seen.add(k);
+      return keep;
+    });
+    return { ...base, options: sample.slice(0, MAX_OPTIONS), optionsTotal: all.length };
   }
 
   async list(panel: PanelCode) {
@@ -224,28 +302,9 @@ export class QuestionnaireService {
    * A question added from the bank (or named as a parent) joins the draft's base with its definition as the panel
    * has it now (GET /questions/:name), so the checks, the preview and the apply step see its type and options.
    */
-  private async withAdded(panel: PanelCode, actor: string, base: BuilderSource, spec: DraftSpec): Promise<BuilderSource> {
-    const names = new Set([...spec.pages.flatMap((p) => p.questions), ...Object.values(spec.rules).map((r) => r.parent ?? '')]);
-    const questions = { ...base.questions };
-    // Up to 6 questions are read at once (one after the other, 20 added questions took longer than the proxy waits).
-    for (let round = 0; round < 2; round++) {
-      const todo = [...names].filter((n) => n && !questions[n]).slice(0, Math.max(0, 1000 - Object.keys(questions).length));
-      let next = 0;
-      const worker = async () => {
-        while (next < todo.length) {
-          const n = todo[next++]!;
-          try {
-            const q = await this.panel.call<Row & { options?: Row[] }>(panel, actor, 'GET', R.question(n));
-            questions[n] = this.question(q, q.options ?? []);
-            if (questions[n]!.parent) names.add(questions[n]!.parent!);
-          } catch (e) {
-            if (!(e instanceof NotFoundException)) throw e;
-          }
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(6, todo.length) }, worker));
-    }
-    return { ...base, questions };
+  private async withAdded(panel: PanelCode, actor: string, base: BuilderSource, spec: DraftSpec, fresh = false): Promise<BuilderSource> {
+    const names = [...spec.pages.flatMap((p) => p.questions), ...Object.values(spec.rules).map((r) => r.parent ?? '')];
+    return { ...base, questions: await this.readQuestions(panel, actor, names, base.questions, fresh) };
   }
 
   /** draft -> review. Refused while the checks find errors, or when nothing would change. */
@@ -300,7 +359,7 @@ export class QuestionnaireService {
     if (d.status !== 'approved') throw new ConflictException({ code: 'bad_transition', message: `Only an approved draft can be applied (this one is ${d.status}).` });
     const base = d.base as BuilderSource;
     const spec = d.spec as DraftSpec;
-    const now = await this.withAdded(panel, actor, await this.source(panel, actor, d.category, d.slug, true), spec);
+    const now = await this.withAdded(panel, actor, await this.source(panel, actor, d.category, d.slug, true), spec, true);
     const writes = planWrites(base, spec);
     const touched = new Set(writes.filter((w) => w.kind !== 'profile_pages').map((w) => w.target));
     const drift: string[] = [];

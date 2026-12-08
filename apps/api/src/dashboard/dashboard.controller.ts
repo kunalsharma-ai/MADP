@@ -44,19 +44,19 @@ export class DashboardController {
       select to_char(date_trunc('month', source_created_at), 'YYYY-MM') as month, panel::text, count(*) as n
       from source_identity where data_mode = ${mode} and source_created_at is not null
       group by 1, 2 order by 1`);
-    const questions = await this.mongo.questionVersions
-      .aggregate<{ _id: string; n: number }>([
-        { $match: { dataMode: mode } },
-        { $group: { _id: '$panel', n: { $addToSet: '$sourceQuestionId' } } },
-        { $project: { n: { $size: '$n' } } },
-      ])
-      .toArray();
-    const answers = await this.mongo.profileAnswers
-      .aggregate<{ _id: string; n: number }>([
-        { $match: { dataMode: mode } },
-        { $group: { _id: '$panel', n: { $sum: 1 } } },
-      ])
-      .toArray();
+    // One index count per panel instead of grouping every answer on each load: the answer collection holds millions.
+    const panels = [...new Set(this.registry.all().map((s) => s.panel))];
+    const [questions, answers] = await Promise.all([
+      Promise.all(
+        panels.map(async (panel) => ({
+          _id: panel,
+          n: (await this.mongo.questionVersions.distinct('sourceQuestionId', { panel, dataMode: mode })).length,
+        })),
+      ),
+      Promise.all(
+        panels.map(async (panel) => ({ _id: panel, n: await this.mongo.profileAnswers.countDocuments({ panel, dataMode: mode }) })),
+      ),
+    ]);
     return {
       dataMode: mode,
       connectors: this.registry
@@ -70,8 +70,8 @@ export class DashboardController {
         pendingMappings,
         pendingIdentityMatches: pendingMatches,
       },
-      questionsByPanel: Object.fromEntries(questions.map((q) => [q._id, q.n])),
-      answersByPanel: Object.fromEntries(answers.map((a) => [a._id, a.n])),
+      questionsByPanel: Object.fromEntries(questions.filter((q) => q.n > 0).map((q) => [q._id, q.n])),
+      answersByPanel: Object.fromEntries(answers.filter((a) => a.n > 0).map((a) => [a._id, a.n])),
       registrationsByMonth: growth.rows.map((r) => ({ month: r.month, panel: r.panel, n: Number(r.n) })),
     };
   }
