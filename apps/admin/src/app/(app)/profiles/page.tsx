@@ -8,6 +8,7 @@ import { withPanel } from '@/lib/panel';
 import { Card, CardHeader, EmptyState, PageHeader, btn, fmt } from '@/components/ui';
 import { ProfileRows, type CompletionRow, type ProfileRow } from './profile-rows';
 import { AboutYouLock } from './about-you';
+import { NewProfile } from './new-profile';
 import { DownloadMenu } from '@/components/files';
 import { panelSegments } from '@/lib/panel-segments';
 
@@ -102,7 +103,7 @@ export default async function ProfilesPage({
         // Only the profile list is required. The finish counts and the About You lock are extras: a panel without
         // the lock (T2O and MHO answer 404 or 501), or a completion report that fails or times out on a big panel,
         // must not hide the profiles themselves (Kunal, 2 Dec 2026: T2O and MHO Profiles didn't open).
-        const [rows, completion, aboutYou] = await Promise.all([
+        const [rows, completion, aboutYou, features] = await Promise.all([
           api<ProfileRow[]>(`/panel/profiles${q}`),
           api<Completion>(`/panel/profiles/completion${q}`).catch((e: unknown) => {
             if (e instanceof ApiError) return { profiles: [], failed: e.message } as Completion;
@@ -112,7 +113,10 @@ export default async function ProfilesPage({
             if (e instanceof ApiError) return null;
             throw e;
           }),
+          // whether this panel's build can add a profile (contract 1.10.0); an older MADP API answers 404: no button
+          api<{ profileCreate: boolean; canCreateProfile: boolean }>('/panel/qb/features').catch(() => null),
         ]);
+        const segmentLabel = segments.find((s) => s.key === category)?.label ?? category;
         const comp = completion.profiles.filter((c) => rows.some((r) => r.slug === c.slug));
         const started = comp.reduce((s, c) => s + c.started, 0);
         const finished = comp.reduce((s, c) => s + c.finished, 0);
@@ -203,41 +207,51 @@ export default async function ProfilesPage({
                 title={`${rows.length} profiles`}
                 hint="Click a name for its funnel and settings. Drag rows or use the arrows to change the order."
                 action={
-                  <DownloadMenu
-                    screen="profiles"
-                    title={`Profiles (${category})`}
-                    columns={[
-                      { key: 'order', label: 'Order', type: 'number' },
-                      { key: 'name', label: 'Name' },
-                      { key: 'slug', label: 'Slug' },
-                      { key: 'active', label: 'Active' },
-                      { key: 'points', label: 'Points', type: 'number' },
-                      { key: 'minutes', label: 'Minutes', type: 'number' },
-                      { key: 'questions', label: 'Questions', type: 'number' },
-                      { key: 'members', label: 'Members', type: 'number' },
-                      { key: 'started', label: 'Started', type: 'number' },
-                      { key: 'finished', label: 'Finished', type: 'number' },
-                      { key: 'rate', label: 'Finish rate' },
-                      { key: 'drop', label: 'Drop-off question' },
-                    ]}
-                    rows={rows.map((r) => {
-                      const c = comp.find((x) => x.slug === r.slug);
-                      return {
-                        order: r.sortOrder,
-                        name: r.name,
-                        slug: r.slug,
-                        active: r.isActive,
-                        points: r.points,
-                        minutes: r.estimatedMinutes,
-                        questions: r.questions,
-                        members: c?.members ?? null,
-                        started: c?.started ?? null,
-                        finished: c?.finished ?? null,
-                        rate: c ? pct(c.finished, c.started) : '',
-                        drop: c?.dropOff?.question ?? '',
-                      };
-                    })}
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    {features ? (
+                      <NewProfile
+                        category={category}
+                        segmentLabel={segmentLabel}
+                        offered={features.profileCreate}
+                        canCreate={features.canCreateProfile}
+                      />
+                    ) : null}
+                    <DownloadMenu
+                      screen="profiles"
+                      title={`Profiles (${category})`}
+                      columns={[
+                        { key: 'order', label: 'Order', type: 'number' },
+                        { key: 'name', label: 'Name' },
+                        { key: 'slug', label: 'Slug' },
+                        { key: 'active', label: 'Active' },
+                        { key: 'points', label: 'Points', type: 'number' },
+                        { key: 'minutes', label: 'Minutes', type: 'number' },
+                        { key: 'questions', label: 'Questions', type: 'number' },
+                        { key: 'members', label: 'Members', type: 'number' },
+                        { key: 'started', label: 'Started', type: 'number' },
+                        { key: 'finished', label: 'Finished', type: 'number' },
+                        { key: 'rate', label: 'Finish rate' },
+                        { key: 'drop', label: 'Drop-off question' },
+                      ]}
+                      rows={rows.map((r) => {
+                        const c = comp.find((x) => x.slug === r.slug);
+                        return {
+                          order: r.sortOrder,
+                          name: r.name,
+                          slug: r.slug,
+                          active: r.isActive,
+                          points: r.points,
+                          minutes: r.estimatedMinutes,
+                          questions: r.questions,
+                          members: c?.members ?? null,
+                          started: c?.started ?? null,
+                          finished: c?.finished ?? null,
+                          rate: c ? pct(c.finished, c.started) : '',
+                          drop: c?.dropOff?.question ?? '',
+                        };
+                      })}
+                    />
+                  </div>
                 }
               />
               <div className="flex flex-wrap gap-2 px-5 pb-3">

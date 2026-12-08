@@ -382,6 +382,36 @@ const ADMIN: Record<string, ResourceSpec> = {
     methods: { GET: 'Completion per profile' },
   },
   profile: { path: `${A}/profiles/{id}`, capability: 'admin.profiles', methods: { PUT: 'Change a profile' } },
+  // a new profile from MADP (since 1.10.0): created switched off and empty; questions go in through the builder
+  profileCreate: {
+    path: `${A}/profiles`,
+    capability: 'admin.profiles.create',
+    methods: {
+      POST: 'Add a profile: body {slug, name, category, icon?, points?, estimatedMinutes?, sortOrder?, reason}; it starts switched off with no pages, so members see nothing until it is filled and switched on. Answers {id, before: null, after}; 409 duplicate when the slug or name is taken in that segment',
+    },
+  },
+  // one answer at a time (since 1.10.0): long lists such as city (~129k answers) can't be sent whole
+  questionOptionAdd: {
+    path: `${A}/questions/{name}/options`,
+    capability: 'admin.question_bank.option',
+    methods: {
+      POST: 'Add one answer: body {value, label, parentValue?, isExclusive?, describeLabel?, countries?, sortOrder?, reason}; a retired answer with the same value and wording comes back. Answers {id, before: null, after}; 409 duplicate when it is already there',
+    },
+  },
+  questionOption: {
+    path: `${A}/questions/{name}/options/{id}`,
+    capability: 'admin.question_bank.option',
+    methods: {
+      PUT: 'Change one answer: body {label?, parentValue?, isExclusive?, describeLabel?, countries?, sortOrder?, reason}. The value never changes (members’ answers keep it). Answers {id, before, after}',
+    },
+  },
+  questionOptionRetire: {
+    path: `${A}/questions/{name}/options/{id}/retire`,
+    capability: 'admin.question_bank.option',
+    methods: {
+      POST: 'Retire one answer: body {reason}. It is hidden from members, never deleted, and members’ answers keep it. Answers {id, before, after}',
+    },
+  },
   // About You lock (contract 1.1): the panel refuses surveys and the other profiles until these are complete
   aboutYou: {
     path: `${A}/about-you`,

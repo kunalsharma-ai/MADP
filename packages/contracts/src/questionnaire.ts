@@ -117,7 +117,11 @@ export const BuilderQuery = z.object({
 
 /** The draft as it would look on the panel: the live profile with the draft's pages, rules and required flags. */
 export function specFromSource(src: BuilderSource): DraftSpec {
-  return { pages: src.pages.map((p) => ({ title: p.title, questions: [...p.questions] })), rules: {}, required: {} };
+  // a profile just added from MADP has no pages yet: its draft starts with one empty page named after it
+  const pages = src.pages.length
+    ? src.pages.map((p) => ({ title: p.title, questions: [...p.questions] }))
+    : [{ title: (src.name.trim() || src.slug).slice(0, 120), questions: [] }];
+  return { pages, rules: {}, required: {} };
 }
 
 /** The show rule a question has on the panel today, or `dependent` when its options follow the parent value by value. */

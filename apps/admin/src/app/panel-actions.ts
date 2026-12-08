@@ -290,6 +290,58 @@ export async function importXlsxAction(base64: string, write: boolean) {
     write ? '/question-bank' : undefined,
   );
 }
+/** A new profile (contract 1.10.0): the panel creates it switched off and empty; questions go in via the builder. */
+export async function profileCreateAction(body: {
+  category: string;
+  slug: string;
+  name: string;
+  points?: number | null;
+  estimatedMinutes?: number | null;
+  reason: string;
+}) {
+  return run(
+    () =>
+      api<{ id: string; after: Record<string, unknown> }>('/panel/profiles', { method: 'POST', json: body }),
+    '/profiles',
+  );
+}
+/** One answer at a time (contract 1.10.0), for lists too long to send whole. Each needs a reason. */
+export async function optionAddAction(
+  name: string,
+  option: { value: string; label: string; parentValue?: string[]; isExclusive?: boolean },
+  reason: string,
+) {
+  return run(
+    () =>
+      api<{ id: string; restored?: boolean }>(`/panel/questions/${id(name)}/options`, {
+        method: 'POST',
+        json: { ...option, reason },
+      }),
+    `/question-bank/${name}`,
+  );
+}
+export async function optionChangeAction(
+  name: string,
+  option: string,
+  patch: { label?: string; parentValue?: string[]; isExclusive?: boolean },
+  reason: string,
+) {
+  return run(
+    () =>
+      api<{ before: Record<string, unknown>; after: Record<string, unknown> }>(
+        `/panel/questions/${id(name)}/options/${id(option)}`,
+        { method: 'PUT', json: { ...patch, reason } },
+      ),
+    `/question-bank/${name}`,
+  );
+}
+export async function optionRetireAction(name: string, option: string, reason: string) {
+  return run(
+    () =>
+      api(`/panel/questions/${id(name)}/options/${id(option)}/retire`, { method: 'POST', json: { reason } }),
+    `/question-bank/${name}`,
+  );
+}
 export async function profileSaveAction(profile: string, patch: Record<string, unknown>) {
   return run(() => api(`/panel/profiles/${id(profile)}`, { method: 'PUT', json: patch }), '/profiles');
 }

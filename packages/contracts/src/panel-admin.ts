@@ -349,6 +349,40 @@ export const OptionInput = z.object({
 export const OptionsSet = z.object({ options: z.array(OptionInput).max(2000), reason: Reason.optional() });
 export type OptionsSet = z.infer<typeof OptionsSet>;
 
+/** One answer at a time (contract 1.10.0, admin.question_bank.option): for lists too long to send whole. */
+export const OptionAdd = OptionInput.extend({ reason: Reason }).strict();
+export type OptionAdd = z.infer<typeof OptionAdd>;
+/** The value is never changed: members' answers are saved under it. Retire the answer and add a new one instead. */
+export const OptionChange = OptionInput.omit({ value: true })
+  .partial()
+  .extend({ reason: Reason })
+  .strict()
+  .refine((o) => Object.keys(o).some((k) => k !== 'reason'), { message: 'Change at least one thing' });
+export type OptionChange = z.infer<typeof OptionChange>;
+export const OptionRetire = z.object({ reason: Reason }).strict();
+export type OptionRetire = z.infer<typeof OptionRetire>;
+
+/**
+ * A new profile (contract 1.10.0, admin.profiles.create). The panel creates it switched off and empty: questions go
+ * in through the questionnaire builder (a second admin approves), and it is switched on from Profiles afterwards.
+ */
+export const ProfileCreate = z
+  .object({
+    category: z.string().trim().toLowerCase().min(1).max(40),
+    slug: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9][a-z0-9_-]{0,79}$/, 'lower case letters, digits, _ and -'),
+    name: z.string().trim().min(1).max(120),
+    icon: z.string().trim().max(200).optional(),
+    points: z.number().int().min(0).max(10_000).nullable().optional(),
+    estimatedMinutes: z.number().int().min(1).max(120).nullable().optional(),
+    reason: Reason,
+  })
+  .strict();
+export type ProfileCreate = z.infer<typeof ProfileCreate>;
+
 export const ProfileUpdate = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),

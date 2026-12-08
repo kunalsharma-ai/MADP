@@ -16,8 +16,10 @@ export default async function QuestionnairesPage({
   const { error, category, slug, add } = await searchParams;
   // "Add to profile" links from the question registry and the Profiles screen open that profile's start dialog.
   const KEY = /^[a-z0-9][a-z0-9_.-]{0,79}$/i;
+  // segment names can have a space (MyHealthOpinions: "care giver", "healthcare professional")
+  const SEGMENT = /^[a-z0-9][a-z0-9 _.-]{0,39}$/i;
   const startAt =
-    category && slug && KEY.test(category) && KEY.test(slug)
+    category && slug && SEGMENT.test(category) && KEY.test(slug)
       ? { category, slug, add: add && KEY.test(add) ? add.toLowerCase() : undefined }
       : undefined;
   return (
