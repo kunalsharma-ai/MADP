@@ -206,7 +206,7 @@ export default async function SocialFollowsPage({
             <Card>
               <CardHeader
                 title={`${fmt(r.total)} ${status === 'all' ? 'requests' : TABS.find(([k]) => k === status)![1].toLowerCase()}${platform ? ` on ${title(platform)}` : ''}`}
-                hint={`${brand.toUpperCase()} · page ${r.page} of ${pages}`}
+                hint={`${brand.toUpperCase()} · newest first · page ${r.page} of ${pages}`}
                 action={
                   <DownloadMenu
                     screen="social_follows"

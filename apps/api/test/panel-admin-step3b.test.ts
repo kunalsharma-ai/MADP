@@ -68,6 +68,8 @@ function fakePanel() {
     const p = url.pathname;
     const V = '/api/v1/admin';
     if (p === `${V}/tickets`) return ok({ items: [], total: 2, page: 1, pageSize: 50, counts: { new: 2 } });
+    if (p === `${V}/tickets/${ADULT}` && req.method === 'PUT')
+      return ok({ before: { assignedTo: null }, after: body });
     if (p === `${V}/tickets/${ADULT}`)
       return ok({ id: ADULT, no: 'MFR-T-1', member: { id: 'x', segment: 'b2c' } });
     if (p === `${V}/tickets/${TEEN}`)
@@ -161,6 +163,61 @@ describe('super admin step 3b through the panel admin API', () => {
       .send({ status: 'resolved' })
       .expect(201);
     expect((await audit('support.ticket.status'))[0].after).toEqual({ status: 'resolved' });
+  });
+
+  it('tickets: assign or reassign to any admin with ticket access on the brand, audited', async () => {
+    const mfr = await request(t.server)
+      .get('/api/v1/panel/tickets/assignees')
+      .set(bearer(agent, 'mfr'))
+      .expect(200);
+    const emails = mfr.body.items.map((a: { email: string }) => a.email);
+    expect(emails).toContain('agent@example.invalid');
+    expect(emails).toContain('super_admin@example.invalid');
+    expect(emails).not.toContain('pm@example.invalid'); // panel managers cannot reply to tickets
+    expect(mfr.body.me).toBe('agent@example.invalid');
+    const mho = await request(t.server)
+      .get('/api/v1/panel/tickets/assignees')
+      .set(bearer(superToken, 'mho'))
+      .expect(200);
+    expect(mho.body.items.map((a: { email: string }) => a.email)).not.toContain('agent@example.invalid'); // MFR only
+
+    // the agent hands the ticket to the super admin (any case); the panel gets the lower-case e-mail
+    panel.seen.length = 0;
+    await request(t.server)
+      .put(`/api/v1/panel/tickets/${ADULT}`)
+      .set(bearer(agent, 'mfr'))
+      .send({ assignedTo: 'Super_Admin@Example.invalid' })
+      .expect(200);
+    const put = panel.seen.find((x) => x.method === 'PUT');
+    expect(put?.body).toEqual({ assignedTo: 'super_admin@example.invalid' });
+    const [a] = await audit('support.ticket.assign');
+    expect(a.metadata).toMatchObject({ no: 'MFR-T-1', assignedTo: 'super_admin@example.invalid' });
+
+    // '' takes the assignment off
+    await request(t.server)
+      .put(`/api/v1/panel/tickets/${ADULT}`)
+      .set(bearer(agent, 'mfr'))
+      .send({ assignedTo: '' })
+      .expect(200);
+    expect((await audit('support.ticket.assign'))[0].metadata).toMatchObject({ assignedTo: null });
+
+    // someone without ticket access, or no admin at all, is refused before the panel is called
+    panel.seen.length = 0;
+    for (const who of ['pm@example.invalid', 'stranger@example.invalid'])
+      await request(t.server)
+        .put(`/api/v1/panel/tickets/${ADULT}`)
+        .set(bearer(agent, 'mfr'))
+        .send({ assignedTo: who })
+        .expect(400);
+    expect(panel.seen.some((x) => x.method === 'PUT')).toBe(false);
+
+    // a priority change stays a plain update
+    await request(t.server)
+      .put(`/api/v1/panel/tickets/${ADULT}`)
+      .set(bearer(agent, 'mfr'))
+      .send({ priority: 'high' })
+      .expect(200);
+    expect((await audit('support.ticket.update')).length).toBe(1);
   });
 
   it('tickets: full e-mail and phone only for pii.view (audited), tag and overdue filters pass through', async () => {

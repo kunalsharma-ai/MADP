@@ -200,7 +200,9 @@ describe('social follows in MADP (contract 1.11.0)', () => {
         .set(bearer(tok.super!, brand))
         .expect(200);
       expect(r.body.total).toBe(2);
-      expect(r.body.items[0]).toMatchObject({ id: A, handle: '@asha', awaiting: null });
+      // newest first (Kunal, 8 Dec 2026): the panel lists waiting requests oldest first, MADP turns them round
+      expect(r.body.items.map((x: { id: string }) => x.id)).toEqual([B, A]);
+      expect(r.body.items[1]).toMatchObject({ id: A, handle: '@asha', awaiting: null });
       expect(r.body.fourEyesAt).toBeGreaterThan(0);
       const sent = panel.seen.at(-1)!;
       expect(sent.query).toContain('platform=instagram');
@@ -373,7 +375,9 @@ describe('social follows in MADP (contract 1.11.0)', () => {
       .get('/api/v1/panel/social-follows')
       .set(bearer(tok.super!, 'mho'))
       .expect(200);
-    expect(q.body.items[0].awaiting).toMatchObject({ reason: 'Screenshot shows the follow' });
+    expect(q.body.items.find((x: { id: string }) => x.id === A).awaiting).toMatchObject({
+      reason: 'Screenshot shows the follow',
+    });
     const same = await request(t.server)
       .post(`/api/v1/panel/social-follows/${A}/decision`)
       .set(bearer(tok.super!, 'mho'))

@@ -29,6 +29,7 @@ import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { Database } from '../db/database.js';
 import { brandSettings, socialFollows } from '../db/schema.js';
 import { PanelAdminService } from './panel-admin.service.js';
+import { newestFirstPage } from './newest-first.js';
 
 const Id = z.string().regex(/^[a-f0-9]{24}$/i, 'an id');
 type PanelItem = Omit<SocialFollowItem, 'awaiting'>;
@@ -215,7 +216,13 @@ export class SocialFollowsController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const r = await this.panel.call<PanelPage>(brand, p.id, 'GET', R.socialFollows, q);
+    // newest first on every tab (Kunal, 8 Dec 2026); the panels list waiting requests oldest first
+    const read = (page: number, limit: number) =>
+      this.panel.call<PanelPage>(brand, p.id, 'GET', R.socialFollows, { ...q, page, limit });
+    const r =
+      q.status === 'pending'
+        ? await newestFirstPage<PanelItem, PanelPage>(read, q.page, q.limit)
+        : await read(q.page, q.limit);
     const items = Array.isArray(r.items) ? r.items : [];
     await this.remember(brand, items);
     const waits = await this.awaiting(

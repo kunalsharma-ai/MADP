@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, PageHeader, btn, fmtDate } from '@/components/ui';
 import { TicketActions } from './ticket-actions';
+import type { Assignee } from '../assign-picker';
 
 export const metadata: Metadata = { title: 'Ticket' };
 
@@ -27,6 +28,10 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   return withPanel(async () => {
     const t = await api<Ticket>(`/panel/tickets/${encodeURIComponent(id)}`);
+    const people = await api<{ items: Assignee[]; me: string }>('/panel/tickets/assignees').catch(() => ({
+      items: [] as Assignee[],
+      me: '',
+    }));
     return (
       <>
         <PageHeader
@@ -84,6 +89,8 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
               status={t.status}
               priority={t.priority}
               assignedTo={t.assignedTo ?? ''}
+              assignees={people.items}
+              me={people.me}
             />
             <Card>
               <CardHeader title="History" />
