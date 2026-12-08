@@ -17,3 +17,5 @@ overrides:
   'uuid@<11.1.1': 11.1.1
   # GHSA-ghv9-86vm-4v8m: argon2 > cross-env pulls in cross-spawn 7.0.x. 7.1.2 is the patched 7.x release.
   'cross-spawn@>=7.0.0 <7.1.0': 7.1.2
+  # GHSA-2756-j7rr-9464: exceljs pulls in unzipper 0.12.3 (Zip Slip). 0.12.5 is the latest patched release.
+  'unzipper@<0.12.4': 0.12.5
