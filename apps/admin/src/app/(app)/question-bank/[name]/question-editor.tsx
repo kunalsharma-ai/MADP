@@ -22,11 +22,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { optionsSaveAction, questionSaveAction } from '@/app/panel-actions';
-import { input } from '@/components/ui';
+import { fmt as fmtCount, input } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { questionPreviewAction } from '../actions';
 import { KINDS, hasChoices, isTeen, kindOf, natural, segmentName, segmentTone, typeMeta } from '../bank-meta';
 import { TranslationEditor } from './translation-editor';
+import { BigOptionList } from './big-option-list';
 
 export interface QuestionData {
   name: string;
@@ -54,6 +55,8 @@ export interface QuestionData {
     countries?: string[];
   }[];
   profiles: { slug: string; category: string }[];
+  /** Set when the list is too long to send whole (a city list); `options` then holds only the first few. */
+  optionsTotal?: number;
 }
 
 type Opt = {
@@ -260,7 +263,7 @@ export function QuestionEditor({
       };
       const r = await questionSaveAction(key, patch, isNew);
       if (!r.ok) return void toast.error(r.error);
-      if (!isNew && choices && optsChanged) {
+      if (!isNew && choices && optsChanged && !question.optionsTotal) {
         const o = await optionsSaveAction(key, fromOpts(opts), reason.trim() || undefined);
         if (!o.ok) return void toast.error(`Question saved, options not saved: ${o.error}`);
         setSavedOpts(JSON.stringify(fromOpts(opts)));
@@ -413,6 +416,8 @@ export function QuestionEditor({
               <p className="rounded-xl bg-surface-2 px-4 py-3 text-[13px] text-fg-2">
                 {typeMeta(type).label}: no list of answers needed.
               </p>
+            ) : question?.optionsTotal ? (
+              <BigOptionList name={question.name} total={question.optionsTotal} />
             ) : paste !== null ? (
               <div className="grid gap-2">
                 <p className="text-[12px] text-fg-3">
@@ -808,7 +813,7 @@ export function QuestionEditor({
                   </li>
                 ))}
                 {opts.length > 10 ? (
-                  <li className="text-center text-[11px] text-[#6b7280]">and {opts.length - 10} more</li>
+                  <li className="text-center text-[11px] text-[#6b7280]">and {fmtCount((question?.optionsTotal ?? opts.length) - 10)} more</li>
                 ) : null}
                 {!opts.length && !flags.hasOthers && !flags.hasNone ? (
                   <li className="rounded-xl bg-[#fff1f2] px-3 py-2 text-[12px] text-[#be123c]">

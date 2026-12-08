@@ -13,19 +13,56 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import type { PanelCode } from '@madp/contracts';
+import type { BankOverview, PanelCode } from '@madp/contracts';
 import { PANEL_ADMIN_ROUTES as R, PanelAdminClient, PanelAdminError } from '@madp/connectors';
 import { CAPABILITIES, matchOperation } from '@madp/panel-contract';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { Database } from '../db/database.js';
 import { brandSettings } from '../db/schema.js';
+import { bankOverview } from './bank-overview.js';
 
 const EXPORT_PATH = R.qbExport;
-const EXPORT_TTL_MS = 3 * 60 * 1000;
+/** How long a question bank summary counts as current. Older ones are still served while a new one is read. */
+const SUMMARY_FRESH_MS = 3 * 60 * 1000;
 const EXPORT_TIMEOUT_MS = 100_000;
 const READ_FRESH_MS = 15_000;
 const READ_STALE_MS = 10 * 60 * 1000;
 const READ_MAX_KEPT = 300;
+/** One profile questionnaire with its pages, as the panel's bank export has it. */
+export interface BankProfile {
+  slug: string;
+  category: string;
+  name: string;
+  isActive: boolean;
+  pages: { title: string; questions: string[] }[];
+}
+/** What MADP keeps of the whole bank: the overview and the profile pages, never the ~300k options themselves. */
+export interface BankSummary {
+  at: number;
+  overview: BankOverview;
+  profiles: BankProfile[];
+}
+interface SummaryEntry {
+  ok?: BankSummary;
+  pending?: Promise<BankSummary>;
+  /** Bumped by every write through MADP; a read that started before the last write is out of date when it lands. */
+  gen: number;
+  okGen?: number;
+}
+const low = (v: unknown) => (v === undefined || v === null ? '' : String(v)).trim().toLowerCase();
+
+export function bankProfiles(rows: Record<string, unknown>[] | undefined): BankProfile[] {
+  return (rows ?? []).map((p) => ({
+    slug: low(p.slug),
+    category: low(p.category),
+    name: String(p.name ?? ''),
+    isActive: p.isActive !== false,
+    pages: (Array.isArray(p.pages) ? p.pages : [])
+      .filter((pg): pg is unknown[] => Array.isArray(pg) && pg.length >= 1)
+      .map((pg) => ({ title: String(pg[0] ?? ''), questions: pg.slice(1).map(low).filter(Boolean) })),
+  }));
+}
+
 interface ReadEntry {
   panel: PanelCode;
   ok?: { at: number; data: unknown };
@@ -96,6 +133,8 @@ export class PanelAdminService {
     if (method !== 'GET') {
       this.exports.delete(panel);
       this.dropReads(panel);
+      const sum = this.summaries.get(panel);
+      if (sum) sum.gen++;
     }
     const [first, second] = await this.clients(panel, opts.timeoutMs);
     try {
@@ -167,34 +206,64 @@ export class PanelAdminService {
   }
 
   /**
-   * The whole question bank export (GET qb/export), shared by every screen that needs it. A real bank carries about
-   * 300k options, so one read can take longer than the usual 20 s: it gets 100 s, callers waiting at the same time
-   * share one read, and the result is kept for a few minutes. Any write to the panel clears it. The front proxy gives
-   * up after 60 s, so a request still waiting at the API's deadline answers "still loading, try again in a minute"
-   * (see request-deadline.ts) while this read carries on and fills the copy for the next try.
+   * The whole question bank export (GET qb/export). A real bank carries about 300k options (two city lists are 129k
+   * each), so one read can take longer than the usual 20 s: it gets 100 s, and callers waiting at the same time share
+   * one read. The parsed export is several hundred MB in memory, so it is not kept once it has been handed out: the
+   * screens use the small summary below instead, and only the Download button and the import ask for the whole file.
    */
   async bankExport<T>(panel: PanelCode, actor: string, opts: { fresh?: boolean } = {}): Promise<T> {
     const hit = this.exports.get(panel);
-    // `fresh` (apply's drift check) never takes a kept copy: a change made on the panel itself must be seen.
-    if (hit && !opts.fresh && (hit.pending || Date.now() - hit.at < EXPORT_TTL_MS))
-      return hit.data as Promise<T>;
+    if (hit && !opts.fresh) return hit.data as Promise<T>;
     const data = this.call<T>(panel, actor, 'GET', EXPORT_PATH, undefined, undefined, {
       timeoutMs: EXPORT_TIMEOUT_MS,
     });
-    const entry = { at: Date.now(), pending: true, data: data as Promise<unknown> };
+    const entry = { data: data as Promise<unknown> };
     this.exports.set(panel, entry);
-    data.then(
-      () => {
-        entry.pending = false;
-        entry.at = Date.now();
-      },
-      () => {
-        if (this.exports.get(panel) === entry) this.exports.delete(panel);
-      },
-    );
+    const done = () => {
+      if (this.exports.get(panel) === entry) this.exports.delete(panel);
+    };
+    data.then(done, done);
     return data;
   }
-  private readonly exports = new Map<PanelCode, { at: number; pending: boolean; data: Promise<unknown> }>();
+
+  /**
+   * The question bank overview and profile pages, built from one export read. Screens get the last copy at once,
+   * even when it is a few minutes old or a change was just made (`refreshing` then says a newer one is on its way),
+   * so the Question bank screen never waits on the panel after its first load. `current` waits for the newer copy
+   * instead, for a step that must not start from an old profile.
+   */
+  async bankSummary(
+    panel: PanelCode,
+    actor: string,
+    opts: { current?: boolean } = {},
+  ): Promise<BankSummary & { refreshing: boolean }> {
+    let e = this.summaries.get(panel);
+    if (!e) this.summaries.set(panel, (e = { gen: 0 }));
+    const entry = e;
+    const outdated = !entry.ok || entry.okGen !== entry.gen || Date.now() - entry.ok.at > SUMMARY_FRESH_MS;
+    if (outdated && !entry.pending) {
+      const gen = entry.gen;
+      const p = this.bankExport<{ Profile?: Record<string, unknown>[]; Question?: Record<string, unknown>[]; Option?: Record<string, unknown>[] }>(
+        panel,
+        actor,
+      ).then((bank) => ({ at: Date.now(), overview: bankOverview(bank), profiles: bankProfiles(bank.Profile) }));
+      entry.pending = p;
+      p.then(
+        (s) => {
+          entry.ok = s;
+          entry.okGen = gen;
+        },
+        () => undefined,
+      ).finally(() => {
+        if (entry.pending === p) entry.pending = undefined;
+      });
+    }
+    if (entry.ok && !(opts.current && outdated)) return { ...entry.ok, refreshing: !!entry.pending };
+    return { ...(await entry.pending!), refreshing: false };
+  }
+  private readonly summaries = new Map<PanelCode, SummaryEntry>();
+
+  private readonly exports = new Map<PanelCode, { data: Promise<unknown> }>();
 
   /**
    * A GET that several parts of one screen ask for at once (the member page reads the member for its own card and

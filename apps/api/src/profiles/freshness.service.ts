@@ -52,10 +52,10 @@ export class FreshnessService {
       db.select().from(freshnessRules).where(eq(freshnessRules.dataMode, mode)),
       db.select().from(freshnessGoals).where(eq(freshnessGoals.dataMode, mode)),
     ]);
-    const out = [];
-    for (const panel of panels)
-      out.push(
-        await this.panel(
+    // The panels are counted at the same time rather than one after the other.
+    const out = await Promise.all(
+      panels.map((panel) =>
+        this.panel(
           mode,
           panel,
           now,
@@ -65,7 +65,8 @@ export class FreshnessService {
             .filter((g) => g.panel === panel)
             .map((g) => ({ metric: g.metric as GoalMetric, target: g.target })),
         ),
-      );
+      ),
+    );
     if (opts.record && !opts.segment) await this.snapshot(mode, now, out);
     return {
       dataMode: mode,

@@ -26,7 +26,6 @@ import { AuditService } from '../audit/audit.service.js';
 import { PanelAdminService } from './panel-admin.service.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { bankToXlsx, xlsxToBank } from './bank-workbook.js';
-import { bankOverview } from './bank-overview.js';
 
 const QuestionName = z
   .string()
@@ -39,12 +38,19 @@ const ListQuery = z.object({
   category: z.string().trim().max(40).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
+const OptionsQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+});
+/** Above this many answers the question page gets a sample and pages through the rest (a city list has ~129k). */
+const EDITOR_MAX_OPTIONS = 2000;
+const EDITOR_SAMPLE = 300;
+const OPTIONS_PAGE = 50;
+type Row = Record<string, unknown>;
 const VersionNumber = z.coerce.number().int().min(1).max(1_000_000);
 const ImportQuery = z.object({ dryRun: z.enum(['0', '1']).default('1') });
 /** An .xlsx file, base64 in JSON (the import route's large-body parser allows 25 MB). */
 const WorkbookUpload = z.object({ file: z.string().max(25 * 1024 * 1024).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'base64') });
-/** How long the question bank overview is reused. Changes made in the panel itself show after this. */
-const OVERVIEW_TTL_MS = 3 * 60 * 1000;
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 type Change = { before: Record<string, unknown> | null; after: Record<string, unknown> };
 
@@ -56,9 +62,6 @@ type Change = { before: Record<string, unknown> | null; after: Record<string, un
 @Controller('panel')
 @BrandScoped()
 export class QuestionBankController {
-  /** The overview per brand, kept for a few minutes and dropped on any write made through MADP. */
-  private readonly overviews = new Map<PanelCode, { at: number; data: BankOverview }>();
-
   constructor(
     private readonly panel: PanelAdminService,
     private readonly audit: AuditService,
@@ -73,8 +76,6 @@ export class QuestionBankController {
     targetId: string | undefined,
     extra: Partial<Parameters<AuditService['record']>[0]> = {},
   ) {
-    // Every write is logged here, so the overview is read fresh after any change.
-    this.overviews.delete(brand);
     return this.audit.record({
       ...AuditService.fromRequest(req),
       action,
@@ -97,12 +98,46 @@ export class QuestionBankController {
 
   @RequirePermissions('qb.read')
   @Get('questions/:name')
-  question(
+  async question(
     @Param('name', new ZodPipe(QuestionName)) name: string,
     @CurrentBrand() b: BrandSelection,
     @CurrentPrincipal() p: Principal,
   ) {
-    return this.panel.call(b as PanelCode, p.id, 'GET', R.question(name));
+    const { data: q } = await this.panel.cachedRead<Row & { options?: Row[] }>(b as PanelCode, p.id, R.question(name));
+    const options = Array.isArray(q.options) ? q.options : [];
+    // A city list has about 129k answers: the page gets the first few and reads the rest page by page.
+    if (options.length <= EDITOR_MAX_OPTIONS) return q;
+    return { ...q, options: options.slice(0, EDITOR_SAMPLE), optionsTotal: options.length };
+  }
+
+  /** One page of a question's answers, optionally only those whose value or wording has `q`. For very long lists. */
+  @RequirePermissions('qb.read')
+  @Get('questions/:name/options')
+  async questionOptions(
+    @Param('name', new ZodPipe(QuestionName)) name: string,
+    @Query(new ZodPipe(OptionsQuery)) query: z.infer<typeof OptionsQuery>,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+  ) {
+    const { data: q } = await this.panel.cachedRead<Row & { options?: Row[] }>(b as PanelCode, p.id, R.question(name), undefined, {
+      freshMs: 60_000,
+    });
+    const all = (Array.isArray(q.options) ? q.options : []).filter((o) => o.isActive !== false);
+    const w = query.q?.toLowerCase();
+    const hits = w ? all.filter((o) => `${String(o.value ?? '')} ${String(o.label ?? '')}`.toLowerCase().includes(w)) : all;
+    const pages = Math.max(1, Math.ceil(hits.length / OPTIONS_PAGE));
+    const page = Math.min(query.page, pages);
+    return {
+      total: all.length,
+      matched: hits.length,
+      page,
+      pages,
+      items: hits.slice((page - 1) * OPTIONS_PAGE, page * OPTIONS_PAGE).map((o) => ({
+        value: String(o.value ?? ''),
+        label: String(o.label ?? o.value ?? ''),
+        parentValue: Array.isArray(o.parentValue) ? o.parentValue.map(String) : [],
+      })),
+    };
   }
 
   @RequirePermissions('qb.edit')
@@ -284,15 +319,10 @@ export class QuestionBankController {
   @Get('qb/overview')
   @Header('cache-control', 'no-store')
   async overview(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal): Promise<BankOverview> {
-    type Row = Record<string, unknown>;
-    const brand = b as PanelCode;
-    const hit = this.overviews.get(brand);
-    if (hit && Date.now() - hit.at < OVERVIEW_TTL_MS) return hit.data;
-    // The export carries every option (about 300k on a real bank), so it is summed up once and kept for a short while.
-    const r = await this.panel.bankExport<{ Profile?: Row[]; Question?: Row[]; Option?: Row[] }>(brand, p.id);
-    const data = bankOverview(r);
-    this.overviews.set(brand, { at: Date.now(), data });
-    return data;
+    // The export carries every option (about 300k on a real bank), so MADP keeps only this summary of it. After the
+    // first load the screen gets the last copy at once; a newer one is read in the background after any change.
+    const s = await this.panel.bankSummary(b as PanelCode, p.id);
+    return { ...s.overview, asOf: new Date(s.at).toISOString(), refreshing: s.refreshing };
   }
 
   /** The whole bank as JSON, in today's Profile / Question / Option export shape. */

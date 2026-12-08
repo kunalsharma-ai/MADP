@@ -9,9 +9,13 @@ import { maskEmail } from './engine/mask.js';
 /** The actor MADP names on panel calls the support engine makes by itself (no admin involved). */
 export const SUPPORT_ENGINE_ACTOR = '00000000-0000-0000-0000-000000000000';
 
-/** Timeouts from spec 17.2: 3 s for a snapshot (one retry), 5 s for an action. */
-const SNAPSHOT_MS = 3_000;
-const ACTION_MS = 5_000;
+/**
+ * Spec 17.2 asked for 3 s per snapshot and 5 s per action. Over the internet the panels often take longer than that
+ * (Kunal, 8 Dec 2026: raise the waits that are too short), so a snapshot gets 10 s (one retry) and an action 20 s,
+ * which still answers well inside the console's 50 s budget.
+ */
+const SNAPSHOT_MS = 10_000;
+const ACTION_MS = 20_000;
 
 export class PanelUnavailable extends Error {
   constructor(

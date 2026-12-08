@@ -43,6 +43,12 @@ export const BuilderQuestion = z.object({
   category: z.array(z.string()),
   topic: z.string().nullable(),
   options: z.array(BuilderOption),
+  /**
+   * Set when the question has more options than the builder keeps (a city list has about 129k). `options` then holds
+   * a sample: the first ones plus one for each different parent answer, so its show logic still reads right. Its own
+   * show logic can't be changed in the builder, because writing it back would replace the whole list with the sample.
+   */
+  optionsTotal: z.number().int().optional(),
 });
 export type BuilderQuestion = z.infer<typeof BuilderQuestion>;
 
@@ -144,7 +150,8 @@ export interface DraftProblem {
     | 'dependent_list'
     | 'parent_not_choice'
     | 'teen_topic'
-    | 'unreachable';
+    | 'unreachable'
+    | 'large_list';
   message: string;
 }
 
@@ -173,6 +180,13 @@ export function checkDraft(src: BuilderSource, spec: DraftSpec): DraftProblem[] 
         question: n,
         code: 'teen_topic',
         message: `${n} is about ${q.topic}: the teen guardrails keep it off Teen Panel profiles.`,
+      });
+    if (spec.rules[n] && q.optionsTotal !== undefined)
+      out.push({
+        level: 'error',
+        question: n,
+        code: 'large_list',
+        message: `${n} has ${q.optionsTotal.toLocaleString('en-IN')} answers, too many to rewrite from here. Change when it shows on the Question bank screen.`,
       });
     const rule = ruleOf(src, spec, n);
     if (rule === 'dependent') {
@@ -216,7 +230,8 @@ export function checkDraft(src: BuilderSource, spec: DraftSpec): DraftProblem[] 
           code: 'parent_not_choice',
           message: `${rule.parent} is a ${parent.type} question, so there are no answers to pick from.`,
         });
-      else {
+      // Only a sample of a very long list is kept, so a value missing from it may still be an answer.
+      else if (parent.optionsTotal === undefined) {
         const vals = new Set(parent.options.map((o) => o.value));
         for (const v of rule.values)
           if (!vals.has(v))

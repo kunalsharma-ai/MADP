@@ -118,6 +118,17 @@ describe('questionnaire builder: the panel rule', () => {
 describe('questionnaire builder: checks', () => {
   const codes = (s: BuilderSource, spec: DraftSpec) => checkDraft(s, spec).map((p) => `${p.level}:${p.code}:${p.question}`);
 
+  it('refuses new show logic on a question whose long list is only sampled, and trusts values of a sampled parent', () => {
+    const s = source();
+    s.questions['owns-car'] = { ...s.questions['owns-car']!, optionsTotal: 129_338 };
+    s.questions['car-brand'] = { ...s.questions['car-brand']!, optionsTotal: 5000 };
+    const spec = specFromSource(s);
+    spec.rules = { 'car-brand': { parent: 'owns-car', values: ['not-in-the-sample'] } };
+    const found = codes(s, spec);
+    expect(found).toContain('error:large_list:car-brand');
+    expect(found).not.toContain('error:value_not_an_option:car-brand');
+  });
+
   it('refuses a parent that comes later, a value that is not an answer, and values on a typed question', () => {
     const s = source();
     const spec = specFromSource(s);

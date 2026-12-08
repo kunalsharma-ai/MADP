@@ -15,3 +15,26 @@ export async function questionPreviewAction(
     return { ok: false, error: e instanceof ApiError ? e.message : 'Could not load the question' };
   }
 }
+
+export interface OptionsPage {
+  total: number;
+  matched: number;
+  page: number;
+  pages: number;
+  items: { value: string; label: string; parentValue: string[] }[];
+}
+/** One page of a long answer list (a city question has ~129k), searched on the server. */
+export async function optionsPageAction(
+  name: string,
+  q: string,
+  page: number,
+): Promise<{ ok: true; data: OptionsPage } | { ok: false; error: string }> {
+  if (!/^[a-z0-9][a-z0-9_.-]{0,79}$/.test(name)) return { ok: false, error: 'This question has no usable key.' };
+  const qs = new URLSearchParams({ page: String(Math.max(1, Math.floor(page) || 1)) });
+  if (q.trim()) qs.set('q', q.trim().slice(0, 100));
+  try {
+    return { ok: true, data: await api<OptionsPage>(`/panel/questions/${encodeURIComponent(name)}/options?${qs}`) };
+  } catch (e) {
+    return { ok: false, error: e instanceof ApiError ? e.message : 'Could not load the answers' };
+  }
+}

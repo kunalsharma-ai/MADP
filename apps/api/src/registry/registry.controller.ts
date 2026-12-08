@@ -62,10 +62,11 @@ export class RegistryController {
     const latest = await this.mongo.questionVersions
       .aggregate<{ _id: { panel: string; q: string }; doc: Record<string, unknown>; versions: number }>([
         { $match: match },
-        { $sort: { version: -1 } },
-        // The list needs only the option count: a real bank has about 300k options, so they never leave Mongo.
+        // The list needs only the option count: a real bank has about 300k options, so they are dropped before the
+        // sort, which then orders small documents instead of carrying every option list through it.
         { $set: { optionCount: { $size: { $ifNull: ['$options', []] } } } },
         { $unset: 'options' },
+        { $sort: { version: -1 } },
         {
           $group: {
             _id: { panel: '$panel', q: '$sourceQuestionId' },

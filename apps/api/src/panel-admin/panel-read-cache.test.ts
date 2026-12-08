@@ -50,3 +50,35 @@ describe('PanelAdminService.cachedRead', () => {
     );
   });
 });
+
+describe('PanelAdminService.bankSummary', () => {
+  const bank = (n: number) => ({
+    Profile: [{ slug: 'basic', category: 'b2c', name: 'Basic', pages: [['About you', 'city', '']] }],
+    Question: [{ name: 'city', label: `City ${n}`, type: 'select', category: ['b2c'] }],
+    Option: [{ question: 'city', value: 'delhi', label: 'Delhi' }],
+  });
+
+  it('reads the export once, then answers from its summary, and refreshes in the background after a change', async () => {
+    const { svc, call } = service();
+    call.mockResolvedValueOnce(bank(1));
+    const first = await svc.bankSummary('mfr', 'a');
+    expect(first.overview.questions[0]).toMatchObject({ name: 'city', label: 'City 1', options: 1 });
+    expect(first.profiles).toEqual([
+      { slug: 'basic', category: 'b2c', name: 'Basic', isActive: true, pages: [{ title: 'About you', questions: ['city'] }] },
+    ]);
+    expect((await svc.bankSummary('mfr', 'a')).refreshing).toBe(false);
+    expect(call).toHaveBeenCalledTimes(1);
+
+    // a write through MADP (call() bumps the generation): the old copy is served at once while a new one is read
+    let release!: (v: unknown) => void;
+    call.mockReturnValueOnce(new Promise((r) => (release = r)));
+    (svc as unknown as { summaries: Map<string, { gen: number }> }).summaries.get('mfr')!.gen++;
+    const stale = await svc.bankSummary('mfr', 'a');
+    expect(stale.refreshing).toBe(true);
+    expect(stale.overview.questions[0]!.label).toBe('City 1');
+    const waiting = svc.bankSummary('mfr', 'a', { current: true });
+    release(bank(2));
+    expect((await waiting).overview.questions[0]!.label).toBe('City 2');
+    expect(call).toHaveBeenCalledTimes(2);
+  });
+});

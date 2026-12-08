@@ -1513,4 +1513,8 @@ export interface BankOverview {
     byIssue: Record<BankIssue, number>;
     languages: Record<string, number>;
   };
+  /** When MADP read this copy of the bank from the panel. */
+  asOf?: string;
+  /** True while a newer copy is being read in the background (after a change, or when this one is a few minutes old). */
+  refreshing?: boolean;
 }

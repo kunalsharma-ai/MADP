@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, btn, fmt, input } from '@/components/ui';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, btn, fmt, fmtDate, input } from '@/components/ui';
 import { BankImport } from './bank-import';
 import { BankBoard } from './bank-board';
 import type { BankOverview } from '@madp/contracts';
@@ -227,7 +227,18 @@ export default async function QuestionBankPage({
           return <VersionActions versions={list} me={me.id} />;
         }
         const overview = await api<BankOverview>('/panel/qb/overview');
-        return <BankBoard overview={overview} initialText={sp.q} initialSegment={sp.category} />;
+        return (
+          <>
+            {overview.refreshing ? (
+              <p className="mb-3 text-[13px] text-fg-2" role="status">
+                Showing the bank as read on{' '}
+                {overview.asOf ? fmtDate(overview.asOf) : 'the last load'}
+                . A newer copy is loading in the background; reload in a minute to see the latest changes.
+              </p>
+            ) : null}
+            <BankBoard overview={overview} initialText={sp.q} initialSegment={sp.category} />
+          </>
+        );
       })}
     </>
   );
