@@ -1,4 +1,5 @@
 import {
+  Send,
   Bot,
   Power,
   Tags,
@@ -107,6 +108,7 @@ export const ICONS = {
   ToggleRight,
   Scale,
   BellRing,
+  Send,
   Bot,
   Power,
   Tags,

@@ -22,6 +22,10 @@ const PUBLIC_ALLOWED = new Set([
   'POST /auth/login',
   // A network's signed push: 404 while the panel has no push key, 401 on a bad signature (networks.test.ts).
   'POST /networks/:panel/push',
+  // The unsubscribe link in member mails: a signed token names the membership; 404 for any other token
+  // (mail-sending.test.ts). Opening it only asks; the button records the opt-out.
+  'GET /mail/unsubscribe',
+  'POST /mail/unsubscribe',
 ]);
 const PUBLIC_PREFIXES_WITH_OWN_AUTH = ['/supply360/', '/webhooks/', '/support/intake/'];
 /** Any signed-in admin may use these, with no extra permission (their own session). */

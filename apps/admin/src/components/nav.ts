@@ -316,6 +316,12 @@ export const NAV: NavGroup[] = [
         permission: 'communications.read',
       },
       {
+        href: '/communications/sending',
+        label: 'Sending control',
+        icon: 'Send',
+        permission: 'communications.read',
+      },
+      {
         href: '/communications/reminders',
         label: 'Auto reminders',
         icon: 'BellRing',

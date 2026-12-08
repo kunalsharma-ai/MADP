@@ -932,6 +932,13 @@ export const automations = pgTable(
     /** draft (nothing approved yet) -> active <-> paused; any -> archived. */
     status: text('status').notNull().default('draft'),
     currentVersionId: uuid('current_version_id'),
+    /** Its own Live switch for real sending (Sending control). Off until the owner turns it on. */
+    sendLive: boolean('send_live').notNull().default(false),
+    /** Steps (by their day) the owner chose to skip while it sends. */
+    skipSteps: integer('skip_steps')
+      .array()
+      .notNull()
+      .default(sql`'{}'::integer[]`),
     createdBy: uuid('created_by'),
     createdAt: created(),
     updatedAt: updated(),
@@ -2306,4 +2313,66 @@ export const supportDeflections = pgTable(
     createdAt: created(),
   },
   (t) => [index('support_deflection_panel_idx').on(t.panel, t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------------------------------------------
+// Live e-mail sending (Sending control). Nothing reaches a member unless the master switch, the brand's switch and,
+// for an automation, its own switch are all on. All start off.
+
+/** Sending switches: the row `global` is the master switch (and holds the test list), one row per brand. */
+export const mailControls = pgTable('mail_control', {
+  scope: text('scope').primaryKey(),
+  live: boolean('live').notNull().default(false),
+  /** Brand rows: most member mails handed to the mail server in 24 hours. */
+  dailyLimit: integer('daily_limit').notNull().default(500),
+  /** Global row: addresses that may receive test mails. */
+  testAddresses: text('test_addresses')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  reason: text('reason'),
+  updatedBy: uuid('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }),
+});
+
+/**
+ * Every mail MADP sends, rendered when it is queued. A worker hands due rows to the SMTP server set in Support
+ * settings. `notBefore` keeps quiet hours. Member rows point at their timeline line (`eventId`), which moves from
+ * queued to sent, failed or cancelled.
+ */
+export const mailOutbox = pgTable(
+  'mail_outbox',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    /** automation, campaign, manual or test. */
+    source: text('source').notNull(),
+    masterPersonId: uuid('master_person_id'),
+    eventId: uuid('event_id'),
+    automationId: uuid('automation_id'),
+    step: integer('step'),
+    campaignId: uuid('campaign_id'),
+    templateVersionId: uuid('template_version_id').notNull(),
+    toEnc: text('to_enc').notNull(),
+    toMasked: text('to_masked'),
+    subject: text('subject').notNull(),
+    bodyHtml: text('body_html').notNull(),
+    bodyText: text('body_text').notNull(),
+    unsubscribeUrl: text('unsubscribe_url'),
+    /** queued, sending, sent, failed, cancelled, skipped (DEMO members are never e-mailed). */
+    status: text('status').notNull().default('queued'),
+    notBefore: timestamp('not_before', { withTimezone: true }).notNull().defaultNow(),
+    attempts: smallint('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    reason: text('reason'),
+    createdBy: uuid('created_by'),
+    createdAt: created(),
+  },
+  (t) => [
+    index('mail_outbox_due_idx').on(t.status, t.notBefore),
+    index('mail_outbox_panel_idx').on(t.panel, t.status, t.sentAt),
+    index('mail_outbox_automation_idx').on(t.automationId, t.status),
+  ],
 );

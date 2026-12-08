@@ -1,5 +1,22 @@
 # Progress
 
+## Sending control: live e-mail with the owner's switches (2026-12-08)
+
+### Completed and tested
+- New screen Engagement → Sending control: master switch, a switch and daily limit per brand, test list and test
+  mails, Stop all, a mail by hand to one member (check first, then send), Queue and log. All switches start off.
+- Lifecycle automations: each has its own Live switch and per-step tick boxes, plus Send now. Live ones run every hour.
+- Campaigns: "Send now" after the dry run (segments and countries), behind the same switches.
+- Every member mail keeps consent, opt-outs, minors, caps, quiet hours and the daily limit; DEMO members are never
+  e-mailed; unsubscribe link with one-click headers. Docs: `docs/MAIL_SENDING.md`.
+- `test/mail-sending.test.ts` covers all of this on T2O, MFR and MHO with a fake mail server;
+  `src/engagement/mail-control.test.ts` covers the unsubscribe token.
+
+### Not done
+- Nothing has been sent to a real member. Turning sending on is the owner's decision, after deploy.
+- Opens, clicks, bounces and complaints are not read back from the mail server yet.
+- The panels do not learn about an unsubscribe made through MADP's link (no panel change).
+
 ## Mailer library (2026-11-24)
 
 Kunal's mailer packs for all three panels are in MADP, read-only.

@@ -46,6 +46,8 @@ import { EngagementService } from './engagement.service.js';
 import { CONTACT_STATES, audienceFilter, contactColumns, gate, type GateRow } from './gate.js';
 import { isBirthday, localDate, nextSendTime } from './schedule.js';
 import { winBackDraft } from './win-back-drafts.js';
+import { MailSender, type MailActor } from './mail-sender.js';
+import { randomUUID } from 'node:crypto';
 
 interface Actor {
   id: string;
@@ -62,6 +64,9 @@ const contactStates = `{${CONTACT_STATES.join(',')}}`;
 
 type MemberRow = GateRow & Record<string, unknown> & {
   person: string;
+  membership: string;
+  email_enc: string | null;
+  first_name_enc: string | null;
   timezone: string | null;
   country: string | null;
   joined_at: Date | string | null;
@@ -84,6 +89,7 @@ export class AutomationService {
     private readonly crypto: FieldCrypto,
     private readonly audit: AuditService,
     private readonly engagement: EngagementService,
+    private readonly mail: MailSender,
   ) {}
 
   private get db() {
@@ -178,7 +184,7 @@ export class AutomationService {
       : [];
     return {
       dataMode: mode,
-      sendingEnabled: false,
+      sendingEnabled: (await this.mail.control()).global.live,
       qualifyingActivity: QUALIFYING_ACTIVITY,
       items: rows.map((a) => ({
         ...a,
@@ -556,25 +562,35 @@ export class AutomationService {
    * when, and which rule stops the rest. Writes one dry-run timeline line per member it reaches. A failed run is
    * recorded with its error and can simply be run again.
    */
-  async run(id: string, dryRun: boolean, asOf: Date, actor: Actor) {
-    if (!dryRun)
-      throw new ForbiddenException(
-        'Sending is off: no message provider is configured and the owner has not approved sending. Use a dry run.',
-      );
+  async run(id: string, dryRun: boolean, asOf: Date, actor: Actor | MailActor, reason: string | null = null) {
     const a = await this.db.query.automations.findFirst({ where: eq(automations.id, id) });
     if (!a) throw new NotFoundException();
     if (a.status !== 'active' || !a.currentVersionId)
       throw new ConflictException(`Only an active automation with an approved version can run (this one is ${a.status})`);
+    if (!dryRun) {
+      if (!a.sendLive) throw new ForbiddenException('This automation\'s Live switch is off (Sending control)');
+      if (!(await this.mail.control()).isLive(a.panel))
+        throw new ForbiddenException('Sending is off for this brand. Turn on the master and brand switches in Sending control.');
+    }
     const v = await this.version(a.currentVersionId);
     const [run] = await this.db
       .insert(automationRuns)
-      .values({ automationId: a.id, versionId: v.id, dryRun: true, asOf, requestedBy: actor.id })
+      .values({ automationId: a.id, versionId: v.id, dryRun, asOf, requestedBy: 'system' in actor && actor.system ? null : actor.id })
       .returning({ id: automationRuns.id });
     try {
-      const counts = await this.evaluate(a, v, run!.id, asOf);
+      const counts = await this.evaluate(a, v, run!.id, asOf, dryRun ? null : { actor: actor as MailActor, reason });
       await this.db.update(automationRuns).set({ counts, finishedAt: new Date() }).where(eq(automationRuns.id, run!.id));
-      await this.log(actor, 'automation.dry_run', 'automation', a.id, { runId: run!.id, version: v.version, ...counts });
-      return { runId: run!.id, dryRun: true, version: v.version, ...counts };
+      await this.audit.record({
+        actorId: actor.id,
+        actorType: 'system' in actor && actor.system ? 'system' : 'admin',
+        action: dryRun ? 'automation.dry_run' : 'automation.sent',
+        panel: a.panel,
+        targetType: 'automation',
+        targetId: a.id,
+        metadata: { runId: run!.id, version: v.version, reason, ...counts },
+        ip: actor.ip,
+      });
+      return { runId: run!.id, dryRun, version: v.version, ...counts };
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
       await this.db.update(automationRuns).set({ error, finishedAt: new Date() }).where(eq(automationRuns.id, run!.id));
@@ -582,11 +598,59 @@ export class AutomationService {
     }
   }
 
+  /** An automation's own Live switch and skipped steps. Switching it off cancels its waiting mails. */
+  async setSending(id: string, b: { live?: boolean; skipSteps?: number[] }, reason: string, actor: Actor) {
+    const a = await this.db.query.automations.findFirst({ where: eq(automations.id, id) });
+    if (!a) throw new NotFoundException();
+    if (a.status === 'archived') throw new ConflictException('This automation is archived');
+    if (b.live && (a.status !== 'active' || !a.currentVersionId))
+      throw new ConflictException('Only an active automation with an approved version can go live');
+    await this.db
+      .update(automations)
+      .set({
+        ...(b.live !== undefined ? { sendLive: b.live } : {}),
+        ...(b.skipSteps ? { skipSteps: [...new Set(b.skipSteps)].sort((x, y) => x - y) } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(automations.id, id));
+    let cancelled = 0;
+    if (b.live === false) cancelled = await this.mail.cancelWhere(sql`automation_id = ${id}`, `Automation switched off: ${reason}`);
+    if (b.skipSteps?.length)
+      cancelled += await this.mail.cancelWhere(
+        sql`automation_id = ${id} and step = any(${`{${b.skipSteps.join(',')}}`}::int[])`,
+        `Step skipped: ${reason}`,
+      );
+    await this.audit.record({
+      actorId: actor.id,
+      actorType: 'admin',
+      action: 'automation.sending_updated',
+      panel: a.panel,
+      targetType: 'automation',
+      targetId: id,
+      metadata: { ...b, reason, cancelled },
+      ip: actor.ip,
+    });
+    const after = (await this.db.query.automations.findFirst({ where: eq(automations.id, id) }))!;
+    return { id, sendLive: after.sendLive, skipSteps: after.skipSteps, cancelled };
+  }
+
+  /** Active automations whose own, brand and master switches are all on: the hourly run sends these. */
+  async liveAutomationIds(): Promise<string[]> {
+    const ctl = await this.mail.control();
+    if (!ctl.global.live) return [];
+    const rows = await this.db
+      .select({ id: automations.id, panel: automations.panel })
+      .from(automations)
+      .where(and(eq(automations.status, 'active'), eq(automations.sendLive, true)));
+    return rows.filter((r) => ctl.isLive(r.panel)).map((r) => r.id);
+  }
+
   private async evaluate(
     a: typeof automations.$inferSelect,
     v: typeof automationVersions.$inferSelect,
     runId: string,
     asOf: Date,
+    send: { actor: MailActor; reason: string | null } | null = null,
   ) {
     const trigger = a.trigger as AutomationTrigger;
     const { config, steps } = this.body(v);
@@ -598,8 +662,10 @@ export class AutomationService {
       .from(messageTemplateVersions)
       .innerJoin(messageTemplates, eq(messageTemplates.id, messageTemplateVersions.templateId))
       .where(inArray(messageTemplateVersions.id, steps.map((s) => s.templateVersionId)));
+    // Steps the owner chose to skip are left out too, in dry runs as well, so the counts match what would be sent.
     const live = steps
       .filter((s) => tv.find((t) => t.id === s.templateVersionId)?.status === 'approved')
+      .filter((s) => !a.skipSteps.includes(s.atDays))
       .sort((x, y) => x.atDays - y.atDays);
     const stepsSkipped = steps.filter((s) => !live.includes(s)).map((s) => s.atDays);
     const kindOf = (s: AutomationStep) => tv.find((t) => t.id === s.templateVersionId)!.kind as CampaignKind;
@@ -617,7 +683,8 @@ export class AutomationService {
     const consents = [...new Set(bases.map((b) => BASIS_CONSENT[b]))];
     const rows = (
       await this.db.execute<MemberRow & { consent_by: Record<string, string | null> }>(sql`
-      select pm.master_person_id as person, si.timezone, mp.country, pm.joined_at, si.date_of_birth_enc as dob_enc,
+      select pm.master_person_id as person, pm.id as membership, si.email_enc, si.first_name_enc,
+        si.timezone, mp.country, pm.joined_at, si.date_of_birth_enc as dob_enc,
         ${contactColumns(null, asOf)},
         (select coalesce(jsonb_object_agg(cr.purpose, cr.status::text), '{}'::jsonb) from consent_record cr
           where cr.master_person_id = pm.master_person_id and cr.panel = pm.panel) as consent_by,
@@ -650,6 +717,7 @@ export class AutomationService {
     const byStep: Record<number, { planned: number; suppressed: number }> = {};
     const missingTally: Record<string, number> = {};
     const events: (typeof communicationEvents.$inferInsert)[] = [];
+    const toQueue: { member: MemberRow; step: AutomationStep; eventId: string; notBefore: Date }[] = [];
     let planned = 0;
     let delayedByQuietHours = 0;
     let notDue = 0;
@@ -736,7 +804,9 @@ export class AutomationService {
         s.planned++;
         if (plannedFor!.getTime() !== asOf.getTime()) delayedByQuietHours++;
       }
+      const eventId = randomUUID();
       events.push({
+        id: eventId,
         dataMode: a.dataMode,
         masterPersonId: r.person,
         panel: a.panel,
@@ -744,14 +814,38 @@ export class AutomationService {
         automationRunId: runId,
         step: step.atDays,
         channel: 'email',
-        state: reason ? 'suppressed' : 'planned',
+        state: reason ? 'suppressed' : send ? 'queued' : 'planned',
         reason,
-        dryRun: true,
+        dryRun: !send,
         plannedFor,
         occurredAt: asOf,
       });
+      if (send && !reason) toQueue.push({ member: r, step, eventId, notBefore: plannedFor! });
     }
     for (let i = 0; i < events.length; i += 1000) await this.db.insert(communicationEvents).values(events.slice(i, i + 1000));
+    let queued = 0;
+    if (send) {
+      const composers = new Map<string, Awaited<ReturnType<EngagementService['composer']>>>();
+      for (const q of toQueue) {
+        const vid = q.step.templateVersionId;
+        if (!composers.has(vid)) composers.set(vid, await this.engagement.composer(vid, this.mail.origin()));
+        const id = await this.mail.enqueueMember({
+          dataMode: a.dataMode as DataMode,
+          panel: a.panel,
+          source: 'automation',
+          member: q.member,
+          templateVersionId: vid,
+          composer: composers.get(vid)!,
+          eventId: q.eventId,
+          notBefore: q.notBefore,
+          automationId: a.id,
+          step: q.step.atDays,
+          reason: send.reason,
+          actor: send.actor,
+        });
+        if (id) queued++;
+      }
+    }
     return {
       trigger,
       asOf: asOf.toISOString(),
@@ -765,6 +859,8 @@ export class AutomationService {
       reasons,
       byStep,
       stepsSkipped,
+      stepsSkippedByOwner: a.skipSteps,
+      ...(send ? { queued } : {}),
       consentsRequired: consents.filter(Boolean),
       ...(trigger === 'inactivity' ? { qualifyingActivity: QUALIFYING_ACTIVITY } : {}),
       ...(trigger === 'incomplete_profile' || trigger === 'registration'

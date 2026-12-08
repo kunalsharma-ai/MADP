@@ -22,6 +22,7 @@ import {
   type StudioTemplateSource,
   type SuppressionReason,
   type TemplateCreate,
+  type TemplatePlaceholder,
   type TemplateVersionCreate,
   type TimelineQuery,
 } from '@madp/contracts';
@@ -213,47 +214,70 @@ export class EngagementService {
 
   /** Renders a version with sample values only; never with a member's data. The brand's logo and legal footer wrap it. */
   async preview(versionId: string) {
+    const sample = 'https://example.invalid';
+    return this.compose(
+      versionId,
+      {
+        firstName: 'Sample',
+        email: 'sample@example.invalid',
+        unsubscribeUrl: `${sample}/unsubscribe`,
+        preferencesUrl: `${sample}/preferences`,
+        profileUrl: `${sample}/profile`,
+        accountUrl: `${sample}/account`,
+      },
+      null,
+    );
+  }
+
+  /**
+   * A version rendered with the given values, wrapped in the brand's logo and legal footer (a mailer pack carries its
+   * own). `sendOrigin` null is the console preview: images come from the copies the admin app serves. For a real mail
+   * it is MADP's public address, so the logo is an absolute link, and mailer-pack images keep their own host.
+   */
+  async compose(
+    versionId: string,
+    values: Partial<Record<TemplatePlaceholder, string>>,
+    sendOrigin: string | null,
+  ) {
+    const c = await this.composer(versionId, sendOrigin);
+    return { ...c.meta, ...c.make(values) };
+  }
+
+  /** Loads a version and its brand once, for rendering it for many members. */
+  async composer(versionId: string, sendOrigin: string | null) {
     const { v, t } = await this.version(versionId);
     const brand = (await this.brandKits())[t.panel] ?? emptyBrandKit(t.panel.toUpperCase());
-    const sample = 'https://example.invalid';
     const gaps = brandKitGaps(brand);
-    const body = render(v, {
-      firstName: 'Sample',
-      email: 'sample@example.invalid',
-      panelName: brand.displayName,
-      unsubscribeUrl: `${sample}/unsubscribe`,
-      preferencesUrl: `${sample}/preferences`,
-      profileUrl: `${sample}/profile`,
-      accountUrl: `${sample}/account`,
-    });
     const source = t.source as StudioTemplateSource | null;
-    if (source) {
-      // A mailer pack carries its own logo, legal footer and privacy link. Its images point at the panels' mail asset
-      // host; the preview uses the copies the admin app serves, as the mailer library does.
-      return {
-        brand,
-        from: brand.senderAddress ? `${brand.senderName} <${brand.senderAddress}>` : null,
-        brandWarning: gaps.length ? `Still not set in Brands & settings: ${gaps.join(', ')}.` : null,
-        problems: lintTemplate(t.kind as CampaignKind, v),
-        source,
-        ...body,
-        html: body.html.split(source.assetHost).join(`/mailers/${source.pack}/`),
-      };
-    }
-    const esc = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    const header = brand.logo ? `<div style="padding:16px 0"><img src="${esc(brand.logo)}" alt="${esc(brand.displayName)}" height="48"></div>` : '';
-    const footer = `<hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0 12px"><p style="font:12px/1.5 sans-serif;color:#6b7280">${
-      brand.legalFooter ? esc(brand.legalFooter) : '[legal footer not set in Brands &amp; settings]'
-    }${brand.privacyUrl ? ` · <a href="${esc(brand.privacyUrl)}">Privacy policy</a>` : ' · [privacy policy link not set]'}</p>`;
-    return {
+    const meta = {
       brand,
+      panel: t.panel,
+      kind: t.kind as CampaignKind,
+      versionStatus: v.status,
       from: brand.senderAddress ? `${brand.senderName} <${brand.senderAddress}>` : null,
       brandWarning: gaps.length ? `Still not set in Brands & settings: ${gaps.join(', ')}.` : null,
       problems: lintTemplate(t.kind as CampaignKind, v),
-      ...body,
-      html: `${header}${body.html}${footer}`,
-      text: `${body.text}\n\n--\n${brand.legalFooter ?? '[legal footer not set]'}${brand.privacyUrl ? `\nPrivacy policy: ${brand.privacyUrl}` : ''}`,
+      ...(source ? { source } : {}),
     };
+    const esc = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const logo = brand.logo ? (sendOrigin ? `${sendOrigin}${brand.logo}` : brand.logo) : null;
+    const header = logo ? `<div style="padding:16px 0"><img src="${esc(logo)}" alt="${esc(brand.displayName)}" height="48"></div>` : '';
+    const footer = `<hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0 12px"><p style="font:12px/1.5 sans-serif;color:#6b7280">${
+      brand.legalFooter ? esc(brand.legalFooter) : '[legal footer not set in Brands &amp; settings]'
+    }${brand.privacyUrl ? ` · <a href="${esc(brand.privacyUrl)}">Privacy policy</a>` : ' · [privacy policy link not set]'}</p>`;
+    const make = (values: Partial<Record<TemplatePlaceholder, string>>) => {
+      const body = render(v, { panelName: brand.displayName, ...values });
+      // A mailer pack carries its own logo, legal footer and privacy link. Its images point at the panels' mail asset
+      // host; the preview uses the copies the admin app serves, as the mailer library does.
+      if (source)
+        return { ...body, html: sendOrigin ? body.html : body.html.split(source.assetHost).join(`/mailers/${source.pack}/`) };
+      return {
+        ...body,
+        html: `${header}${body.html}${footer}`,
+        text: `${body.text}\n\n--\n${brand.legalFooter ?? '[legal footer not set]'}${brand.privacyUrl ? `\nPrivacy policy: ${brand.privacyUrl}` : ''}`,
+      };
+    };
+    return { meta, make };
   }
 
   private async version(versionId: string) {
@@ -351,12 +375,13 @@ export class EngagementService {
 
   /**
    * Works out, for every member of the campaign's panel and audience, whether they would get the message and when,
-   * or which rule would stop it. Writes one dry-run timeline line per member. Sending is not built yet.
+   * or which rule would stop it. Writes one dry-run timeline line per member. Sending for real is Sending control's
+   * "Send now" (MailSender.sendCampaign), behind the Live switches.
    */
   async run(id: string, dryRun: boolean, actor: Actor, now = new Date()) {
     if (!dryRun)
       throw new ForbiddenException(
-        'Sending is off: no message provider is configured and the owner has not approved sending. Use a dry run.',
+        'This is the dry run. To send for real, use "Send now" on the campaign; it needs the Live switches on in Sending control.',
       );
     const c = await this.db.query.campaigns.findFirst({ where: eq(campaigns.id, id) });
     if (!c) throw new NotFoundException();
@@ -364,28 +389,7 @@ export class EngagementService {
     const policy = await this.policy(c.panel);
     const basis = KIND_BASIS[c.kind as CampaignKind];
     const consent = BASIS_CONSENT[basis];
-    const audience = c.audience as { categories?: string[]; countries?: string[] };
-    const rows = await this.db.execute<{
-      person: string;
-      status: string;
-      has_email: boolean;
-      email_rejected: boolean;
-      timezone: string | null;
-      minor: boolean;
-      consent: string | null;
-      week: string;
-      month: string;
-      opted_out: boolean;
-      bounced: boolean;
-      already: boolean;
-    }>(sql`
-      select pm.master_person_id as person, si.timezone, ${contactColumns(consent, now)},
-        exists (select 1 from communication_event e where e.master_person_id = pm.master_person_id and e.campaign_id = ${c.id}
-          and not e.dry_run and e.state = any(${`{${CONTACT_STATES.join(',')}}`}::text[])) as already
-      from panel_membership pm
-      join source_identity si on si.id = pm.source_identity_id
-      join master_person mp on mp.id = pm.master_person_id
-      where ${audienceFilter(c.dataMode, c.panel, audience)}`);
+    const rows = await this.campaignAudience(c, consent, now);
     const [run] = await this.db
       .insert(campaignRuns)
       .values({ campaignId: c.id, dryRun: true, requestedBy: actor.id })
@@ -429,6 +433,36 @@ export class EngagementService {
     await this.db.update(campaignRuns).set({ counts, finishedAt: new Date() }).where(eq(campaignRuns.id, run!.id));
     await this.log(actor, 'campaign.dry_run', 'campaign', c.id, { runId: run!.id, ...counts });
     return { runId: run!.id, dryRun: true, ...counts };
+  }
+
+  /** Every member of a campaign's panel and audience, with what the contact gate needs and their contact details. */
+  async campaignAudience(c: typeof campaigns.$inferSelect, consent: string | null, now: Date) {
+    const audience = c.audience as { categories?: string[]; countries?: string[] };
+    return this.db.execute<{
+      person: string;
+      membership: string;
+      email_enc: string | null;
+      first_name_enc: string | null;
+      status: string;
+      has_email: boolean;
+      email_rejected: boolean;
+      timezone: string | null;
+      minor: boolean;
+      consent: string | null;
+      week: string;
+      month: string;
+      opted_out: boolean;
+      bounced: boolean;
+      already: boolean;
+    }>(sql`
+      select pm.master_person_id as person, pm.id as membership, si.email_enc, si.first_name_enc, si.timezone,
+        ${contactColumns(consent, now)},
+        exists (select 1 from communication_event e where e.master_person_id = pm.master_person_id and e.campaign_id = ${c.id}
+          and not e.dry_run and e.state = any(${`{${CONTACT_STATES.join(',')}}`}::text[])) as already
+      from panel_membership pm
+      join source_identity si on si.id = pm.source_identity_id
+      join master_person mp on mp.id = pm.master_person_id
+      where ${audienceFilter(c.dataMode, c.panel, audience)}`);
   }
 
   // --- timeline -----------------------------------------------------------------------------------------------
