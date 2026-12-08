@@ -95,6 +95,7 @@ import {
   SurveysController,
 } from './panel-admin/engagement-admin.controller.js';
 import { SupportAdminController } from './panel-admin/support-admin.controller.js';
+import { SocialFollowsController } from './panel-admin/social-follows.controller.js';
 import { ContentAdminController } from './panel-admin/content-admin.controller.js';
 import { RewardsAdminController } from './panel-admin/rewards-admin.controller.js';
 import { SupportStore } from './support/support-store.js';
@@ -170,6 +171,7 @@ export class AppModule {
         VerificationController,
         QualityController,
         QualityThresholdsController,
+        SocialFollowsController,
         ReportsController,
         FilesController,
         InsightsController,

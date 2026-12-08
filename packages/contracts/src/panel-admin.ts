@@ -739,6 +739,51 @@ export const ExpertDecision = z
   });
 export type ExpertDecision = z.infer<typeof ExpertDecision>;
 
+// ---- social follow verification (Panel API Contract 1.11.0, admin.social_follows) ---------------------------------
+export const SocialFollowStatus = z.enum(['pending', 'approved', 'rejected']);
+export type SocialFollowStatus = z.infer<typeof SocialFollowStatus>;
+export const SocialFollowList = z.object({
+  status: z.enum(['pending', 'approved', 'rejected', 'all']).default('pending'),
+  platform: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9 ._-]{1,40}$/, 'a platform')
+    .optional(),
+  /** The panel's member id: one member's requests (the member page). */
+  member: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/i, 'a member id')
+    .optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type SocialFollowList = z.infer<typeof SocialFollowList>;
+/** Approving credits the page's points once on the panel; the reason goes to the panel and the audit log. */
+export const SocialFollowDecision = z
+  .object({
+    decision: z.enum(['approve', 'reject']),
+    reason: Reason,
+  })
+  .strict();
+export type SocialFollowDecision = z.infer<typeof SocialFollowDecision>;
+/** One request as MADP shows it (the panel's answer, plus MADP's own four-eyes state). */
+export interface SocialFollowItem {
+  id: string;
+  member: { id: string; name: string; email: string };
+  platform: string;
+  handle: string;
+  status: SocialFollowStatus;
+  points: number;
+  hasScreenshot: boolean;
+  createdAt: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  reason: string;
+  /** Set when an approval waits for a second MADP admin (points at or above the brand's four-eyes amount). */
+  awaiting?: { by: string; reason: string; at: string } | null;
+}
+
 // ---- step 3b: ticket desk, portal messages, help centre ------------------------------------------------------------
 export const TicketStatus = z.enum(['new', 'open', 'pending', 'resolved', 'closed']);
 export const TicketPriority = z.enum(['low', 'normal', 'high', 'urgent']);

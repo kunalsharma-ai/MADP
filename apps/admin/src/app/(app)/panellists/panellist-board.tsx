@@ -434,6 +434,9 @@ export function PanellistBoard({
             <Pill on={f.multi === 'true'} onClick={() => set('multi', 'true')}>
               In 2+ panels
             </Pill>
+            <Pill on={f.social === 'verified'} onClick={() => set('social', 'verified')}>
+              Social follow verified{summary.socialVerified ? ` · ${fmt(summary.socialVerified)}` : ''}
+            </Pill>
             <select
               value={f.membership ?? ''}
               onChange={(e) =>
@@ -640,6 +643,11 @@ function describeFilters(f: DirFilters, panels: PanelInfo[], seg: Record<string,
     f.verified === 'true' ? 'verified e-mail' : '',
     f.minor ? 'teens' : '',
     f.multi ? 'in 2+ panels' : '',
+    f.social === 'verified'
+      ? 'social follow verified'
+      : f.social === 'pending'
+        ? 'social follow waiting'
+        : '',
     f.issue ? ISSUE[f.issue].label : '',
     f.q ? `search "${f.q}"` : '',
   ].filter(Boolean);

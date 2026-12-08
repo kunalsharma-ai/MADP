@@ -302,6 +302,13 @@
       "when": 1796360666352,
       "tag": "0042_quality_thresholds",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796718782631,
+      "tag": "0043_social_follows",
+      "breakpoints": true
     }
   ]
 }

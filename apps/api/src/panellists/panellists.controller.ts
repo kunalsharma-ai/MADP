@@ -43,6 +43,8 @@ const ListQuery = z.object({
   multi: z.enum(['true']).optional(),
   /** Rows that need a look. */
   issue: z.enum(['under18_not_teen', 'unverified_email', 'no_location', 'no_birth_year']).optional(),
+  /** Social follow requests (contract 1.11.0): verified = an approved follow on any (or the chosen) panel; pending = one waiting. */
+  social: z.enum(['verified', 'pending']).optional(),
   sort: z.enum(['id', 'newest', 'oldest_born', 'youngest_born', 'country']).default('id'),
   /** Row offset for sorts other than id (id uses the keyset cursor). */
   offset: z.coerce.number().int().min(0).max(10_000).optional(),
@@ -53,6 +55,16 @@ type ListQuery = z.infer<typeof ListQuery>;
 const UNDER18_NOT_TEEN = (t: 'mp' | 'p') =>
   sql.raw(`(${t}.birth_year is not null and extract(year from current_date)::int - ${t}.birth_year < 18
     and not exists (select 1 from category_membership cm where cm.master_person_id = ${t}.id and cm.is_minor))`);
+
+/**
+ * A social follow request of the person's panel account in MADP's copy (social_follow, filled from the panels' Social
+ * follows routes), joined on the panel and the panel's member id. Ends without the closing parenthesis so a panel
+ * condition can be added.
+ */
+const SOCIAL_FOLLOW = (t: 'mp' | 'p', status: 'approved' | 'pending') =>
+  sql.raw(`select 1 from social_follow sf join source_identity si on si.panel = sf.panel
+    and si.source_member_id = sf.source_member_id and si.data_mode = sf.data_mode
+    where si.master_person_id = ${t}.id and sf.status = '${status}'`);
 
 function issuesOf(r: {
   birth_year: number | null;
@@ -165,7 +177,8 @@ export class PanellistsController {
           count(*) filter (where exists (select 1 from category_membership cm where cm.master_person_id = p.id and cm.is_minor)
             and coalesce((select cr.status::text from consent_record cr where cr.master_person_id = p.id and cr.purpose = 'guardian_consent' order by cr.created_at desc limit 1), 'unknown') = 'unknown') as guardian_waiting,
           count(*) filter (where ${UNDER18_NOT_TEEN('p')}) as under18_not_teen,
-          count(*) filter (where coalesce(p.country, '') = '') as no_location
+          count(*) filter (where coalesce(p.country, '') = '') as no_location,
+          count(*) filter (where exists (${SOCIAL_FOLLOW('p', 'approved')})) as social_verified
         from p`)
     ).rows;
     const n = (k: string) => Number(r?.[k] ?? 0);
@@ -188,6 +201,7 @@ export class PanellistsController {
       guardianWaiting: n('guardian_waiting'),
       under18NotTeen: n('under18_not_teen'),
       noLocation: n('no_location'),
+      socialVerified: n('social_verified'),
       countries: [...byCountry]
         .sort((a, b) => b[1] - a[1])
         .slice(0, 12)
@@ -245,6 +259,10 @@ export class PanellistsController {
     if (q.category)
       conds.push(
         sql`exists (select 1 from category_membership x where x.master_person_id = mp.id and x.category = ${q.category})`,
+      );
+    if (q.social)
+      conds.push(
+        sql`exists (${SOCIAL_FOLLOW('mp', q.social === 'verified' ? 'approved' : 'pending')}${q.panel ? sql` and sf.panel = ${q.panel}` : sql``})`,
       );
     if (q.search) {
       const h = this.crypto.emailHash(q.search);

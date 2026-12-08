@@ -10,7 +10,7 @@ import { EditDetails } from './edit-details';
 import { PointsQuality } from './points-quality';
 import { HealthBreakdown } from '../health-badge';
 import { TagsNotes } from './tags-notes';
-import type { MemberTagsNotes } from '@madp/contracts';
+import type { MemberTagsNotes, SocialFollowItem } from '@madp/contracts';
 import { MemberEngagement, type Engagement, type Responses } from './engagement';
 import Link from 'next/link';
 import { Fragment } from 'react';
@@ -84,7 +84,8 @@ export default async function MemberPage({
     // Everything at once: one after the other, a slow panel made this page wait longer than the proxy allows (504).
     // The API shares one panel read of the member between the card and the ledger's check.
     let ledgerSlow = false;
-    const [m, tn, known, me, ledger] = await Promise.all([
+    let socialNote: string | null = null;
+    const [m, tn, known, me, ledger, social] = await Promise.all([
       api<Detail>(`/panel/members/${encodeURIComponent(id)}`),
       api<MemberTagsNotes>(`/panel/members/${encodeURIComponent(id)}/notes`).catch(() => null),
       api<{ tags: { tag: string }[] }>('/member-tags').catch(() => ({ tags: [] })),
@@ -98,6 +99,16 @@ export default async function MemberPage({
           return null;
         }
         throw e;
+      }),
+      // social follow requests (contract 1.11.0); an old panel build or a slow panel never blocks the member page
+      api<{ items: SocialFollowItem[] }>(
+        `/panel/social-follows?member=${encodeURIComponent(id)}&status=all&limit=20`,
+      ).catch((e: unknown) => {
+        if (e instanceof ApiError && e.status === 501)
+          socialNote = 'This panel needs its update before MADP can show social follows.';
+        else if (e instanceof ApiError && e.status !== 403)
+          socialNote = 'The panel did not answer for social follows; reload in a minute.';
+        return null;
       }),
     ]);
     const row = (k: string, v: React.ReactNode) => (
@@ -334,6 +345,7 @@ export default async function MemberPage({
                   score={m.qualityScore ?? null}
                   suggested={(await madpQualityNumbers()).ruleDeltas}
                 />
+                <SocialFollowsCard items={social?.items ?? null} note={socialNote} />
               </div>
             </div>
           </>
@@ -341,6 +353,53 @@ export default async function MemberPage({
       </>
     );
   });
+}
+
+/** The member's social follow requests on this panel (Social follows screen), newest first. */
+function SocialFollowsCard({ items, note }: { items: SocialFollowItem[] | null; note: string | null }) {
+  if (!items && !note) return null;
+  const verified = (items ?? []).filter((x) => x.status === 'approved');
+  return (
+    <Card>
+      <CardHeader
+        title="Social follows"
+        hint={
+          items
+            ? verified.length
+              ? `Verified on ${verified.map((x) => x.platform).join(', ')}`
+              : 'No verified follow yet'
+            : undefined
+        }
+        action={
+          <Link className="text-[12.5px] text-accent hover:underline" href="/social-follows?status=all">
+            Open the queue
+          </Link>
+        }
+      />
+      {note ? (
+        <p className="px-5 pb-4 text-[12.5px] text-fg-3">{note}</p>
+      ) : items && items.length ? (
+        <ul className="flex flex-col gap-1.5 px-5 pb-4 text-[12.5px]">
+          {items.map((x) => (
+            <li key={x.id} className="flex flex-wrap items-center gap-2">
+              <span className="capitalize">{x.platform}</span>
+              <span className="truncate font-mono text-fg-2" style={{ maxWidth: '10rem' }}>
+                {x.handle}
+              </span>
+              <Badge tone={x.status === 'approved' ? 'teal' : x.status === 'rejected' ? 'danger' : 'accent'}>
+                {x.status === 'pending' ? 'waiting' : x.status}
+              </Badge>
+              <span className="text-fg-3">
+                +{x.points} · {fmtDate(x.decidedAt ?? x.createdAt)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-5 pb-4 text-[12.5px] text-fg-3">This member has not sent a social follow.</p>
+      )}
+    </Card>
+  );
 }
 
 function MemberTabs({ id, current }: { id: string; current: string }) {
@@ -392,8 +451,8 @@ async function engagementTab(id: string, page: number) {
       {copy ? (
         <p className="mb-3 rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm text-fg-2">
           This panel doesn&apos;t serve this screen, so it shows MADP&apos;s synced copy: surveys, points and
-          activity days. An activity day is a day the member joined, took part in a survey, or earned or
-          spent points; the panel doesn&apos;t send plain log-ins. Alert settings, referrals and payout methods
+          activity days. An activity day is a day the member joined, took part in a survey, or earned or spent
+          points; the panel doesn&apos;t send plain log-ins. Alert settings, referrals and payout methods
           aren&apos;t synced, so they are empty and read-only here.
         </p>
       ) : null}

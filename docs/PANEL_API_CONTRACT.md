@@ -201,6 +201,16 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.11.0** (2026-12-08): one optional capability so members' "I follow you on social media" requests land in MADP.
+  Not assumed for the shared backend; a panel without it answers 501 in MADP before anything is sent.
+  - `admin.social_follows`: `GET /api/v1/admin/social-follows?status=pending|approved|rejected|all&platform=&member=&page=&limit=`
+    (pending oldest first, others newest first; `limit` 1-100, default 50) answers `{total, page, pageSize, counts
+    {pending, approved, rejected}, platforms, items}`; an item is `{id, member {id, name, email (masked)}, platform,
+    handle, status, points, hasScreenshot, createdAt, decidedAt, decidedBy, reason}`. `GET .../social-follows/{id}` adds
+    `screenshot: {contentType, data (base64)} | null`. `POST .../social-follows/{id}/decision` with `{decision:
+    approve|reject, reason}` answers `{id, member, before {status}, after {status}, points, credited}`. Approving credits
+    the page's points once in the panel's own ledger; an approved request is final (409); a reason of at least 5
+    characters is required.
 - **1.10.0** (2026-12-08): two optional capabilities so an admin adds a profile and changes one answer of a question
   from MADP. Not assumed for the shared backend; a panel without them answers 501 in MADP before anything is sent.
   - `admin.profiles.create`: `POST /api/v1/admin/profiles` with `{slug, name, category, icon?, points?,

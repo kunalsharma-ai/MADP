@@ -528,6 +528,10 @@ export const PANEL_ADMIN_ROUTES = {
   experts: adm('experts'),
   expert: (id: string) => adm('expert', { id }),
   expertDecision: (id: string) => adm('expertDecision', { id }),
+  // members' social follow requests (contract 1.11.0, admin.social_follows)
+  socialFollows: adm('socialFollows'),
+  socialFollow: (id: string) => adm('socialFollow', { id }),
+  socialFollowDecision: (id: string) => adm('socialFollowDecision', { id }),
   tickets: adm('tickets'),
   ticket: (id: string) => adm('ticket', { id }),
   ticketReply: (id: string) => adm('ticketReply', { id }),
