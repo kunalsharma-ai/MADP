@@ -12,7 +12,8 @@ export interface ScreenHelp {
 export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/': {
     why: 'One view of the whole audience: how many unique people MADP holds and how they spread over panels and segments.',
-    where: 'MADP’s own database, filled by each panel’s sync. People are counted once across all panels; DEMO data is never mixed into live counts.',
+    where:
+      'MADP’s own database, filled by each panel’s sync. People are counted once across all panels; DEMO data is never mixed into live counts.',
     how: [
       'Read the unique-people total first; panel and segment memberships are shown beside it, not added to it.',
       'Use the brand switcher at the top to look at one panel.',
@@ -22,16 +23,24 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/insights': {
     why: 'Points you to things worth acting on (a drop in sign-ups, stale profiles) using fixed, documented rules.',
     where: 'Computed from MADP’s own counts, panel by panel. Nothing is changed automatically.',
-    how: ['Open an insight to see the rule and numbers behind it.', 'Accept or dismiss it with a reason; the decision is audited.'],
+    how: [
+      'Open an insight to see the rule and numbers behind it.',
+      'Accept or dismiss it with a reason; the decision is audited.',
+    ],
   },
   '/reports': {
     why: 'Download the standard reports for meetings, clients or checks.',
-    where: 'MADP’s database. One table per panel, never summed across panels. Every download is recorded in the security audit.',
-    how: ['Pick a report and the panels.', 'Choose CSV or Excel and download. Every row carries its data mode (DEMO or live).'],
+    where:
+      'MADP’s database. One table per panel, never summed across panels. Every download is recorded in the security audit.',
+    how: [
+      'Pick a report and the panels.',
+      'Choose CSV or Excel and download. Every row carries its data mode (DEMO or live).',
+    ],
   },
   '/audience': {
     why: 'Answer “how many people do we have who…” across panels, segments, countries and profile answers.',
-    where: 'MADP’s unique-person counts. Small cells are hidden; health answers need the health permission and a stated purpose.',
+    where:
+      'MADP’s unique-person counts. Small cells are hidden; health answers need the health permission and a stated purpose.',
     how: [
       'Tick panels, segments and countries, and add answer filters if needed.',
       'Read the unique-people total; memberships per panel and segment are shown beside it.',
@@ -40,7 +49,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/audience-segments': {
     why: 'Decide which segments MADP has (Consumers, Professionals, Patients, Caregivers, Teens and your own) and how each panel’s member category joins them.',
-    where: 'MADP’s segment list and rules. Sync applies the rules to new and updated members; counts, filters, Supply360 and campaigns use the segments.',
+    where:
+      'MADP’s segment list and rules. Sync applies the rules to new and updated members; counts, filters, Supply360 and campaigns use the segments.',
     how: [
       'Add a segment, then add a rule linking a panel’s category value (for example “b2c”) to it.',
       'Rename or reorder with Edit. Archive to hide a segment and stop new members joining; Restore brings it back.',
@@ -49,22 +59,28 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/geo': {
     why: 'See where people live and how panels and segments overlap.',
-    where: 'MADP’s unique-person records; each person is placed once by source precedence. Small cells are hidden.',
+    where:
+      'MADP’s unique-person records; each person is placed once by source precedence. Small cells are hidden.',
     how: ['Filter by panel and segment.', 'Read the country, state and city tables, then the overlap grid.'],
   },
   '/panellists': {
     why: 'Find a person across all panels and see their memberships in one place.',
     where: 'MADP’s unique-person records. Contact details are masked; opening a profile is logged.',
-    how: ['Search or filter by panel, segment or minor status.', 'Open a person to see each panel account, consent and answers you are allowed to see.'],
+    how: [
+      'Search or filter by panel, segment or minor status.',
+      'Open a person to see each panel account, consent and answers you are allowed to see.',
+    ],
   },
   '/identity': {
     why: 'Review accounts on different panels that look like the same person.',
-    where: 'MADP’s match suggestions. Merging joins people, never panels: each panel keeps its own membership, consent and rewards.',
+    where:
+      'MADP’s match suggestions. Merging joins people, never panels: each panel keeps its own membership, consent and rewards.',
     how: ['Compare the two records.', 'Merge or keep apart with a reason. Every merge can be undone.'],
   },
   '/activity': {
     why: 'See what is happening on T2O, MFR and MHO right now: sign-ups, survey completes, redemptions and new tickets in one list.',
-    where: 'Sign-ups, completes and redemptions come from MADP’s synced copy of each panel (after each sync). New tickets come straight from each panel’s admin API. Only panel, segment, country, survey, points and times are shown.',
+    where:
+      'Sign-ups, completes and redemptions come from MADP’s synced copy of each panel (after each sync). New tickets come straight from each panel’s admin API. Only panel, segment, country, survey, points and times are shown.',
     how: [
       'Leave the screen open: it checks every 20 seconds and plays a sound for new lines (turn it off with the speaker button).',
       'Use the chips to show only some kinds or some panels.',
@@ -73,7 +89,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/daily-summary': {
     why: 'See in one minute how yesterday went on T2O, MFR and MHO: sign-ups, survey completes, points and redemptions, each compared with the day before.',
-    where: 'MADP’s synced copy of each panel, counted by India time (midnight to midnight). Counts only: no names or e-mails.',
+    where:
+      'MADP’s synced copy of each panel, counted by India time (midnight to midnight). Counts only: no names or e-mails.',
     how: [
       'It opens on yesterday. Use Day before, Next day or the date box to look at another day.',
       'The bars are 14 days of sign-ups and the line is survey completes; the brightest bar is the day shown.',
@@ -82,7 +99,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/alert-rules': {
     why: 'Get told when something unusual happens on a panel, such as a sign-up spike or a day with too few survey completes.',
-    where: 'Your own rules, checked against MADP’s synced copy of each panel every two minutes while the console is open. Nothing is sent outside the console.',
+    where:
+      'Your own rules, checked against MADP’s synced copy of each panel every two minutes while the console is open. Nothing is sent outside the console.',
     how: [
       'Add a rule: what to watch, which panel, the last hour or day, above or below which number.',
       'The amber siren next to the bell lights up and chimes when a rule fires.',
@@ -91,7 +109,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/members': {
     why: 'Look up and help a member of the brand picked at the top.',
-    where: 'The panel itself, through its signed admin API. E-mail and phone stay masked unless you have the PII permission and give a reason.',
+    where:
+      'The panel itself, through its signed admin API. E-mail and phone stay masked unless you have the PII permission and give a reason.',
     how: [
       'Search by name, id, e-mail or phone, or type in the filter under any column heading and press Enter.',
       'Click a column name to sort by it; click again to flip the order.',
@@ -101,7 +120,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/members/archive': {
     why: 'Bring back a member who was deleted or archived by mistake, or remove a deleted member for good.',
-    where: 'The panel of the brand picked at the top, through its admin API. A delete only hides the member; nothing is erased until a permanent delete.',
+    where:
+      'The panel of the brand picked at the top, through its admin API. A delete only hides the member; nothing is erased until a permanent delete.',
     how: [
       'Deleted: members deleted from the duplicates page, the members list or a member page. Restore works for 30 days after the delete.',
       'Permanent delete removes the member record and profile answers for good. It needs a reason, typing DELETE, the privacy permission, and a different admin from the one who deleted the member.',
@@ -129,16 +149,24 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/questionnaires': {
     why: 'Change a profile’s pages, questions and show-if logic safely.',
     where: 'Drafts stay in MADP; after a second admin approves, the change is written to the panel.',
-    how: ['Open a profile and edit its draft.', 'Ask a second admin to approve; only then does the panel receive it.'],
+    how: [
+      'Open a profile and edit its draft.',
+      'Ask a second admin to approve; only then does the panel receive it.',
+    ],
   },
   '/segments': {
     why: 'Manage the panel’s own sign-up segments and saved audiences.',
-    where: 'The panel’s segments, through its admin API. MADP’s cross-panel segments are on Audience segments.',
-    how: ['Change a segment’s sign-up rules with a reason (they apply to new sign-ups).', 'Build an audience from filters and count it.'],
+    where:
+      'The panel’s segments, through its admin API. MADP’s cross-panel segments are on Audience segments.',
+    how: [
+      'Change a segment’s sign-up rules with a reason (they apply to new sign-ups).',
+      'Build an audience from filters and count it.',
+    ],
   },
   '/surveys': {
     why: 'See the brand’s surveys and invite members to one.',
-    where: 'The panel’s surveys, through its admin API. Inviting never sends e-mail while the e-mail switch is off.',
+    where:
+      'The panel’s surveys, through its admin API. Inviting never sends e-mail while the e-mail switch is off.',
     how: ['Open a survey.', 'Count invitations in a dry run first, then invite.'],
   },
   '/points': {
@@ -153,43 +181,77 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/quality-thresholds': {
     why: 'Decide every number behind a panel’s quality score from one place: the flag limit, the points each rule takes off, a new survey’s minimum score, the tiers, and what a finished profile or survey adds.',
-    where: 'Saved in MADP per panel. MADP’s own numbers apply as soon as a second admin approves; the panel’s numbers are sent to the panel when it supports it (Panel API Contract 1.7.0), otherwise they wait in MADP.',
-    how: ['Pick the brand at the top.', 'Change the numbers and write why.', 'A second admin approves or rejects it.', 'Every step is in the audit log with the old and new values.'],
+    where:
+      'Saved in MADP per panel. MADP’s own numbers apply as soon as a second admin approves; the panel’s numbers are sent to the panel when it supports it (Panel API Contract 1.7.0), otherwise they wait in MADP.',
+    how: [
+      'Pick the brand at the top.',
+      'Change the numbers and write why.',
+      'A second admin approves or rejects it.',
+      'Every step is in the audit log with the old and new values.',
+    ],
   },
   '/experts': {
     why: 'Verify professionals who asked to be shown as experts.',
     where: 'The panel’s expert requests. Every look and decision is audited; nothing is e-mailed.',
-    how: ['Check the LinkedIn profile and work e-mail domain by hand.', 'Verify, or decline with a note the member sees.'],
+    how: [
+      'Check the LinkedIn profile and work e-mail domain by hand.',
+      'Verify, or decline with a note the member sees.',
+    ],
+  },
+  '/social-follows': {
+    why: 'Members follow the panel on Instagram, Facebook, LinkedIn, YouTube or X and send their username with a screenshot to earn bonus points. This is where those requests are checked, so they no longer sit unseen on the panel.',
+    where:
+      'Read live from the panel (Panel API Contract 1.11.0). Approving credits the page’s points once on the panel; at or above the brand’s four-eyes amount a second admin must approve too. Every look and decision is in the audit log. MADP keeps only who, platform and status, for the Panellists “social follow verified” filter.',
+    how: [
+      'Pick the brand at the top, then Waiting, Approved, Rejected or All, and a platform if you like.',
+      'Open a request to see the screenshot and the handle; check the handle follows the page.',
+      'Approve or reject with a reason. Approved is final; a rejected member can send it again.',
+      'An old panel build says it needs the update; nothing is changed then.',
+    ],
   },
   '/rewards': {
     why: 'Handle redemptions, the catalogue, prize draws and bonus offers.',
     where: 'The panel’s rewards. Nothing pays anyone: “Mark paid” records a payment the team made by hand.',
-    how: ['Work through the redemption queue.', 'Edit the catalogue and offers; large payments need a second admin.'],
+    how: [
+      'Work through the redemption queue.',
+      'Edit the catalogue and offers; large payments need a second admin.',
+    ],
   },
   '/prize-machines': {
     why: 'Set up the claw, lift and spiral prize games per segment.',
-    where: 'The panel. Members see a machine only while it is live, their country is cleared and the Prize machines switch is on.',
+    where:
+      'The panel. Members see a machine only while it is live, their country is cleared and the Prize machines switch is on.',
     how: ['Set prizes, odds, plays per day and countries.', 'Save with a reason.'],
   },
   '/engagement': {
     why: 'Run polls, teen creative tasks, challenges, ideas, stories and streaks.',
-    where: 'The panel. Teen copy may not mention money; teen ideas are seen only by moderators until approved.',
+    where:
+      'The panel. Teen copy may not mention money; teen ideas are seen only by moderators until approved.',
     how: ['Pick a feature tab.', 'Create, moderate or switch items on and off.'],
   },
   '/teens': {
     why: 'Handle members turning 18: guardian consent ends and the adult terms must be accepted.',
     where: 'The panel’s teen accounts. Guardian details are masked.',
-    how: ['See who turns 18 soon and who is paused.', 'Move a member now or close an account, with a reason.'],
+    how: [
+      'See who turns 18 soon and who is paused.',
+      'Move a member now or close an account, with a reason.',
+    ],
   },
   '/teens/registrations': {
     why: 'Follow every Teen Panel registration and unblock stuck ones.',
     where: 'The panel’s registration pipeline. Only the transitions the panel allows are offered.',
-    how: ['Filter by status.', 'Approve a manual review, cancel, or renew an expired guardian invitation, with a reason.'],
+    how: [
+      'Filter by status.',
+      'Approve a manual review, cancel, or renew an expired guardian invitation, with a reason.',
+    ],
   },
   '/data-requests': {
     why: 'Handle members’ requests to delete their account and data.',
     where: 'The panel’s requests. The console never deletes: the deletion is carried out by the runbook.',
-    how: ['Approve once nothing blocks it (an open reward request does).', 'Carry it out by the runbook, then mark it done.'],
+    how: [
+      'Approve once nothing blocks it (an open reward request does).',
+      'Carry it out by the runbook, then mark it done.',
+    ],
   },
   '/tickets': {
     why: 'Answer member questions for the brand picked at the top.',
@@ -203,12 +265,14 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/help-centre': {
     why: 'Add questions and answers to the member Help centre.',
-    where: 'The panel’s Help centre, next to the built-in guides. Teen-visible entries may not mention money.',
+    where:
+      'The panel’s Help centre, next to the built-in guides. Teen-visible entries may not mention money.',
     how: ['Add or edit an entry as a draft.', 'Publish when ready.'],
   },
   '/auto-support': {
     why: 'Member tickets from all three panels in one place. Rules answer most of them in seconds from the member’s own data, with no AI; the rest wait here for a person.',
-    where: 'MADP’s support tables. Panels send tickets with a signed call and read the replies back for their My Tickets page. Member e-mails are stored encrypted and shown masked. DEMO tickets carry a DEMO badge and never count in live numbers.',
+    where:
+      'MADP’s support tables. Panels send tickets with a signed call and read the replies back for their My Tickets page. Member e-mails are stored encrypted and shown masked. DEMO tickets carry a DEMO badge and never count in live numbers.',
     how: [
       'Start with the “Needs a person” tile, then “Reply overdue”.',
       'Open a ticket: “Why the engine did this” shows each rule and the first condition that was not true.',
@@ -218,7 +282,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/auto-support/control': {
     why: 'Stop or pause automatic answers quickly: for everything, one panel, or one topic. Turn on approval mode or an incident message.',
-    where: 'MADP’s automation switches. Changes reach every server within seconds; tickets already being answered re-check the switches before posting.',
+    where:
+      'MADP’s automation switches. Changes reach every server within seconds; tickets already being answered re-check the switches before posting.',
     how: [
       'Write a reason first; every change is kept with who made it and why.',
       'Use a timed pause (1 to 24 h) for short outages: it turns itself back on.',
@@ -229,37 +294,72 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/auto-support/bank': {
     why: 'Teach the matcher which words mean which topic, fix common spellings, and list words that must always reach a person.',
     where: 'MADP’s intent bank. Used for every new ticket on the panels each intent is scoped to.',
-    how: ['Try a message in the test box first.', 'Add keywords with a weight (a clear match needs 6 points and a 2-point lead).', 'Add synonyms for spellings members use.', 'Removing a sensitive word needs a Super Admin and a reason.'],
+    how: [
+      'Try a message in the test box first.',
+      'Add keywords with a weight (a clear match needs 6 points and a 2-point lead).',
+      'Add synonyms for spellings members use.',
+      'Removing a sensitive word needs a Super Admin and a reason.',
+    ],
   },
   '/auto-support/rules': {
     why: 'Decide, for each topic, what reply and which automatic fix a member gets, based on their own account data.',
-    where: 'MADP’s rule table. The member data comes from each panel’s status API (Panel API Contract 1.6, admin.support.status).',
-    how: ['Pick a topic; rules run top to bottom and the first that fits wins.', 'Edit conditions, the action and the reply template, then save as a new version.', 'Use Versions to restore an earlier one in one click.', 'Run the dry run with changed member data to check the result.'],
+    where:
+      'MADP’s rule table. The member data comes from each panel’s status API (Panel API Contract 1.6, admin.support.status).',
+    how: [
+      'Pick a topic; rules run top to bottom and the first that fits wins.',
+      'Edit conditions, the action and the reply template, then save as a new version.',
+      'Use Versions to restore an earlier one in one click.',
+      'Run the dry run with changed member data to check the result.',
+    ],
   },
   '/auto-support/templates': {
     why: 'Write the replies members read, warm and clear, with two or more versions of each.',
-    where: 'MADP’s template table, per panel and language. Placeholders are filled from the member data; a reply with an empty value is never sent.',
-    how: ['Pick a panel and a template.', 'Click a field to insert it.', 'Preview with the sample member, then save.', 'Hindi versions should be written by a native writer.'],
+    where:
+      'MADP’s template table, per panel and language. Placeholders are filled from the member data; a reply with an empty value is never sent.',
+    how: [
+      'Pick a panel and a template.',
+      'Click a field to insert it.',
+      'Preview with the sample member, then save.',
+      'Hindi versions should be written by a native writer.',
+    ],
   },
   '/auto-support/faq': {
     why: 'Answer common questions on the panel’s Help page, before the member raises a ticket.',
     where: 'MADP’s FAQ table; panels search it through the signed ticket API.',
-    how: ['Pick the panel and add or edit an article.', 'Add search words members use.', 'Watch views and “helped” counts to see what works.'],
+    how: [
+      'Pick the panel and add or edit an article.',
+      'Add search words members use.',
+      'Watch views and “helped” counts to see what works.',
+    ],
   },
   '/auto-support/limits': {
     why: 'Caps that keep automatic fixes safe: how often, how much and how much in a day.',
-    where: 'MADP’s limits table, checked before every automatic credit or resend. Every action is logged with an idempotency key.',
-    how: ['Super Admin only: change a cap with a reason.', 'Any change clears the finance sign-off; record it again once finance agrees.'],
+    where:
+      'MADP’s limits table, checked before every automatic credit or resend. Every action is logged with an idempotency key.',
+    how: [
+      'Super Admin only: change a cap with a reason.',
+      'Any change clears the finance sign-off; record it again once finance agrees.',
+    ],
   },
   '/auto-support/reports': {
     why: 'See whether automation is working: the share solved with no person, reply speed, reopen and no-topic rates, per topic and per week.',
-    where: 'MADP’s support tables. Live and DEMO are counted apart. A ticket counts as automatic only if no person touched it and it was not reopened.',
-    how: ['Pick the dates and panel.', 'Look at topics with a high “No” rate first.', 'In Unmatched review, add the missing words to a topic.'],
+    where:
+      'MADP’s support tables. Live and DEMO are counted apart. A ticket counts as automatic only if no person touched it and it was not reopened.',
+    how: [
+      'Pick the dates and panel.',
+      'Look at topics with a high “No” rate first.',
+      'In Unmatched review, add the missing words to a topic.',
+    ],
   },
   '/auto-support/import': {
     why: 'Load the content packs (intents, keywords, rules, templates, FAQ) from CSV, and check the bank is ready before launch.',
-    where: 'MADP’s support bank. A file is saved only when every row is valid; rules and templates get a version each.',
-    how: ['Pick the file type, paste or choose the CSV and run the dry run.', 'Fix the rows with errors, then save.', 'Run the replay test with real member questions: aim for 90% or more.'],
+    where:
+      'MADP’s support bank. A file is saved only when every row is valid; rules and templates get a version each.',
+    how: [
+      'Pick the file type, paste or choose the CSV and run the dry run.',
+      'Fix the rows with errors, then save.',
+      'Run the replay test with real member questions: aim for 90% or more.',
+    ],
   },
   '/auto-support/settings': {
     why: 'Reply times, working hours, each panel’s signature and links, e-mail, and the keys panels use to send tickets.',
@@ -273,12 +373,14 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/content': {
     why: 'Edit the brand’s privacy, terms, cookie and other site pages.',
-    where: 'The panel’s site. Until a page is published, the site shows its built-in text. Legal pages need a second admin.',
+    where:
+      'The panel’s site. Until a page is published, the site shows its built-in text. Legal pages need a second admin.',
     how: ['Open a page and edit the draft.', 'Publish (or ask a second admin for a legal page).'],
   },
   '/questions': {
     why: 'See every question from every panel by segment and profile, and add or change profile questions.',
-    where: 'MADP’s question registry, filled by sync. Edits go to each panel’s question bank through its admin API; nothing is merged across panels without an approved mapping.',
+    where:
+      'MADP’s question registry, filled by sync. Edits go to each panel’s question bank through its admin API; nothing is merged across panels without an approved mapping.',
     how: [
       'Search by text or panel, or open a segment and a profile.',
       'Press Edit on a question, or Add a question.',
@@ -302,7 +404,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/connectors': {
     why: 'Check that each panel’s sync is healthy and see what it brought in.',
-    where: 'MADP’s connectors. A panel runs on DEMO data until live sync is approved and its connection is set.',
+    where:
+      'MADP’s connectors. A panel runs on DEMO data until live sync is approved and its connection is set.',
     how: ['Read each panel’s mode and health.', 'Run an import or sync and open its reconciliation.'],
   },
   '/panels': {
@@ -316,7 +419,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/networks': {
     why: 'Bring in a panel network that runs on other software, without a developer.',
-    where: 'An encrypted inbox per network in MADP. The normal sync reads it, with matching, consent and audit.',
+    where:
+      'An encrypted inbox per network in MADP. The normal sync reads it, with matching, consent and audit.',
     how: [
       'Approve live sync for the network on Panel connections.',
       'Upload a CSV or Excel file: check it first, then import. Or make a push key for the network’s system.',
@@ -325,7 +429,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/panel-connections': {
     why: 'Tell MADP how to reach each panel, and approve live sync, without server settings.',
-    where: 'MADP. Tokens are stored encrypted and never shown again. A second Super Admin approves changes when one exists.',
+    where:
+      'MADP. Tokens are stored encrypted and never shown again. A second Super Admin approves changes when one exists.',
     how: [
       'Edit a panel’s addresses and tokens, then Test connection.',
       'Check contract: the panel tells MADP its API contract version and what it offers. MADP then calls only that.',
@@ -336,7 +441,10 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/communications': {
     why: 'Prepare templates and campaigns for each panel’s own brand.',
     where: 'MADP. A second person approves every version. Runs are dry runs; nothing is sent.',
-    how: ['Create a template, then a campaign.', 'Run it as a dry run to see who would get it and why others would not.'],
+    how: [
+      'Create a template, then a campaign.',
+      'Run it as a dry run to see who would get it and why others would not.',
+    ],
   },
   '/communications/mailers': {
     why: 'Browse the panels’ own e-mail templates from the mailer packs.',
@@ -345,7 +453,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/communications/reminders': {
     why: 'Bring members back to finish what they started: set a password, accept the terms, fill in the profile, take waiting surveys, redeem points or keep a streak. You only set the days; the system does the rest.',
-    where: 'The panel of the brand picked at the top checks every member with plain rules (no AI) and sends one reminder at a time on the dashboard, e-mail, and WhatsApp, SMS or push when the member chose them.',
+    where:
+      'The panel of the brand picked at the top checks every member with plain rules (no AI) and sends one reminder at a time on the dashboard, e-mail, and WhatsApp, SMS or push when the member chose them.',
     how: [
       'Turn a reminder on and set every how many days and at most how many times.',
       'Press Preview to see how many members would get each one today. Nothing is sent.',
@@ -360,7 +469,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/participation': {
     why: 'See every survey each member started or finished on T2O, MFR and MHO, with the result and the points it earned.',
-    where: 'A read-only copy of each panel’s survey responses, refreshed on every sync. Panels are shown side by side, never added together.',
+    where:
+      'A read-only copy of each panel’s survey responses, refreshed on every sync. Panels are shown side by side, never added together.',
     how: [
       'Pick a panel or a result (Complete, Terminate…) to narrow the list.',
       'Type part of a survey name to find who took it.',
@@ -369,12 +479,14 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/loyalty': {
     why: 'See each panel’s reward wallets and approve survey completes for payment.',
-    where: 'A read-only mirror of the panels’ wallets. Panels are never added together; nothing here changes a wallet.',
+    where:
+      'A read-only mirror of the panels’ wallets. Panels are never added together; nothing here changes a wallet.',
     how: ['Pick a panel.', 'Record client approval of completes that are pending.'],
   },
   '/supply360': {
     why: 'Manage the Supply360 service clients that ask MADP for counts and eligibility.',
-    where: 'MADP. Supply360 gets counts and pseudonymous references only, never names, answers or health data.',
+    where:
+      'MADP. Supply360 gets counts and pseudonymous references only, never names, answers or health data.',
     how: [
       'Switch live sync on for T2O, MFR and MHO in Panel connections first: a client keeps the data mode it was created with.',
       'Create a client with the three panels ticked, then copy the MADP address, client id and secret.',
@@ -389,13 +501,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/privacy': {
     why: 'Handle access, correction, deletion and restriction requests on time.',
-    where: 'MADP, with a trail nobody can edit. The person who logs a request never verifies or carries it out.',
+    where:
+      'MADP, with a trail nobody can edit. The person who logs a request never verifies or carries it out.',
     how: ['Log the request.', 'Verify it (another admin), then carry it out before the due date.'],
   },
   '/audit': {
     why: 'Check who did what, and prove nothing was changed afterwards.',
     where: 'MADP’s append-only, hash-chained audit log. Personal data in values is masked.',
-    how: ['Filter by action, actor or date.', 'Run the chain check to confirm no entry was changed or removed.'],
+    how: [
+      'Filter by action, actor or date.',
+      'Run the chain check to confirm no entry was changed or removed.',
+    ],
   },
   '/admins': {
     why: 'Manage who can use the console and what they may do.',
@@ -408,7 +524,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   '/sessions': {
     why: 'You decide how long people stay signed in to the console and how long each panel’s integration token lasts, not a developer.',
-    where: 'MADP’s own sign-in sessions, and the tokens MADP uses to read T2O, MFR and MHO. Only a Super Admin of every brand can change them.',
+    where:
+      'MADP’s own sign-in sessions, and the tokens MADP uses to read T2O, MFR and MHO. Only a Super Admin of every brand can change them.',
     how: [
       'Pick the idle time and the longest sign-in, or Never, give a reason and save. It applies to people signed in now too.',
       'See who is signed in and sign out one person or everyone else.',
@@ -431,7 +548,10 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/switches': {
     why: 'Turn money, legal and e-mail features on or off per brand, segment or country.',
     where: 'MADP; the panel checks a switch when it acts, so a change applies within ten seconds.',
-    how: ['Pick a feature.', 'Set it for the brand, a segment or a country, with a reason. The kill switch beats every rule.'],
+    how: [
+      'Pick a feature.',
+      'Set it for the brand, a segment or a country, with a reason. The kill switch beats every rule.',
+    ],
   },
 };
 

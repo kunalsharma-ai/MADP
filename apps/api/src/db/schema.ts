@@ -1792,6 +1792,39 @@ export const qualityThresholds = pgTable(
 );
 
 /**
+ * Members' social follow requests (Panel API Contract 1.11.0, admin.social_follows), 2026-12-08. The panel keeps the
+ * request, the handle and the screenshot; MADP keeps only what its filters and four-eyes need: who (the panel member
+ * id), which platform, the status and the points. Refreshed whenever the Social follows screen or a member page reads
+ * the panel, and by "Refresh from the panel". `awaiting_*` holds an approval that waits for a second MADP admin (points
+ * at or above the brand's four-eyes amount); nothing is sent to the panel until then.
+ */
+export const socialFollows = pgTable(
+  'social_follow',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    /** The request's id on the panel. */
+    sourceId: text('source_id').notNull(),
+    sourceMemberId: text('source_member_id').notNull(),
+    platform: text('platform').notNull(),
+    /** pending, approved, rejected (as the panel last said). */
+    status: text('status').notNull(),
+    points: integer('points').notNull().default(0),
+    requestedAt: timestamp('requested_at', { withTimezone: true }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
+    awaitingBy: uuid('awaiting_by'),
+    awaitingReason: text('awaiting_reason'),
+    awaitingAt: timestamp('awaiting_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('social_follow_source_idx').on(t.dataMode, t.panel, t.sourceId),
+    index('social_follow_member_idx').on(t.dataMode, t.panel, t.sourceMemberId, t.status),
+  ],
+);
+
+/**
  * A rule-based fix to MADP's copy of member records (e.g. time zone from a single-zone country). Previewed by one
  * admin, applied only when a second approves. Changes MADP's copy only, never the panel.
  */

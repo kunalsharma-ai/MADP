@@ -54,6 +54,7 @@ import {
   Siren,
   Archive,
   SlidersHorizontal,
+  Share2,
 } from 'lucide-react';
 import { NAV } from './nav';
 
@@ -61,6 +62,7 @@ import { NAV } from './nav';
 export const ICONS = {
   Archive,
   SlidersHorizontal,
+  Share2,
   Activity,
   CalendarDays,
   Siren,
@@ -134,4 +136,3 @@ export function tintFor(href: string): [string, string] {
   const i = ORDER.indexOf(href);
   return TINTS[(i < 0 ? 0 : i) % TINTS.length]!;
 }
-

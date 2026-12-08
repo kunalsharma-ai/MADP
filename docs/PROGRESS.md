@@ -1272,3 +1272,23 @@ the value of an answer never changes and a retired answer is hidden, not deleted
 a plain message and nothing is sent. Tested with a stand-in panel for all three brands
 (`apps/api/test/profile-create-one-answer.test.ts`) and in each panel's own tests. Not deployed.
 
+## Social follows in MADP (2026-12-08)
+
+Kunal asked where members' "follow us on social media / verify" requests go, and to bring them into MADP for all
+three panels. Audit: no panel sent them anywhere external; each kept them on its own backend. T2O saved them as
+pending but nothing could decide them (its /admin/socials page called a PUT that did not exist), so no points were
+ever paid; it also listed every member's requests to any signed-in member and stored screenshots under a guessable
+public name. MFR had no routes at all, so its admin page was empty and its member site had no form. MHO had a full
+flow but MADP only saw a "+50 other" reward line.
+
+Contract 1.11.0 adds `admin.social_follows` (panel routes in turn2opinion, MFR and MHO, code only; MFR also gets the
+member routes and a "Follow us and earn" card on Referrals). New console screen Panel → Social follows: per brand,
+Waiting / Approved / Rejected / All and per platform, one page of 50 at a time, the screenshot, approve or reject
+with a reason (`points.adjust`; audit `social_follow.view`, `social_follow.approve`, `social_follow.reject`).
+Approving credits the points once on the panel; at or above the brand's four-eyes amount it waits for a second admin
+(`social_follow.approve.requested`). MADP keeps a small copy (table `social_follow`, migration 0043: member, platform,
+status, points; never the handle or screenshot), refreshed on every read and by Refresh from the panel, so Panellists
+has a "Social follow verified" filter. The member page shows the member's follows. A panel build without 1.11.0 shows
+a plain "needs an update" message and nothing is sent. Tested with a stand-in panel for all three brands
+(`apps/api/test/social-follows.test.ts`) and in each panel's own tests. Not deployed.
+

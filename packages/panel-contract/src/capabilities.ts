@@ -302,6 +302,14 @@ export const CAPABILITIES = {
       'An admin adds a new profile to a segment from MADP. The panel creates it switched off and empty, so members see nothing until its questions are added through the questionnaire builder (approved by a second admin) and it is switched on.',
     surface: 'admin',
   },
+  // ---- social follow verification (since 1.11.0) -----------------------------------------------------------------
+  'admin.social_follows': {
+    title: 'Social follow verification',
+    purpose:
+      'Members send their handle and a screenshot to show they follow the panel on social media. MADP lists the requests, shows the screenshot and approves or rejects each with a reason; approving credits the points once.',
+    surface: 'admin',
+    personal: true,
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -334,6 +342,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.members.contact',
   'admin.profiles.create',
   'admin.question_bank.option',
+  'admin.social_follows',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(

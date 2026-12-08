@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.10.0",
+    "version": "1.11.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -216,6 +216,10 @@
     {
       "name": "admin.profiles.create",
       "description": "New profiles. An admin adds a new profile to a segment from MADP. The panel creates it switched off and empty, so members see nothing until its questions are added through the questionnaire builder (approved by a second admin) and it is switched on."
+    },
+    {
+      "name": "admin.social_follows",
+      "description": "Social follow verification. Members send their handle and a screenshot to show they follow the panel on social media. MADP lists the requests, shows the screenshot and approves or rejects each with a reason; approving credits the points once."
     },
     {
       "name": "admin.question_bank.option",
@@ -17970,6 +17974,338 @@
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/social-follows": {
+      "get": {
+        "operationId": "admin.socialFollows.get",
+        "summary": "Social follow requests, one page at a time (pending oldest first, others newest first): {total, page, pageSize, counts {pending, approved, rejected}, platforms, items [{id, member {id, name, email (masked)}, platform, handle, status, points, hasScreenshot, createdAt, decidedAt, decidedBy, reason}]}",
+        "tags": [
+          "admin.social_follows"
+        ],
+        "x-madp-capability": "admin.social_follows",
+        "x-madp-writes": false,
+        "x-madp-personal-data": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "member",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "oneOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/social-follows/{id}": {
+      "get": {
+        "operationId": "admin.socialFollow.get",
+        "summary": "One request with its screenshot: the list item plus {screenshot: {contentType, data (base64)} or null}",
+        "tags": [
+          "admin.social_follows"
+        ],
+        "x-madp-capability": "admin.social_follows",
+        "x-madp-writes": false,
+        "x-madp-personal-data": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/social-follows/{id}/decision": {
+      "post": {
+        "operationId": "admin.socialFollowDecision.post",
+        "summary": "Approve or reject: body {decision: approve|reject, reason}. Approving credits the points once; an approved request is final. Answers {id, member, before {status}, after {status}, points, credited}",
+        "tags": [
+          "admin.social_follows"
+        ],
+        "x-madp-capability": "admin.social_follows",
+        "x-madp-writes": true,
+        "x-madp-personal-data": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": false,
           "content": {

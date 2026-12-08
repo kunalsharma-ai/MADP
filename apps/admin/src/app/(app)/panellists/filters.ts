@@ -10,6 +10,8 @@ export interface DirFilters {
   verified?: 'true' | 'false';
   minor?: 'true';
   multi?: 'true';
+  /** People with an approved (verified) or waiting social follow request on a panel. */
+  social?: 'verified' | 'pending';
   membership?: 'active' | 'inactive' | 'deleted';
   guardian?: 'granted' | 'unknown' | 'denied' | 'withdrawn';
   issue?: PanellistIssue;
@@ -42,6 +44,7 @@ export function readDirFilters(sp: SP, panelCodes: string[], segmentKeys: string
     verified: pick(one(sp.verified), ['true', 'false'] as const),
     minor: pick(one(sp.minor), ['true'] as const),
     multi: pick(one(sp.multi), ['true'] as const),
+    social: pick(one(sp.social), ['verified', 'pending'] as const),
     membership: pick(one(sp.membership), ['active', 'inactive', 'deleted'] as const),
     guardian: pick(one(sp.guardian), ['granted', 'unknown', 'denied', 'withdrawn'] as const),
     issue: pick(one(sp.issue), ISSUES),

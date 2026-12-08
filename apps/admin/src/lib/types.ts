@@ -158,6 +158,8 @@ export interface PanellistSummary {
   guardianWaiting: number;
   under18NotTeen: number;
   noLocation: number;
+  /** People with a verified social follow (MADP's copy of the panels' Social follows). */
+  socialVerified?: number;
   countries: { code: string; people: number }[];
 }
 

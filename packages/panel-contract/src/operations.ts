@@ -905,6 +905,30 @@ const ADMIN: Record<string, ResourceSpec> = {
       PUT: 'Set the quality score settings (approved by two MADP admins): same body as GET, plus {reason, approvedBy}',
     },
   },
+  // members' "I follow you on social media" requests (since 1.11.0)
+  socialFollows: {
+    path: `${A}/social-follows`,
+    capability: 'admin.social_follows',
+    methods: {
+      GET: 'Social follow requests, one page at a time (pending oldest first, others newest first): {total, page, pageSize, counts {pending, approved, rejected}, platforms, items [{id, member {id, name, email (masked)}, platform, handle, status, points, hasScreenshot, createdAt, decidedAt, decidedBy, reason}]}',
+    },
+    query: ['status', 'platform', 'member', 'page', 'limit'],
+    answer: 'adminList',
+  },
+  socialFollow: {
+    path: `${A}/social-follows/{id}`,
+    capability: 'admin.social_follows',
+    methods: {
+      GET: 'One request with its screenshot: the list item plus {screenshot: {contentType, data (base64)} or null}',
+    },
+  },
+  socialFollowDecision: {
+    path: `${A}/social-follows/{id}/decision`,
+    capability: 'admin.social_follows',
+    methods: {
+      POST: 'Approve or reject: body {decision: approve|reject, reason}. Approving credits the points once; an approved request is final. Answers {id, member, before {status}, after {status}, points, credited}',
+    },
+  },
 };
 
 function expand(specs: Record<string, ResourceSpec>, defaultAuth: Auth, prefix: string): Operation[] {

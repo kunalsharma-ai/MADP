@@ -64,6 +64,7 @@ export const EXPORT_SCREENS = {
   questions: { title: 'Question registry', pii: false, needs: null },
   rewards: { title: 'Rewards', pii: true, needs: null },
   segments: { title: 'Segments', pii: false, needs: null },
+  social_follows: { title: 'Social follows', pii: true, needs: 'members.read' },
   supply360: { title: 'Supply360', pii: false, needs: null },
   surveys: { title: 'Surveys', pii: false, needs: null },
   survey: { title: 'Survey', pii: true, needs: null },

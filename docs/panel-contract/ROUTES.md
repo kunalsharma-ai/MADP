@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.10.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.11.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -335,6 +335,16 @@ Panel segments such as consumer, B2B, teens, HCP.
 |---|---|---|---|---|---|
 | GET | `/api/v1/admin/segments` | either |  |  | Segments of the brand |
 | PUT | `/api/v1/admin/segments/{name}` | either | yes |  | Change a segment |
+
+## `admin.social_follows` Social follow verification
+
+Members send their handle and a screenshot to show they follow the panel on social media. MADP lists the requests, shows the screenshot and approves or rejects each with a reason; approving credits the points once.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/social-follows` | either |  | yes | Social follow requests, one page at a time (pending oldest first, others newest first): {total, page, pageSize, counts {pending, approved, rejected}, platforms, items [{id, member {id, name, email (masked)}, platform, handle, status, points, hasScreenshot, createdAt, decidedAt, decidedBy, reason}]} |
+| GET | `/api/v1/admin/social-follows/{id}` | either |  | yes | One request with its screenshot: the list item plus {screenshot: {contentType, data (base64)} or null} |
+| POST | `/api/v1/admin/social-follows/{id}/decision` | either | yes | yes | Approve or reject: body {decision: approve|reject, reason}. Approving credits the points once; an approved request is final. Answers {id, member, before {status}, after {status}, points, credited} |
 
 ## `admin.support.actions` Support auto-fixes
 
