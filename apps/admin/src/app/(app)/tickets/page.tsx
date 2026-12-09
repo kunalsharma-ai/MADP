@@ -1,10 +1,22 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AlarmClock, CheckCircle2, Clock3, Inbox, MessagesSquare, UserX } from 'lucide-react';
+import { AlarmClock, CheckCircle2, Clock3, Headset, Inbox, MessagesSquare, UserX } from 'lucide-react';
+import { handoffLabel } from '@madp/contracts';
 import type { ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Card, CardHeader, EmptyState, PageHeader, Pager, btn, fmt, input } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Pager,
+  btn,
+  fmt,
+  fmtDate,
+  input,
+} from '@/components/ui';
 import { DownloadMenu } from '@/components/files';
 import { scopeText } from '@/lib/export-scope';
 import { TicketBoard, type TicketRow } from './ticket-board';
@@ -61,6 +73,76 @@ function Tile({
   );
 }
 
+/** A Support inbox ticket that automation handed to a person (GET /support/desk/tickets?view=needs_human). */
+interface Handover {
+  id: number;
+  ticketNo: string;
+  dataMode: string;
+  member: string;
+  category: string;
+  subCategory: string | null;
+  status: string;
+  handoffReason: string | null;
+  priority: number;
+  assigned: string | null;
+  slaDueAt: string | null;
+  slaBreached: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Tickets automation could not solve, from MADP's Support inbox, shown on the Ticket desk so the team works one list
+ * (Kunal, 9 Dec 2026). Reply opens the ticket in the Support inbox screen, where MADP fills the member's details.
+ */
+function Handovers({ rows, total }: { rows: Handover[]; total: number }) {
+  return (
+    <Card className="border-[#8b5cf6]/40">
+      <CardHeader
+        title={`${fmt(total)} handed over by automation`}
+        hint="Support inbox tickets automation could not solve, or where the member asked for the team. Open one to reply; the member sees it on the panel's Help page."
+        action={
+          <Link href="/auto-support?view=needs_human" className={btn.ghost}>
+            Open Support inbox
+          </Link>
+        }
+      />
+      <ul className="divide-y divide-border text-[13px]">
+        {rows.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5">
+            <Link
+              href={`/auto-support/${r.id}`}
+              className="font-mono text-[12px] font-semibold text-accent hover:underline"
+            >
+              {r.ticketNo}
+            </Link>
+            <span className="min-w-0 flex-1 truncate">
+              {r.category}
+              {r.subCategory ? ` · ${r.subCategory}` : ''} <span className="text-fg-3">· {r.member}</span>
+            </span>
+            <span className="text-[12px] text-fg-2">{handoffLabel(r.handoffReason)}</span>
+            {r.priority <= 2 ? <Badge tone="danger">P{r.priority}</Badge> : <Badge>P{r.priority}</Badge>}
+            {r.slaBreached ? <Badge tone="danger">Late</Badge> : null}
+            <span className="text-[12px] text-fg-3">{r.assigned ?? 'Unassigned'}</span>
+            <span className="text-[12px] text-fg-3">{fmtDate(r.updatedAt)}</span>
+            <Link href={`/auto-support/${r.id}`} className={btn.secondary}>
+              Open and reply
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {total > rows.length ? (
+        <p className="px-5 pb-3 text-[12px] text-fg-3">
+          Showing the first {fmt(rows.length)}.{' '}
+          <Link href="/auto-support?view=needs_human" className="font-semibold text-accent hover:underline">
+            See all in the Support inbox
+          </Link>
+        </p>
+      ) : null}
+    </Card>
+  );
+}
+
 interface Summary {
   overdue: number;
   resolvedToday: number;
@@ -75,22 +157,35 @@ export default async function TicketsPage({
 }) {
   const sp = await searchParams;
   const qs = new URLSearchParams();
-  qs.set('status', sp.status ?? 'open_all');
+  // "Needs a person" (the default): the panel's tickets that are not resolved, plus Support inbox hand-overs.
+  const status = sp.status ?? 'needs_person';
+  qs.set('status', status === 'needs_person' ? 'open_all' : status);
   for (const k of ['priority', 'q', 'page', 'tag', 'assignedTo'] as const) if (sp[k]) qs.set(k, sp[k]!);
-  const status = qs.get('status')!;
   const tag = sp.tag;
   const link = (o: Record<string, string | undefined>) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries(o)) if (v) u.set(k, v);
     return `/tickets${u.size ? `?${u}` : ''}`;
   };
+  // Support inbox hand-overs (MADP's own tickets), read before the panel so they show even when the panel's own
+  // ticket API is not connected or slow; null when the admin cannot read them or the inbox is not set up.
+  const inbox = await api<{ rows: Handover[]; total: number }>(
+    '/support/desk/tickets?view=needs_human',
+  ).catch(() => null);
+  const showHandovers =
+    !!inbox && inbox.rows.length > 0 && (status === 'needs_person' || status === 'open_all') && !tag;
   return (
     <>
       <PageHeader
         eyebrow="Support"
         title="Ticket desk"
-        description="Member queries for the brand picked at the top. Click a ticket to read it and reply in a side panel; tick rows to act on many at once. Replies show in the member's Support and Messages pages; nothing is e-mailed while the e-mail switches are off. Internal notes are never shown to the member."
+        description="Member queries for the brand picked at the top that need a person: the panel's own tickets, and Support inbox tickets that automation could not solve or where the member asked for the team. Click a ticket to read it and reply in a side panel; tick rows to act on many at once. Replies show in the member's Support and Messages pages; nothing is e-mailed while the e-mail switches are off. Internal notes are never shown to the member."
       />
+      {showHandovers && inbox ? (
+        <div className="mb-4">
+          <Handovers rows={inbox.rows} total={inbox.total} />
+        </div>
+      ) : null}
       {await withPanel(async () => {
         const d = await api<{
           items: TicketRow[];
@@ -108,9 +203,11 @@ export default async function TicketsPage({
           items: [],
         }));
         const assignees = people.items;
+        const handovers = inbox?.total ?? 0;
         const c = (k: string) => d.counts[k] ?? 0;
         const s = d.summary;
         const chips: [string, string, number | null][] = [
+          ['needs_person', 'Needs a person', c('new') + c('open') + c('pending') + handovers],
           ['open_all', 'Not resolved', c('new') + c('open') + c('pending')],
           ['new', 'New', c('new')],
           ['open', 'Open', c('open')],
@@ -121,7 +218,16 @@ export default async function TicketsPage({
         ];
         return (
           <div className="grid gap-4">
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-7">
+              <Tile
+                href={link({ status: 'needs_person' })}
+                active={status === 'needs_person' && !tag}
+                label="Needs a person"
+                value={c('new') + c('open') + c('pending') + handovers}
+                hint={`${fmt(handovers)} from automation`}
+                icon={<Headset className="size-5" aria-hidden />}
+                tone={handovers ? 'danger' : 'accent'}
+              />
               <Tile
                 href={link({ status: 'new' })}
                 active={status === 'new' && !tag}
@@ -276,7 +382,7 @@ export default async function TicketsPage({
             </Card>
             <Card>
               <CardHeader
-                title={`${fmt(d.total)} ticket${d.total === 1 ? '' : 's'}`}
+                title={`${fmt(d.total)} ${status === 'needs_person' ? 'panel ' : ''}ticket${d.total === 1 ? '' : 's'}`}
                 action={
                   <DownloadMenu
                     screen="tickets"

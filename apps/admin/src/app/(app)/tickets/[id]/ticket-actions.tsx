@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { ticketReplyAction, ticketStatusAction, ticketUpdateAction } from '@/app/panel-actions';
+import { PlaceholderWarning, unfilled } from '@/components/placeholder-warning';
 import { Card, CardHeader, btn, input } from '@/components/ui';
 import { AssignSelect, type Assignee } from '../assign-picker';
 
@@ -23,6 +24,7 @@ export function TicketActions({
 }) {
   const [pending, start] = useTransition();
   const [text, setText] = useState('');
+  const left = unfilled(text);
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>, msg: string, after?: () => void) =>
     start(async () => {
       const r = await fn();
@@ -40,10 +42,11 @@ export function TicketActions({
           onChange={(e) => setText(e.target.value)}
           placeholder="Write to the member, or a note for the team"
         />
+        <PlaceholderWarning left={left} />
         <div className="flex flex-wrap gap-2">
           <button
             className={btn.primary}
-            disabled={pending || text.trim().length < 2}
+            disabled={pending || text.trim().length < 2 || left.length > 0}
             onClick={() =>
               act(
                 () => ticketReplyAction(id, text, false),

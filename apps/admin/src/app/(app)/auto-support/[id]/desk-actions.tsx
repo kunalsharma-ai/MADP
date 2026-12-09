@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Bot, Hand, Lightbulb, Send, StickyNote } from 'lucide-react';
 import { Card, CardHeader, btn, input } from '@/components/ui';
+import { PlaceholderWarning, unfilled } from '@/components/placeholder-warning';
 import { useSupportCall } from '../use-call';
 
 /**
@@ -27,6 +28,7 @@ export function DeskActions({
 }) {
   const { pending, run } = useSupportCall();
   const [text, setText] = useState('');
+  const left = unfilled(text, true);
   const [ready, setReady] = useState('');
   const [reason, setReason] = useState('');
   const [showSuggest, setShowSuggest] = useState(false);
@@ -95,10 +97,11 @@ export function DeskActions({
             maxLength={5000}
           />
         </label>
+        <PlaceholderWarning left={left} />
         <div className="flex flex-wrap gap-2">
           <button
             className={btn.primary}
-            disabled={pending || text.trim().length < 2}
+            disabled={pending || text.trim().length < 2 || left.length > 0}
             onClick={() =>
               run(
                 'POST',
@@ -112,7 +115,7 @@ export function DeskActions({
           </button>
           <button
             className={btn.secondary}
-            disabled={pending || text.trim().length < 2}
+            disabled={pending || text.trim().length < 2 || left.length > 0}
             onClick={() =>
               run(
                 'POST',
@@ -238,6 +241,7 @@ export function DraftCard({
   const { pending, run } = useSupportCall();
   const [body, setBody] = useState(draft.body);
   const edited = body.trim() !== draft.body.trim();
+  const bodyLeft = unfilled(body, true);
   return (
     <Card className="border-warn/40">
       <CardHeader
@@ -252,10 +256,11 @@ export function DraftCard({
           onChange={(e) => setBody(e.target.value)}
           maxLength={5000}
         />
+        <PlaceholderWarning left={bodyLeft} />
         <div className="flex flex-wrap gap-2">
           <button
             className={btn.primary}
-            disabled={pending}
+            disabled={pending || bodyLeft.length > 0}
             onClick={() =>
               run('POST', `/support/desk/drafts/${draft.id}/send`, edited ? { body } : {}, {
                 ok: edited ? 'Edited reply sent' : 'Draft sent',

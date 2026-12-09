@@ -27,6 +27,7 @@ import {
   type TicketDetail,
 } from '@/app/panel-actions';
 import { Badge, btn, fmtDate, input } from '@/components/ui';
+import { PlaceholderWarning, unfilled } from '@/components/placeholder-warning';
 import { DeleteMember } from '../members/delete-tools';
 import { AssignSelect, assigneeLabel, type Assignee } from './assign-picker';
 
@@ -409,6 +410,7 @@ function TicketPanel({
 }) {
   const [t, setT] = useState<TicketDetail | null>(null);
   const [text, setText] = useState('');
+  const left = unfilled(text);
   const [pending, start] = useTransition();
   const load = () =>
     ticketGetAction(id).then((r) => {
@@ -561,10 +563,11 @@ function TicketPanel({
               onChange={(e) => setText(e.target.value)}
               placeholder="Write to the member, or a note for the team"
             />
+            <PlaceholderWarning left={left} />
             <div className="flex flex-wrap items-center gap-2">
               <button
                 className={btn.primary}
-                disabled={pending || text.trim().length < 2}
+                disabled={pending || text.trim().length < 2 || left.length > 0}
                 onClick={() =>
                   act(
                     () => ticketReplyAction(t.id, text, false),
@@ -577,7 +580,7 @@ function TicketPanel({
               </button>
               <button
                 className={btn.secondary}
-                disabled={pending || text.trim().length < 2}
+                disabled={pending || text.trim().length < 2 || left.length > 0}
                 onClick={() =>
                   act(
                     async () => {

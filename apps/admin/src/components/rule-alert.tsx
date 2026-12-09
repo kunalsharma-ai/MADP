@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Siren } from 'lucide-react';
-import { ALERT_METRIC_LABELS, type AlertRules } from '@madp/contracts';
+import { ALERT_METRIC_LABELS, ALERT_METRIC_NOW, type AlertRules } from '@madp/contracts';
 import { alertRulesAction } from '@/app/alert-rules-actions';
 import { cn } from '@/lib/cn';
 import { panelShort } from '@/lib/panel-names';
@@ -107,8 +107,9 @@ export function RuleAlert() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-semibold">{f.name}</p>
                     <p className="text-[11px] text-fg-2">
-                      {ALERT_METRIC_LABELS[f.metric]} in the last {f.window}: <strong>{fmtN(f.value)}</strong>{' '}
-                      ({f.comparator} {fmtN(f.threshold)})
+                      {ALERT_METRIC_LABELS[f.metric]}{' '}
+                      {ALERT_METRIC_NOW.has(f.metric) ? 'right now' : `in the last ${f.window}`}:{' '}
+                      <strong>{fmtN(f.value)}</strong> ({f.comparator} {fmtN(f.threshold)})
                     </p>
                   </div>
                 </li>

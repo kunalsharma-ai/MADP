@@ -12,6 +12,8 @@ import {
   SOLVED_STATUSES,
   type IntakeTicketCreate,
   type SupportTicketStatus,
+  unfilledMessage,
+  unfilledPlaceholders,
 } from '@madp/contracts';
 import {
   supportAttachments,
@@ -631,14 +633,12 @@ export class SupportTickets {
         .update(supportDrafts)
         .set({ state: 'discarded', decidedAt: new Date() })
         .where(and(eq(supportDrafts.ticketId, t.id), eq(supportDrafts.state, 'pending')));
-      await tx
-        .insert(supportMessages)
-        .values({
-          ticketId: t.id,
-          sender: 'note',
-          agentId: agent.id,
-          body: `Taken over by ${agent.email} at ${new Date().toISOString()}`,
-        });
+      await tx.insert(supportMessages).values({
+        ticketId: t.id,
+        sender: 'note',
+        agentId: agent.id,
+        body: `Taken over by ${agent.email} at ${new Date().toISOString()}`,
+      });
     });
   }
 
@@ -657,14 +657,12 @@ export class SupportTickets {
         updatedAt: new Date(),
       })
       .where(eq(supportTickets.id, t.id));
-    await this.db
-      .insert(supportMessages)
-      .values({
-        ticketId: t.id,
-        sender: 'note',
-        agentId: agent.id,
-        body: `Handed back to automation by ${agent.email}: ${reason}`,
-      });
+    await this.db.insert(supportMessages).values({
+      ticketId: t.id,
+      sender: 'note',
+      agentId: agent.id,
+      body: `Handed back to automation by ${agent.email}: ${reason}`,
+    });
   }
 
   async agentReply(t: Ticket, agent: { id: string; email: string }, body: string, resolve: boolean) {
@@ -674,6 +672,8 @@ export class SupportTickets {
     } catch (e) {
       throw new UnprocessableEntityException(`The reply can't be filled in: ${(e as Error).message}`);
     }
+    const left = unfilledPlaceholders(text);
+    if (left.length) throw new UnprocessableEntityException(unfilledMessage(left));
     if (t.automationMode === 'AUTO') await this.takeOver(t, agent);
     const subject = 'A reply from our team';
     await this.db.transaction(async (tx) => {
@@ -703,6 +703,8 @@ export class SupportTickets {
     if (!d) throw new NotFoundException('No pending draft');
     const t = await this.agentTicket(d.ticketId);
     const body = edited ? await this.engine.renderAgentText(t, edited) : d.body;
+    const left = unfilledPlaceholders(body);
+    if (left.length) throw new UnprocessableEntityException(unfilledMessage(left));
     await this.db.transaction(async (tx) => {
       const [fresh] = await tx.select().from(supportTickets).where(eq(supportTickets.id, t.id)).for('update');
       // Sent as written by the engine (or edited by the agent): it stays an automatic reply unless edited.

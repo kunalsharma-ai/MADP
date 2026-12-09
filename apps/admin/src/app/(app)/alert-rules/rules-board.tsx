@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { BellOff, Pencil, Plus, Siren, Trash2 } from 'lucide-react';
 import {
   ALERT_METRIC_LABELS,
+  ALERT_METRIC_NOW,
   type AlertMetric,
   type AlertRuleInput,
   type AlertRuleView,
@@ -75,7 +76,7 @@ function sentence(r: AlertRuleInput, panels: Panel[], segments: Segment[]) {
     ? (panels.find((p) => p.code === r.panel)?.shortName ?? r.panel.toUpperCase())
     : 'any panel';
   const seg = r.segment ? ` (${segments.find((s) => s.key === r.segment)?.label ?? r.segment})` : '';
-  return `${ALERT_METRIC_LABELS[r.metric].toLowerCase()}${seg} on ${where} in the last ${r.window} ${r.comparator === 'above' ? 'goes above' : 'drops below'} ${fmtN(r.threshold)}`;
+  return `${ALERT_METRIC_LABELS[r.metric].toLowerCase()}${seg} on ${where} ${ALERT_METRIC_NOW.has(r.metric) ? 'right now' : `in the last ${r.window}`} ${r.comparator === 'above' ? 'goes above' : 'drops below'} ${fmtN(r.threshold)}`;
 }
 
 function RuleForm({

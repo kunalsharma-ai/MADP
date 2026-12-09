@@ -128,6 +128,32 @@ Edit details form and the ticket number, and the admin changes the e-mail, phone
   automatically until it is agreed).
 - **Fixtures**: one or more per rule (109 in all) rather than three per rule.
 
+## One flow for every panel: "Needs a person" (9 Dec 2026)
+
+Kunal's target flow for T2O, MFR and MHO: automation answers what it can and those tickets stay in the **Support
+inbox** (Resolved auto); anything it cannot solve, or where the member asks for the team, shows for a person.
+
+- **Ticket desk → Needs a person** (the default view, per brand): the panel's own tickets that are not resolved, plus
+  the Support inbox tickets automation handed over (`automation_mode = HUMAN`, not solved). Hand-overs are read from
+  MADP first, so they show even when the panel's ticket API is down. "Open and reply" opens the ticket in the Support
+  inbox screen, where `{{member_first_name}}` and the other fields are filled.
+- **Support bell** (headset next to the bell, `GET /support/alerts`): per panel the admin holds `support.read` on,
+  hand-overs (late ones marked), new tickets on the panel's Ticket desk (shared 2-minute cache, unknown when the panel
+  does not answer) and today's automated tickets. Numbers, categories and the hand-over reason only, never the
+  member's words. Chimes when the count goes up.
+- **Alert rules**: two new metrics, "New support tickets" (in the last hour or day) and "Tickets waiting for a person"
+  (right now), per panel, for admins with `support.read` there.
+- **Alert mail to the team** (`team-alerts`, every 5 minutes): new tickets and hand-overs go to the alert e-mails in
+  Support settings, only for brands whose **Sending control** master and brand switches are both on and only when
+  SMTP is set. Ticket numbers, panel, category and reason only. Each ticket is looked at once (`team_alerted` tag,
+  a starting mark on the first run), so switching sending on later does not mail old tickets.
+- **Leftover placeholders are refused**: a member reply that still has `{name}`, `{oswald}` or a broken `{{ }}` after
+  MADP fills it is refused with 422 (Support inbox reply and draft send, and the panel Ticket desk reply). The reply
+  boxes show a red line and keep Send off until it is fixed. Internal notes are not checked.
+
+Still open (Kunal's approval): T2O's new portal "Raise a query" must use the help desk for automation to run on T2O
+(panel change), and a resolve e-mail to the member when MADP resolves a Ticket desk ticket (sends real mail).
+
 ## Roles
 
 - `support.read` / `support.reply`: agents (existing permissions).

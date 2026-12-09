@@ -9,6 +9,7 @@ import {
   Put,
   Query,
   Req,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { eq, sql } from 'drizzle-orm';
@@ -27,6 +28,8 @@ import {
   TicketUpdate,
   type BrandSelection,
   type PanelCode,
+  unfilledMessage,
+  unfilledPlaceholders,
 } from '@madp/contracts';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 import type { Request } from 'express';
@@ -179,6 +182,9 @@ export class SupportAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
+    // a member-facing reply must not go out half-filled ("Hi {oswald},"); internal notes may say anything
+    const left = body.internal ? [] : unfilledPlaceholders(body.message);
+    if (left.length) throw new UnprocessableEntityException(unfilledMessage(left));
     const t = await this.ticket(p, brand, id, req);
     const me = await this.database.db.query.adminUsers.findFirst({ where: eq(adminUsers.id, p.id) });
     // members see the agent's first name only
