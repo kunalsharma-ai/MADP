@@ -953,6 +953,62 @@ const ADMIN: Record<string, ResourceSpec> = {
       POST: 'Approve (show on the site) or reject (hide): body {decision: approve|reject, reason}. An approved rating can be rejected later and the other way round; the same decision twice answers 409 bad_transition. Answers {id, member, before {status}, after {status}}',
     },
   },
+  // members' team chat from the panel's Messages page (since 1.13.0)
+  chatSummary: {
+    path: `${A}/chat/summary`,
+    capability: 'admin.chat',
+    methods: {
+      GET: 'Counts for the menu badge: {unread (conversations with member messages the team has not read), open, late (open, member wrote last, unanswered longer than lateHours), lateHours}',
+    },
+  },
+  chatThreads: {
+    path: `${A}/chat/threads`,
+    capability: 'admin.chat',
+    methods: {
+      GET: 'Conversations, newest activity first, one page at a time: {total, page, pageSize, summary {open, waiting, closed, unread, late, lateHours}, items [{id, status (open|waiting|closed), topic, segment, assignedTo, messages, unread, memberUnread, last {at, from (member|team), text (preview)}, late, member {id, name, email (masked unless full=1), segment, country, status}, createdAt, updatedAt}]}',
+      POST: 'Start (or continue) a conversation with a member: body {memberId, message, agentName?, clientId?}. Answers {thread, message, status, emailSent, pushSent, emailReason}',
+    },
+    query: ['status', 'unread', 'late', 'segment', 'assignedTo', 'q', 'full', 'page'],
+    answer: 'adminList',
+  },
+  chatThread: {
+    path: `${A}/chat/threads/{id}`,
+    capability: 'admin.chat',
+    methods: {
+      GET: 'One conversation: the list item plus {conversation [{id, from (member|team), text, agent, at, readAt, clientId}] (the latest 50, oldest first), more}. Query before=<message id> pages back, full=1 unmasks the e-mail. Reading does not mark it read',
+      PUT: 'Assign or label it: body {assignedTo?, topic?}. Answers {id, assignedTo, topic}',
+    },
+    query: ['before', 'full'],
+  },
+  chatThreadReply: {
+    path: `${A}/chat/threads/{id}/reply`,
+    capability: 'admin.chat',
+    methods: {
+      POST: "Answer the member: body {message (plain text, at most 2000 characters), agentName?, clientId? (the same clientId twice stores one message), close?}. The conversation becomes waiting (or closed with close). E-mails the member only when the panel's own email_chat_reply switch is on. Answers {message, status, duplicate, emailSent, pushSent, emailReason}",
+    },
+  },
+  chatThreadRead: {
+    path: `${A}/chat/threads/{id}/read`,
+    capability: 'admin.chat',
+    methods: {
+      POST: "Mark the member's messages read by the team. Answers {id, unread: 0, teamReadAt}",
+    },
+  },
+  chatThreadStatus: {
+    path: `${A}/chat/threads/{id}/status`,
+    capability: 'admin.chat',
+    methods: {
+      POST: 'Set the status: body {status: open|waiting|closed}. Answers {before {status}, after {status}}',
+    },
+  },
+  chatMember: {
+    path: `${A}/chat/members/{id}`,
+    capability: 'admin.chat',
+    methods: {
+      GET: "One member's conversation, if any: {thread: the conversation as in GET chat/threads/{id}, or null}",
+    },
+    query: ['before', 'full'],
+  },
 };
 
 function expand(specs: Record<string, ResourceSpec>, defaultAuth: Auth, prefix: string): Operation[] {

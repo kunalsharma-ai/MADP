@@ -318,6 +318,14 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  // ---- members' team chat (since 1.13.0) --------------------------------------------------------------------------
+  'admin.chat': {
+    title: 'Team chat',
+    purpose:
+      "Members write to the panel's team from the Messages page of the member area. MADP lists the conversations, opens one, answers, marks it read, assigns it and closes it. A reply e-mails the member only when the panel's own switch for that is on.",
+    surface: 'admin',
+    personal: true,
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -352,6 +360,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.question_bank.option',
   'admin.social_follows',
   'admin.ratings',
+  'admin.chat',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(

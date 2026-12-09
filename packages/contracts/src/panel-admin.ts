@@ -842,6 +842,102 @@ export interface RatingPage {
   items: RatingItem[];
 }
 
+// ---- members' team chat (Panel API Contract 1.13.0, admin.chat; MFR's Messages page) ---------------------------------
+export const ChatStatus = z.enum(['open', 'waiting', 'closed']);
+export type ChatStatus = z.infer<typeof ChatStatus>;
+export const ChatList = z.object({
+  /** Default: open and waiting (everything not closed). */
+  status: z.enum(['active', 'open', 'waiting', 'closed', 'all']).default('active'),
+  unread: z.enum(['1']).optional(),
+  late: z.enum(['1']).optional(),
+  /** Name, e-mail or words of the last message. */
+  q: z.string().trim().max(80).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export type ChatList = z.infer<typeof ChatList>;
+export const ChatThreadQuery = z.object({
+  /** A message id: the page of messages before it. */
+  before: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/i, 'a message id')
+    .optional(),
+});
+export type ChatThreadQuery = z.infer<typeof ChatThreadQuery>;
+export const ChatReply = z
+  .object({
+    message: z.string().trim().min(1, 'Write a message first').max(2000),
+    /** Close the conversation with this answer. */
+    close: z.boolean().default(false),
+    /** The same id twice stores one message (a double click). */
+    clientId: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{6,64}$/)
+      .optional(),
+  })
+  .strict();
+export type ChatReply = z.infer<typeof ChatReply>;
+export const ChatStatusChange = z.object({ status: ChatStatus }).strict();
+export type ChatStatusChange = z.infer<typeof ChatStatusChange>;
+export const ChatAssign = z.object({ assignedTo: z.string().trim().max(120) }).strict();
+export type ChatAssign = z.infer<typeof ChatAssign>;
+export interface ChatMember {
+  id: string;
+  name: string;
+  email: string;
+  segment?: string;
+  country?: string;
+  status?: string;
+}
+export interface ChatThreadRow {
+  id: string;
+  status: ChatStatus;
+  topic: string;
+  segment?: string;
+  assignedTo: string;
+  messages: number;
+  /** Member messages the team has not read. */
+  unread: number;
+  memberUnread: number;
+  last: { at: string | null; from: 'member' | 'team' | ''; text: string };
+  /** Open, the member wrote last and nobody answered for lateHours. */
+  late: boolean;
+  member: ChatMember | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface ChatMessage {
+  id: string;
+  from: 'member' | 'team';
+  text: string;
+  agent: string | null;
+  at: string;
+  readAt: string | null;
+}
+export interface ChatThreadDetail extends ChatThreadRow {
+  conversation: ChatMessage[];
+  more: boolean;
+}
+export interface ChatSummary {
+  unread: number;
+  open: number;
+  late: number;
+  lateHours: number;
+}
+export interface ChatPage {
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: { open: number; waiting: number; closed: number; unread: number; late: number; lateHours: number };
+  items: ChatThreadRow[];
+}
+export interface ChatReplyResult {
+  message: ChatMessage;
+  status: ChatStatus;
+  duplicate: boolean;
+  emailSent: boolean;
+  emailReason: string;
+}
+
 // ---- step 3b: ticket desk, portal messages, help centre ------------------------------------------------------------
 export const TicketStatus = z.enum(['new', 'open', 'pending', 'resolved', 'closed']);
 export const TicketPriority = z.enum(['low', 'normal', 'high', 'urgent']);

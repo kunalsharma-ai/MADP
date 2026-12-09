@@ -6,13 +6,13 @@ hai, to woh MADP ke saath kaam karega. Panel `GET /api/v1/contract` par batata h
 bolta hai aur kaun kaun se features (capabilities) deta hai. MADP sirf wahi features call karta hai. Contract T2O ke API
 style par bana hai: wahi `/api/v1` routes, wahi `{status, message, data}` envelope, wahi bearer token.
 
-| | |
-|---|---|
+|                 |                                                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------------------- |
 | Source of truth | `packages/panel-contract/src` (`operations.ts`, `records.ts`, `capabilities.ts`, `discovery.ts`, `signing.ts`) |
-| OpenAPI 3.1 | [`docs/panel-contract/openapi.v1.json`](panel-contract/openapi.v1.json) (generated, checked by a test) |
-| Every route | [`docs/panel-contract/ROUTES.md`](panel-contract/ROUTES.md) (generated, checked by a test) |
-| Conformance kit | `packages/panel-contract/bin/conformance.mjs`, and **Run conformance** on Panel connections |
-| Reference panel | `createReferencePanel()` in `packages/panel-contract/src/reference-panel.ts` (DEMO data only) |
+| OpenAPI 3.1     | [`docs/panel-contract/openapi.v1.json`](panel-contract/openapi.v1.json) (generated, checked by a test)         |
+| Every route     | [`docs/panel-contract/ROUTES.md`](panel-contract/ROUTES.md) (generated, checked by a test)                     |
+| Conformance kit | `packages/panel-contract/bin/conformance.mjs`, and **Run conformance** on Panel connections                    |
+| Reference panel | `createReferencePanel()` in `packages/panel-contract/src/reference-panel.ts` (DEMO data only)                  |
 
 ## 1. Why
 
@@ -57,15 +57,15 @@ The panel gives MADP one base URL (Panel connections). For the read and sync rou
 because the T2O backend takes its tenant from the Host header. For admin routes the brand is the signed
 `x-madp-origin` header, never the Host header.
 
-| HTTP | When | MADP does |
-|---|---|---|
-| 200 + `status: 'success'` | OK | uses `data` |
-| 400, 422 | bad input (`code` e.g. `reason_required`) | shows the message |
-| 401, 403 | credential missing, wrong, stale or replayed | stops, never retries, shows "the panel refused MADP's credential" |
-| 404 | not found, **or the capability is not offered** | for a feed: "not supported yet"; otherwise not found |
-| 409 | conflict (already decided, already running) | shows the message |
-| 408, 425, 429, 5xx | temporary | retries with backoff, honours `Retry-After` (max 60 s) |
-| 3xx | never allowed | MADP refuses to follow it, so a token or signature never goes to another host |
+| HTTP                      | When                                            | MADP does                                                                     |
+| ------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| 200 + `status: 'success'` | OK                                              | uses `data`                                                                   |
+| 400, 422                  | bad input (`code` e.g. `reason_required`)       | shows the message                                                             |
+| 401, 403                  | credential missing, wrong, stale or replayed    | stops, never retries, shows "the panel refused MADP's credential"             |
+| 404                       | not found, **or the capability is not offered** | for a feed: "not supported yet"; otherwise not found                          |
+| 409                       | conflict (already decided, already running)     | shows the message                                                             |
+| 408, 425, 429, 5xx        | temporary                                       | retries with backoff, honours `Retry-After` (max 60 s)                        |
+| 3xx                       | never allowed                                   | MADP refuses to follow it, so a token or signature never goes to another host |
 
 MADP sends `x-madp-contract-version: 1.1.0` on every call. A panel may log it or ignore it.
 
@@ -85,13 +85,13 @@ token fails loudly.
 - **A signed call** with the shared secret, unchanged from the shared backend (MFR#44, MFR#62). MADP signs when an admin
   secret is set:
 
-| Header | Value |
-|---|---|
-| `x-madp-timestamp` | Unix seconds. Refused when more than 300 s from the panel's clock |
-| `x-madp-nonce` | 32 to 64 hex characters, new per call. Each nonce is accepted once (remember them 10 minutes) |
-| `x-madp-origin` | The brand hostname. Every query filters on it |
-| `x-madp-actor` | The MADP admin's id (a UUID), for the panel's own log |
-| `x-madp-signature` | hex HMAC-SHA256 with the shared secret of the canonical string below |
+| Header             | Value                                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------------- |
+| `x-madp-timestamp` | Unix seconds. Refused when more than 300 s from the panel's clock                             |
+| `x-madp-nonce`     | 32 to 64 hex characters, new per call. Each nonce is accepted once (remember them 10 minutes) |
+| `x-madp-origin`    | The brand hostname. Every query filters on it                                                 |
+| `x-madp-actor`     | The MADP admin's id (a UUID), for the panel's own log                                         |
+| `x-madp-signature` | hex HMAC-SHA256 with the shared secret of the canonical string below                          |
 
 ```
 ${timestamp}\n${nonce}\n${METHOD}\n${path + query}\n${origin}\n${actor}\n${sha256 hex of the raw body}
@@ -113,8 +113,16 @@ the backend does not serve (the shared backend's `MADP_ADMIN_API_ORIGINS`), 409 
     "version": "1.1.0",
     "implementation": { "name": "t2o-shared-backend", "version": "2.4.0" },
     "brands": [{ "origin": "www.turn2opinion.com" }, { "origin": "www.myfrequentrewards.com" }],
-    "capabilities": ["contract.discovery", "questions.read", "options.read", "questionnaires.read",
-                     "changes.members", "changes.answers", "changes.deletions", "admin.members"],
+    "capabilities": [
+      "contract.discovery",
+      "questions.read",
+      "options.read",
+      "questionnaires.read",
+      "changes.members",
+      "changes.answers",
+      "changes.deletions",
+      "admin.members"
+    ],
     "limits": { "maxPageSize": 1000 },
     "webhooks": { "events": ["member.changed", "answers.changed"] }
   }
@@ -201,36 +209,50 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.13.0** (2026-12-09): one optional capability so the team answers members' Messages-page chat from MADP. MFR
+  already serves these routes (it declared `admin.chat` before MADP knew it). Not assumed for the shared backend; a
+  panel without it answers 501 in MADP before anything is sent. T2O and MHO have no member chat.
+  - `admin.chat`: `GET /api/v1/admin/chat/summary` answers `{unread, open, late, lateHours}`.
+    `GET .../chat/threads?status=open|waiting|closed|all&unread=1&late=1&segment=&assignedTo=&q=&full=1&page=`
+    (default open and waiting, newest activity first, 30 a page) answers `{total, page, pageSize, summary, items}`; an
+    item is `{id, status, topic, segment, assignedTo, messages, unread, memberUnread, last {at, from, text}, late,
+member {id, name, email (masked unless full=1), segment, country, status}, createdAt, updatedAt}`.
+    `GET .../chat/threads/{id}?before=&full=1` adds `{conversation [{id, from member|team, text, agent, at, readAt,
+clientId}], more}`. `POST .../chat/threads/{id}/reply` with `{message, agentName?, clientId?, close?}` answers
+    `{message, status, duplicate, emailSent, pushSent, emailReason}`. `POST .../read`, `POST .../status` with
+    `{status}`, `PUT .../chat/threads/{id}` with `{assignedTo?, topic?}`, `POST .../chat/threads` with `{memberId,
+message}` and `GET .../chat/members/{id}`. A reply e-mails the member only when the panel's own
+    `email_chat_reply` switch is on.
 - **1.12.0** (2026-12-08): one optional capability so the ratings members give from the About section of each site
   are approved in MADP. Not assumed for the shared backend; a panel without it answers 501 in MADP before anything is
   sent.
   - `admin.ratings`: `GET /api/v1/admin/ratings?status=pending|approved|rejected|all&rating=1-5&member=&page=&limit=`
     (newest first; `limit` 1-100, default 50) answers `{total, page, pageSize, counts {pending, approved, rejected},
-    average (approved only, or null), items}`; an item is `{id, member {id, name, email (masked), segment, country},
-    rating (1-5), message, status, createdAt, decidedAt, decidedBy, reason}`. `GET .../ratings/{id}` answers one item.
+average (approved only, or null), items}`; an item is `{id, member {id, name, email (masked), segment, country},
+rating (1-5), message, status, createdAt, decidedAt, decidedBy, reason}`. `GET .../ratings/{id}` answers one item.
     `POST .../ratings/{id}/decision` with `{decision: approve|reject, reason}` answers `{id, member, before {status},
-    after {status}}`. Approve shows the rating on the panel's public list (`GET /api/v1/testimonial`), reject hides
+after {status}}`. Approve shows the rating on the panel's public list (`GET /api/v1/testimonial`), reject hides
     it; either can be reversed later, the same decision twice is 409 `bad_transition`, a reason of at least 5
     characters is required. No points move.
 - **1.11.0** (2026-12-08): one optional capability so members' "I follow you on social media" requests land in MADP.
   Not assumed for the shared backend; a panel without it answers 501 in MADP before anything is sent.
   - `admin.social_follows`: `GET /api/v1/admin/social-follows?status=pending|approved|rejected|all&platform=&member=&page=&limit=`
     (pending oldest first, others newest first; `limit` 1-100, default 50) answers `{total, page, pageSize, counts
-    {pending, approved, rejected}, platforms, items}`; an item is `{id, member {id, name, email (masked)}, platform,
-    handle, status, points, hasScreenshot, createdAt, decidedAt, decidedBy, reason}`. `GET .../social-follows/{id}` adds
+{pending, approved, rejected}, platforms, items}`; an item is `{id, member {id, name, email (masked)}, platform,
+handle, status, points, hasScreenshot, createdAt, decidedAt, decidedBy, reason}`. `GET .../social-follows/{id}` adds
     `screenshot: {contentType, data (base64)} | null`. `POST .../social-follows/{id}/decision` with `{decision:
-    approve|reject, reason}` answers `{id, member, before {status}, after {status}, points, credited}`. Approving credits
+approve|reject, reason}` answers `{id, member, before {status}, after {status}, points, credited}`. Approving credits
     the page's points once in the panel's own ledger; an approved request is final (409); a reason of at least 5
     characters is required.
 - **1.10.0** (2026-12-08): two optional capabilities so an admin adds a profile and changes one answer of a question
   from MADP. Not assumed for the shared backend; a panel without them answers 501 in MADP before anything is sent.
   - `admin.profiles.create`: `POST /api/v1/admin/profiles` with `{slug, name, category, icon?, points?,
-    estimatedMinutes?, sortOrder?, reason}`. The panel creates it switched off (`isActive: false`) with no pages, so
+estimatedMinutes?, sortOrder?, reason}`. The panel creates it switched off (`isActive: false`) with no pages, so
     members see nothing until the questionnaire builder fills it (second-admin approval) and it is switched on with
     `PUT /profiles/{id}`. 409 `duplicate` when the slug or name is taken in that segment (MHO matches segment
     spellings such as "Caregiver" / "care giver"). Answers `{id, before: null, after}`.
   - `admin.question_bank.option`: `POST /api/v1/admin/questions/{name}/options` adds one answer `{value, label,
-    parentValue?, isExclusive?, describeLabel?, countries?, sortOrder?, reason}` (a retired answer with the same value
+parentValue?, isExclusive?, describeLabel?, countries?, sortOrder?, reason}` (a retired answer with the same value
     and wording comes back; 409 `duplicate` if it is already there); `PUT .../options/{id}` changes one answer, never
     its value; `POST .../options/{id}/retire` hides one (`isDeleted`, never removed; members' answers keep it). Only
     that answer is read and written, so lists like city (~129k answers) stay fast. Option ids come from
@@ -272,10 +294,10 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
   - `admin.support.actions`: `POST /api/v1/admin/support/actions` with body
     `{action_code, member_id, ref, value, reason, ticket_no, idempotency_key}` answers `{ok, detail?}`. Only the codes
     `RESEND_VOUCHER, REOPEN_REDEMPTION, CREDIT_POINTS, CREDIT_BONUS, SEND_RESET_LINK, SEND_CHANGE_CONTACT_LINK,
-    RESEND_OTP, SEND_FRESH_SURVEY_LINK, UNSUBSCRIBE_EMAILS` are allowed; any other answers 400. A repeated
+RESEND_OTP, SEND_FRESH_SURVEY_LINK, UNSUBSCRIBE_EMAILS` are allowed; any other answers 400. A repeated
     `idempotency_key` must return the first result and do nothing again. MADP checks its own limits first and never
     asks a fraud-flagged or on-hold account for a credit; the panel should refuse those too.
-  Both use the existing `/api/v1/admin` authentication (signed `x-madp-*` headers or the admin token).
+    Both use the existing `/api/v1/admin` authentication (signed `x-madp-*` headers or the admin token).
 - **1.5.0** (2026-12-01): optional capability `admin.token`, so the owner decides in MADP how long the token MADP calls
   with lasts, and renews it without anyone pasting a new one. `GET /api/v1/admin/token` describes the calling token,
   never the token itself: `{kind: "app"|"sign_in", app, issuedAt, expiresAt (null: never), lifetimeDays, endsAt}`.

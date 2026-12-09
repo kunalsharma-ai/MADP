@@ -203,6 +203,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Verify, or decline with a note the member sees.',
     ],
   },
+  '/team-chat': {
+    why: 'Members write to the team from the Messages page of the member area. Until now nobody could read those chats from MADP; this is where they are answered.',
+    where:
+      'Read live from the panel (Panel API Contract 1.13.0). MFR has the chat today; T2O and MHO members use the help desk instead, so their questions land on the Support inbox and the Ticket desk. MADP keeps no copy. Every look, answer, close and assign is in the audit log, without the words.',
+    how: [
+      'Pick the brand at the top. "Needs us" shows open and waiting chats; Unread only and Late only narrow it.',
+      'Open a chat: its unread messages are marked read. Write the answer and press Send, or Send and close when it is done.',
+      'The member sees the answer on their Messages page. An e-mail goes too only if the panel has its chat e-mail switch on.',
+      'Assign a chat to a teammate, or reopen a closed one, from the bar under the answer box.',
+    ],
+  },
   '/ratings': {
     why: 'Members rate the panel with 1 to 5 stars and a few words from the About section of its site. A rating only shows on the site after an admin approves it, so this is where they are checked.',
     where:

@@ -101,6 +101,7 @@ import {
 import { SupportAdminController } from './panel-admin/support-admin.controller.js';
 import { SocialFollowsController } from './panel-admin/social-follows.controller.js';
 import { RatingsController } from './panel-admin/ratings.controller.js';
+import { ChatController } from './panel-admin/chat.controller.js';
 import { ContentAdminController } from './panel-admin/content-admin.controller.js';
 import { RewardsAdminController } from './panel-admin/rewards-admin.controller.js';
 import { SupportStore } from './support/support-store.js';
@@ -181,6 +182,7 @@ export class AppModule {
         QualityThresholdsController,
         SocialFollowsController,
         RatingsController,
+        ChatController,
         ReportsController,
         FilesController,
         InsightsController,

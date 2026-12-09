@@ -1,5 +1,23 @@
 # Progress
 
+## Team chat in MADP (2026-12-09)
+
+Members of MFR write to the team from the Messages page of the member area; until now nobody could read those chats
+from MADP. Contract 1.13.0 adds `admin.chat` (MFR already serves and declares it).
+
+### Completed and tested
+- New screen Support → Team chat (`/team-chat`): counts (unread, open, waiting, late), tabs, Unread only / Late only,
+  search, the conversation, Send / Send and close, close or reopen, assign (same people as the Ticket desk). Opening
+  a chat marks its member messages read.
+- API `/panel/chat/*`: reads need `support.read`, answers and changes `support.reply`; a reply with a leftover
+  `{placeholder}` is refused (422); every look and change is audited without the message text.
+- `test/team-chat.test.ts`: MFR flow end to end against a stand-in panel; T2O, MFR and MHO without `admin.chat` answer
+  501 and nothing reaches the panel.
+
+### Not done
+- T2O and MHO have no member chat (owner's choice: their members use the help desk). Their screen says so.
+- Not deployed. MFR's chat e-mail (`email_chat_reply`) stays the panel's own switch; MADP does not change it.
+
 ## Sending control: live e-mail with the owner's switches (2026-12-08)
 
 ### Completed and tested

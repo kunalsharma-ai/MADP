@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.12.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.13.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -26,6 +26,22 @@ Saved audiences and their counts.
 | POST | `/api/v1/admin/audiences` | either | yes |  | Save an audience |
 | PUT | `/api/v1/admin/audiences/{id}` | either | yes |  | Change an audience |
 | POST | `/api/v1/admin/audiences/{id}/count` | either | yes |  | Count a saved audience again |
+
+## `admin.chat` Team chat
+
+Members write to the panel's team from the Messages page of the member area. MADP lists the conversations, opens one, answers, marks it read, assigns it and closes it. A reply e-mails the member only when the panel's own switch for that is on.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/chat/summary` | either |  | yes | Counts for the menu badge: {unread (conversations with member messages the team has not read), open, late (open, member wrote last, unanswered longer than lateHours), lateHours} |
+| GET | `/api/v1/admin/chat/threads` | either |  | yes | Conversations, newest activity first, one page at a time: {total, page, pageSize, summary {open, waiting, closed, unread, late, lateHours}, items [{id, status (open|waiting|closed), topic, segment, assignedTo, messages, unread, memberUnread, last {at, from (member|team), text (preview)}, late, member {id, name, email (masked unless full=1), segment, country, status}, createdAt, updatedAt}]} |
+| POST | `/api/v1/admin/chat/threads` | either | yes | yes | Start (or continue) a conversation with a member: body {memberId, message, agentName?, clientId?}. Answers {thread, message, status, emailSent, pushSent, emailReason} |
+| GET | `/api/v1/admin/chat/threads/{id}` | either |  | yes | One conversation: the list item plus {conversation [{id, from (member|team), text, agent, at, readAt, clientId}] (the latest 50, oldest first), more}. Query before=<message id> pages back, full=1 unmasks the e-mail. Reading does not mark it read |
+| PUT | `/api/v1/admin/chat/threads/{id}` | either | yes | yes | Assign or label it: body {assignedTo?, topic?}. Answers {id, assignedTo, topic} |
+| POST | `/api/v1/admin/chat/threads/{id}/reply` | either | yes | yes | Answer the member: body {message (plain text, at most 2000 characters), agentName?, clientId? (the same clientId twice stores one message), close?}. The conversation becomes waiting (or closed with close). E-mails the member only when the panel's own email_chat_reply switch is on. Answers {message, status, duplicate, emailSent, pushSent, emailReason} |
+| POST | `/api/v1/admin/chat/threads/{id}/read` | either | yes | yes | Mark the member's messages read by the team. Answers {id, unread: 0, teamReadAt} |
+| POST | `/api/v1/admin/chat/threads/{id}/status` | either | yes | yes | Set the status: body {status: open|waiting|closed}. Answers {before {status}, after {status}} |
+| GET | `/api/v1/admin/chat/members/{id}` | either |  | yes | One member's conversation, if any: {thread: the conversation as in GET chat/threads/{id}, or null} |
 
 ## `admin.content` Content and legal pages
 
