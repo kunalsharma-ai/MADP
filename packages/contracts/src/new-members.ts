@@ -185,14 +185,25 @@ export interface DailySummary {
 }
 
 /** What an admin alert rule counts, on one panel, over the last hour or day. Counts only. */
-export const AlertMetric = z.enum(['signups', 'completes', 'redemptions', 'points_redeemed']);
+export const AlertMetric = z.enum([
+  'signups',
+  'completes',
+  'redemptions',
+  'points_redeemed',
+  'tickets_new',
+  'tickets_waiting',
+]);
 export type AlertMetric = z.infer<typeof AlertMetric>;
 export const ALERT_METRIC_LABELS: Record<AlertMetric, string> = {
   signups: 'New sign-ups',
   completes: 'Survey completes',
   redemptions: 'Redemptions',
   points_redeemed: 'Points redeemed',
+  tickets_new: 'New support tickets',
+  tickets_waiting: 'Tickets waiting for a person',
 };
+/** Metrics that count what is true right now; the rule's hour or day window does not apply to them. */
+export const ALERT_METRIC_NOW: ReadonlySet<AlertMetric> = new Set(['tickets_waiting']);
 export const AlertRuleInput = z
   .object({
     name: z.string().trim().min(3).max(80),

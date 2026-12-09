@@ -77,6 +77,18 @@ export class AlertRulesController {
         where sp.data_mode = ${mode} and sp.panel = ${panel} and sp.status = 'complete' and sp.ended_at > ${since}${noTeens}`);
       return Number(x.rows[0]?.n ?? 0);
     }
+    if (r.metric === 'tickets_new' || r.metric === 'tickets_waiting') {
+      // Support inbox tickets (MADP's own table), live only like the inbox tiles; needs support.read on the panel.
+      if (!hasOn(p, panel, ['support.read'])) return null;
+      const x =
+        r.metric === 'tickets_new'
+          ? await db.execute<{ n: string }>(sql`
+              select count(*) as n from support_ticket where panel = ${panel} and data_mode = 'live' and created_at > ${since}`)
+          : await db.execute<{ n: string }>(sql`
+              select count(*) as n from support_ticket where panel = ${panel} and data_mode = 'live'
+                and automation_mode = 'HUMAN' and status in ('NEW','AUTO_REPLIED','AWAITING_MEMBER','ESCALATED','AGENT_REPLIED','REOPENED')`);
+      return Number(x.rows[0]?.n ?? 0);
+    }
     if (!hasOn(p, panel, ['points.read'])) return null;
     const x = await db.execute<{ n: string; pts: string }>(sql`
       select count(*) as n, coalesce(sum(abs(rl.points)), 0) as pts

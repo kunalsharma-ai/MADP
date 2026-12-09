@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { ApiEnv } from '@madp/config';
+import { handoffLabel } from '@madp/contracts';
 import { API_ENV } from '../common/tokens.js';
 import {
   supportAutomationSettings,
@@ -23,6 +24,8 @@ import { SupportTickets } from './support-tickets.js';
 import { SupportMailer } from './support-mailer.js';
 import { SupportReports } from './support-reports.js';
 import { LINK_CHECK_MS, SupportLinker } from './support-link.js';
+import { Database } from '../db/database.js';
+import { readMailControl } from '../engagement/mail-control.js';
 
 const JOB_ATTEMPTS = 3;
 const IST = 330 * 60_000;
@@ -52,6 +55,7 @@ export class SupportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     { name: 'autoclose', everyMs: 15 * 60_000, run: (n) => this.runAutoClose(n) },
     { name: 'reminders', everyMs: 15 * 60_000, run: (n) => this.runReminders(n) },
     { name: 'sla', everyMs: 5 * 60_000, run: (n) => this.runSlaWatch(n) },
+    { name: 'team-alerts', everyMs: 5 * 60_000, run: (n) => this.runTeamAlerts(n) },
     { name: 'pauses', everyMs: 60_000, run: (n) => this.runPauseExpiry(n) },
     { name: 'health', everyMs: 60_000, run: (n) => this.runHealthChecks(n) },
     { name: 'daily', everyMs: 5 * 60_000, run: (n) => this.runDailyMetrics(n) },
@@ -70,6 +74,7 @@ export class SupportWorker implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly reports: SupportReports,
     private readonly audit: AuditService,
     private readonly linker: SupportLinker,
+    private readonly database: Database,
   ) {}
 
   private get db() {
@@ -285,6 +290,92 @@ export class SupportWorker implements OnApplicationBootstrap, OnModuleDestroy {
         `These tickets are waiting longer than promised:\n\n${breached.map((b) => `${b.no} (${b.panel.toUpperCase()})`).join('\n')}\n\nOpen MADP → Support → Automated inbox.`,
       );
     return breached.length;
+  }
+
+  /**
+   * Tells the support team about new tickets and about tickets automation handed to a person (Kunal, 9 Dec 2026).
+   * The header bell and alert rules show them in MADP at once; this adds an e-mail to the alert addresses in Support
+   * settings, but only for brands whose Sending control switches (master and brand) are on, and only when SMTP is set.
+   * Ticket numbers, panel, category and the hand-over reason only, never the member's words (MHO is health data).
+   * A ticket is looked at once: new tickets by id, hand-overs by the `team_alerted` tag, whether or not a mail went,
+   * so switching sending on later does not send a pile of old tickets. Returns how many tickets were in the mail.
+   */
+  async runTeamAlerts(now = new Date()) {
+    const mark = (await this.store.setting<{ lastId: number; since: string }>('team_alert_mark')).value;
+    const [{ max }] = (
+      await this.db.execute<{ max: number | null }>(sql`select max(id)::int as max from support_ticket`)
+    ).rows as [{ max: number | null }];
+    if (!mark) {
+      // first run: start from now, nothing old is mailed
+      await this.store.saveSetting('team_alert_mark', { lastId: max ?? 0, since: now.toISOString() }, null);
+      return 0;
+    }
+    const fresh = await this.db
+      .select({
+        id: supportTickets.id,
+        no: supportTickets.ticketNo,
+        panel: supportTickets.panel,
+        category: supportTickets.category,
+        mode: supportTickets.automationMode,
+        reason: supportTickets.handoffReason,
+      })
+      .from(supportTickets)
+      .where(and(sql`${supportTickets.id} > ${mark.lastId}`, eq(supportTickets.dataMode, 'live')))
+      .orderBy(supportTickets.id)
+      .limit(200);
+    const handed = await this.db
+      .update(supportTickets)
+      .set({
+        tags: sql`array(select distinct unnest(${supportTickets.tags} || array['team_alerted']::text[]))`,
+      })
+      .where(
+        and(
+          eq(supportTickets.automationMode, 'HUMAN'),
+          inArray(supportTickets.status, ['ESCALATED', 'REOPENED']),
+          eq(supportTickets.dataMode, 'live'),
+          sql`not ('team_alerted' = any(${supportTickets.tags}))`,
+          sql`${supportTickets.updatedAt} >= ${mark.since}::timestamptz`,
+        ),
+      )
+      .returning({
+        id: supportTickets.id,
+        no: supportTickets.ticketNo,
+        panel: supportTickets.panel,
+        category: supportTickets.category,
+        reason: supportTickets.handoffReason,
+      });
+    const lastId = fresh.length ? fresh[fresh.length - 1]!.id : Math.max(mark.lastId, max ?? 0);
+    if (lastId !== mark.lastId) await this.store.saveSetting('team_alert_mark', { ...mark, lastId }, null);
+    const control = await readMailControl(this.database);
+    const handedIds = new Set(handed.map((h) => h.id));
+    const newOnes = fresh.filter((t) => control.isLive(t.panel) && !handedIds.has(t.id));
+    const handOvers = handed.filter((t) => control.isLive(t.panel));
+    const n = newOnes.length + handOvers.length;
+    if (!n) return 0;
+    const line = (t: { no: string; panel: string; category: string }) =>
+      `${t.no} (${t.panel.toUpperCase()}) ${t.category}`;
+    const text = [
+      ...(handOvers.length
+        ? [
+            'Needs a person (automation handed these over):',
+            ...handOvers.map((t) => `- ${line(t)}: ${handoffLabel(t.reason)}`),
+            '',
+          ]
+        : []),
+      ...(newOnes.length
+        ? [
+            'New tickets (automation is working on them; you will hear again if it hands one over):',
+            ...newOnes.map((t) => `- ${line(t)}${t.mode === 'HUMAN' ? `: ${handoffLabel(t.reason)}` : ''}`),
+            '',
+          ]
+        : []),
+      'Open MADP → Ticket desk → Needs a person to reply. The member’s words are only in MADP, not in this e-mail.',
+    ].join('\n');
+    const sent = await this.mailer.alert(
+      handOvers.length ? `${handOvers.length} ticket(s) need a person` : `${newOnes.length} new ticket(s)`,
+      text,
+    );
+    return sent ? n : 0;
   }
 
   /** Writes an audit entry when a timed pause ends (the switch is already ON again by its date). */

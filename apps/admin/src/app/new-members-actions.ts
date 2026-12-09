@@ -1,7 +1,7 @@
 'use server';
 
 import { unstable_rethrow } from 'next/navigation';
-import type { ActivityFeed, FraudAlerts, NewMembersSummary } from '@madp/contracts';
+import type { ActivityFeed, FraudAlerts, NewMembersSummary, SupportAlerts } from '@madp/contracts';
 import { api } from '@/lib/api';
 import { getSegments } from '@/lib/segments';
 import { setBrand } from './super-admin-actions';
@@ -72,6 +72,16 @@ export interface SyncAlerts {
 export async function syncAlertsAction(): Promise<SyncAlerts | null> {
   try {
     return await api<SyncAlerts>('/sync-alerts');
+  } catch (e) {
+    unstable_rethrow(e);
+    return null;
+  }
+}
+
+/** The support bell: Support inbox hand-overs and new Ticket desk tickets per panel the admin may read tickets on. */
+export async function supportAlertsAction(): Promise<SupportAlerts | null> {
+  try {
+    return await api<SupportAlerts>('/support/alerts');
   } catch (e) {
     unstable_rethrow(e);
     return null;

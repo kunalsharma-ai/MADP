@@ -19,7 +19,7 @@ export default async function AlertRulesPage() {
       <PageHeader
         eyebrow="Overview"
         title="Alert rules"
-        description="Your own alarms. Pick a number to watch (new sign-ups, survey completes, redemptions or points redeemed), a panel or all of them, the last hour or the last day, and a limit. When the number goes above or below your limit, the amber siren next to the bell lights up with a short sound. Every admin has their own rules. Counts come from MADP's synced copy of each panel, checked every two minutes while the console is open. Nothing is sent outside the console."
+        description="Your own alarms. Pick a number to watch (new sign-ups, survey completes, redemptions, points redeemed, new support tickets, or Support inbox tickets waiting for a person), a panel or all of them, the last hour or the last day, and a limit. When the number goes above or below your limit, the amber siren next to the bell lights up with a short sound. Every admin has their own rules. Counts come from MADP's synced copy of each panel, checked every two minutes while the console is open. Nothing is sent outside the console."
       />
       <div className="mb-3 flex justify-end">
         <DataModeBadge mode={data.dataMode} />

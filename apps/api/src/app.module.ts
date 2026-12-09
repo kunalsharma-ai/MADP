@@ -116,6 +116,7 @@ import { IntakeAuth } from './support/intake-auth.js';
 import { SupportIntakeController } from './support/support-intake.controller.js';
 import { SupportDeskController } from './support/support-desk.controller.js';
 import { SupportConfigController } from './support/support-config.controller.js';
+import { SupportAlertsController } from './support/support-alerts.controller.js';
 import { HealthController } from './common/health.controller.js';
 import { MetaController } from './common/meta.controller.js';
 
@@ -191,6 +192,7 @@ export class AppModule {
         SupportIntakeController,
         SupportDeskController,
         SupportConfigController,
+        SupportAlertsController,
       ],
       providers: [
         { provide: API_ENV, useValue: env },

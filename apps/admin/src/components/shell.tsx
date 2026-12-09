@@ -16,6 +16,7 @@ import { PanelsProvider } from './panels-context';
 import { NewMembersBell, NewMembersNavBadge, NewMembersProvider } from './new-members';
 import { FraudAlert } from './fraud-alert';
 import { RuleAlert } from './rule-alert';
+import { SupportAlert } from './support-alert';
 import { SyncAlert } from './sync-alert';
 
 const BRAND_LABEL: Record<string, string> = {
@@ -249,6 +250,7 @@ export function Shell({
               </button>
               <SyncAlert />
               <RuleAlert />
+              <SupportAlert />
               <FraudAlert />
               <NewMembersBell />
               <ThemeToggle />
