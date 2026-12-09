@@ -42,6 +42,7 @@ import { FieldCrypto, maskEmail } from '../crypto/field-crypto.js';
 import { PanelDirectory } from '../panels/panel-directory.js';
 import { SupportMailer } from '../support/support-mailer.js';
 import { SupportStore } from '../support/support-store.js';
+import { renderSupportMail, type SupportMailKind } from '../support/support-mail-template.js';
 import { EngagementService } from './engagement.service.js';
 import { contactColumns, gate } from './gate.js';
 import { GLOBAL_SCOPE, readMailControl, readUnsubscribeToken, unsubscribeToken } from './mail-control.js';
@@ -106,15 +107,15 @@ export class MailSender {
     return readMailControl(this.database);
   }
 
-  private async transport(): Promise<Transporter | null> {
-    return this.transportOverride ?? (await this.mailer.transporter());
+  /** The brand's own mail server, else the shared one (Support settings). */
+  private async transport(panel: string): Promise<Transporter | null> {
+    return this.transportOverride ?? (await this.mailer.transporter(panel));
   }
 
   // --- switches -------------------------------------------------------------------------------------------------
 
   async view(mode: DataMode, can: { flip: boolean; send: boolean }): Promise<MailControlView> {
     const ctl = await this.control();
-    const smtp = await this.store.setting<{ enabled: boolean; host: string }>('smtp');
     const since = new Date(this.clock().getTime() - DAY);
     const counts = (
       await this.db.execute<{ panel: string; status: string; n: string; recent: string }>(sql`
@@ -137,6 +138,7 @@ export class MailSender {
           .reduce((n, c) => n + Number(c.recent), 0),
         queued: counts.filter((c) => c.panel === p.code && c.status === 'queued').reduce((n, c) => n + Number(c.n), 0),
         from: await this.mailer.fromFor(p.code),
+        smtp: this.transportOverride ? ('shared' as const) : await this.mailer.smtpState(p.code),
         policy: {
           maxPerWeek: policy.maxPerWeek,
           maxPerMonth: policy.maxPerMonth,
@@ -151,7 +153,7 @@ export class MailSender {
       live: ctl.global.live,
       reason: ctl.global.reason,
       updatedAt: ctl.global.updatedAt ? ctl.global.updatedAt.toISOString() : null,
-      smtpReady: !!(smtp.value?.enabled && smtp.value.host),
+      smtpReady: panels.some((p) => p.smtp !== 'none'),
       testAddresses: ctl.global.testAddresses,
       dataMode: mode,
       panels,
@@ -363,6 +365,88 @@ export class MailSender {
     return { id: row!.id, ...out };
   }
 
+  /**
+   * Queues a support e-mail to a member (Ticket desk reply or "solved" on a panel ticket, 9 Dec 2026). It waits in
+   * this outbox like every other member mail: it goes only while the master switch and the brand's switch are on,
+   * through the brand's own mail server, within the brand's daily limit, and never to a DEMO member. A support mail
+   * answers the member's own question, so it needs no marketing opt-in and carries no unsubscribe link.
+   */
+  async enqueueSupport(input: {
+    dataMode: DataMode;
+    panel: string;
+    to: string;
+    kind: SupportMailKind;
+    ticketNo: string;
+    firstName?: string | null;
+    message?: string | null;
+    actor: MailActor;
+  }): Promise<string> {
+    const body = renderSupportMail(await this.mailer.brand(input.panel), input);
+    const [row] = await this.db
+      .insert(mailOutbox)
+      .values({
+        dataMode: input.dataMode,
+        panel: input.panel,
+        source: 'support',
+        templateVersionId: null,
+        toEnc: this.crypto.encrypt(input.to)!,
+        toMasked: maskEmail(input.to),
+        subject: body.subject,
+        bodyHtml: body.html,
+        bodyText: body.text,
+        notBefore: this.clock(),
+        reason: `Ticket ${input.ticketNo}: ${input.kind === 'resolved' ? 'solved' : 'team reply'}`,
+        createdBy: input.actor.system ? null : input.actor.id,
+      })
+      .returning({ id: mailOutbox.id });
+    return row!.id;
+  }
+
+  /**
+   * A brand's support e-mail with sample text, sent straight away to one address on the test list, through the
+   * brand's own server (else the shared one). Needs the server only, not the Live switches. Never to a member.
+   */
+  async supportTest(panel: string, to: string, kind: SupportMailKind, actor: MailActor) {
+    const ctl = await this.control();
+    if (!ctl.global.testAddresses.includes(to))
+      throw new ForbiddenException('Add this address to the test list in Sending control first');
+    const smtp = this.transportOverride ? 'shared' : await this.mailer.smtpState(panel);
+    const body = renderSupportMail(await this.mailer.brand(panel), {
+      kind,
+      ticketNo: `${panel.toUpperCase()}-TEST-00001`,
+      firstName: 'Test',
+      message:
+        kind === 'resolved'
+          ? 'We checked your account and the missing points are now added.'
+          : 'Thank you for writing to us. We checked your account and the points for your last survey are now added. They show on your dashboard within a few minutes.',
+    });
+    const [row] = await this.db
+      .insert(mailOutbox)
+      .values({
+        dataMode: 'live',
+        panel,
+        source: 'test',
+        templateVersionId: null,
+        toEnc: this.crypto.encrypt(to)!,
+        toMasked: maskEmail(to),
+        subject: `[TEST] ${body.subject}`,
+        bodyHtml: body.html,
+        bodyText: body.text,
+        notBefore: this.clock(),
+        reason: 'Test support mail',
+        createdBy: actor.id,
+      })
+      .returning();
+    await this.log(actor, 'mail.test_sent', 'mail_outbox', row!.id, { support: kind, to: maskEmail(to) }, panel);
+    const out = await this.deliver(row!);
+    if (out.status !== 'sent')
+      await this.db
+        .update(mailOutbox)
+        .set({ status: 'failed', lastError: out.error ?? out.status })
+        .where(and(eq(mailOutbox.id, row!.id), eq(mailOutbox.status, 'queued')));
+    return { id: row!.id, ok: out.status === 'sent', smtp, ...out };
+  }
+
   /** One member of one brand, by registered e-mail, MADP member id or the panel's own member id. */
   private async findMember(mode: DataMode, panel: string, member: string) {
     const m = member.trim();
@@ -545,7 +629,13 @@ export class MailSender {
       ).rows.map((r) => [r.panel, Number(r.n)]),
     );
     const out = { sent: 0, failed: 0, skipped: 0, waiting: 0 };
+    // A brand whose mail server is not ready waits; the other brands still send.
+    const noServer = new Set<string>();
     for (const row of due) {
+      if (noServer.has(row.panel)) {
+        out.waiting++;
+        continue;
+      }
       if (row.source !== 'test') {
         if (row.dataMode !== 'live') {
           await this.finish(row, 'skipped', 'DEMO member: never e-mailed', 'cancelled');
@@ -562,7 +652,11 @@ export class MailSender {
       const r = await this.deliver(row);
       if (r.status === 'sent') out.sent++;
       else if (r.status === 'failed') out.failed++;
-      else if (r.status === 'no_smtp') break;
+      else if (r.status === 'no_smtp') {
+        noServer.add(row.panel);
+        if (row.source !== 'test') sentToday.set(row.panel, (sentToday.get(row.panel) ?? 1) - 1);
+        out.waiting++;
+      }
     }
     return out;
   }
@@ -581,10 +675,11 @@ export class MailSender {
 
   /** One mail to the server. Claimed first, so a second worker skips it. */
   private async deliver(row: typeof mailOutbox.$inferSelect): Promise<{ status: string; error?: string }> {
-    const t = await this.transport();
+    const t = await this.transport(row.panel);
     if (!t) {
-      await this.db.update(mailOutbox).set({ lastError: 'SMTP is not set or switched off (Support settings)' }).where(eq(mailOutbox.id, row.id));
-      return { status: 'no_smtp', error: 'SMTP is not set or switched off (Support settings)' };
+      const error = `No mail server ready for ${row.panel.toUpperCase()}: save it and switch "Send e-mail to members" on (Support settings)`;
+      await this.db.update(mailOutbox).set({ lastError: error }).where(eq(mailOutbox.id, row.id));
+      return { status: 'no_smtp', error };
     }
     const [claimed] = await this.db
       .update(mailOutbox)

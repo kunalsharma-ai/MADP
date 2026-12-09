@@ -119,7 +119,11 @@ Edit details form and the ticket number, and the admin changes the e-mail, phone
 - **Audit**: the existing hash-chained audit log, plus `support_version` for history and one-click restore, instead of a
   separate support audit table.
 - **E-mail** stays HELD until a Super Admin saves SMTP and ticks "Send e-mail to members" (that is the owner's
-  go-ahead to e-mail members). DEMO tickets are never e-mailed.
+  go-ahead to e-mail members). DEMO tickets are never e-mailed. Since 9 Dec 2026 each panel can have its own SMTP
+  (`support_setting` key `smtp.<panel>`, the shared one stays `smtp`): a panel with its own server uses only that one
+  and its own switch. Member mails go out in the panel's branded layout (logo, signature, legal footer, privacy link),
+  and marking a ticket solved posts a short "solved" message that is e-mailed the same way. Team alerts go from a
+  panel's own server and address first. See docs/MAIL_SENDING.md for the Ticket desk's panel-ticket mails.
 - **Agent soft lock**: while an agent has a ticket open, the engine waits (job deferred) instead of handing over.
 - **Hindi**: no machine translation. Templates fall back to English until a native writer adds Hindi versions (the
   launch check lists them).

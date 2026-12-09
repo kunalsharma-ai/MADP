@@ -54,6 +54,10 @@ const MAGIC: Record<string, (b: Buffer) => boolean> = {
  * Tickets from the member's side (through the panel's signed calls) and the queue jobs that make the engine run.
  * Every member call checks that the member owns the ticket on that panel, and answers 404 otherwise.
  */
+/** What the member reads when the team marks their ticket solved without writing a reply. */
+const RESOLVED_TEXT =
+  'Hi {{member_first_name}},\n\nWe have marked your ticket {{ticket_no}} as solved. If something is still not right, just reply to this e-mail or open the ticket again from the Help page, and we will pick it up.\n\n{{signature}}';
+
 @Injectable()
 export class SupportTickets {
   /** Called after a job is queued, so the worker in this process starts at once (set by the worker). */
@@ -748,18 +752,34 @@ export class SupportTickets {
     return { ok: true, ticketId: t.id };
   }
 
+  /**
+   * Marks a ticket solved. The member gets a short "solved" message in their ticket box, and the panel's branded
+   * e-mail with it (9 Dec 2026), through the panel's own mail server while its "Send e-mail to members" is on.
+   */
   async resolve(t: Ticket, agent: { id: string }) {
     if ((SOLVED_STATUSES as string[]).includes(t.status)) return;
-    await this.db
-      .update(supportTickets)
-      .set({
-        status: 'RESOLVED_AGENT',
-        resolvedBy: 'agent',
-        resolvedAt: new Date(),
-        assignedAgentId: t.assignedAgentId ?? agent.id,
-        updatedAt: new Date(),
-      })
-      .where(eq(supportTickets.id, t.id));
+    const text = await this.engine.renderAgentText(t, RESOLVED_TEXT);
+    await this.db.transaction(async (tx) => {
+      const [fresh] = await tx.select().from(supportTickets).where(eq(supportTickets.id, t.id)).for('update');
+      if (!fresh || (SOLVED_STATUSES as string[]).includes(fresh.status)) return;
+      if (!unfilledPlaceholders(text).length)
+        await this.engine.postMessage(tx, fresh, {
+          sender: 'agent',
+          agentId: agent.id,
+          body: text,
+          subject: 'Your ticket is solved',
+        });
+      await tx
+        .update(supportTickets)
+        .set({
+          status: 'RESOLVED_AGENT',
+          resolvedBy: 'agent',
+          resolvedAt: new Date(),
+          assignedAgentId: fresh.assignedAgentId ?? agent.id,
+          updatedAt: new Date(),
+        })
+        .where(eq(supportTickets.id, t.id));
+    });
     await this.cancelJobs(t.id);
   }
 

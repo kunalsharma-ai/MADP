@@ -208,3 +208,36 @@ describe('replies with leftover placeholders', () => {
     expect(note.status).not.toBe(422);
   });
 });
+
+describe('marking a Support inbox ticket solved', () => {
+  it('tells the member in their ticket box and queues the e-mail, held while the panel has no mail server on', async () => {
+    const h = await handedOver('mho');
+    await admin.post(`/support/desk/tickets/${h.id}/resolve`).expect(200);
+    const d = await admin.get(`/support/desk/tickets/${h.id}`).expect(200);
+    const last = d.body.messages.filter((x: { sender: string }) => x.sender === 'agent').at(-1);
+    expect(last.body).toContain('Hi Priya,');
+    expect(last.body).toContain(`${h.no} as solved`);
+    expect(last.body).not.toMatch(/\{/);
+    const out = await db.pool.query(
+      `select subject, status from support_email_outbox where ticket_id = $1 order by id desc limit 1`,
+      [h.id],
+    );
+    expect(out.rows[0].subject).toContain('solved');
+    expect(await mailer.sendOutbox()).toMatchObject({ sent: 0 });
+    const held = await db.pool.query(
+      `select status, last_error from support_email_outbox where ticket_id = $1 order by id desc limit 1`,
+      [h.id],
+    );
+    expect(held.rows[0]).toMatchObject({
+      status: 'HELD',
+      last_error: 'E-mail sending is off for this panel (Support settings)',
+    });
+    // solving twice adds nothing
+    await admin.post(`/support/desk/tickets/${h.id}/resolve`).expect(200);
+    const n = await db.pool.query(
+      `select count(*)::int n from support_message where ticket_id = $1 and body like '%as solved%'`,
+      [h.id],
+    );
+    expect(n.rows[0].n).toBe(1);
+  });
+});

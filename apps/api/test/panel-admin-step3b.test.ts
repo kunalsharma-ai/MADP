@@ -136,7 +136,7 @@ describe('super admin step 3b through the panel admin API', () => {
   const audit = async (action: string) =>
     (await sql.query('select * from audit_event where action = $1 order by id desc', [action])).rows;
 
-  it('tickets: agents list and reply, teens are hidden without teen.read, nothing is e-mailed', async () => {
+  it('tickets: agents list and reply, teens are hidden without teen.read', async () => {
     const l = await request(t.server).get('/api/v1/panel/tickets').set(bearer(agent, 'mfr')).expect(200);
     expect(l.body.teensHidden).toBe(true);
     expect(panel.seen.at(-1)!.path).toContain('noTeens=1');
@@ -148,7 +148,10 @@ describe('super admin step 3b through the panel admin API', () => {
       .send({ message: 'We have asked the client to confirm.' })
       .expect(201);
     expect(r.body.emailSent).toBe(false);
-    expect(String(panel.seen.at(-1)!.body!.agentName)).toContain('(support team)');
+    // no address on this ticket, so no support e-mail is queued (see support-mail.test.ts for one that is)
+    expect(r.body.memberMail).toBe('no_address');
+    const sentReply = panel.seen.filter((s) => s.path.endsWith('/reply')).at(-1)!;
+    expect(String(sentReply.body!.agentName)).toContain('(support team)');
     const [a] = await audit('support.ticket.reply');
     expect(JSON.stringify(a)).not.toContain('asked the client'); // the text stays in the panel, not the audit log
     await request(t.server)

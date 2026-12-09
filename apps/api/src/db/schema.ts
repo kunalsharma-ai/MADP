@@ -2353,7 +2353,8 @@ export const mailOutbox = pgTable(
     automationId: uuid('automation_id'),
     step: integer('step'),
     campaignId: uuid('campaign_id'),
-    templateVersionId: uuid('template_version_id').notNull(),
+    /** Null for a support mail (Ticket desk reply or "solved"), which is not made from a template. */
+    templateVersionId: uuid('template_version_id'),
     toEnc: text('to_enc').notNull(),
     toMasked: text('to_masked'),
     subject: text('subject').notNull(),

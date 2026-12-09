@@ -28,6 +28,7 @@ import {
   SupportReplay,
   SupportRuleInput,
   SupportSettingsInput,
+  SupportMailTest,
   SupportSmtpInput,
   SupportSuggestionDecision,
   SupportSwitchUpdate,
@@ -55,6 +56,7 @@ import {
   supportReadyReplies,
   supportRules,
   supportSensitiveWords,
+  supportSettings,
   supportSuggestions,
   supportSynonyms,
   supportTemplates,
@@ -69,6 +71,7 @@ import { SupportImporter } from './support-import.js';
 import { SupportPanelGateway } from './panel-gateway.js';
 import { IntakeAuth } from './intake-auth.js';
 import { SupportLinker } from './support-link.js';
+import { MailSender } from '../engagement/mail-sender.js';
 import { detectIntent } from './engine/detect-intent.js';
 import { evaluateRules } from './engine/evaluate-rules.js';
 import { buildContext, knownFields, ruleContext, RULE_FIELDS, SAMPLE_SNAPSHOT } from './engine/context.js';
@@ -129,6 +132,7 @@ export class SupportConfigController {
     private readonly gateway: SupportPanelGateway,
     private readonly audit: AuditService,
     private readonly linker: SupportLinker,
+    private readonly sender: MailSender,
   ) {}
 
   private log(
@@ -928,10 +932,15 @@ export class SupportConfigController {
     const general = await this.store.rawGeneral();
     const smtp = await this.store.setting<Record<string, unknown>>('smtp');
     const imap: Record<string, unknown> = {};
+    const smtpPanels: Record<string, unknown> = {};
+    const smtpUses: Record<string, string> = {};
     const keys: Record<string, { set: boolean; createdAt: string | null }> = {};
     for (const p of this.store.panels.codes()) {
       const s = await this.store.setting<Record<string, unknown>>(`imap.${p}`);
       imap[p] = s.value ? { ...s.value, passwordSet: !!s.secret } : null;
+      const own = await this.store.setting<Record<string, unknown>>(`smtp.${p}`);
+      smtpPanels[p] = own.value ? { ...own.value, passwordSet: !!own.secret } : null;
+      smtpUses[p] = await this.mailer.smtpState(p);
       const k = await this.store.setting<{ createdAt: string }>(`intake.${p}`);
       keys[p] = { set: !!k.secret, createdAt: k.value?.createdAt ?? null };
     }
@@ -944,6 +953,9 @@ export class SupportConfigController {
       saved: general.value,
       version: general.version,
       smtp: smtp.value ? { ...smtp.value, passwordSet: !!smtp.secret } : null,
+      /** Each panel's own mail server (Kunal, 9 Dec 2026), and which server its mail uses now. */
+      smtpPanels,
+      smtpUses,
       imap,
       intakeKeys: keys,
       links: await this.linker.statuses(),
@@ -978,8 +990,9 @@ export class SupportConfigController {
   }
 
   /**
-   * The company's SMTP server. Switching sending on is the owner's go-ahead to e-mail members: until then replies
-   * show only in the panel's ticket box. The password is kept encrypted and never returned.
+   * The shared SMTP server, or a brand's own one with `panel` (Kunal, 9 Dec 2026: each panel sends from its own
+   * mailbox). Switching sending on is the owner's go-ahead to e-mail that brand's members: until then replies show
+   * only in the panel's ticket box. The password is kept encrypted and never returned.
    */
   @RequirePermissions('support.automation')
   @Put('smtp')
@@ -988,24 +1001,74 @@ export class SupportConfigController {
     @CurrentPrincipal() p: Principal,
     @Req() req: Request,
   ) {
-    const { password, reason, ...value } = b;
-    const before = await this.store.setting<Record<string, unknown>>('smtp');
-    await this.store.saveSetting('smtp', value, p.id, password === undefined ? undefined : password);
-    await this.log(req, 'support.smtp.update', 'support_setting', 'smtp', {
+    const { password, reason, panel, ...value } = b;
+    if (panel) this.checkPanels([panel]);
+    const key = panel ? `smtp.${panel}` : 'smtp';
+    const before = await this.store.setting<Record<string, unknown>>(key);
+    await this.store.saveSetting(key, value, p.id, password === undefined ? undefined : password);
+    await this.log(req, 'support.smtp.update', 'support_setting', key, {
       before: before.value,
       after: { ...value, passwordChanged: password !== undefined },
       reason,
+      ...(panel ? { panel } : {}),
     });
     return { ok: true };
   }
 
+  /** Removes a brand's own server: its mail goes through the shared server again. */
+  @RequirePermissions('support.automation')
+  @Delete('smtp/:panel')
+  @HttpCode(200)
+  async deleteSmtp(
+    @Param('panel', new ZodPipe(Panel)) panel: string,
+    @Query('reason') reason: string | undefined,
+    @Req() req: Request,
+  ) {
+    this.checkPanels([panel]);
+    if (!reason || reason.trim().length < 3) throw new BadRequestException('Write a reason');
+    const key = `smtp.${panel}`;
+    const before = await this.store.setting<Record<string, unknown>>(key);
+    await this.store.db.delete(supportSettings).where(eq(supportSettings.key, key));
+    await this.log(req, 'support.smtp.remove', 'support_setting', key, {
+      before: before.value,
+      reason,
+      panel,
+    });
+    return { ok: true };
+  }
+
+  /** Logs in to the shared server, or a brand's own one (`?panel=`). Sends nothing. */
   @RequirePermissions('support.automation')
   @Post('smtp/test')
   @HttpCode(200)
-  async testSmtp(@Req() req: Request) {
-    const r = await this.mailer.verifySmtp();
-    await this.log(req, 'support.smtp.test', 'support_setting', 'smtp', {
+  async testSmtp(@Req() req: Request, @Query('panel') panel?: string) {
+    if (panel) this.checkPanels([panel]);
+    const r = await this.mailer.verifySmtp(panel || null);
+    await this.log(req, 'support.smtp.test', 'support_setting', panel ? `smtp.${panel}` : 'smtp', {
       outcome: r.ok ? 'success' : 'failure',
+      ...(panel ? { panel } : {}),
+    });
+    return r;
+  }
+
+  /**
+   * A test of a brand's support e-mail (the real layout with sample text) to one address on Sending control's test
+   * list, through the brand's own server. Never to a member.
+   */
+  @RequirePermissions('support.automation')
+  @Post('mail-test')
+  @HttpCode(200)
+  async mailTest(
+    @Body(new ZodPipe(SupportMailTest)) b: SupportMailTest,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    this.checkPanels([b.panel]);
+    const r = await this.sender.supportTest(b.panel, b.to, b.kind, { id: p.id, ip: req.ip ?? null });
+    await this.log(req, 'support.mail.test', 'support_setting', `smtp.${b.panel}`, {
+      outcome: r.ok ? 'success' : 'failure',
+      panel: b.panel,
+      metadata: { kind: b.kind, smtp: r.smtp },
     });
     return r;
   }

@@ -1,0 +1,1 @@
+ALTER TABLE "mail_outbox" ALTER COLUMN "template_version_id" DROP NOT NULL;

@@ -1,11 +1,15 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, lte, or, sql } from 'drizzle-orm';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
-import { supportEmailOutbox, supportMessages, supportTickets } from '../db/schema.js';
+import { isBuiltInPanel, type PanelCode } from '@madp/contracts';
+import type { ApiEnv } from '@madp/config';
+import { API_ENV } from '../common/tokens.js';
+import { brandSettings, supportEmailOutbox, supportMessages, supportTickets } from '../db/schema.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { SupportStore } from './support-store.js';
+import { renderSupportMail, type SupportMailBrand } from './support-mail-template.js';
 
 export interface SmtpSetting {
   host: string;
@@ -28,44 +32,80 @@ const SMTP_TIMEOUT_MS = 15_000;
  * owner's go-ahead to e-mail members. Until then replies show in the member's ticket box only and e-mails wait as
  * HELD (they are not sent later, so nobody gets a stale e-mail).
  */
+/** Which server a brand's mail goes through: its own (Support settings, per panel) or the shared one. */
+export type SmtpSource = 'own' | 'shared';
+
 @Injectable()
 export class SupportMailer {
   private readonly log = new Logger('SupportMailer');
-  private transport: { key: string; t: Transporter } | null = null;
+  private readonly transports = new Map<string, { key: string; t: Transporter }>();
 
   constructor(
     private readonly store: SupportStore,
     private readonly crypto: FieldCrypto,
+    @Inject(API_ENV) private readonly env: ApiEnv,
   ) {}
 
   private get db() {
     return this.store.db;
   }
 
-  private async smtp(): Promise<Transporter | null> {
-    const s = await this.store.setting<SmtpSetting>('smtp');
-    if (!s.value?.enabled || !s.value.host) return null;
-    const key = `${s.value.host}:${s.value.port}:${s.value.user}:${s.version}`;
-    if (this.transport?.key !== key) {
-      this.transport = {
-        key,
-        t: nodemailer.createTransport({
-          host: s.value.host,
-          port: s.value.port,
-          secure: s.value.secure,
-          auth: s.value.user ? { user: s.value.user, pass: s.secret ?? '' } : undefined,
-          connectionTimeout: SMTP_TIMEOUT_MS,
-          greetingTimeout: SMTP_TIMEOUT_MS,
-          socketTimeout: SMTP_TIMEOUT_MS,
-        }),
-      };
-    }
-    return this.transport.t;
+  private build(
+    slot: string,
+    s: { value: SmtpSetting; secret: string | null; version: number },
+  ): Transporter {
+    const key = `${s.value.host}:${s.value.port}:${s.value.secure}:${s.value.user}:${s.version}`;
+    const have = this.transports.get(slot);
+    if (have?.key === key) return have.t;
+    const t = nodemailer.createTransport({
+      host: s.value.host,
+      port: s.value.port,
+      secure: s.value.secure,
+      auth: s.value.user ? { user: s.value.user, pass: s.secret ?? '' } : undefined,
+      connectionTimeout: SMTP_TIMEOUT_MS,
+      greetingTimeout: SMTP_TIMEOUT_MS,
+      socketTimeout: SMTP_TIMEOUT_MS,
+    });
+    this.transports.set(slot, { key, t });
+    return t;
   }
 
-  /** The SMTP connection set in Support settings, or null while it is not saved or switched off. */
-  transporter(): Promise<Transporter | null> {
-    return this.smtp();
+  /**
+   * The mail server for a brand (Kunal, 9 Dec 2026: each panel sends from its own mailbox). A brand with its own server
+   * saved uses only that one, and its own "Send e-mail to members" switch decides: switched off means its mail waits,
+   * it never falls back to the shared server. A brand with none uses the shared server and its switch. Null while
+   * nothing usable is saved or the switch is off.
+   */
+  async smtpFor(panel?: string | null): Promise<{ t: Transporter; source: SmtpSource } | null> {
+    if (panel) {
+      const own = await this.store.setting<SmtpSetting>(`smtp.${panel}`);
+      if (own.value?.host) {
+        if (!own.value.enabled) return null;
+        return {
+          t: this.build(
+            `smtp.${panel}`,
+            own as { value: SmtpSetting; secret: string | null; version: number },
+          ),
+          source: 'own',
+        };
+      }
+    }
+    const s = await this.store.setting<SmtpSetting>('smtp');
+    if (!s.value?.enabled || !s.value.host) return null;
+    return {
+      t: this.build('smtp', s as { value: SmtpSetting; secret: string | null; version: number }),
+      source: 'shared',
+    };
+  }
+
+  /** Which server a brand's mail would use now, for the screens: its own, the shared one, or none ready. */
+  async smtpState(panel: string): Promise<SmtpSource | 'none'> {
+    return (await this.smtpFor(panel))?.source ?? 'none';
+  }
+
+  /** The SMTP connection for a brand's mail (or the shared one), or null while it is not saved or switched off. */
+  async transporter(panel?: string | null): Promise<Transporter | null> {
+    return (await this.smtpFor(panel))?.t ?? null;
   }
 
   /** The From address of a brand's member mails (Support settings, else Brands & settings). */
@@ -73,15 +113,47 @@ export class SupportMailer {
     return (await this.store.config()).panels[panel]?.mailFrom ?? null;
   }
 
-  async verifySmtp(): Promise<{ ok: boolean; message: string }> {
-    const t = await this.smtp();
-    if (!t) return { ok: false, message: 'Sending is off or the SMTP server is not set' };
+  /**
+   * Logs in to a server without sending anything: the shared one, or a brand's own one. A brand's own server is
+   * tested even while its sending switch is off, so the owner can check it before switching on.
+   */
+  async verifySmtp(panel?: string | null): Promise<{ ok: boolean; message: string }> {
+    const slot = panel ? `smtp.${panel}` : 'smtp';
+    const s = await this.store.setting<SmtpSetting>(slot);
+    if (!s.value?.host)
+      return {
+        ok: false,
+        message: panel ? `No mail server saved for ${panel.toUpperCase()}` : 'The SMTP server is not set',
+      };
+    if (!panel && !s.value.enabled)
+      return { ok: false, message: 'Sending is off or the SMTP server is not set' };
+    const t = this.build(slot, s as { value: SmtpSetting; secret: string | null; version: number });
     try {
       await t.verify();
       return { ok: true, message: 'The SMTP server accepted the login' };
     } catch (e) {
       return { ok: false, message: (e as Error).message.slice(0, 200) };
     }
+  }
+
+  /** What a brand's support e-mail shows: logo, name, signature, legal footer, privacy link and site. */
+  async brand(panel: string): Promise<SupportMailBrand> {
+    const cfg = (await this.store.config()).panels[panel];
+    const b = await this.db.query.brandSettings.findFirst({ where: eq(brandSettings.panel, panel) });
+    const origin = new URL(this.env.ADMIN_ORIGIN).origin;
+    const name = b?.displayName ?? this.store.panels.shortName(panel as PanelCode);
+    return {
+      name,
+      logoUrl: isBuiltInPanel(panel) ? `${origin}/brands/${panel}.png` : null,
+      signature: cfg?.signature ?? `Team ${name} Support`,
+      legalFooter: b?.legalName
+        ? b.postalAddress
+          ? `${b.legalName}, ${b.postalAddress}`
+          : b.legalName
+        : null,
+      privacyUrl: cfg?.privacyLink ?? b?.privacyUrl ?? null,
+      siteUrl: cfg?.profileLink ?? (b?.origins[0] ? `https://${b.origins[0]}` : null),
+    };
   }
 
   /** Sends due e-mails. Returns how many went out and how many failed for good. */
@@ -93,23 +165,26 @@ export class SupportMailer {
       .orderBy(supportEmailOutbox.id)
       .limit(limit);
     if (!due.length) return { sent: 0, failed: 0, held: 0 };
-    const t = await this.smtp();
-    if (!t) {
+    // Each brand's mail goes through its own server, or the shared one when it has none.
+    const servers = new Map<string, Transporter | null>();
+    for (const panel of new Set(due.map((d) => d.panel))) servers.set(panel, await this.transporter(panel));
+    const off = due.filter((d) => !servers.get(d.panel));
+    if (off.length)
       await this.db
         .update(supportEmailOutbox)
-        .set({ status: 'HELD', lastError: 'E-mail sending is off (Support settings)' })
+        .set({ status: 'HELD', lastError: 'E-mail sending is off for this panel (Support settings)' })
         .where(
           sql`${supportEmailOutbox.id} in (${sql.join(
-            due.map((d) => sql`${d.id}`),
+            off.map((d) => sql`${d.id}`),
             sql`, `,
           )})`,
         );
-      return { sent: 0, failed: 0, held: due.length };
-    }
     const cfg = await this.store.config();
     let sent = 0;
     let failed = 0;
     for (const m of due) {
+      const t = servers.get(m.panel);
+      if (!t) continue;
       // Claim it, so a second worker skips it.
       const [claimed] = await this.db
         .update(supportEmailOutbox)
@@ -133,12 +208,20 @@ export class SupportMailer {
           p?.replyDomain && ticket
             ? `${fromAddr.split('@')[0]}+${ticket.ticketNo}@${p.replyDomain}`
             : fromAddr;
+        // The panel's own layout around the reply, which already holds its greeting and signature.
+        const branded = renderSupportMail(await this.brand(m.panel), {
+          kind: 'reply',
+          ticketNo: ticket?.ticketNo ?? String(m.ticketId),
+          message: m.body,
+          messageIsComplete: true,
+        });
         await t.sendMail({
           from,
           to: this.crypto.decrypt(m.toEnc)!,
           replyTo,
           subject: m.subject,
-          text: m.body,
+          text: branded.text,
+          html: branded.html,
           messageId,
           headers: { 'X-MADP-Ticket': ticket?.ticketNo ?? '' },
         });
@@ -166,17 +249,33 @@ export class SupportMailer {
         if (final) failed++;
       }
     }
-    return { sent, failed, held: 0 };
+    return { sent, failed, held: off.length };
   }
 
-  /** An alert to the support lead or IT. Best effort; never holds up the member's reply. */
-  async alert(subject: string, text: string) {
+  /**
+   * An alert to the support lead or IT. Best effort; never holds up the member's reply. It goes from a panel whose
+   * server and From address belong together (the panel's own server first), so a shared login that may not send from
+   * a panel's address is the last choice. `panel` names the panel the alert is about, tried first.
+   */
+  async alert(subject: string, text: string, panel?: string) {
     const cfg = await this.store.config();
-    const t = await this.smtp();
-    const from = Object.values(cfg.panels).find((p) => p.mailFrom)?.mailFrom;
-    if (!t || !from || !cfg.alertEmails.length) return false;
+    if (!cfg.alertEmails.length) return false;
+    const codes = Object.keys(cfg.panels).filter((p) => cfg.panels[p]?.mailFrom);
+    const order = panel && codes.includes(panel) ? [panel, ...codes.filter((p) => p !== panel)] : codes;
+    let pick: { t: Transporter; from: string } | null = null;
+    for (const p of order) {
+      const s = await this.smtpFor(p);
+      if (s && (s.source === 'own' || !pick)) pick = { t: s.t, from: cfg.panels[p]!.mailFrom! };
+      if (s?.source === 'own') break;
+    }
+    if (!pick) return false;
     try {
-      await t.sendMail({ from, to: cfg.alertEmails, subject: `[MADP support] ${subject}`, text });
+      await pick.t.sendMail({
+        from: pick.from,
+        to: cfg.alertEmails,
+        subject: `[MADP support] ${subject}`,
+        text,
+      });
       return true;
     } catch (e) {
       this.log.warn(`Alert e-mail failed: ${(e as Error).message}`);

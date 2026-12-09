@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Clock, KeyRound, Lightbulb, Mail, MessageSquareText, PenLine } from 'lucide-react';
+import { Clock, KeyRound, Lightbulb, MessageSquareText, PenLine } from 'lucide-react';
 import { Badge, Card, CardHeader, btn, fmtDate, input } from '@/components/ui';
 import { useSupportCall } from '../use-call';
+import { PanelSmtpCard, SharedSmtpCard, type SmtpSaved } from './smtp-forms';
 
 export interface SettingsData {
   effective: {
@@ -38,6 +39,9 @@ export interface SettingsData {
     enabled: boolean;
     passwordSet: boolean;
   } | null;
+  /** Each panel's own mail server (9 Dec 2026), and which server its mail uses now. */
+  smtpPanels?: Record<string, SmtpSaved | null>;
+  smtpUses?: Record<string, 'own' | 'shared' | 'none'>;
   imap: Record<
     string,
     {
@@ -126,14 +130,6 @@ export function SettingsForms({
   });
   const [pp, setPp] = useState(e.panels);
   const [reason, setReason] = useState('');
-  const [smtp, setSmtp] = useState({
-    host: data.smtp?.host ?? '',
-    port: data.smtp?.port ?? 587,
-    secure: data.smtp?.secure ?? false,
-    user: data.smtp?.user ?? '',
-    password: '',
-    enabled: data.smtp?.enabled ?? false,
-  });
   const [newKey, setNewKey] = useState<{ panel: string; key: string } | null>(null);
   const [rr, setRr] = useState({ title: '', body: '', panel: '', intentCode: '' });
   const ok = reason.trim().length >= 3;
@@ -429,114 +425,15 @@ export function SettingsForms({
           </div>
         </Card>
       </div>
+      <PanelSmtpCard
+        panels={panels}
+        saved={data.smtpPanels ?? {}}
+        uses={data.smtpUses ?? {}}
+        from={Object.fromEntries(panels.map((p) => [p.code, e.panels[p.code]?.mailFrom ?? null]))}
+        reason={reason}
+      />
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card>
-          <CardHeader
-            title={
-              <span className="inline-flex items-center gap-2">
-                <Mail className="size-4 text-accent" aria-hidden /> E-mail (SMTP) — Super Admin
-              </span>
-            }
-            hint={`Sending is ${data.smtp?.enabled ? 'ON' : 'OFF'}. Waiting: ${data.outbox.PENDING ?? 0} · held while off: ${data.outbox.HELD ?? 0} · sent: ${data.outbox.SENT ?? 0} · failed: ${(data.outbox.FAILED ?? 0) + (data.outbox.FAILED_ALERTED ?? 0)}.`}
-          />
-          <div className="grid gap-2 px-5 py-4 text-[13px] sm:grid-cols-2">
-            <label className="text-[12px] text-fg-3">
-              Server
-              <input
-                className={input}
-                value={smtp.host}
-                onChange={(ev) => setSmtp({ ...smtp, host: ev.target.value })}
-                placeholder="smtp.company.com"
-              />
-            </label>
-            <label className="text-[12px] text-fg-3">
-              Port
-              <input
-                className={input}
-                type="number"
-                value={smtp.port}
-                onChange={(ev) => setSmtp({ ...smtp, port: n(ev.target.value) })}
-              />
-            </label>
-            <label className="text-[12px] text-fg-3">
-              User
-              <input
-                className={input}
-                value={smtp.user}
-                onChange={(ev) => setSmtp({ ...smtp, user: ev.target.value })}
-                autoComplete="off"
-              />
-            </label>
-            <label className="text-[12px] text-fg-3">
-              Password {data.smtp?.passwordSet ? <Badge tone="teal">saved</Badge> : null}
-              <input
-                className={input}
-                type="password"
-                value={smtp.password}
-                onChange={(ev) => setSmtp({ ...smtp, password: ev.target.value })}
-                placeholder={data.smtp?.passwordSet ? 'Leave empty to keep' : ''}
-                autoComplete="new-password"
-              />
-            </label>
-            <label className="flex items-center gap-2 text-[12px]">
-              <input
-                type="checkbox"
-                checked={smtp.secure}
-                onChange={(ev) => setSmtp({ ...smtp, secure: ev.target.checked })}
-              />{' '}
-              TLS from the start (port 465)
-            </label>
-            <label className="flex items-center gap-2 text-[12px] font-semibold">
-              <input
-                type="checkbox"
-                checked={smtp.enabled}
-                onChange={(ev) => setSmtp({ ...smtp, enabled: ev.target.checked })}
-              />{' '}
-              Send e-mail to members
-            </label>
-            <div className="flex flex-wrap gap-2 sm:col-span-2">
-              <button
-                className={btn.primary}
-                disabled={pending || !ok}
-                onClick={() =>
-                  run(
-                    'PUT',
-                    '/support/config/smtp',
-                    {
-                      host: smtp.host,
-                      port: smtp.port,
-                      secure: smtp.secure,
-                      user: smtp.user,
-                      enabled: smtp.enabled,
-                      reason,
-                      ...(smtp.password ? { password: smtp.password } : {}),
-                    },
-                    { ok: 'E-mail settings saved', then: () => setSmtp({ ...smtp, password: '' }) },
-                  )
-                }
-              >
-                Save
-              </button>
-              <button
-                className={btn.secondary}
-                disabled={pending}
-                onClick={() =>
-                  run<{ ok: boolean; message: string }>(
-                    'POST',
-                    '/support/config/smtp/test',
-                    {},
-                    {
-                      then: (r) => (r.ok ? toast.success(r.message) : toast.error(r.message)),
-                      refresh: false,
-                    },
-                  )
-                }
-              >
-                Test login
-              </button>
-            </div>
-          </div>
-        </Card>
+        <SharedSmtpCard saved={data.smtp} reason={reason} outbox={data.outbox} />
         <Card>
           <CardHeader
             title={
