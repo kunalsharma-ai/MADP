@@ -18,7 +18,7 @@ const tok: Record<string, string> = {};
 const as = (who: string) => ({ authorization: `Bearer ${tok[who]}` });
 const q = async <R extends Record<string, unknown>>(query: ReturnType<typeof sql>) =>
   (await t.app.get(Database).db.execute<R>(query)).rows;
-const sent: { to: string; subject: string; headers?: Record<string, string>; from: string }[] = [];
+const sent: { to: string; subject: string; headers?: Record<string, string>; from: string; replyTo?: string }[] = [];
 const REASON = { reason: 'Testing sending control' };
 
 const SERVICE = {
@@ -39,7 +39,7 @@ beforeAll(async () => {
   for (const panel of ['t2o', 'mfr', 'mho'])
     await request(t.server).post(`/api/v1/connectors/${panel}/import`).set(as('super_admin')).send({ dryRun: false }).expect(200);
   t.app.get(MailSender).transportOverride = {
-    sendMail: async (m: { to: string; subject: string; headers?: Record<string, string>; from: string }) => {
+    sendMail: async (m: { to: string; subject: string; headers?: Record<string, string>; from: string; replyTo?: string }) => {
       sent.push(m);
       return { messageId: 'x' };
     },
@@ -110,6 +110,7 @@ describe('Sending control', () => {
     expect(last.to).toBe('owner@example.invalid');
     expect(last.subject).toMatch(/^\[TEST\] Your account at /);
     expect(last.from).toContain('support@t2o.example.invalid');
+    expect(last.replyTo).toBe('support@t2o.example.invalid');
   });
 
   it('a mail by hand: check first, locked while sending is off, then queued with the rules kept', async () => {

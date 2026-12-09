@@ -36,6 +36,7 @@ import {
 import { categoryKey, type Bank, type Keyword } from './engine/detect-intent.js';
 import { sortSynonyms } from './engine/normalise.js';
 import { indexSwitches, type SwitchRow, type Switches } from './engine/automation.js';
+import { resolveReplyTo } from './reply-to.js';
 import { DEFAULT_HOURS, type BusinessHours } from './engine/hours.js';
 import type { EngineRule } from './engine/evaluate-rules.js';
 
@@ -45,6 +46,8 @@ export interface PanelSupportConfig {
   profileLink: string | null;
   privacyLink: string | null;
   mailFrom: string | null;
+  /** Where a member's Reply goes (own setting, else the brand's support address, else the From). */
+  replyTo: string | null;
   replyDomain: string | null;
 }
 
@@ -263,8 +266,14 @@ export class SupportStore implements OnApplicationBootstrap {
         privacyLink: own.privacyLink || b?.privacyUrl || site,
         mailFrom:
           own.mailFrom || (b?.supportEmail ? `Team ${b.displayName} Support <${b.supportEmail}>` : null),
+        replyTo: null,
         replyDomain: own.replyDomain || null,
       };
+      panels[p.code]!.replyTo = resolveReplyTo({
+        own: own.replyTo,
+        brandSupportEmail: b?.supportEmail,
+        mailFrom: panels[p.code]!.mailFrom,
+      });
     }
     const value: SupportConfig = { ...DEFAULT_CONFIG, ...general, panels };
     this.configCache = { at: Date.now(), value };

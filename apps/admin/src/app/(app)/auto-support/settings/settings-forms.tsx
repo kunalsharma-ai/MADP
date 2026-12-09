@@ -27,6 +27,7 @@ export interface SettingsData {
         profileLink: string | null;
         privacyLink: string | null;
         mailFrom: string | null;
+        replyTo: string | null;
         replyDomain: string | null;
       }
     >;
@@ -163,6 +164,7 @@ export function SettingsForms({
               profileLink: v.profileLink ?? '',
               privacyLink: v.privacyLink ?? '',
               mailFrom: v.mailFrom ?? '',
+              replyTo: v.replyTo ?? '',
               replyDomain: v.replyDomain ?? '',
             },
           ]),
@@ -347,7 +349,7 @@ export function SettingsForms({
                 <PenLine className="size-4 text-accent" aria-hidden /> Each panel
               </span>
             }
-            hint="Signature and links used in replies. Empty links fall back to the brand's site."
+            hint="Signature, links and Reply-to used in member mails. Empty links fall back to the brand's site; an empty Reply-to uses the brand's support address."
           />
           <div className="grid gap-4 px-5 py-4 text-[13px]">
             {panels.map((p) => {
@@ -357,6 +359,7 @@ export function SettingsForms({
                 profileLink: '',
                 privacyLink: '',
                 mailFrom: '',
+                replyTo: '',
                 replyDomain: '',
               };
               const set = (k: string, val: string) => setPp({ ...pp, [p.code]: { ...v, [k]: val } });
@@ -381,6 +384,16 @@ export function SettingsForms({
                       value={v.mailFrom ?? ''}
                       onChange={(ev) => set('mailFrom', ev.target.value)}
                       placeholder="Team Support <support@…>"
+                    />
+                  </label>
+                  <label className="text-[12px] text-fg-3">
+                    Reply-to (member presses Reply)
+                    <input
+                      className={input}
+                      type="email"
+                      value={v.replyTo ?? ''}
+                      onChange={(ev) => set('replyTo', ev.target.value)}
+                      placeholder="support@… (empty = brand's support address)"
                     />
                   </label>
                   <label className="text-[12px] text-fg-3">

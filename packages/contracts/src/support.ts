@@ -466,6 +466,8 @@ export const SupportSettingsInput = z.object({
         profileLink: z.url().max(300).or(z.literal('')).optional(),
         privacyLink: z.url().max(300).or(z.literal('')).optional(),
         mailFrom: z.string().max(190).optional(),
+        /** Where a member's Reply goes; empty = the brand's support address. */
+        replyTo: z.email().max(190).or(z.literal('')).optional(),
         replyDomain: z.string().max(120).optional(),
       }),
     )

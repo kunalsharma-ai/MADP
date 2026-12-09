@@ -692,6 +692,7 @@ export class MailSender {
       if (!from) throw new Error(`No sender address for ${row.panel.toUpperCase()} (Support settings or Brands & settings)`);
       await t.sendMail({
         from,
+        replyTo: await this.mailer.replyToFor(row.panel),
         to: this.crypto.decrypt(row.toEnc)!,
         subject: row.subject,
         html: row.bodyHtml,
