@@ -57,6 +57,7 @@ import {
   SlidersHorizontal,
   Share2,
   Star,
+  MessagesSquare,
 } from 'lucide-react';
 import { NAV } from './nav';
 
@@ -66,6 +67,7 @@ export const ICONS = {
   SlidersHorizontal,
   Share2,
   Star,
+  MessagesSquare,
   Activity,
   CalendarDays,
   Siren,

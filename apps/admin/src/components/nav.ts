@@ -190,6 +190,13 @@ export const NAV: NavGroup[] = [
         brandScoped: true,
       },
       {
+        href: '/team-chat',
+        label: 'Team chat',
+        icon: 'MessagesSquare',
+        permission: 'support.read',
+        brandScoped: true,
+      },
+      {
         href: '/messages',
         label: 'Portal messages',
         icon: 'MessageSquare',
