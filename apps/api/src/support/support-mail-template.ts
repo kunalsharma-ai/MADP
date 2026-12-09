@@ -83,7 +83,9 @@ export function renderSupportMail(brand: SupportMailBrand, m: SupportMailInput) 
     ? paras(message)
     : [paras(greeting), paras(intro), quote, paras(after), paras(`Thank you,\n${brand.signature}`)].join('');
   const button = brand.siteUrl
-    ? `<p style="margin:6px 0 18px"><a href="${esc(brand.siteUrl)}" style="display:inline-block;padding:10px 18px;border-radius:8px;background:#4f46e5;color:#ffffff;font:bold 14px Arial,Helvetica,sans-serif;text-decoration:none">Open ${esc(brand.name)}</a></p>`
+    ? // A table cell carries the colour and padding: Outlook on Windows ignores padding on a link, which showed the
+      // button as a thin highlighted line (Kunal's screenshot, 9 Dec 2026).
+      `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px"><tr><td bgcolor="#4f46e5" style="background:#4f46e5;border-radius:8px;padding:10px 18px"><a href="${esc(brand.siteUrl)}" style="color:#ffffff;font:bold 14px Arial,Helvetica,sans-serif;text-decoration:none;display:inline-block">Open ${esc(brand.name)}</a></td></tr></table>`
     : '';
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(
     supportMailSubject(brand, m),

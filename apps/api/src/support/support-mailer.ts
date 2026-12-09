@@ -9,6 +9,7 @@ import { API_ENV } from '../common/tokens.js';
 import { brandSettings, supportEmailOutbox, supportMessages, supportTickets } from '../db/schema.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { SupportStore } from './support-store.js';
+import { memberReplyTo } from './reply-to.js';
 import { renderSupportMail, type SupportMailBrand } from './support-mail-template.js';
 
 export interface SmtpSetting {
@@ -113,6 +114,11 @@ export class SupportMailer {
     return (await this.store.config()).panels[panel]?.mailFrom ?? null;
   }
 
+  /** The Reply-To of a brand's member mails (see reply-to.ts): its support address, not the SMTP mailbox. */
+  async replyToFor(panel: string, ticketNo?: string | null): Promise<string | undefined> {
+    return memberReplyTo((await this.store.config()).panels[panel], ticketNo);
+  }
+
   /**
    * Logs in to a server without sending anything: the shared one, or a brand's own one. A brand's own server is
    * tested even while its sending switch is off, so the owner can check it before switching on.
@@ -203,11 +209,7 @@ export class SupportMailer {
           throw new Error(
             `No support address for ${m.panel.toUpperCase()} (Brands & settings or Support settings)`,
           );
-        const fromAddr = /<([^>]+)>/.exec(from)?.[1] ?? from;
-        const replyTo =
-          p?.replyDomain && ticket
-            ? `${fromAddr.split('@')[0]}+${ticket.ticketNo}@${p.replyDomain}`
-            : fromAddr;
+        const replyTo = memberReplyTo(p, ticket?.ticketNo);
         // The panel's own layout around the reply, which already holds its greeting and signature.
         const branded = renderSupportMail(await this.brand(m.panel), {
           kind: 'reply',

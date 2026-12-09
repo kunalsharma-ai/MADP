@@ -60,6 +60,11 @@ Every change asks for a reason and goes to the audit log (`mail.*`, `automation.
   and brand switches, daily limit, 48-hour stale drop, Stop all, never DEMO. Teens get none. It answers the member's
   own ticket, so it needs no marketing opt-in and has no unsubscribe link. When the panel says it already e-mailed the
   member (`emailSent`), MADP queues nothing.
+- **Reply-To** (9 Dec 2026): every member mail (Sending control, test, support) carries a Reply-To of the brand's
+  support address, so a member's Reply reaches T2O support@turn2opinion.com, MFR support@myfrequentrewards.com or MHO
+  support@myhealthopinions.com even though From is the SMTP mailbox. Order: Support settings → Each panel →
+  "Reply-to", else the brand's support address (Brands & settings), else the From address. A ticket mail on a panel
+  with a "Reply-by-e-mail domain" keeps its `support+TICKET@domain` address. One rule: `apps/api/src/support/reply-to.ts`.
 
 ## Safe order to switch on
 

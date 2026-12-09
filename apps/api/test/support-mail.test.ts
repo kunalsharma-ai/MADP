@@ -81,7 +81,8 @@ function fakePanel() {
 let t: Awaited<ReturnType<typeof startTestApp>>;
 let panel: ReturnType<typeof fakePanel>;
 let superToken: string;
-const sent: { to: string; from: string; subject: string; html: string; text: string }[] = [];
+const sent: { to: string; from: string; replyTo?: string; subject: string; html: string; text: string }[] =
+  [];
 const q = async <R extends Record<string, unknown>>(query: ReturnType<typeof sql>) =>
   (await t.app.get(Database).db.execute<R>(query)).rows;
 const api = (method: 'get' | 'put' | 'post' | 'delete', path: string, brand = 'all') =>
@@ -232,6 +233,20 @@ describe('the branded support e-mail', () => {
     expect(m.subject).toMatch(/^\[TEST\] Your .* support ticket is solved/);
     expect(m.html).toContain('/brands/mho.png');
     expect(m.from).toContain('myhealthopinions');
+    // A member's Reply goes to the brand's support address, not the SMTP mailbox (Kunal, 9 Dec 2026).
+    expect(m.replyTo).toBe('support@myhealthopinions.com');
+  });
+
+  it("Reply-to follows the panel's own setting, and empty falls back to the brand's support address", async () => {
+    const put = (replyTo: string) =>
+      api('put', '/support/config/settings').send({ panels: { t2o: { replyTo } }, reason: REASON });
+    await put('not-an-address').expect(400);
+    await put('help@turn2opinion.com').expect(200);
+    const mailer = t.app.get(SupportMailer);
+    expect(await mailer.replyToFor('t2o')).toBe('help@turn2opinion.com');
+    await put('').expect(200);
+    expect(await mailer.replyToFor('t2o')).toBe('support@turn2opinion.com');
+    expect(await mailer.replyToFor('mfr')).toBe('support@myfrequentrewards.com');
   });
 });
 
