@@ -1327,3 +1327,20 @@ one page of 50, the stars and words, average of the approved ones, approve or re
 MADP keeps no copy. The member page shows the member's ratings. A panel build without 1.12.0 shows a plain "needs an
 update" message and nothing is sent. Tested with a stand-in panel for all three brands (`apps/api/test/ratings.test.ts`)
 and in each panel's own tests. Not deployed.
+
+## Points holds on all three panels (2026-12-09)
+
+Kunal: the Holds part of Points approvals & holds worked only on MFR; T2O and MHO answered an empty list and refused a
+new hold. Panel code only (turn2opinion and MHO, base `Main`), approved by Kunal in the project thread: the same
+`admin.points` hold routes and answers as MFR (`GET/POST /api/v1/admin/points/holds`,
+`POST /api/v1/admin/points/holds/{id}/release`), so no contract change. A hold names one survey or reward entry; the
+entry is never changed. While it is open its points are out of the available balance (MADP's ledger shows it
+`on_hold`, a deduction can't take them, the member's own points total leaves them out) and the member sees only the
+member note, never the reason. Release gives them back; there is no automatic expiry (as on MFR). On MHO a survey
+hold holds the Reward row that credits that response. Data requests count open holds as a blocker on all three.
+
+MADP had the hold API but no button to make one: the member page's Points ledger now shows each line's status and a
+**Hold** button (reason, what the member sees, expected date; `points.adjust`, audited `points.hold`) on survey and
+reward lines; held lines say what the member sees and link to Points approvals & holds to release. Tested in each
+panel's own tests (T2O `test/madpAdminSections.test.js`, MHO `test/madpAdminSections.test.mjs`) and with a stand-in
+panel (`apps/api/test/panel-admin-step3.test.ts`). Not deployed.

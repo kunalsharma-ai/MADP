@@ -459,6 +459,33 @@ export async function pointsDecideAction(adjustment: string, decision: 'approve'
     '/points',
   );
 }
+/** Hold one survey or reward entry of a member while it is checked (points.adjust). The member sees the note only. */
+export async function holdCreateAction(
+  member: string,
+  hold: {
+    source: 'survey' | 'reward';
+    entry: string;
+    reason: string;
+    memberNote?: string;
+    expectedBy?: string;
+  },
+) {
+  return run(
+    () =>
+      api<{ id: string; existing: boolean }>('/panel/points/holds', {
+        method: 'POST',
+        json: {
+          member: id(member),
+          source: hold.source,
+          entry: id(hold.entry),
+          reason: hold.reason,
+          ...(hold.memberNote ? { memberNote: hold.memberNote } : {}),
+          ...(hold.expectedBy ? { expectedBy: hold.expectedBy } : {}),
+        },
+      }),
+    `/members/${member}`,
+  );
+}
 export async function holdReleaseAction(hold: string, reason: string) {
   return run(
     () => api(`/panel/points/holds/${id(hold)}/release`, { method: 'POST', json: { reason } }),

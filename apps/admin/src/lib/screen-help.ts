@@ -170,9 +170,14 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     how: ['Open a survey.', 'Count invitations in a dry run first, then invite.'],
   },
   '/points': {
-    why: 'Second-person check on large points changes.',
-    where: 'The panel’s points ledger. Changes at or above the brand’s four-eyes amount wait here.',
-    how: ['Open a waiting adjustment.', 'Approve or reject it; you can’t decide your own.'],
+    why: 'Second-person check on large points changes, and points held while they are checked.',
+    where:
+      'The panel’s points ledger, live on T2O, MFR and MHO. Changes at or above the brand’s four-eyes amount wait here. Open holds are listed below them.',
+    how: [
+      'Open a waiting adjustment.',
+      'Approve or reject it; you can’t decide your own.',
+      'To hold points, press Hold on a line of the member’s Points ledger. Release the hold here to give the points back.',
+    ],
   },
   '/quality': {
     why: 'Spot low-quality members and suspicious referral patterns.',

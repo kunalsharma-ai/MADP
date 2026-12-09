@@ -21,6 +21,8 @@ const ADULT = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const TEEN = 'bbbbbbbbbbbbbbbbbbbbbbbb';
 const SURVEY = 'cccccccccccccccccccccccc';
 const ADJ = 'dddddddddddddddddddddddd';
+const ENTRY = 'eeeeeeeeeeeeeeeeeeeeeeee';
+const HOLD = 'ffffffffffffffffffffffff';
 
 interface Seen {
   method: string;
@@ -97,6 +99,22 @@ function fakePanel() {
         before: { available: 100 },
         after: { available: body.needsApproval ? 100 : 100 + body.points },
       });
+    if (p === `${V}/points/holds` && req.method === 'POST') return ok({ id: HOLD, existing: false });
+    if (p === `${V}/points/holds`)
+      return ok([
+        {
+          id: HOLD,
+          member: ADULT,
+          source: 'survey',
+          entry: ENTRY,
+          reason: 'Two-minute complete',
+          memberNote: 'Being checked',
+          expectedBy: null,
+          createdAt: '2026-12-09T00:00:00.000Z',
+        },
+      ]);
+    if (p === `${V}/points/holds/${HOLD}/release`)
+      return ok({ before: { status: 'on_hold' }, after: { status: 'released' }, member: ADULT });
     if (p === `${V}/points/approvals/${ADJ}`) {
       // the panel refuses the requester, as the real one does
       if (h('x-madp-actor') === requester)
@@ -305,6 +323,51 @@ describe('super admin step 3a through the panel admin API', () => {
       .set(bearer(finance, 'mfr'))
       .send({ points: 10, reasonCode: 'goodwill', note: 'Broken survey link' })
       .expect(403);
+  });
+
+  it('points holds (T2O, MFR and MHO serve the same routes): hold and release are audited with the reason', async () => {
+    await request(t.server)
+      .post('/api/v1/panel/points/holds')
+      .set(bearer(finance, 'mho'))
+      .send({ member: ADULT, source: 'survey', entry: ENTRY, reason: 'Two-minute complete' })
+      .expect(403); // finance only holds MFR
+    await request(t.server)
+      .post('/api/v1/panel/points/holds')
+      .set(bearer(superToken, 'mho'))
+      .send({ member: ADULT, source: 'survey', entry: ENTRY })
+      .expect(400); // a reason is required
+    const h = await request(t.server)
+      .post('/api/v1/panel/points/holds')
+      .set(bearer(superToken, 'mho'))
+      .send({
+        member: ADULT,
+        source: 'survey',
+        entry: ENTRY,
+        reason: 'Two-minute complete',
+        memberNote: 'Being checked',
+      })
+      .expect(201);
+    expect(h.body).toEqual({ id: HOLD, existing: false });
+    expect(panel.seen.at(-1)!.body).toMatchObject({
+      member: ADULT,
+      source: 'survey',
+      entry: ENTRY,
+      memberNote: 'Being checked',
+    });
+    const [held] = await audit('points.hold');
+    expect([held.panel, held.target_id, held.reason]).toEqual(['mho', ADULT, 'Two-minute complete']);
+    const list = await request(t.server)
+      .get('/api/v1/panel/points/holds')
+      .set(bearer(superToken, 'mho'))
+      .expect(200);
+    expect(list.body[0].id).toBe(HOLD);
+    await request(t.server)
+      .post(`/api/v1/panel/points/holds/${HOLD}/release`)
+      .set(bearer(superToken, 'mho'))
+      .send({ reason: 'Checked by the quality team' })
+      .expect(201);
+    const [rel] = await audit('points.hold.release');
+    expect([rel.panel, rel.target_id, rel.after]).toEqual(['mho', ADULT, { status: 'released' }]);
   });
 
   it('quality and referral fraud: changes and reads are audited', async () => {

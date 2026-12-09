@@ -8,6 +8,7 @@ import { MemberAccess } from './member-access';
 import { MemberActions } from './member-actions';
 import { EditDetails } from './edit-details';
 import { PointsQuality } from './points-quality';
+import { HoldEntry } from './hold-entry';
 import { HealthBreakdown } from '../health-badge';
 import { TagsNotes } from './tags-notes';
 import type { MemberTagsNotes, RatingItem, SocialFollowItem } from '@madp/contracts';
@@ -61,15 +62,24 @@ interface Detail extends MemberRow {
 }
 interface Ledger {
   entries: {
+    /** the entry's id and source on the panel: what a hold names (survey or reward) */
+    id?: string;
+    source?: string;
     at?: string;
     createdAt?: string;
     type?: string;
     kind?: string;
     points: number;
+    name?: string;
     remarks?: string;
     label?: string;
+    /** cleared, pending, on_hold or spent */
+    status?: string;
+    /** on hold: what the member sees */
+    note?: string;
   }[];
 }
+const LEDGER_TONE = { cleared: 'teal', pending: 'warn', on_hold: 'danger', spent: 'neutral' } as const;
 
 export default async function MemberPage({
   params,
@@ -123,6 +133,8 @@ export default async function MemberPage({
         return null;
       }),
     ]);
+    // holding one ledger line needs points.adjust (the API checks it again)
+    const canHold = !!me?.permissions.includes('points.adjust');
     const row = (k: string, v: React.ReactNode) => (
       <Fragment key={k}>
         <dt className="text-fg-3">{k}</dt>
@@ -244,13 +256,18 @@ export default async function MemberPage({
                             { key: 'at', label: 'When', type: 'date' },
                             { key: 'type', label: 'Type' },
                             { key: 'points', label: 'Points', type: 'number' },
+                            { key: 'status', label: 'Status' },
                             { key: 'note', label: 'Note' },
                           ]}
                           rows={ledger.entries.map((e) => ({
                             at: e.at ?? e.createdAt ?? null,
                             type: e.type ?? e.kind ?? '',
                             points: e.points,
-                            note: e.label ?? e.remarks ?? '',
+                            status: e.status ?? '',
+                            note:
+                              e.status === 'on_hold'
+                                ? `Member sees: ${e.note ?? ''}`
+                                : (e.label ?? e.remarks ?? e.name ?? ''),
                           }))}
                         />
                       ) : undefined
@@ -259,13 +276,39 @@ export default async function MemberPage({
                   {!ledger || ledger.entries.length === 0 ? (
                     <EmptyState title={ledger ? 'No point movements yet' : 'Not shown for your role'} />
                   ) : (
-                    <Table head={['When', 'Type', 'Points', 'Note']}>
+                    <Table head={['When', 'Type', 'Points', 'Status', 'Note', '']}>
                       {ledger.entries.slice(0, 50).map((e, i) => (
-                        <tr key={i}>
+                        <tr key={e.id ?? i}>
                           <td className="px-5 py-2">{fmtDate(e.at ?? e.createdAt ?? null)}</td>
                           <td className="px-5 py-2">{e.type ?? e.kind ?? '—'}</td>
                           <td className="num px-5 py-2">{fmt(e.points)}</td>
-                          <td className="px-5 py-2 text-fg-2">{e.label ?? e.remarks ?? ''}</td>
+                          <td className="px-5 py-2">
+                            {e.status ? (
+                              <Badge tone={LEDGER_TONE[e.status as keyof typeof LEDGER_TONE] ?? 'neutral'}>
+                                {e.status.replace('_', ' ')}
+                              </Badge>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className="px-5 py-2 text-fg-2">
+                            {e.status === 'on_hold'
+                              ? `Member sees: ${e.note ?? ''}`
+                              : (e.label ?? e.remarks ?? e.name ?? '')}
+                          </td>
+                          <td className="px-5 py-2">
+                            {e.status === 'on_hold' ? (
+                              <Link href="/points" className="text-[12px] text-accent hover:underline">
+                                Release
+                              </Link>
+                            ) : canHold &&
+                              e.id &&
+                              e.points > 0 &&
+                              (e.source === 'survey' || e.source === 'reward') &&
+                              (e.status === 'cleared' || e.status === 'pending') ? (
+                              <HoldEntry member={id} source={e.source} entry={e.id} />
+                            ) : null}
+                          </td>
                         </tr>
                       ))}
                     </Table>

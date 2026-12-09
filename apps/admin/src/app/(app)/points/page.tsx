@@ -186,7 +186,7 @@ export default async function PointsPage({
             <Card>
               <CardHeader
                 title={`${fmt(holds.length)} open holds`}
-                hint="Points held while the quality team checks a survey or reward. Members see the note, not the reason."
+                hint="Points held while the quality team checks a survey or reward (Hold on a line of the member's Points ledger). They are out of the member's balance until released. Members see the note, not the reason."
                 action={
                   <DownloadMenu
                     screen="points"
