@@ -257,11 +257,13 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     ],
   },
   '/data-requests': {
-    why: 'Handle members’ requests to delete their account and data.',
-    where: 'The panel’s requests. The console never deletes: the deletion is carried out by the runbook.',
+    why: 'Handle members’ requests to delete, deactivate, hold or reactivate their account, without opening the panel.',
+    where:
+      'Requests members file on My Account in T2O, MFR and MHO. Carry out changes the account on that panel.',
     how: [
-      'Approve once nothing blocks it (an open reward request does).',
-      'Carry it out by the runbook, then mark it done.',
+      'Press Carry out and pick Hold, Deactivate (30, 60 or 90 days), Delete (30- or 60-day window) or Reactivate.',
+      'The member is signed out at once. A deactivation ends by itself; Reactivate now ends it early.',
+      'A delete can be restored for 30 days. After the window a second admin presses Delete for good.',
     ],
   },
   '/tickets': {

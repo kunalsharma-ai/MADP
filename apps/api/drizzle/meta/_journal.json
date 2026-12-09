@@ -316,6 +316,13 @@
       "when": 1796730375109,
       "tag": "0044_mail_sending",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796801190223,
+      "tag": "0045_account_actions",
+      "breakpoints": true
     }
   ]
 }

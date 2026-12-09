@@ -2376,3 +2376,43 @@ export const mailOutbox = pgTable(
     index('mail_outbox_automation_idx').on(t.automationId, t.status),
   ],
 );
+
+/**
+ * Account actions MADP carried out on a panel member from Data requests (9 Dec 2026): hold, deactivate for N days,
+ * delete (soft, with a 30/60-day window before the permanent delete) or reactivate. `dueAt` is when a deactivation
+ * ends (the worker reactivates the member) or when the permanent delete may happen. Panel ids only, no personal data.
+ */
+export const accountActions = pgTable(
+  'account_action',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
+    memberId: text('member_id').notNull(),
+    dataRequestId: text('data_request_id'),
+    /** hold, deactivate, delete or reactivate. */
+    action: text('action').notNull(),
+    /** What the member asked for (the request's kind), when it came from a request. */
+    requestedKind: text('requested_kind'),
+    days: integer('days'),
+    /** active, ended (reactivated), restored (delete undone), purged (deleted for good), replaced (a later action). */
+    state: text('state').notNull().default('active'),
+    dueAt: timestamp('due_at', { withTimezone: true }),
+    reason: text('reason').notNull(),
+    appliedBy: uuid('applied_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    appliedAt: timestamp('applied_at', { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    /** null when MADP's worker ended it. */
+    endedBy: uuid('ended_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    endReason: text('end_reason'),
+    attempts: smallint('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    nextTryAt: timestamp('next_try_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('account_action_due_idx').on(t.state, t.action, t.dueAt),
+    index('account_action_member_idx').on(t.panel, t.dataMode, t.memberId),
+  ],
+);

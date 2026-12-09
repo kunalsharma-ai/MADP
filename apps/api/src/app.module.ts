@@ -79,6 +79,7 @@ import { AdminsService } from './admins/admins.service.js';
 import { BrandsController } from './brands/brands.controller.js';
 import { AbuseService } from './common/abuse.service.js';
 import { PanelAdminService } from './panel-admin/panel-admin.service.js';
+import { AccountActions } from './panel-admin/account-actions.js';
 import { MembersController } from './panel-admin/members.controller.js';
 import { MemberCopy } from './panel-admin/member-copy.js';
 import { PanelCopy } from './panel-admin/panel-copy.js';
@@ -205,6 +206,7 @@ export class AppModule {
         AuthService,
         AdminsService,
         PanelAdminService,
+        AccountActions,
         MemberTypes,
         MemberTagStore,
         AbuseService,

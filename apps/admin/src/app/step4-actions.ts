@@ -37,7 +37,9 @@ export type ReasonOp =
   | { op: 'teen-graduate'; id: string; segment?: 'b2c' | 'b2b' }
   | { op: 'teen-close'; id: string }
   | { op: 'teen-registration'; id: string; action: 'approve' | 'cancel' | 'renew' | 'remind' }
-  | { op: 'data-request'; id: string; status: 'approved' | 'rejected' | 'done' };
+  | { op: 'data-request'; id: string; status: 'approved' | 'rejected' | 'done' }
+  | { op: 'account-end'; id: string }
+  | { op: 'account-purge'; id: string };
 
 export async function reasonAction(o: ReasonOp, reason: string) {
   switch (o.op) {
@@ -102,7 +104,40 @@ export async function reasonAction(o: ReasonOp, reason: string) {
           }),
         '/data-requests',
       );
+    case 'account-end':
+      return run(
+        () => api(`/panel/account-actions/${e(o.id)}/end`, { method: 'POST', json: { reason } }),
+        '/data-requests',
+      );
+    case 'account-purge':
+      return run(
+        () => api(`/panel/account-actions/${e(o.id)}/purge`, { method: 'POST', json: { reason } }),
+        '/data-requests',
+      );
   }
+}
+
+/**
+ * Carry out a data request on the panel: hold, deactivate for 30/60/90 days, delete with a 30/60-day window before the
+ * permanent delete, or reactivate. The request is marked done with the note for the member.
+ */
+export async function carryOutAction(
+  id: string,
+  body: {
+    action: 'hold' | 'deactivate' | 'delete' | 'reactivate';
+    days?: number;
+    reason: string;
+    note?: string;
+  },
+) {
+  return run(
+    () =>
+      api<{ action: string; dueAt: string | null }>(`/panel/data-requests/${e(id)}/carry-out`, {
+        method: 'POST',
+        json: body,
+      }),
+    '/data-requests',
+  );
 }
 
 export async function graduatePreviewAction(teen: string) {

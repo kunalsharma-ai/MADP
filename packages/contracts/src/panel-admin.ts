@@ -1339,6 +1339,47 @@ export const DataRequestDecision = z
   .strict();
 export type DataRequestDecision = z.infer<typeof DataRequestDecision>;
 
+/**
+ * Carry out a member's data request from MADP (9 Dec 2026): hold the account (no end date), deactivate it for 30, 60
+ * or 90 days (MADP reactivates it when the days are over), delete it (soft at once; permanent delete by a second admin
+ * once the 30- or 60-day window is over), or reactivate a held or deactivated account. The admin may pick another
+ * action than the one the member asked for. The member is signed out on the panel as soon as it is applied.
+ */
+export const AccountActionKind = z.enum(['hold', 'deactivate', 'delete', 'reactivate']);
+export type AccountActionKind = z.infer<typeof AccountActionKind>;
+export const DEACTIVATE_DAYS = [30, 60, 90] as const;
+export const DELETE_WINDOW_DAYS = [30, 60] as const;
+export const DataRequestCarryOut = z
+  .object({
+    action: AccountActionKind,
+    /** deactivate: 30, 60 or 90 days. delete: the 30- or 60-day window before the permanent delete. */
+    days: z.coerce.number().int().optional(),
+    reason: Reason,
+    /** Shown to the member on My Account. */
+    note: z.string().trim().max(300).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.action === 'deactivate' && !DEACTIVATE_DAYS.includes(v.days as 30))
+      ctx.addIssue({ code: 'custom', path: ['days'], message: 'Deactivate for 30, 60 or 90 days' });
+    if (v.action === 'delete' && !DELETE_WINDOW_DAYS.includes(v.days as 30))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['days'],
+        message: 'Pick a 30- or 60-day window before the permanent delete',
+      });
+    if ((v.action === 'hold' || v.action === 'reactivate') && v.days !== undefined)
+      ctx.addIssue({ code: 'custom', path: ['days'], message: 'Hold and reactivate take no days' });
+  });
+export type DataRequestCarryOut = z.infer<typeof DataRequestCarryOut>;
+export const AccountActionState = z.enum(['active', 'ended', 'restored', 'purged', 'replaced']);
+export type AccountActionState = z.infer<typeof AccountActionState>;
+export const AccountActionList = z.object({ state: z.enum(['active', 'all']).optional() });
+export type AccountActionList = z.infer<typeof AccountActionList>;
+/** End a hold or deactivation now, restore a deleted account (panel: within 30 days), or delete it for good. */
+export const AccountActionStep = z.object({ reason: Reason }).strict();
+export type AccountActionStep = z.infer<typeof AccountActionStep>;
+
 // ---- content and legal pages (kunalsharma-ai/MFR#64, turn2opinion#33, MHO#15: app/admin/content.js) ---------------
 /** Keys that are always legal pages on the panel, whatever kind is sent: four eyes to publish. */
 export const LEGAL_CONTENT_KEYS = ['privacy', 'terms', 'gdpr', 'cookies'] as const;
