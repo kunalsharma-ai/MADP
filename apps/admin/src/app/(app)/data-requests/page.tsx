@@ -5,14 +5,39 @@ import { FromCopy, withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate } from '@/components/ui';
 import { Donut3D } from '@/components/dashboard/charts-kit';
 import { ReasonAction } from '@/components/reason-action';
+import { AccountCarryOut } from '@/components/account-carry-out';
 
 export const metadata: Metadata = { title: 'Data requests' };
 
 import { DownloadMenu } from '@/components/files';
 
+interface AccountAction {
+  id: string;
+  memberId: string;
+  action: 'hold' | 'deactivate' | 'delete' | 'reactivate';
+  requestedKind: string | null;
+  days: number | null;
+  dueAt: string | null;
+  purgeOpen: boolean;
+  restoreUntil: string | null;
+  reason: string;
+  appliedAt: string;
+  lastError: string | null;
+}
+
+const KIND: Record<string, string> = {
+  delete: 'Delete account',
+  deactivate: 'Deactivate',
+  hold: 'Hold',
+  reactivate: 'Reactivate',
+};
+const kindLabel = (kind: string, days?: number | null) =>
+  `${KIND[kind] ?? kind}${kind === 'deactivate' && days ? ` for ${days} days` : ''}`;
+
 interface Req {
   id: string;
   kind: string;
+  days?: number | null;
   status: string;
   reason: string;
   member: { name: string; email: string; teen: boolean } | null;
@@ -26,7 +51,7 @@ export default async function DataRequestsPage() {
       <PageHeader
         eyebrow="Privacy"
         title="Data requests"
-        description="Members' requests to delete their account and data. The console never deletes anything: approve once nothing stands in the way (an open reward request blocks it), carry the deletion out by the runbook, then mark it done."
+        description="Members' requests from My Account to delete, deactivate (30, 60 or 90 days), hold or reactivate their account. Carry out does it on the panel: the member is signed out at once, a deactivation ends by itself, and a deleted account is removed for good by a second admin after the 30- or 60-day window."
       />
       {await withPanel(async (brand) => {
         const r = await api<{ total: number; items: Req[]; source?: 'madp_copy' }>(
@@ -97,7 +122,7 @@ export default async function DataRequestsPage() {
                       name: d.member?.name ?? '',
                       email: d.member?.email ?? '',
                       teen: d.member?.teen ?? null,
-                      kind: d.kind,
+                      kind: kindLabel(d.kind, d.days),
                       reason: d.reason,
                       status: d.status,
                       days: d.ageDays,
@@ -117,7 +142,7 @@ export default async function DataRequestsPage() {
                         <p className="text-[11px] text-fg-3">{d.member?.email}</p>
                       </td>
                       <td className="px-5 py-2.5 text-[12px]">
-                        {d.kind}
+                        {kindLabel(d.kind, d.days)}
                         {d.reason ? ` · “${d.reason}”` : ''}
                         <p className="text-fg-3">{fmtDate(d.createdAt)}</p>
                       </td>
@@ -135,20 +160,8 @@ export default async function DataRequestsPage() {
                           </Link>
                         ) : (
                           <div className="flex flex-wrap gap-1">
-                            {d.status === 'requested' ? (
-                              <ReasonAction
-                                op={{ op: 'data-request', id: d.id, status: 'approved' }}
-                                label="Approve"
-                                done="Approved"
-                              />
-                            ) : null}
-                            {d.status === 'approved' ? (
-                              <ReasonAction
-                                op={{ op: 'data-request', id: d.id, status: 'done' }}
-                                label="Mark done"
-                                done="Marked done"
-                                placeholder="What was deleted, per the runbook"
-                              />
+                            {d.member ? (
+                              <AccountCarryOut id={d.id} kind={d.kind} days={d.days ?? null} />
                             ) : null}
                             <ReasonAction
                               op={{ op: 'data-request', id: d.id, status: 'rejected' }}
@@ -164,9 +177,82 @@ export default async function DataRequestsPage() {
                 </Table>
               )}
             </Card>
+            {copy ? null : <AccountActionsCard />}
           </div>
         );
       })}
     </>
+  );
+}
+
+/** Holds, deactivations and deletes carried out from this page that are still running, soonest end first. */
+async function AccountActionsCard() {
+  const r = await api<{ total: number; items: AccountAction[] }>('/panel/account-actions?state=active');
+  return (
+    <Card>
+      <CardHeader title={`Accounts on hold, deactivated or deleted (${r.total})`} />
+      {r.items.length === 0 ? (
+        <EmptyState title="Nothing running" />
+      ) : (
+        <Table head={['Member', 'Action', 'Ends', '']}>
+          {r.items.map((a) => {
+            const restorable =
+              a.action === 'delete' && !!a.restoreUntil && new Date(a.restoreUntil) > new Date();
+            return (
+              <tr key={a.id}>
+                <td className="px-5 py-2.5 text-[12px]">
+                  <Link href={`/members/${a.memberId}`} className="font-semibold text-accent hover:underline">
+                    Open member
+                  </Link>
+                  <p className="text-fg-3">“{a.reason}”</p>
+                </td>
+                <td className="px-5 py-2.5 text-[12px]">
+                  <Badge tone={a.action === 'delete' ? 'warn' : 'accent'}>
+                    {kindLabel(a.action, a.days)}
+                  </Badge>
+                  <p className="text-fg-3">since {fmtDate(a.appliedAt)}</p>
+                  {a.lastError ? <p className="text-danger">Last try failed: {a.lastError}</p> : null}
+                </td>
+                <td className="px-5 py-2.5 text-[12px]">
+                  {a.action === 'hold'
+                    ? 'No end date'
+                    : a.action === 'delete'
+                      ? a.purgeOpen
+                        ? 'Window over: ready to delete for good'
+                        : `Delete for good after ${fmtDate(a.dueAt)}`
+                      : `Back on ${fmtDate(a.dueAt)}`}
+                  {a.action === 'delete' && restorable ? (
+                    <p className="text-fg-3">Can be restored until {fmtDate(a.restoreUntil)}</p>
+                  ) : null}
+                </td>
+                <td className="px-5 py-2.5">
+                  <div className="flex flex-wrap gap-1">
+                    {a.action !== 'delete' ? (
+                      <ReasonAction
+                        op={{ op: 'account-end', id: a.id }}
+                        label="Reactivate now"
+                        done="Reactivated"
+                      />
+                    ) : null}
+                    {restorable ? (
+                      <ReasonAction op={{ op: 'account-end', id: a.id }} label="Restore" done="Restored" />
+                    ) : null}
+                    {a.purgeOpen ? (
+                      <ReasonAction
+                        op={{ op: 'account-purge', id: a.id }}
+                        label="Delete for good"
+                        done="Deleted for good"
+                        placeholder="Reason (a second admin; cannot be undone)"
+                        danger
+                      />
+                    ) : null}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </Table>
+      )}
+    </Card>
   );
 }

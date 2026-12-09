@@ -170,6 +170,12 @@ export class PanelAdminService {
       if (e.httpStatus === 409) throw new ConflictException(payload);
       if (e.httpStatus === 422) throw new UnprocessableEntityException(payload);
       if (e.httpStatus === 400) throw new BadRequestException(payload);
+      // A route the panel serves but can't do yet (T2O/MHO before an update): say so plainly, nothing was changed.
+      if (e.httpStatus === 501)
+        throw new NotImplementedException({
+          code: e.code,
+          message: `${panel.toUpperCase()}: ${e.message}. Its panel needs an update first; nothing was changed.`,
+        });
       // 401/403 from the panel mean MADP's own credential is wrong: an operator problem, not the admin's.
       if (e.httpStatus === 401 || e.httpStatus === 403)
         throw new BadGatewayException({

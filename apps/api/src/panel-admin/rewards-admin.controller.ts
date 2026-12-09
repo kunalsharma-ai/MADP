@@ -16,6 +16,9 @@ import {
   CatalogueCreate,
   CatalogueUpdate,
   DataRequestDecision,
+  DataRequestCarryOut,
+  AccountActionList,
+  AccountActionStep,
   DataRequestList,
   DrawAction,
   DrawCreate,
@@ -54,6 +57,7 @@ import { Database } from '../db/database.js';
 import { brandSettings } from '../db/schema.js';
 import { PanelAdminService } from './panel-admin.service.js';
 import { PanelCopy } from './panel-copy.js';
+import { AccountActions } from './account-actions.js';
 import { panelLacksRoute } from './member-copy.js';
 
 const Id = z.string().regex(/^[a-f0-9]{24}$/i, 'an id');
@@ -85,6 +89,7 @@ export class RewardsAdminController {
     private readonly database: Database,
     private readonly audit: AuditService,
     private readonly copy: PanelCopy,
+    private readonly accounts: AccountActions,
   ) {}
 
   private log(
@@ -946,5 +951,57 @@ export class RewardsAdminController {
       reason: body.reason,
     });
     return r;
+  }
+
+  /**
+   * Hold, deactivate (30/60/90 days), delete (30/60-day window) or reactivate the member of a request, on the panel,
+   * then mark the request done. The member is signed out on the panel at once.
+   */
+  @RequirePermissions('data_requests.manage', 'members.status')
+  @Post('data-requests/:id/carry-out')
+  carryOut(
+    @Param('id', new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(DataRequestCarryOut)) body: DataRequestCarryOut,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    return this.accounts.carryOut(p, b as PanelCode, id, body, req);
+  }
+
+  /** Holds, deactivations and deletes MADP carried out on this panel, with when each one ends. */
+  @RequirePermissions('data_requests.manage')
+  @Get('account-actions')
+  accountActions(
+    @Query(new ZodPipe(AccountActionList)) q: AccountActionList,
+    @CurrentBrand() b: BrandSelection,
+  ) {
+    return this.accounts.list(b as PanelCode, q.state ?? 'active');
+  }
+
+  /** End a hold or deactivation now, or restore a deleted account (within 30 days of the delete). */
+  @RequirePermissions('data_requests.manage', 'members.status')
+  @Post('account-actions/:id/end')
+  endAccountAction(
+    @Param('id', new ZodPipe(z.string().uuid())) id: string,
+    @Body(new ZodPipe(AccountActionStep)) body: AccountActionStep,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    return this.accounts.end(p, b as PanelCode, id, body.reason, req);
+  }
+
+  /** Delete for good once the window is over: a second admin with privacy.execute (four eyes). */
+  @RequirePermissions('data_requests.manage', 'members.status', 'privacy.execute')
+  @Post('account-actions/:id/purge')
+  purgeAccount(
+    @Param('id', new ZodPipe(z.string().uuid())) id: string,
+    @Body(new ZodPipe(AccountActionStep)) body: AccountActionStep,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    return this.accounts.purge(p, b as PanelCode, id, body.reason, req);
   }
 }
