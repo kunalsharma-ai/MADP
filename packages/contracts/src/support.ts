@@ -474,6 +474,11 @@ export const SupportSettingsInput = z.object({
 });
 
 export const SupportSmtpInput = z.object({
+  /**
+   * A brand's own mail server (Kunal, 9 Dec 2026: each panel sends from its own mailbox). Leave out for the shared
+   * server, which a brand without its own uses.
+   */
+  panel: z.string().max(16).optional(),
   host: z.string().trim().max(190),
   port: z.number().int().min(1).max(65535),
   secure: z.boolean(),
@@ -482,6 +487,12 @@ export const SupportSmtpInput = z.object({
   password: z.string().max(400).optional(),
   enabled: z.boolean(),
   reason: z.string().trim().min(3).max(255),
+});
+/** A test of a brand's support e-mail: the real layout with sample text, only to an address on the test list. */
+export const SupportMailTest = z.object({
+  panel: z.string().max(16),
+  to: z.string().trim().toLowerCase().email().max(190),
+  kind: z.enum(['reply', 'resolved']).default('reply'),
 });
 export const SupportImapInput = z.object({
   panel: z.string().max(16),
@@ -541,6 +552,7 @@ export type SupportSuggestionDecision = z.infer<typeof SupportSuggestionDecision
 export type SupportSettingsInput = z.infer<typeof SupportSettingsInput>;
 export type SupportSmtpInput = z.infer<typeof SupportSmtpInput>;
 export type SupportImapInput = z.infer<typeof SupportImapInput>;
+export type SupportMailTest = z.infer<typeof SupportMailTest>;
 export type SupportImport = z.infer<typeof SupportImport>;
 export type SupportReplay = z.infer<typeof SupportReplay>;
 export type RuleAction = z.infer<typeof RuleAction>;

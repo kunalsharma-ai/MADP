@@ -97,7 +97,8 @@ export const MailQueueQuery = z.object({
 export type MailQueueQuery = z.infer<typeof MailQueueQuery>;
 
 /** Where a mail came from. */
-export const MAIL_SOURCES = ['automation', 'campaign', 'manual', 'test'] as const;
+/** `support`: a ticket reply or "solved" mail from the Ticket desk (9 Dec 2026). */
+export const MAIL_SOURCES = ['automation', 'campaign', 'manual', 'test', 'support'] as const;
 export type MailSource = (typeof MAIL_SOURCES)[number];
 
 export interface MailPanelControl {
@@ -110,6 +111,8 @@ export interface MailPanelControl {
   queued: number;
   /** The From address this brand's mails use (Support settings, else Brands & settings). */
   from: string | null;
+  /** Which mail server this brand's mails use: its own, the shared one, or none ready (saved and switched on). */
+  smtp: 'own' | 'shared' | 'none';
   /** Contact rules that apply to every non-service mail of this brand. */
   policy: { maxPerWeek: number; maxPerMonth: number; quietStartHour: number; quietEndHour: number };
   updatedAt: string | null;
@@ -120,7 +123,7 @@ export interface MailControlView {
   live: boolean;
   reason: string | null;
   updatedAt: string | null;
-  /** SMTP from Support settings: saved and switched on. */
+  /** SMTP from Support settings: saved and switched on, shared or for at least one brand. */
   smtpReady: boolean;
   testAddresses: string[];
   /** The data this MADP holds: DEMO members are never e-mailed, whatever the switches say. */

@@ -516,7 +516,7 @@ export async function versionMoveAction(n: number, action: 'review' | 'publish' 
 export async function ticketReplyAction(ticket: string, message: string, internal: boolean) {
   return run(
     () =>
-      api<{ status: string; emailSent: boolean }>(`/panel/tickets/${id(ticket)}/reply`, {
+      api<{ status: string; emailSent: boolean; memberMail?: string }>(`/panel/tickets/${id(ticket)}/reply`, {
         method: 'POST',
         json: { message, internal },
       }),
@@ -525,7 +525,11 @@ export async function ticketReplyAction(ticket: string, message: string, interna
 }
 export async function ticketStatusAction(ticket: string, status: string) {
   return run(
-    () => api(`/panel/tickets/${id(ticket)}/status`, { method: 'POST', json: { status } }),
+    () =>
+      api<{ memberMail?: string }>(`/panel/tickets/${id(ticket)}/status`, {
+        method: 'POST',
+        json: { status },
+      }),
     `/tickets/${ticket}`,
   );
 }

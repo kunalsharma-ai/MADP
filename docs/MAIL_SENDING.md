@@ -46,12 +46,25 @@ Every change asks for a reason and goes to the audit log (`mail.*`, `automation.
 - Each mail has `List-Unsubscribe` and one-click headers. The link (`/api/v1/mail/unsubscribe?t=...`, signed with a
   key derived from `PII_HASH_KEY`) asks first; the button records an e-mail opt-out for that brand in MADP and
   cancels waiting mails. The panel itself is not told (no panel change).
-- The From address is the brand's Support settings sender, else Brands & settings `support_email`. The SMTP login
-  must be allowed to send as each brand's address.
+- The From address is the brand's Support settings sender, else Brands & settings `support_email`.
+- **A mail server per panel** (9 Dec 2026). Support settings → "E-mail server per panel" holds each brand's own SMTP
+  (server, port, user, encrypted password, TLS, its own "Send e-mail to <brand> members" switch, Test login, test
+  support mail). A brand with its own server sends only through it; with its switch off its mail waits, it never
+  falls back. A brand without one uses the shared server ("Shared e-mail server (fallback)"). The same choice is used
+  for support ticket mails, team alerts and these Sending control mails, so each brand's mail leaves from a login
+  that is allowed to send as its address (the shared login answered `501 5.5.4 not allowed to send from this address`
+  for the other brands).
+- **Support mails** (`source = 'support'`, 9 Dec 2026): a Ticket desk reply to the member, or a panel ticket marked
+  resolved/closed, queues the panel's branded support mail (logo, ticket number, the team's words, signature, legal
+  footer, privacy link; `apps/api/src/support/support-mail-template.ts`). It waits here like every member mail: master
+  and brand switches, daily limit, 48-hour stale drop, Stop all, never DEMO. Teens get none. It answers the member's
+  own ticket, so it needs no marketing opt-in and has no unsubscribe link. When the panel says it already e-mailed the
+  member (`emailSent`), MADP queues nothing.
 
 ## Safe order to switch on
 
-1. Check SMTP (Support settings → Test login) and add your own address to the test list. Send a test mail per brand.
+1. Save each brand's own mail server (Support settings → E-mail server per panel), Test login, and add your own
+   address to the test list. Send a test mail and a test support mail per brand.
 2. Dry-run the automations and campaigns you want; read the counts and reasons.
 3. Master on, one brand on, daily limit low (for example 50). Switch on one automation, or send one campaign.
 4. Watch Queue and log. Then raise the limit and add the other brands.

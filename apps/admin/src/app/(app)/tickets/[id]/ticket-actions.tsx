@@ -7,6 +7,15 @@ import { PlaceholderWarning, unfilled } from '@/components/placeholder-warning';
 import { Card, CardHeader, btn, input } from '@/components/ui';
 import { AssignSelect, type Assignee } from '../assign-picker';
 
+/** What happened to the member's e-mail, in a few words for the toast. */
+function mailNote(m: string | undefined) {
+  if (m === 'queued') return ' · e-mail queued (goes while Sending control is on)';
+  if (m === 'teen') return ' · no e-mail (teen)';
+  if (m === 'no_address') return ' · no e-mail (no address on the ticket)';
+  if (m === 'error') return ' · e-mail not queued, the portal reply is saved';
+  return '';
+}
+
 export function TicketActions({
   id,
   status,
@@ -25,16 +34,23 @@ export function TicketActions({
   const [pending, start] = useTransition();
   const [text, setText] = useState('');
   const left = unfilled(text);
-  const act = (fn: () => Promise<{ ok: boolean; error?: string }>, msg: string, after?: () => void) =>
+  const act = (
+    fn: () => Promise<{ ok: boolean; error?: string; data?: unknown }>,
+    msg: string,
+    after?: () => void,
+  ) =>
     start(async () => {
       const r = await fn();
       if (!r.ok) return void toast.error(r.error);
-      toast.success(msg);
+      toast.success(`${msg}${mailNote((r.data as { memberMail?: string } | undefined)?.memberMail)}`);
       after?.();
     });
   return (
     <Card>
-      <CardHeader title="Reply" hint="The member sees a reply in their portal. No e-mail is sent." />
+      <CardHeader
+        title="Reply"
+        hint="The member sees a reply in their portal. A reply, and marking the ticket resolved, also queue the panel's branded e-mail from its own mailbox: it goes only while Engagement → Sending control is on for this panel (never to teens)."
+      />
       <div className="grid gap-3 px-5 py-4 text-[13px]">
         <textarea
           className={`${input} min-h-28`}

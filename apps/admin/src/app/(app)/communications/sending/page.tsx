@@ -56,7 +56,7 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
       <DemoBanner mode={view.dataMode as DataMode} />
       <StepGuide
         steps={[
-          { icon: ShieldCheck, title: 'SMTP ready', body: 'Saved and switched on in Support settings.', done: view.smtpReady },
+          { icon: ShieldCheck, title: 'SMTP ready', body: 'Saved and switched on in Support settings (each panel its own server, or the shared one).', done: view.smtpReady },
           { icon: FlaskConical, title: 'Test mail', body: 'Add your address and send yourself a test.', done: view.testAddresses.length > 0 },
           { icon: Power, title: 'One brand live', body: 'Turn on the master switch and one brand.', done: view.live && anyBrandLive },
           { icon: Send, title: 'Automations live', body: 'On Lifecycle automations, switch on the ones you want.', done: false },
@@ -100,7 +100,10 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
               <div className="flex flex-wrap items-center gap-2">
                 <PanelChip panel={p.panel as PanelCode} />
                 <span className="font-medium">{p.name}</span>
-                <span className="text-[12px] text-fg-3">From: {p.from ?? 'not set'}</span>
+                <span className="text-[12px] text-fg-3">
+                  From: {p.from ?? 'not set'} ·{' '}
+                  {p.smtp === 'own' ? 'its own mail server' : p.smtp === 'shared' ? 'the shared mail server' : 'no mail server ready'}
+                </span>
                 <span className="ml-auto text-[12px] text-fg-3">
                   Sent in 24 h {fmt(p.sentLast24h)} / {fmt(p.dailyLimit)} · waiting {fmt(p.queued)}
                 </span>

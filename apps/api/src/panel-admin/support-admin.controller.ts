@@ -41,15 +41,21 @@ import { AuditService } from '../audit/audit.service.js';
 import { Database } from '../db/database.js';
 import { adminUsers } from '../db/schema.js';
 import { PanelAdminService } from './panel-admin.service.js';
+import { MailSender } from '../engagement/mail-sender.js';
+import { ConnectorRegistry } from '../connectors/connector-registry.js';
 
 const Id = z.string().regex(/^[a-f0-9]{24}$/i, 'an id');
 type Change = { before: Record<string, unknown> | null; after: Record<string, unknown> };
 type Extra = Partial<Parameters<AuditService['record']>[0]>;
 type Ticket = { id: string; no: string; member: { id: string; segment: string } | null };
+type FullTicket = Ticket & { from?: { name?: string | null; email?: string | null } | null };
+const SOLVED = ['resolved', 'closed'];
 
 /**
  * Ticket desk, portal messages and help centre (super admin spec, step 3b) for the brand picked in the switcher.
- * Nothing here sends e-mail: replies and messages show in the member's portal only.
+ * Replies and messages show in the member's portal. A reply to the member, and a ticket marked solved, also queue the
+ * panel's branded support e-mail (9 Dec 2026) in Sending control's outbox: it leaves only while the master and brand
+ * switches are on, through the brand's own mail server, and never to a teen or a DEMO member.
  */
 @Controller('panel')
 @BrandScoped()
@@ -58,7 +64,42 @@ export class SupportAdminController {
     private readonly panel: PanelAdminService,
     private readonly database: Database,
     private readonly audit: AuditService,
+    private readonly sender: MailSender,
+    private readonly registry: ConnectorRegistry,
   ) {}
+
+  /**
+   * Queues the branded support e-mail for a panel ticket. Skipped (and said so in the answer) when the panel already
+   * e-mailed the member, for a teen, or when the ticket has no address. Never throws: the portal reply already went.
+   */
+  private async supportMail(
+    p: Principal,
+    brand: PanelCode,
+    id: string,
+    kind: 'reply' | 'resolved',
+    message: string | null,
+  ): Promise<'queued' | 'teen' | 'no_address' | 'error'> {
+    try {
+      // The member's address, read only to e-mail them; it is not shown or returned.
+      const t = await this.panel.call<FullTicket>(brand, p.id, 'GET', R.ticket(id), { full: 1 });
+      if (t.member?.segment === 'teen') return 'teen';
+      const to = t.from?.email?.trim().toLowerCase();
+      if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || to.includes('*')) return 'no_address';
+      await this.sender.enqueueSupport({
+        dataMode: this.registry.get(brand).dataMode,
+        panel: brand,
+        to,
+        kind,
+        ticketNo: t.no,
+        firstName: t.from?.name ?? null,
+        message,
+        actor: { id: p.id, ip: null },
+      });
+      return 'queued';
+    } catch {
+      return 'error';
+    }
+  }
 
   private log(
     req: Request,
@@ -197,6 +238,16 @@ export class SupportAdminController {
       undefined,
       { ...body, agentName },
     );
+    const memberMail =
+      body.internal || r.emailSent
+        ? null
+        : await this.supportMail(
+            p,
+            brand,
+            id,
+            SOLVED.includes(r.status) ? 'resolved' : 'reply',
+            body.message,
+          );
     await this.log(req, brand, body.internal ? 'support.ticket.note' : 'support.ticket.reply', 'ticket', id, {
       metadata: {
         no: t.no,
@@ -204,9 +255,10 @@ export class SupportAdminController {
         status: r.status,
         length: body.message.length,
         emailSent: r.emailSent,
+        ...(memberMail ? { memberMail } : {}),
       },
     });
-    return r;
+    return { ...r, ...(memberMail ? { memberMail } : {}) };
   }
 
   @RequirePermissions('support.reply')
@@ -223,12 +275,18 @@ export class SupportAdminController {
     const r = await this.panel.call<Change>(brand, p.id, 'POST', R.ticketStatus(id), undefined, {
       status: body.status,
     });
+    const was = String(r.before?.status ?? '');
+    const memberMail =
+      SOLVED.includes(body.status) && !SOLVED.includes(was)
+        ? await this.supportMail(p, brand, id, 'resolved', null)
+        : null;
     await this.log(req, brand, 'support.ticket.status', 'ticket', id, {
       before: r.before,
       after: r.after,
       reason: body.reason ?? null,
+      ...(memberMail ? { metadata: { memberMail } } : {}),
     });
-    return r;
+    return { ...r, ...(memberMail ? { memberMail } : {}) };
   }
 
   @RequirePermissions('support.reply')
