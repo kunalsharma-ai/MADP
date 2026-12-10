@@ -4,7 +4,7 @@ import { usePanels } from '@/components/panels-context';
 
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import { AutomationTrigger, TRIGGER_KINDS } from '@madp/contracts';
+import { AUDIENCE_CATEGORIES, AUDIENCE_CATEGORY_LABELS, AutomationTrigger, TRIGGER_KINDS } from '@madp/contracts';
 import {
   automationAction,
   automationVersionAction,
@@ -112,6 +112,8 @@ export interface TemplateOption {
   panel: string;
   kind: string;
   label: string;
+  /** The segment the template's mailer pack was written for (e.g. MHO patients), if any. */
+  category?: string | null;
 }
 
 export function NewAutomation({
@@ -125,6 +127,9 @@ export function NewAutomation({
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<string>(panelList.map((x) => x.code)[0]);
   const [trigger, setTrigger] = useState<AutomationTrigger>('inactivity');
+  const [templateId, setTemplateId] = useState('');
+  // undefined: follow the chosen template's segment; '': all members; a key: only that segment.
+  const [segment, setSegment] = useState<string | undefined>(undefined);
   const { pending, act } = useAct();
   if (!open)
     return (
@@ -135,6 +140,8 @@ export function NewAutomation({
   const kinds = TRIGGER_KINDS[trigger] as string[];
   const usable = templates.filter((t) => t.panel === panel && kinds.includes(t.kind));
   const dated = trigger === 'birthday' || trigger === 'festival';
+  const chosen = usable.find((t) => t.id === templateId) ?? usable[0];
+  const who = segment ?? chosen?.category ?? '';
   return (
     <form
       className="grid gap-2 px-5 pb-4 text-[12px] sm:grid-cols-2"
@@ -162,6 +169,7 @@ export function NewAutomation({
                   : {}),
                 ...(trigger === 'incomplete_profile' ? { requiredQuestionIds: required } : {}),
                 ...(trigger === 'festival' ? { celebrationId: String(f.get('celebration')) } : {}),
+                ...(who ? { audience: { categories: [who] } } : {}),
               },
               steps: days.map((atDays) => ({
                 atDays,
@@ -175,7 +183,10 @@ export function NewAutomation({
     >
       <label className="flex flex-col gap-1">
         1. Panel
-        <select className={field} value={panel} onChange={(e) => setPanel(e.target.value)}>
+        <select className={field} value={panel} onChange={(e) => {
+            setPanel(e.target.value);
+            setSegment(undefined);
+          }}>
           {panelList.map((x) => x.code).map((p) => (
             <option key={p} value={p}>
               {panelName(p, panelList)}
@@ -185,7 +196,10 @@ export function NewAutomation({
       </label>
       <label className="flex flex-col gap-1">
         2. Trigger
-        <select className={field} value={trigger} onChange={(e) => setTrigger(e.target.value as AutomationTrigger)}>
+        <select className={field} value={trigger} onChange={(e) => {
+            setTrigger(e.target.value as AutomationTrigger);
+            setSegment(undefined);
+          }}>
           {AutomationTrigger.options.map((t) => (
             <option key={t} value={t}>
               {TRIGGER_LABELS[t]}
@@ -236,10 +250,31 @@ export function NewAutomation({
       ) : null}
       <label className="flex flex-col gap-1">
         4. Approved template ({kinds.join(' or ').replace('_', ' ')})
-        <select name="template" className={field} required>
+        <select
+          name="template"
+          className={field}
+          required
+          value={chosen?.id ?? ''}
+          onChange={(e) => {
+            setTemplateId(e.target.value);
+            setSegment(undefined);
+          }}
+        >
           {usable.map((t) => (
             <option key={t.id} value={t.id}>
               {t.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1">
+        Who gets it
+        <select className={field} value={who} onChange={(e) => setSegment(e.target.value)}>
+          <option value="">All members of the panel</option>
+          {AUDIENCE_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              Only {AUDIENCE_CATEGORY_LABELS[c] ?? c}
+              {chosen?.category === c ? ' (the template is written for them)' : ''}
             </option>
           ))}
         </select>

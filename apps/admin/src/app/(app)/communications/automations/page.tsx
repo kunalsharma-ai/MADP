@@ -1,7 +1,7 @@
 import { panelName, panelShort } from '@/lib/panel-names';
 import { getPanels } from '@/lib/panels';
 import type { Metadata } from 'next';
-import { type AutomationStep, type DataMode, type PanelCode } from '@madp/contracts';
+import { AUDIENCE_CATEGORY_LABELS, type AutomationStep, type DataMode, type PanelCode } from '@madp/contracts';
 import { api } from '@/lib/api';
 import { StepGuide } from '@/components/step-guide';
 import { PenLine, PlayCircle, UserCheck, Workflow } from 'lucide-react';
@@ -36,7 +36,13 @@ interface Version {
   id: string;
   version: number;
   status: string;
-  config: { completionThreshold?: number; requiredQuestionIds?: string[]; minDaysBetween?: number; celebrationId?: string };
+  config: {
+    completionThreshold?: number;
+    requiredQuestionIds?: string[];
+    minDaysBetween?: number;
+    celebrationId?: string;
+    audience?: { categories?: string[]; countries?: string[] };
+  };
   steps: AutomationStep[];
   restoredFrom: string | null;
   reviewNote: string | null;
@@ -106,7 +112,10 @@ async function Pipeline({ a, v, templates, celebrations }: { a: Automation; v: V
   const panelList = await getPanels();
   const stages: [string, string][] = [
     ['Trigger', a.trigger.replace('_', ' ')],
-    ['Segment', panelShort(a.panel, panelList)],
+    [
+      'Segment',
+      [panelShort(a.panel, panelList), ...(v.config.audience?.categories ?? []).map((c) => AUDIENCE_CATEGORY_LABELS[c] ?? c)].join(' · '),
+    ],
     [
       'Conditions',
       a.trigger === 'festival'
@@ -141,20 +150,38 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const panel = panelList.map((x) => x.code).includes(sp.panel ?? '') ? (sp.panel as PanelCode) : undefined;
   const qs = panel ? `?panel=${panel}` : '';
-  const [cal, auto, tpl, journey, winBack, me, sending] = await Promise.all([
+  const [cal, auto, tpl, journey, winBack, me, sending, mailers] = await Promise.all([
     api<{ items: Celebration[]; rule: string }>(`/communications/calendar${qs}`),
     api<{ dataMode: DataMode; qualifyingActivity: string[]; items: Automation[] }>(`/communications/automations${qs}`),
-    api<{ items: { id: string; panel: PanelCode; name: string; kind: string; versions: { id: string; version: number; status: string }[] }[] }>(
+    api<{
+      items: {
+        id: string;
+        panel: PanelCode;
+        name: string;
+        kind: string;
+        source: { pack?: string } | null;
+        versions: { id: string; version: number; status: string }[];
+      }[];
+    }>(
       '/communications/templates',
     ),
     api<WelcomeJourneyPanel[]>('/communications/automations/welcome-journey'),
     api<WinBackPanel[]>('/communications/automations/win-back'),
     api<SessionUser>('/auth/me'),
     api<MailControlView>('/communications/sending'),
+    // A template made from a mailer pack written for one segment (MHO's patient, caregiver and HCP packs) suggests it.
+    api<{ packs: { id: string; category: string | null }[] }>('/communications/mailers').catch(() => ({ packs: [] })),
   ]);
+  const packCategory = new Map(mailers.packs.map((p) => [p.id, p.category]));
   const brandLive = new Map(sending.panels.map((p) => [p.panel, sending.live && p.live]));
   const options: TemplateOption[] = tpl.items.flatMap((t) =>
-    t.versions.filter((v) => v.status === 'approved').map((v) => ({ id: v.id, panel: t.panel, kind: t.kind, label: `${t.name} v${v.version}` })),
+    t.versions.filter((v) => v.status === 'approved').map((v) => ({
+      id: v.id,
+      panel: t.panel,
+      kind: t.kind,
+      label: `${t.name} v${v.version}`,
+      category: (t.source?.pack && packCategory.get(t.source.pack)) || null,
+    })),
   );
   const templateNames = new Map(
     tpl.items.flatMap((t) => t.versions.filter((v) => v.status === 'approved').map((v) => [v.id, `${t.name} v${v.version}`] as const)),
