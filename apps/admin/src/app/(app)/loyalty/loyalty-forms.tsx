@@ -3,14 +3,15 @@
 import { useTransition } from 'react';
 import { toast } from 'sonner';
 import { approveSurveyAction, loyaltyAction } from '../../actions';
+import { unwrap, type Result } from '@/lib/result';
 import { btn } from '@/components/ui';
 
 function useAct() {
   const [pending, start] = useTransition();
-  const act = (fn: () => Promise<unknown>) =>
+  const act = (fn: () => Promise<Result<unknown>>) =>
     start(async () => {
       try {
-        const r = await fn();
+        const r = await unwrap(fn());
         toast.success(typeof r === 'string' ? r : 'Done');
       } catch (e) {
         toast.error((e as Error).message);

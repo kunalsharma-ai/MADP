@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { mailerToStudioAction } from '../../../../../actions';
 import { btn } from '@/components/ui';
+import { unwrap } from '@/lib/result';
 
 /** Picks a subject line and makes a draft studio version from this mailer. Nothing is sent. */
 export function ToStudio({ pack, id, panel, subjects }: { pack: string; id: string; panel: string; subjects: string[] }) {
@@ -30,7 +31,7 @@ export function ToStudio({ pack, id, panel, subjects }: { pack: string; id: stri
           onClick={() =>
             start(async () => {
               try {
-                const msg = await mailerToStudioAction(pack, id, panel, subject);
+                const msg = await unwrap(mailerToStudioAction(pack, id, panel, subject));
                 setDone(msg);
                 toast.success(msg);
               } catch (e) {

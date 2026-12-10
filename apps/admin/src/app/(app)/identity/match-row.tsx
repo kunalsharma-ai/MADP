@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import type { PanelCode } from '@madp/contracts';
 import { decideIdentityMatch, unlinkIdentity } from '../../actions';
+import { unwrap, type Result } from '@/lib/result';
 import { Badge, PanelChip, btn } from '@/components/ui';
 
 interface Side {
@@ -36,10 +37,10 @@ const Account = ({ s }: { s: Side }) => (
 export function MatchRow({ m }: { m: Match }) {
   const [reason, setReason] = useState('');
   const [pending, start] = useTransition();
-  const run = (fn: () => Promise<unknown>, ok: string) =>
+  const run = (fn: () => Promise<Result<unknown>>, ok: string) =>
     start(async () => {
       try {
-        await fn();
+        await unwrap(fn());
         toast.success(ok);
       } catch (e) {
         toast.error((e as Error).message);

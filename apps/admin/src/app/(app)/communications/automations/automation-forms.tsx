@@ -13,15 +13,17 @@ import {
   reviewCelebrationAction,
 } from '../../../actions';
 import { btn } from '@/components/ui';
+import { unwrap, type Result } from '@/lib/result';
 
 const field = 'rounded-md border border-border bg-surface px-2 py-1 text-[12px]';
 
 function useAct() {
   const [pending, start] = useTransition();
-  const act = (fn: () => Promise<unknown>, ok: string) =>
+  // Server actions return the API's message as data (lib/result.ts); a thrown one shows only React's error #441.
+  const act = <T,>(fn: () => Promise<Result<T>>, ok: string) =>
     start(async () => {
       try {
-        const r = await fn();
+        const r = await unwrap(fn());
         toast.success(typeof r === 'string' ? r : ok);
       } catch (e) {
         toast.error((e as Error).message);

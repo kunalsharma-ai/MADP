@@ -4,14 +4,15 @@ import { useTransition } from 'react';
 import { toast } from 'sonner';
 import { PRIVACY_KINDS } from '@madp/contracts';
 import { createPrivacyRequestAction, privacyStepAction, purgeRetentionAction } from '../../actions';
+import { unwrap, type Result } from '@/lib/result';
 import { Card, CardHeader, btn, input } from '@/components/ui';
 
 function useAct() {
   const [pending, start] = useTransition();
-  const act = (fn: () => Promise<string>) =>
+  const act = (fn: () => Promise<Result<string>>) =>
     start(async () => {
       try {
-        toast.success(await fn());
+        toast.success(await unwrap(fn()));
       } catch (e) {
         toast.error((e as Error).message);
       }

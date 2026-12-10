@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { ServiceScope } from '@madp/contracts';
 import { createServiceClientAction, revokeServiceClientAction } from '../../actions';
+import { unwrap } from '@/lib/result';
 import { Badge, Card, CardHeader, btn, input } from '@/components/ui';
 
 const SCOPES = ServiceScope.options;
@@ -108,12 +109,12 @@ export function CreateClient({ panels }: { panels: string[] }) {
         action={(f) =>
           start(async () => {
             try {
-              const r = await createServiceClientAction({
+              const r = await unwrap(createServiceClientAction({
                 name: String(f.get('name')),
                 scopes: f.getAll('scopes').map(String),
                 panels: f.getAll('panels').map(String),
                 rateLimitPerMinute: Number(f.get('rate') || 120),
-              });
+              }));
               setIssued(r);
               toast.success('Client created');
             } catch (e) {
@@ -192,7 +193,7 @@ export function RevokeClient({ id, name }: { id: string; name: string }) {
         onClick={() =>
           start(async () => {
             try {
-              toast.success(await revokeServiceClientAction(id));
+              toast.success(await unwrap(revokeServiceClientAction(id)));
             } catch (e) {
               toast.error((e as Error).message);
             }
