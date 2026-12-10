@@ -36,6 +36,7 @@ import { panelShort } from '@/lib/panel-names';
 import { cn } from '@/lib/cn';
 import type { ConnectorRow, ImportActivity, ImportJob, SyncStatus } from '@/lib/types';
 import { importJob, refreshConnectors, retryDeadLetters, runImport, runSync } from '../../actions';
+import { unwrap } from '@/lib/result';
 import { olderJobsAction } from './actions';
 import { explain } from '@/lib/sync-errors';
 
@@ -398,7 +399,7 @@ function RetryButton({ panel }: { panel: string }) {
       onClick={() =>
         start(async () => {
           try {
-            const r = await retryDeadLetters(panel);
+            const r = await unwrap(retryDeadLetters(panel));
             if (r.stillOpen) toast.warning(`${r.resolved} fixed, ${r.stillOpen} still failing`);
             else toast.success(`${r.resolved} group(s) read again`);
           } catch (e) {

@@ -35,9 +35,10 @@ const COPY: Record<WinBackDays, { subject: string; title: string; lines: string[
   },
 };
 
-const FOOTER =
-  'FREQUENT RESEARCH FIELDWORK SOLUTIONS PRIVATE LIMITED, 70/1/2 Mangolpur Kalan, First Floor, West Enclave, Pitampura, Delhi 110085';
-
+/**
+ * No legal footer or logo here: the studio wraps every version in its panel's logo, legal footer and privacy link from
+ * Brands & settings, so a copy in the body would show twice.
+ */
 export function winBackDraft(days: WinBackDays): { subject: string; bodyHtml: string; bodyText: string } {
   const c = COPY[days];
   const url = days === 30 ? '{{profileUrl}}' : '{{accountUrl}}';
@@ -56,7 +57,7 @@ ${c.lines.map((l) => `          <p style="margin:0 0 14px;font-size:15px;line-he
         <tr><td style="padding:18px 28px;background:#f9fafb;font-size:12px;line-height:18px;color:#6b7280">
           You get this because you are a member of {{panelName}}.
           <a href="{{preferencesUrl}}" style="color:#4f46e5">E-mail preferences</a> ·
-          <a href="{{unsubscribeUrl}}" style="color:#4f46e5">Unsubscribe</a><br>${FOOTER}
+          <a href="{{unsubscribeUrl}}" style="color:#4f46e5">Unsubscribe</a>
         </td></tr>
       </table>
     </td></tr>
@@ -73,7 +74,6 @@ ${c.lines.map((l) => `          <p style="margin:0 0 14px;font-size:15px;line-he
     'You get this because you are a member of {{panelName}}.',
     'E-mail preferences: {{preferencesUrl}}',
     'Unsubscribe: {{unsubscribeUrl}}',
-    FOOTER,
   ].join('\n');
   return { subject: c.subject, bodyHtml, bodyText };
 }

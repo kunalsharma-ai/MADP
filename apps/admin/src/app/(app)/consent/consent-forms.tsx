@@ -4,6 +4,7 @@ import { useTransition } from 'react';
 import { toast } from 'sonner';
 import { CONTACT_CHANNELS, PREFERENCE_SOURCES } from '@madp/contracts';
 import { recordPreferenceAction } from '../../actions';
+import { unwrap } from '@/lib/result';
 import { Card, CardHeader, btn, input } from '@/components/ui';
 
 export function PreferenceForm({ panels }: { panels: string[] }) {
@@ -20,13 +21,13 @@ export function PreferenceForm({ panels }: { panels: string[] }) {
           start(async () => {
             try {
               toast.success(
-                await recordPreferenceAction(String(f.get('person')).trim(), {
+                await unwrap(recordPreferenceAction(String(f.get('person')).trim(), {
                   panel: String(f.get('panel')),
                   channel: String(f.get('channel')),
                   status: String(f.get('status')),
                   source: String(f.get('source')),
                   reason: String(f.get('reason')),
-                }),
+                })),
               );
             } catch (e) {
               toast.error((e as Error).message);

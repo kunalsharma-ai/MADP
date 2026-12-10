@@ -94,55 +94,65 @@ export async function runSync(panel: string) {
 }
 
 export async function retryDeadLetters(panel: string) {
-  const r = await api<{ attempted: number; resolved: number; stillOpen: number }>(
-    `/connectors/${encodeURIComponent(panel)}/dead-letters/retry`,
-    { method: 'POST', json: {} },
-  );
-  revalidatePath('/connectors');
-  return r;
+  return attempt(async () => {
+    const r = await api<{ attempted: number; resolved: number; stillOpen: number }>(
+      `/connectors/${encodeURIComponent(panel)}/dead-letters/retry`,
+      { method: 'POST', json: {} },
+    );
+    revalidatePath('/connectors');
+    return r;
+  });
 }
 
 export async function decideIdentityMatch(id: string, decision: 'approve' | 'reject', reason?: string) {
-  const r = await api<{ status: string; personId?: string; answersMoved?: number }>(
-    `/identity/candidates/${encodeURIComponent(id)}/decision`,
-    { method: 'POST', json: { decision, ...(reason ? { reason } : {}) } },
-  );
-  revalidatePath('/identity');
-  return r;
+  return attempt(async () => {
+    const r = await api<{ status: string; personId?: string; answersMoved?: number }>(
+      `/identity/candidates/${encodeURIComponent(id)}/decision`,
+      { method: 'POST', json: { decision, ...(reason ? { reason } : {}) } },
+    );
+    revalidatePath('/identity');
+    return r;
+  });
 }
 
 export async function unlinkIdentity(identityId: string, reason: string, personId?: string) {
-  const r = await api<{ personId: string; fromPersonId: string; answersMoved: number }>(
-    `/identity/source-identities/${encodeURIComponent(identityId)}/unlink`,
-    { method: 'POST', json: { reason } },
-  );
-  revalidatePath('/identity');
-  if (personId) revalidatePath(`/panellists/${personId}`);
-  return r;
+  return attempt(async () => {
+    const r = await api<{ personId: string; fromPersonId: string; answersMoved: number }>(
+      `/identity/source-identities/${encodeURIComponent(identityId)}/unlink`,
+      { method: 'POST', json: { reason } },
+    );
+    revalidatePath('/identity');
+    if (personId) revalidatePath(`/panellists/${personId}`);
+    return r;
+  });
 }
 
 // --- Engagement studio ----------------------------------------------------------------------------------------
 
 export async function createTemplateAction(panel: string, key: string, name: string, kind: string) {
-  await api('/communications/templates', { method: 'POST', json: { panel, key, name, kind } });
-  revalidatePath('/communications');
+  return attempt(async () => {
+    await api('/communications/templates', { method: 'POST', json: { panel, key, name, kind } });
+    revalidatePath('/communications');
+  });
 }
 
 /** A campaign mailer becomes a draft studio version, in the mailer's own panel. The API checks that brand's grants. */
 export async function mailerToStudioAction(pack: string, id: string, panel: string, subject: number) {
-  const r = await api<{
-    created: boolean;
-    version: { version: number; problems: string[] };
-    added: string[];
-  }>(`/communications/mailers/${encodeURIComponent(pack)}/${encodeURIComponent(id)}/studio`, {
-    method: 'POST',
-    json: { subject },
-    headers: { 'x-madp-brand': panel },
+  return attempt(async () => {
+    const r = await api<{
+      created: boolean;
+      version: { version: number; problems: string[] };
+      added: string[];
+    }>(`/communications/mailers/${encodeURIComponent(pack)}/${encodeURIComponent(id)}/studio`, {
+      method: 'POST',
+      json: { subject },
+      headers: { 'x-madp-brand': panel },
+    });
+    revalidatePath('/communications');
+    return r.created
+      ? `Studio template created, draft version ${r.version.version}`
+      : `Draft version ${r.version.version} added`;
   });
-  revalidatePath('/communications');
-  return r.created
-    ? `Studio template created, draft version ${r.version.version}`
-    : `Draft version ${r.version.version} added`;
 }
 
 export async function addTemplateVersion(
@@ -151,48 +161,56 @@ export async function addTemplateVersion(
   bodyHtml: string,
   bodyText: string,
 ) {
-  const r = await api<{ id: string; problems: string[] }>(
-    `/communications/templates/${encodeURIComponent(templateId)}/versions`,
-    { method: 'POST', json: { subject, bodyHtml, bodyText } },
-  );
-  revalidatePath('/communications');
-  return r;
+  return attempt(async () => {
+    const r = await api<{ id: string; problems: string[] }>(
+      `/communications/templates/${encodeURIComponent(templateId)}/versions`,
+      { method: 'POST', json: { subject, bodyHtml, bodyText } },
+    );
+    revalidatePath('/communications');
+    return r;
+  });
 }
 
 export async function versionAction(versionId: string, action: 'submit' | 'approve' | 'reject') {
-  const id = encodeURIComponent(versionId);
-  if (action === 'submit')
-    await api(`/communications/template-versions/${id}/submit`, { method: 'POST', json: {} });
-  else
-    await api(`/communications/template-versions/${id}/review`, {
-      method: 'POST',
-      json: { decision: action },
-    });
-  revalidatePath('/communications');
+  return attempt(async () => {
+    const id = encodeURIComponent(versionId);
+    if (action === 'submit')
+      await api(`/communications/template-versions/${id}/submit`, { method: 'POST', json: {} });
+    else
+      await api(`/communications/template-versions/${id}/review`, {
+        method: 'POST',
+        json: { decision: action },
+      });
+    revalidatePath('/communications');
+  });
 }
 
 export async function createCampaignAction(name: string, templateVersionId: string) {
-  await api('/communications/campaigns', { method: 'POST', json: { name, templateVersionId } });
-  revalidatePath('/communications');
+  return attempt(async () => {
+    await api('/communications/campaigns', { method: 'POST', json: { name, templateVersionId } });
+    revalidatePath('/communications');
+  });
 }
 
 export async function campaignAction(
   id: string,
   action: 'approve' | 'pause' | 'resume' | 'archive' | 'dry_run',
 ) {
-  const cid = encodeURIComponent(id);
-  const r =
-    action === 'dry_run'
-      ? await api<Record<string, unknown>>(`/communications/campaigns/${cid}/run`, {
-          method: 'POST',
-          json: { dryRun: true },
-        })
-      : await api<Record<string, unknown>>(`/communications/campaigns/${cid}/decision`, {
-          method: 'POST',
-          json: { decision: action },
-        });
-  revalidatePath('/communications');
-  return r;
+  return attempt(async () => {
+    const cid = encodeURIComponent(id);
+    const r =
+      action === 'dry_run'
+        ? await api<Record<string, unknown>>(`/communications/campaigns/${cid}/run`, {
+            method: 'POST',
+            json: { dryRun: true },
+          })
+        : await api<Record<string, unknown>>(`/communications/campaigns/${cid}/decision`, {
+            method: 'POST',
+            json: { decision: action },
+          });
+    revalidatePath('/communications');
+    return r;
+  });
 }
 
 export async function createCelebrationAction(
@@ -202,41 +220,49 @@ export async function createCelebrationAction(
   onDate: string,
   countries: string[],
 ) {
-  await api('/communications/calendar', {
-    method: 'POST',
-    json: { panel, name, observance, onDate, countries },
+  return attempt(async () => {
+    await api('/communications/calendar', {
+      method: 'POST',
+      json: { panel, name, observance, onDate, countries },
+    });
+    revalidatePath('/communications/automations');
   });
-  revalidatePath('/communications/automations');
 }
 
 export async function reviewCelebrationAction(id: string, decision: 'approve' | 'reject') {
-  await api(`/communications/calendar/${encodeURIComponent(id)}/review`, {
-    method: 'POST',
-    json: { decision },
+  return attempt(async () => {
+    await api(`/communications/calendar/${encodeURIComponent(id)}/review`, {
+      method: 'POST',
+      json: { decision },
+    });
+    revalidatePath('/communications/automations');
   });
-  revalidatePath('/communications/automations');
 }
 
 export async function createAutomationAction(body: Record<string, unknown>) {
-  await api('/communications/automations', { method: 'POST', json: body });
-  revalidatePath('/communications/automations');
+  return attempt(async () => {
+    await api('/communications/automations', { method: 'POST', json: body });
+    revalidatePath('/communications/automations');
+  });
 }
 
 export async function automationVersionAction(
   versionId: string,
   action: 'submit' | 'approve' | 'reject' | 'restore',
 ) {
-  const id = encodeURIComponent(versionId);
-  if (action === 'submit')
-    await api(`/communications/automation-versions/${id}/submit`, { method: 'POST', json: {} });
-  else if (action === 'restore')
-    await api(`/communications/automation-versions/${id}/restore`, { method: 'POST', json: {} });
-  else
-    await api(`/communications/automation-versions/${id}/review`, {
-      method: 'POST',
-      json: { decision: action },
-    });
-  revalidatePath('/communications/automations');
+  return attempt(async () => {
+    const id = encodeURIComponent(versionId);
+    if (action === 'submit')
+      await api(`/communications/automation-versions/${id}/submit`, { method: 'POST', json: {} });
+    else if (action === 'restore')
+      await api(`/communications/automation-versions/${id}/restore`, { method: 'POST', json: {} });
+    else
+      await api(`/communications/automation-versions/${id}/review`, {
+        method: 'POST',
+        json: { decision: action },
+      });
+    revalidatePath('/communications/automations');
+  });
 }
 
 export async function automationAction(
@@ -244,58 +270,64 @@ export async function automationAction(
   action: 'pause' | 'resume' | 'archive' | 'dry_run',
   asOf?: string,
 ) {
-  const aid = encodeURIComponent(id);
-  const r =
-    action === 'dry_run'
-      ? await api<{ planned: number; due: number }>(`/communications/automations/${aid}/run`, {
-          method: 'POST',
-          json: { dryRun: true, ...(asOf ? { asOf } : {}) },
-        })
-      : await api(`/communications/automations/${aid}/decision`, {
-          method: 'POST',
-          json: { decision: action },
-        });
-  revalidatePath('/communications/automations');
-  return action === 'dry_run'
-    ? `Dry run: ${(r as { planned: number }).planned} of ${(r as { due: number }).due} due would get it`
-    : r;
+  return attempt(async () => {
+    const aid = encodeURIComponent(id);
+    const r =
+      action === 'dry_run'
+        ? await api<{ planned: number; due: number }>(`/communications/automations/${aid}/run`, {
+            method: 'POST',
+            json: { dryRun: true, ...(asOf ? { asOf } : {}) },
+          })
+        : await api(`/communications/automations/${aid}/decision`, {
+            method: 'POST',
+            json: { decision: action },
+          });
+    revalidatePath('/communications/automations');
+    return action === 'dry_run'
+      ? `Dry run: ${(r as { planned: number }).planned} of ${(r as { due: number }).due} due would get it`
+      : r;
+  });
 }
 
 export async function approveSurveyAction(panel: string, surveySlug: string, note: string) {
-  const r = await api<{ completes: number; points: number }>(
-    `/loyalty/${encodeURIComponent(panel)}/survey-approvals`,
-    {
-      method: 'POST',
-      json: { surveySlug, note },
-    },
-  );
-  revalidatePath('/loyalty');
-  return `Approved ${r.completes} completes (${r.points} points)`;
+  return attempt(async () => {
+    const r = await api<{ completes: number; points: number }>(
+      `/loyalty/${encodeURIComponent(panel)}/survey-approvals`,
+      {
+        method: 'POST',
+        json: { surveySlug, note },
+      },
+    );
+    revalidatePath('/loyalty');
+    return `Approved ${r.completes} completes (${r.points} points)`;
+  });
 }
 
 export async function loyaltyAction(panel: string, action: 'sync' | 'reconcile' | 'repair') {
-  const p = encodeURIComponent(panel);
-  if (action === 'sync') {
-    const r = await api<{ status: string; linesWritten: number }>(`/loyalty/${p}/sync`, {
-      method: 'POST',
-      json: {},
-    });
+  return attempt(async () => {
+    const p = encodeURIComponent(panel);
+    if (action === 'sync') {
+      const r = await api<{ status: string; linesWritten: number }>(`/loyalty/${p}/sync`, {
+        method: 'POST',
+        json: {},
+      });
+      revalidatePath('/loyalty');
+      return r.status === 'succeeded'
+        ? `Mirror updated: ${r.linesWritten} new ledger lines`
+        : `Not available: ${r.status}`;
+    }
+    const r = await api<{
+      matches: boolean;
+      missing: number;
+      different: number;
+      onlyInMadp: number;
+      unmatched: number;
+    }>(`/loyalty/${p}/reconcile`, { method: 'POST', json: { repair: action === 'repair' } });
     revalidatePath('/loyalty');
-    return r.status === 'succeeded'
-      ? `Mirror updated: ${r.linesWritten} new ledger lines`
-      : `Not available: ${r.status}`;
-  }
-  const r = await api<{
-    matches: boolean;
-    missing: number;
-    different: number;
-    onlyInMadp: number;
-    unmatched: number;
-  }>(`/loyalty/${p}/reconcile`, { method: 'POST', json: { repair: action === 'repair' } });
-  revalidatePath('/loyalty');
-  return r.matches
-    ? `Matches the panel${r.unmatched ? ` (${r.unmatched} rows of members MADP does not know)` : ''}`
-    : `Differences: ${r.missing} missing, ${r.different} different, ${r.onlyInMadp} only in MADP`;
+    return r.matches
+      ? `Matches the panel${r.unmatched ? ` (${r.unmatched} rows of members MADP does not know)` : ''}`
+      : `Differences: ${r.missing} missing, ${r.different} different, ${r.onlyInMadp} only in MADP`;
+  });
 }
 
 export async function createServiceClientAction(input: {
@@ -304,29 +336,35 @@ export async function createServiceClientAction(input: {
   panels: string[];
   rateLimitPerMinute: number;
 }) {
-  const r = await api<{ clientId: string; secret: string }>('/service-clients', {
-    method: 'POST',
-    json: input,
+  return attempt(async () => {
+    const r = await api<{ clientId: string; secret: string }>('/service-clients', {
+      method: 'POST',
+      json: input,
+    });
+    revalidatePath('/supply360');
+    return { clientId: r.clientId, secret: r.secret };
   });
-  revalidatePath('/supply360');
-  return { clientId: r.clientId, secret: r.secret };
 }
 
 export async function revokeServiceClientAction(id: string) {
-  await api(`/service-clients/${encodeURIComponent(id)}/revoke`, { method: 'POST', json: {} });
-  revalidatePath('/supply360');
-  return 'Client revoked. Its requests are refused from now on.';
+  return attempt(async () => {
+    await api(`/service-clients/${encodeURIComponent(id)}/revoke`, { method: 'POST', json: {} });
+    revalidatePath('/supply360');
+    return 'Client revoked. Its requests are refused from now on.';
+  });
 }
 
 export async function recordPreferenceAction(
   personId: string,
   input: { panel: string; channel: string; status: string; source: string; reason: string },
 ) {
-  await api(`/consent/persons/${encodeURIComponent(personId)}/preferences`, { method: 'POST', json: input });
-  revalidatePath('/consent');
-  return input.status === 'opted_out'
-    ? 'Opt-out recorded. MADP will not contact this member on that channel.'
-    : 'Opt-out lifted.';
+  return attempt(async () => {
+    await api(`/consent/persons/${encodeURIComponent(personId)}/preferences`, { method: 'POST', json: input });
+    revalidatePath('/consent');
+    return input.status === 'opted_out'
+      ? 'Opt-out recorded. MADP will not contact this member on that channel.'
+      : 'Opt-out lifted.';
+  });
 }
 
 export async function createPrivacyRequestAction(input: {
@@ -336,9 +374,11 @@ export async function createPrivacyRequestAction(input: {
   jurisdiction?: string;
   dueInDays: number;
 }) {
-  await api('/privacy/requests', { method: 'POST', json: input });
-  revalidatePath('/privacy');
-  return 'Request logged. A second person must verify and carry it out.';
+  return attempt(async () => {
+    await api('/privacy/requests', { method: 'POST', json: input });
+    revalidatePath('/privacy');
+    return 'Request logged. A second person must verify and carry it out.';
+  });
 }
 
 export async function privacyStepAction(
@@ -346,21 +386,25 @@ export async function privacyStepAction(
   step: 'verify' | 'execute' | 'reject' | 'complete',
   note: string,
 ) {
-  const r = await api<{ status: string }>(`/privacy/requests/${encodeURIComponent(id)}/${step}`, {
-    method: 'POST',
-    json: { note },
+  return attempt(async () => {
+    const r = await api<{ status: string }>(`/privacy/requests/${encodeURIComponent(id)}/${step}`, {
+      method: 'POST',
+      json: { note },
+    });
+    revalidatePath('/privacy');
+    return `Request is now ${r.status.replace('_', ' ')}`;
   });
-  revalidatePath('/privacy');
-  return `Request is now ${r.status.replace('_', ' ')}`;
 }
 
 export async function purgeRetentionAction(key: string) {
-  const r = await api<{ removed: number }>(`/privacy/retention/${encodeURIComponent(key)}/purge`, {
-    method: 'POST',
-    json: {},
+  return attempt(async () => {
+    const r = await api<{ removed: number }>(`/privacy/retention/${encodeURIComponent(key)}/purge`, {
+      method: 'POST',
+      json: {},
+    });
+    revalidatePath('/privacy');
+    return `${r.removed} rows removed`;
   });
-  revalidatePath('/privacy');
-  return `${r.removed} rows removed`;
 }
 
 export async function refreshInsightsAction() {

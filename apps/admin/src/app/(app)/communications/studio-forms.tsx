@@ -7,15 +7,18 @@ import { toast } from 'sonner';
 import { CampaignKind } from '@madp/contracts';
 import { addTemplateVersion, campaignAction, createCampaignAction, createTemplateAction, versionAction } from '../../actions';
 import { btn } from '@/components/ui';
+import { unwrap, type Result } from '@/lib/result';
 
 const field = 'rounded-md border border-border bg-surface px-2 py-1 text-[12px]';
 
 function useAct() {
   const [pending, start] = useTransition();
-  const act = (fn: () => Promise<unknown>, ok: string) =>
+  // Server actions return the API's message as data (lib/result.ts): a thrown error would reach the browser only as
+  // React's minified "error #441", with the message hidden in production.
+  const act = <T,>(fn: () => Promise<Result<T>>, ok: string) =>
     start(async () => {
       try {
-        const r = await fn();
+        const r = await unwrap(fn());
         toast.success(typeof r === 'string' ? r : ok);
       } catch (e) {
         toast.error((e as Error).message);
@@ -83,8 +86,12 @@ export function NewVersion({ templateId }: { templateId: string }) {
       action={(f) =>
         act(async () => {
           const r = await addTemplateVersion(templateId, String(f.get('subject')), String(f.get('html')), String(f.get('text')));
-          setProblems(r.problems);
-          return r.problems.length ? 'Saved as a draft; fix the problems before review' : 'Draft saved';
+          if (!r.ok) return r;
+          setProblems(r.data.problems);
+          return {
+            ok: true as const,
+            data: r.data.problems.length ? 'Saved as a draft; fix the problems before review' : 'Draft saved',
+          };
         }, 'Draft saved')
       }
     >
