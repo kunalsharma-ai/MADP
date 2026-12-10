@@ -66,13 +66,18 @@ export interface RawUser {
    * Marketing e-mail opt-in, the "Send me news and offers" box (shared backend, MFR#54). Unset means never asked.
    * The raw record has `wording`; the admin member view (/api/v1/admin/members) has `asked` instead.
    */
-  marketingOptIn?: {
-    granted?: boolean | null;
-    at?: string | null;
-    source?: string | null;
-    wording?: string | null;
-    asked?: boolean;
-  } | null;
+  marketingOptIn?:
+    | {
+        granted?: boolean | null;
+        at?: string | null;
+        source?: string | null;
+        wording?: string | null;
+        asked?: boolean;
+      }
+    | boolean
+    | null;
+  /** MFR's changes feed flattens the opt-in to `marketingOptIn: boolean` plus this time of the last change. */
+  marketingOptInAt?: string | null;
   parent?: {
     consent?: boolean | null;
     consentStatus?: string;
@@ -145,12 +150,16 @@ export function mapConsents(u: RawUser): SourceConsent[] {
   // Only the explicit opt-in counts as email_marketing (Kunal, 2026-11-24). Never the MFR "news-letter" profile
   // answer, and never a `marketing` id in User.terms on its own. Unset or never asked means no record: MADP's
   // consent view then reports it as missing, which already blocks marketing sends.
-  const m = u.marketingOptIn;
+  const m = marketingRecord(u);
   if (m && typeof m.granted === 'boolean' && m.asked !== false)
     out.push({
       purpose: 'email_marketing',
       // An unticked box at sign-up is a "no"; turning it off later is a withdrawal.
-      status: m.granted ? 'granted' : m.source === 'signup' ? 'denied' : 'withdrawn',
+      status: m.granted
+        ? 'granted'
+        : m.source === 'signup' || m.source === 'sign-up'
+          ? 'denied'
+          : 'withdrawn',
       capturedAt: iso(m.at),
       evidence: {
         field: 'marketingOptIn.granted',
@@ -169,6 +178,19 @@ export function mapConsents(u: RawUser): SourceConsent[] {
       });
   }
   return out;
+}
+
+/**
+ * The opt-in as one record shape. MFR's changes feed sends a plain boolean with `marketingOptInAt`: `true` is an
+ * opt-in, `false` with a time is a recorded "no" (switched off, or unticked), and `false` without a time can also mean
+ * never asked, so it stays no record. MHO stores a plain boolean too.
+ */
+function marketingRecord(u: RawUser): Exclude<RawUser['marketingOptIn'], boolean> {
+  const m = u.marketingOptIn;
+  if (typeof m !== 'boolean') return m;
+  const at = u.marketingOptInAt ?? null;
+  if (!m && !at) return null;
+  return { granted: m, at, source: null };
 }
 
 const s = (v: unknown): string | null => (v === undefined || v === null || v === '' ? null : String(v));
