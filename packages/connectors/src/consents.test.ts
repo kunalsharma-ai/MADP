@@ -102,10 +102,14 @@ describe('mapUser staff flag', () => {
 
 describe('mapConsents: marketing e-mail opt-in (MFR#54, all three panels)', () => {
   const mk = (marketingOptIn: RawUser['marketingOptIn'], extra: Partial<RawUser> = {}) =>
-    mapConsents({ _id: 'a', category: 'b2c', ...extra, marketingOptIn }).filter((c) => c.purpose === 'email_marketing');
+    mapConsents({ _id: 'a', category: 'b2c', ...extra, marketingOptIn }).filter(
+      (c) => c.purpose === 'email_marketing',
+    );
 
   it('reads an explicit tick as granted, with time, wording and source', () => {
-    expect(mk({ granted: true, at: '2026-11-24T09:00:00Z', source: 'signup', wording: 'news-offers-v1' })).toEqual([
+    expect(
+      mk({ granted: true, at: '2026-11-24T09:00:00Z', source: 'signup', wording: 'news-offers-v1' }),
+    ).toEqual([
       {
         purpose: 'email_marketing',
         status: 'granted',
@@ -126,7 +130,30 @@ describe('mapConsents: marketing e-mail opt-in (MFR#54, all three panels)', () =
     expect(mk(null)).toEqual([]);
     expect(mk({})).toEqual([]);
     expect(mk({ granted: false, at: null, source: null, asked: false })).toEqual([]);
-    expect(mk({ granted: true, at: '2026-11-24T09:00:00Z', source: 'profile', asked: true })[0]?.status).toBe('granted');
+    expect(mk({ granted: true, at: '2026-11-24T09:00:00Z', source: 'profile', asked: true })[0]?.status).toBe(
+      'granted',
+    );
+  });
+
+  it('reads the plain true/false of the MFR changes feed and MHO', () => {
+    const flat = (v: boolean, at: string | null) =>
+      mapConsents({ _id: 'a', category: 'b2c', marketingOptIn: v, marketingOptInAt: at }).filter(
+        (c) => c.purpose === 'email_marketing',
+      );
+    expect(flat(true, '2026-12-10T06:00:00Z')).toEqual([
+      {
+        purpose: 'email_marketing',
+        status: 'granted',
+        capturedAt: '2026-12-10T06:00:00.000Z',
+        evidence: { field: 'marketingOptIn.granted', value: 'true', version: null },
+      },
+    ]);
+    expect(flat(true, null)[0]?.status).toBe('granted');
+    // false with a time is a recorded "no"; without one it may never have been asked
+    expect(flat(false, '2026-12-10T06:00:00Z')[0]?.status).toBe('withdrawn');
+    expect(flat(false, null)).toEqual([]);
+    // MHO's feed labels its sign-up box 'sign-up'
+    expect(mk({ granted: false, source: 'sign-up' })[0]?.status).toBe('denied');
   });
 
   it('does not treat the news-letter answer or a "marketing" terms id as consent', () => {
