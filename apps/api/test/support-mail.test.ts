@@ -337,7 +337,7 @@ describe('Ticket desk reply and "solved" mails', () => {
     expect(out.every((m) => m.to === 'asha@example.invalid' && m.from.includes('myfrequentrewards'))).toBe(
       true,
     );
-    expect(out[1]!.html).toContain('/brands/mfr.png');
+    expect(out[1]!.html).toContain('/mailers/mfr-system/brand/mfr-logo.png');
     await api('put', '/communications/sending/live').send({ live: false, reason: REASON }).expect(200);
   });
 
