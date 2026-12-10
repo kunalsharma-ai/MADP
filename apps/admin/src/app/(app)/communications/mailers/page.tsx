@@ -65,6 +65,24 @@ export default async function MailersPage({
           </Link>
         ))}
       </nav>
+      <Card className="mb-4">
+        <CardHeader
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              Support mails <Badge tone="teal">Sent by MADP</Badge>
+            </span>
+          }
+          hint="The ticket reply and ticket solved e-mails in each panel's own look, with sample words. Read-only."
+          action={
+            <Link
+              className="text-[13px] text-accent underline"
+              href={`/communications/mailers/support${panel ? `?panel=${panel}` : ''}`}
+            >
+              See the previews
+            </Link>
+          }
+        />
+      </Card>
       {data.packs.length === 0 ? <EmptyState title="No mailer packs for this brand" /> : null}
       <div className="space-y-4">
         {data.packs.map((p) => {
