@@ -148,10 +148,13 @@ export function mapConsents(u: RawUser): SourceConsent[] {
     ['canShareGPS', 'gps_sharing'],
   ];
   // Only the explicit opt-in counts as email_marketing (Kunal, 2026-11-24). Never the MFR "news-letter" profile
-  // answer, and never a `marketing` id in User.terms on its own. Unset or never asked means no record: MADP's
-  // consent view then reports it as missing, which already blocks marketing sends.
-  const m = marketingRecord(u);
-  if (m && typeof m.granted === 'boolean' && m.asked !== false)
+  // answer. Unset or never asked means no record: MADP's consent view then reports it as missing, which already
+  // blocks marketing sends. When the record has no marketingOptIn at all (T2O's changes feed leaves it out), the
+  // member agreement's own "news and offers" tick is read instead (Kunal, 2026-12-10).
+  const m = u.marketingOptIn === undefined ? null : marketingRecord(u);
+  const fromTerms = u.marketingOptIn === undefined ? agreementTick(u.terms) : null;
+  if (fromTerms) out.push(fromTerms);
+  else if (m && typeof m.granted === 'boolean' && m.asked !== false)
     out.push({
       purpose: 'email_marketing',
       // An unticked box at sign-up is a "no"; turning it off later is a withdrawal.
@@ -178,6 +181,26 @@ export function mapConsents(u: RawUser): SourceConsent[] {
       });
   }
   return out;
+}
+
+/**
+ * The optional "Send me optional news and offers" tick of the member agreement (consent kit id `marketing`), for a
+ * record that does not carry marketingOptIn. The panel keeps marketingOptIn in step with this tick, so both say the
+ * same. A ticked box is an opt-in. A signed agreement (it always holds the required `terms` and `privacy` ids)
+ * without the tick is a "no", which also covers a member who turned it off and signed again. Terms from before the
+ * agreement (no `terms` id) say nothing about marketing, so they give no record.
+ */
+function agreementTick(terms: RawUser['terms']): SourceConsent | null {
+  if (!Array.isArray(terms)) return null;
+  const ids = terms.map(String);
+  const ticked = ids.includes('marketing');
+  if (!ticked && !(ids.includes('terms') && ids.includes('privacy'))) return null;
+  return {
+    purpose: 'email_marketing',
+    status: ticked ? 'granted' : 'denied',
+    capturedAt: null,
+    evidence: { field: 'terms.marketing', value: String(ticked), version: 'member-agreement' },
+  };
 }
 
 /**

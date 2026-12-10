@@ -258,6 +258,22 @@ describe.each(BUILT_IN_PANEL_CODES)('automatic sync [%s]', (panel: PanelCode) =>
         membersRemoved: 0,
         parkedResolved: 0,
       });
+      // Migration 0047 clears the members cursor: the next sync reads every member again from the beginning
+      // (not from the last full import), so consent changes of members who did not change since reach MADP.
+      await q(
+        sql`update sync_checkpoint set cursor = null where panel = ${panel} and stream = 'changes.members'`,
+      );
+      const reread = await request(t.server)
+        .post(`/api/v1/connectors/${panel}/sync`)
+        .set(bearer())
+        .expect(200);
+      expect(reread.body.counts.startedFrom.members).toBe('beginning');
+      expect(members.calls.at(-1)).toEqual({ cursor: '2', since: null });
+      expect(members.calls.find((x, i) => i >= members.calls.length - 3 && !x.cursor)).toEqual({
+        cursor: null,
+        since: null,
+      });
+      expect(answers.calls.at(-1)).toEqual({ cursor: '1', since: null });
       const status2 = await request(t.server).get('/api/v1/sync-status').set(bearer()).expect(200);
       expect(status2.body.panels.find((p: { panel: string }) => p.panel === panel).parkedAnswerBatches).toBe(
         0,

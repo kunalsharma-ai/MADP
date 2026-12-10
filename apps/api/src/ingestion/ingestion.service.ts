@@ -601,6 +601,9 @@ export class IngestionService {
       ),
     });
     let cursor = cp?.cursor ?? null;
+    // A members checkpoint whose cursor was cleared (migration 0047) means "read every member again from the
+    // beginning", not "start where the last full import started".
+    if (feed === 'members' && cp && !cp.cursor) since = null;
     counts.startedFrom[feed] = cursor ? 'cursor' : since ? `since ${since}` : 'beginning';
     for (let page = 0; ; page++) {
       if (page >= maxPages) {
