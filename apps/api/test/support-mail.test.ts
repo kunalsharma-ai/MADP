@@ -9,7 +9,7 @@ import { Database } from '../src/db/database.js';
 import { FieldCrypto } from '../src/crypto/field-crypto.js';
 import { MailSender } from '../src/engagement/mail-sender.js';
 import { SupportMailer } from '../src/support/support-mailer.js';
-import { assertFilled, renderSupportMail } from '../src/support/support-mail-template.js';
+import { assertFilled, renderSupportMail, supportMailTheme } from '../src/support/support-mail-template.js';
 import { startTestApp } from './helpers.js';
 
 /**
@@ -197,7 +197,16 @@ describe('the branded support e-mail', () => {
         firstName: 'Asha Verma',
         message: 'Points added.',
       });
-      expect(m.html).toContain(`/brands/${p}.png`);
+      // The panel's own look from its mailer pack: wordmark, hero artwork, colours, a VML button for Outlook.
+      const th = supportMailTheme(p);
+      expect(m.html).toContain(th.logo!);
+      expect(m.html).toContain(th.art.resolved!);
+      expect(m.html).toContain(th.stage);
+      expect(m.html).toContain('v:roundrect');
+      expect(m.html).toContain('Your ticket is');
+      expect(b.supportEmail).toMatch(/^support@/);
+      expect(m.html).toContain(`mailto:${b.supportEmail}`);
+      expect(m.text).toContain(`Questions? ${b.supportEmail}`);
       expect(m.html).toContain('Frequent Research Fieldwork Solutions');
       expect(b.privacyUrl).toMatch(/^https:\/\//);
       expect(m.html).toContain(b.privacyUrl!);
@@ -231,10 +240,31 @@ describe('the branded support e-mail', () => {
     const m = sent.at(-1)!;
     expect(m.to).toBe('qa@example.invalid');
     expect(m.subject).toMatch(/^\[TEST\] Your .* support ticket is solved/);
-    expect(m.html).toContain('/brands/mho.png');
+    expect(m.html).toContain('/mailers/mho-patient/brand/mho-logo.png');
     expect(m.from).toContain('myhealthopinions');
     // A member's Reply goes to the brand's support address, not the SMTP mailbox (Kunal, 9 Dec 2026).
     expect(m.replyTo).toBe('support@myhealthopinions.com');
+  });
+
+  it("the Mailer library shows each panel's support mails, read-only, with sample words", async () => {
+    const r = await api('get', '/communications/mailers/support').expect(200);
+    const mails = r.body.mails as {
+      panel: string;
+      kind: string;
+      subject: string;
+      html: string;
+      text: string;
+    }[];
+    for (const p of ['t2o', 'mfr', 'mho'])
+      for (const kind of ['resolved', 'reply']) {
+        const m = mails.find((x) => x.panel === p && x.kind === kind)!;
+        expect(m.subject).toContain('SAMPLE-10088');
+        expect(m.html).toContain(supportMailTheme(p).art[kind as 'resolved' | 'reply']!);
+        expect(m.text).toContain('Hi Asha,');
+        expect(() => assertFilled(m.subject, m.html, m.text)).not.toThrow();
+      }
+    const one = await api('get', '/communications/mailers/support?panel=mfr').expect(200);
+    expect(new Set(one.body.mails.map((m: { panel: string }) => m.panel))).toEqual(new Set(['mfr']));
   });
 
   it("Reply-to follows the panel's own setting, and empty falls back to the brand's support address", async () => {
@@ -307,7 +337,7 @@ describe('Ticket desk reply and "solved" mails', () => {
     expect(out.every((m) => m.to === 'asha@example.invalid' && m.from.includes('myfrequentrewards'))).toBe(
       true,
     );
-    expect(out[1]!.html).toContain('/brands/mfr.png');
+    expect(out[1]!.html).toContain('/mailers/mfr-system/brand/mfr-logo.png');
     await api('put', '/communications/sending/live').send({ live: false, reason: REASON }).expect(200);
   });
 

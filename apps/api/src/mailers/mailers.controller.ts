@@ -7,6 +7,15 @@ import { EngagementService } from '../engagement/engagement.service.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { MailersService } from './mailers.service.js';
 import { PanelDirectory } from '../panels/panel-directory.js';
+import { SupportMailer } from '../support/support-mailer.js';
+import { renderSupportMail, type SupportMailKind } from '../support/support-mail-template.js';
+
+/** Sample words for the Support previews: no member, no ticket, nothing personal. */
+const SUPPORT_SAMPLES: Record<SupportMailKind, string> = {
+  resolved: 'We checked your account and the missing points are now added. They show on your dashboard within a few minutes.',
+  reply:
+    'Thank you for writing to us. We checked your account and the points for your last survey are now added. They show on your dashboard within a few minutes.',
+};
 
 /** The panels' mailer packs, read-only, for the selected brand. Previews use the designers' sample data only. */
 @Controller('communications/mailers')
@@ -15,7 +24,33 @@ export class MailersController {
     private readonly panelDirectory: PanelDirectory,
     private readonly mailers: MailersService,
     private readonly engagement: EngagementService,
+    private readonly supportMailer: SupportMailer,
   ) {}
+
+  /**
+   * The support mails MADP itself sends (ticket reply and "solved"), for each panel in the brand, rendered with
+   * sample words and the brand's own settings (logo, signature, support address, legal footer, privacy link).
+   * Read-only: nothing is sent from here.
+   */
+  @RequirePermissions('communications.read')
+  @BrandScoped({ allowAll: true })
+  @Get('support')
+  async support(@Query(new ZodPipe(MailerQuery)) q: MailerQuery, @CurrentBrand() brand: BrandSelection) {
+    const out = [];
+    for (const panel of this.panelDirectory.forBrand(brand, q.panel)) {
+      const b = await this.supportMailer.brand(panel);
+      for (const kind of ['resolved', 'reply'] as const) {
+        const m = renderSupportMail(b, {
+          kind,
+          ticketNo: 'SAMPLE-10088',
+          firstName: 'Asha',
+          message: SUPPORT_SAMPLES[kind],
+        });
+        out.push({ panel, kind, subject: m.subject, html: m.html, text: m.text, replyTo: b.supportEmail ?? null });
+      }
+    }
+    return { mails: out };
+  }
 
   @RequirePermissions('communications.read')
   @BrandScoped({ allowAll: true })

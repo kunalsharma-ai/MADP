@@ -60,6 +60,13 @@ Every change asks for a reason and goes to the audit log (`mail.*`, `automation.
   and brand switches, daily limit, 48-hour stale drop, Stop all, never DEMO. Teens get none. It answers the member's
   own ticket, so it needs no marketing opt-in and has no unsubscribe link. When the panel says it already e-mailed the
   member (`emailSent`), MADP queues nothing.
+  Since 10 Dec 2026 the support mail has each panel's own look from its mailer pack (like the birthday mailer): the
+  pack's wordmark, a coloured hero card with the panel's artwork, the team's words in a speech bubble, a ticket card, a
+  bulletproof button (VML for Outlook), the signature, the support address, legal footer and privacy link, plus a
+  plain-text part. Colours and pictures per panel are in `SUPPORT_MAIL_THEMES`; pictures are served by the admin site
+  (`/mailers/...`, `ADMIN_ORIGIN`). A panel added later gets MADP's indigo look without artwork. Mailer library →
+  **Support mails** (`/communications/mailers/support`) shows every panel's reply and solved mail with sample words,
+  read-only.
 - **Reply-To** (9 Dec 2026): every member mail (Sending control, test, support) carries a Reply-To of the brand's
   support address, so a member's Reply reaches T2O support@turn2opinion.com, MFR support@myfrequentrewards.com or MHO
   support@myhealthopinions.com even though From is the SMTP mailbox. Order: Support settings → Each panel →

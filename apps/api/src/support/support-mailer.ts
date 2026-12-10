@@ -10,7 +10,7 @@ import { brandSettings, supportEmailOutbox, supportMessages, supportTickets } fr
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { SupportStore } from './support-store.js';
 import { memberReplyTo } from './reply-to.js';
-import { renderSupportMail, type SupportMailBrand } from './support-mail-template.js';
+import { renderSupportMail, supportMailTheme, type SupportMailBrand } from './support-mail-template.js';
 
 export interface SmtpSetting {
   host: string;
@@ -148,9 +148,18 @@ export class SupportMailer {
     const b = await this.db.query.brandSettings.findFirst({ where: eq(brandSettings.panel, panel) });
     const origin = new URL(this.env.ADMIN_ORIGIN).origin;
     const name = b?.displayName ?? this.store.panels.shortName(panel as PanelCode);
+    const theme = supportMailTheme(panel);
     return {
+      code: panel,
       name,
-      logoUrl: isBuiltInPanel(panel) ? `${origin}/brands/${panel}.png` : null,
+      // The panel's own wordmark from its mailer pack, served by MADP's admin site like the mail's artwork.
+      logoUrl: theme.logo
+        ? `${origin}${theme.logo}`
+        : isBuiltInPanel(panel)
+          ? `${origin}/brands/${panel}.png`
+          : null,
+      assetOrigin: origin,
+      supportEmail: memberReplyTo(cfg) ?? null,
       signature: cfg?.signature ?? `Team ${name} Support`,
       legalFooter: b?.legalName
         ? b.postalAddress
