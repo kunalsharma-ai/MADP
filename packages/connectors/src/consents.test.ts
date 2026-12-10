@@ -156,7 +156,31 @@ describe('mapConsents: marketing e-mail opt-in (MFR#54, all three panels)', () =
     expect(mk({ granted: false, source: 'sign-up' })[0]?.status).toBe('denied');
   });
 
-  it('does not treat the news-letter answer or a "marketing" terms id as consent', () => {
-    expect(mk(undefined, { terms: ['tos-2025', 'marketing'] })).toEqual([]);
+  it("reads the agreement's news and offers tick when marketingOptIn is missing (T2O changes feed)", () => {
+    const signed = ['terms', 'privacy', 'age'];
+    expect(mk(undefined, { terms: [...signed, 'marketing', 'analytics'] })).toEqual([
+      {
+        purpose: 'email_marketing',
+        status: 'granted',
+        capturedAt: null,
+        evidence: { field: 'terms.marketing', value: 'true', version: 'member-agreement' },
+      },
+    ]);
+    // signed without the tick, or signed again after turning it off: a "no"
+    expect(mk(undefined, { terms: signed })[0]?.status).toBe('denied');
+    // terms from before the agreement say nothing about marketing
+    expect(mk(undefined, { terms: ['privacy-policy', 'video-concent', 'newsletter'] })).toEqual([]);
+    expect(mk(undefined, { terms: [] })).toEqual([]);
+    expect(mk(undefined)).toEqual([]);
+  });
+
+  it('a marketingOptIn the panel sent wins over the agreement tick', () => {
+    expect(
+      mk(
+        { granted: false, at: '2026-12-01T00:00:00Z', source: 'profile' },
+        { terms: ['terms', 'privacy', 'marketing'] },
+      )[0]?.status,
+    ).toBe('withdrawn');
+    expect(mk(null, { terms: ['terms', 'privacy', 'marketing'] })).toEqual([]);
   });
 });
