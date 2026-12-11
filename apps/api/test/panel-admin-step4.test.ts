@@ -298,6 +298,13 @@ describe('super admin step 4 through the panel admin API', () => {
       .set(bearer(superToken, 'mfr'))
       .send({ on: true, reason: 'want it on' })
       .expect(400);
+    // every switch the panels list can be flipped (email_admin_actions was refused with "Validation failed")
+    for (const key of ['email_admin_actions', 'email_chat_reply', 'ads_site', 'ads_member'])
+      await request(t.server)
+        .put(`/api/v1/panel/switches/${key}`)
+        .set(bearer(superToken, 'mfr'))
+        .send({ on: true, reason: 'Guardian reminder mails need it' })
+        .expect(200);
     const n = panel.seen.length;
     const r = await request(t.server)
       .put('/api/v1/panel/switches/redemptions')
