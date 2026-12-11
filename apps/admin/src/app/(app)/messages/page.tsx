@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, fmt, fmtDate } from '@/components/ui';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Table, fmt, fmtDate } from '@/components/ui';
+import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
 import { MessageComposer, MessageRowActions } from './message-forms';
 
 export const metadata: Metadata = { title: 'Portal messages' };
@@ -23,7 +24,12 @@ interface Msg {
 }
 const TONE = { draft: 'neutral', sent: 'teal', withdrawn: 'danger' } as const;
 
-export default async function MessagesPage() {
+export default async function MessagesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const sp = await searchParams;
   return (
     <>
       <PageHeader
@@ -36,6 +42,8 @@ export default async function MessagesPage() {
           api<Msg[]>('/panel/messages'),
           api<{ id: string; name: string; lastCount: number | null }[]>('/panel/audiences').catch(() => []),
         ]);
+        const paging = readPaging(sp);
+        const pg = slicePage(rows, paging.page, paging.size);
         return (
           <div className="grid gap-4">
             <MessageComposer />
@@ -75,7 +83,7 @@ export default async function MessagesPage() {
                 <EmptyState title="No messages yet" />
               ) : (
                 <Table head={['Message', 'Status', 'Recipients', 'Read', 'Sent', '']}>
-                  {rows.map((m) => (
+                  {pg.rows.map((m) => (
                     <tr key={m.id}>
                       <td className="px-5 py-2.5">
                         <p className="font-medium">{m.title}</p>
@@ -103,6 +111,7 @@ export default async function MessagesPage() {
                   ))}
                 </Table>
               )}
+              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/messages" params={sp} />
             </Card>
           </div>
         );

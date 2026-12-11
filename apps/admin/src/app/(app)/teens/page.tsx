@@ -1,18 +1,8 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import {
-  Badge,
-  Card,
-  CardHeader,
-  EmptyState,
-  PageHeader,
-  Stat,
-  pill,
-  Table,
-  fmt,
-  fmtDate,
-} from '@/components/ui';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, fmt, fmtDate, pill } from '@/components/ui';
+import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
 import { ReasonAction } from '@/components/reason-action';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { Graduate } from './graduate';
@@ -48,8 +38,13 @@ const VIEWS: { key: View; label: string; query: string }[] = [
   { key: 'waiting', label: 'Waiting to accept adult terms', query: '?stage=turning_adult' },
 ];
 
-export default async function TeensPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const v = (await searchParams).view;
+export default async function TeensPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; page?: string; size?: string }>;
+}) {
+  const sp = await searchParams;
+  const v = sp.view;
   const view: View = v === 'waiting' || v === 'turning' ? v : 'all';
   const all = view === 'all';
   return (
@@ -85,6 +80,8 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
           source?: 'madp_copy';
         }>(`/panel/teens${VIEWS.find((x) => x.key === view)!.query}`);
         const copy = r.source === 'madp_copy';
+        const paging = readPaging(sp);
+        const pg = slicePage(r.items, paging.page, paging.size);
         const ages = [...new Set(r.items.map((t) => t.age).filter((a): a is number => a !== null))]
           .sort((a, b) => a - b)
           .map((a) => ({ label: `${a} yrs`, value: r.items.filter((t) => t.age === a).length }));
@@ -179,7 +176,7 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
                 <EmptyState title="No one to show" />
               ) : (
                 <Table head={['Teen', 'Age', '18th birthday', 'Adult terms', 'Registration', 'Guardian', '']}>
-                  {r.items.map((t) => (
+                  {pg.rows.map((t) => (
                     <tr key={t.id}>
                       <td className="px-5 py-2.5 font-medium">
                         {teenName(t.name)}
@@ -246,6 +243,7 @@ export default async function TeensPage({ searchParams }: { searchParams: Promis
                   ))}
                 </Table>
               )}
+              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/teens" params={{ view: sp.view, size: sp.size }} />
             </Card>
           </div>
         );

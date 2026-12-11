@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, btn, fmtDate } from '@/components/ui';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Table, btn, fmtDate } from '@/components/ui';
 import type { MemberRow } from '../shared';
 import { TRASH_KINDS, type TrashKind } from '@madp/contracts';
 import { DeletedActions, RestoreArchived, TrashActions } from '../delete-tools';
@@ -128,7 +128,6 @@ export default async function ArchivePage({
           );
         }
         const data = await api<Page>(`/panel/members?status=${tab}&page=${page}`);
-        const pages = Math.max(1, Math.ceil(data.total / (data.pageSize || 50)));
         return (
           <div className="grid gap-4">
             <Tabs tab={tab} />
@@ -194,23 +193,7 @@ export default async function ArchivePage({
                   ))}
                 </Table>
               )}
-              {pages > 1 ? (
-                <div className="flex items-center gap-2 px-5 py-3 text-[13px]">
-                  {page > 1 ? (
-                    <Link className={btn.secondary} href={`/members/archive?tab=${tab}&page=${page - 1}`}>
-                      Previous
-                    </Link>
-                  ) : null}
-                  <span className="text-fg-2">
-                    Page {page} of {pages}
-                  </span>
-                  {page < pages ? (
-                    <Link className={btn.secondary} href={`/members/archive?tab=${tab}&page=${page + 1}`}>
-                      Next
-                    </Link>
-                  ) : null}
-                </div>
-              ) : null}
+              <Pager total={data.total} page={page} size={data.pageSize || 50} path="/members/archive" params={{ tab }} />
             </Card>
           </div>
         );

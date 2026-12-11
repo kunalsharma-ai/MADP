@@ -3,19 +3,8 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { madpQualityNumbers } from '@/lib/quality-thresholds';
-import {
-  Badge,
-  Card,
-  CardHeader,
-  EmptyState,
-  PageHeader,
-  Stat,
-  Table,
-  btn,
-  fmt,
-  fmtDate,
-  input,
-} from '@/components/ui';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, btn, fmt, fmtDate, input } from '@/components/ui';
+import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
 
 export const metadata: Metadata = { title: 'Quality & referrals' };
 
@@ -78,6 +67,10 @@ export default async function QualityPage({
           api<Fraud>('/panel/referrals/fraud'),
           api<Tiers>('/panel/quality/tiers'),
         ]);
+        const paging = readPaging(sp);
+        const pg = slicePage(review.rows, paging.page, paging.size);
+        const rp = readPaging(sp, { pageParam: 'rpage', sizeParam: 'rsize' });
+        const rpg = slicePage(fraud.referrers, rp.page, rp.size);
         // Score buckets of the members on this list, ten points wide, so the shape of the low end is easy to see.
         const step = Math.max(10, Math.ceil(below / 6 / 10) * 10);
         const buckets = Array.from({ length: Math.ceil((below + 1) / step) }, (_, i) => ({
@@ -185,7 +178,7 @@ export default async function QualityPage({
                 <Table
                   head={['Member', 'Segment', 'Score', 'Tier', 'Status', 'Rejected responses', 'Last change']}
                 >
-                  {review.rows.map((r) => (
+                  {pg.rows.map((r) => (
                     <tr key={r.member}>
                       <td className="px-5 py-2.5">
                         <Link href={`/members/${r.member}`} className="text-accent hover:underline">
@@ -204,6 +197,7 @@ export default async function QualityPage({
                   ))}
                 </Table>
               )}
+              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/quality" params={sp} />
             </Card>
             <Card>
               <CardHeader
@@ -238,7 +232,7 @@ export default async function QualityPage({
                 <Table
                   head={['Referrer', 'Referrals', 'E-mail verified', 'Finished a survey', 'Never took part']}
                 >
-                  {fraud.referrers.map((r) => (
+                  {rpg.rows.map((r) => (
                     <tr key={r.member}>
                       <td className="px-5 py-2.5">
                         <Link href={`/members/${r.member}`} className="text-accent hover:underline">
@@ -259,6 +253,16 @@ export default async function QualityPage({
                   ))}
                 </Table>
               )}
+              <Pager
+                total={rpg.total}
+                page={rpg.page}
+                size={rp.size}
+                sizes={PAGE_SIZES}
+                path="/quality"
+                params={sp}
+                pageParam="rpage"
+                sizeParam="rsize"
+              />
             </Card>
             <Card>
               <CardHeader

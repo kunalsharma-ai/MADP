@@ -9,7 +9,8 @@ import {
 } from '@madp/contracts';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Card, CardHeader, EmptyState, PageHeader, btn, fmt, input } from '@/components/ui';
+import { Card, CardHeader, EmptyState, PageHeader, Pager, btn, fmt, input } from '@/components/ui';
+import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
 import { DownloadMenu } from '@/components/files';
 import { RegistrationBoard, type Registration } from './registration-board';
 import { LABEL } from './labels';
@@ -122,6 +123,8 @@ export default async function TeenRegistrationsPage({
         // the guardian reminder card; a MADP without it (older API) just leaves the card out
         const guardian = await api<GuardianReminderView>('/panel/guardian-reminders').catch(() => null);
         const c = (k: TeenRegistrationStatus) => r.counts[k] ?? 0;
+        const paging = readPaging(sp);
+        const pg = slicePage(r.items, paging.page, paging.size);
         const todo = r.todo;
         // share that went on from each step: everyone at a later step (or active), out of everyone at it or later
         const atOrAfter = (i: number) => FLOW.slice(i).reduce((s, k) => s + c(k), 0);
@@ -343,11 +346,20 @@ export default async function TeenRegistrationsPage({
                 </EmptyState>
               ) : (
                 <RegistrationBoard
-                  items={r.items}
+                  key={`${pg.page}-${paging.size}`}
+                  items={pg.rows}
                   canReview={r.canReview ?? true}
                   canOpenMember={r.canOpenMember ?? false}
                 />
               )}
+              <Pager
+                total={pg.total}
+                page={pg.page}
+                size={paging.size}
+                sizes={PAGE_SIZES}
+                path="/teens/registrations"
+                params={sp}
+              />
             </Card>
           </div>
         );
