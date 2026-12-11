@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ConflictException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
-import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import {
   DEFAULT_GUARDIAN_PAGES,
   GUARDIAN_MAX_REMINDERS,
@@ -72,40 +72,18 @@ export function usableEmail(v: string | null | undefined): string | null {
  * - step 2 once `secondAfterDays - firstAfterDays` days have passed since step 1 and nothing changed for 2 days
  *   (by hand: 2 days after step 1);
  * - never more than two, never to a guardian who asked to stop, never to the same guardian twice in one run, and
- *   never past `maxWaitingDays` (automatic runs);
- * - one guardian is one person: when the same address waits on several registrations (a teen who signed up twice,
- *   or brothers and sisters), the steps count for the guardian, not per registration. So a guardian gets at most
- *   two reminders in all, the second only after the gap, whichever registration each one was for.
+ *   never past `maxWaitingDays` (automatic runs).
  */
 export function planReminders(input: {
   items: PanelRegistration[];
   rules: GuardianReminderRules;
   sent: Map<string, Sent>;
-  /** Reminders this guardian already got for registrations that are not in this list (by address). */
-  guardianSent?: (email: string) => Sent | undefined;
   stopped: (email: string) => boolean;
   now: Date;
   manual: boolean;
 }): Decision[] {
   const { rules, now, manual } = input;
   const seen = new Set<string>();
-  // the latest of each step over every registration of the same guardian
-  const latest = (a: Date | undefined, b: Date | undefined) => (a && b ? (a > b ? a : b) : (a ?? b));
-  const byGuardian = new Map<string, Sent>();
-  const merge = (email: string, add: Sent | undefined) => {
-    if (!add) return;
-    const g = byGuardian.get(email) ?? {};
-    byGuardian.set(email, {
-      step1At: latest(g.step1At, add.step1At),
-      step2At: latest(g.step2At, add.step2At),
-    });
-  };
-  for (const r of input.items) {
-    const e = usableEmail(r.guardian?.email);
-    if (!e) continue;
-    merge(e, input.sent.get(r.id));
-    merge(e, input.guardianSent?.(e));
-  }
   let sends = 0;
   return input.items.map((r) => {
     const days =
@@ -132,7 +110,7 @@ export function planReminders(input: {
     if (!(GUARDIAN_WAIT_STAGES as readonly string[]).includes(r.status)) return skip('not_waiting');
     if (!manual && !(rules.stages as string[]).includes(r.status)) return skip('stage_off');
     if (!manual && days > rules.maxWaitingDays) return skip('too_old');
-    const s = (email ? byGuardian.get(email) : undefined) ?? input.sent.get(r.id) ?? {};
+    const s = input.sent.get(r.id) ?? {};
     let step: 1 | 2;
     if (s.step2At) return skip('done');
     if (s.step1At) {
@@ -445,63 +423,6 @@ export class GuardianReminders {
     return map;
   }
 
-  /**
-   * What each guardian already got, by address, over all their registrations (also ones no longer waiting). Rows
-   * written before the address hash was kept get it here, from the registrations in this list.
-   */
-  private async guardianSentMap(panel: string, items: PanelRegistration[]) {
-    const hashOf = new Map<string, string>();
-    const idsByHash = new Map<string, string[]>();
-    for (const i of items) {
-      const e = usableEmail(i.guardian?.email);
-      const h = e ? this.crypto.emailHash(e) : null;
-      if (!e || !h) continue;
-      hashOf.set(e, h);
-      idsByHash.set(h, [...(idsByHash.get(h) ?? []), i.id]);
-    }
-    const mode = this.mode();
-    for (const [h, ids] of idsByHash)
-      await this.db
-        .update(guardianReminderLog)
-        .set({ emailHash: h })
-        .where(
-          and(
-            eq(guardianReminderLog.panel, panel),
-            eq(guardianReminderLog.dataMode, mode),
-            inArray(guardianReminderLog.registrationId, ids),
-            isNull(guardianReminderLog.emailHash),
-          ),
-        );
-    const byHash = new Map<string, Sent>();
-    const hashes = [...idsByHash.keys()];
-    if (hashes.length > 0) {
-      const rows = await this.db
-        .select({
-          h: guardianReminderLog.emailHash,
-          step: guardianReminderLog.step,
-          at: guardianReminderLog.createdAt,
-        })
-        .from(guardianReminderLog)
-        .where(
-          and(
-            eq(guardianReminderLog.panel, panel),
-            eq(guardianReminderLog.dataMode, mode),
-            inArray(guardianReminderLog.emailHash, hashes),
-          ),
-        );
-      for (const r of rows) {
-        const g = byHash.get(r.h!) ?? {};
-        const key = r.step === 1 ? 'step1At' : 'step2At';
-        if (!g[key] || r.at > g[key]!) g[key] = r.at;
-        byHash.set(r.h!, g);
-      }
-    }
-    return (email: string) => {
-      const h = hashOf.get(email) ?? this.crypto.emailHash(email);
-      return h ? byHash.get(h) : undefined;
-    };
-  }
-
   private async stoppedSet(panel: string) {
     const rows = await this.db
       .select({ h: guardianReminderStops.emailHash })
@@ -535,7 +456,6 @@ export class GuardianReminders {
         panel,
         items.map((i) => i.id),
       ),
-      guardianSent: await this.guardianSentMap(panel, all),
       stopped: await this.stoppedSet(panel),
       now,
       manual,
@@ -581,7 +501,6 @@ export class GuardianReminders {
           via: d.via,
           state: 'queued',
           trigger: manual ? 'manual' : 'auto',
-          emailHash: this.crypto.emailHash(d.email),
           createdBy: actor.system ? null : actor.id,
           createdAt: now,
         })
