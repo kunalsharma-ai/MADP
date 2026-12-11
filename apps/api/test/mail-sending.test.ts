@@ -201,6 +201,16 @@ describe('Sending control', () => {
     const queue = await request(t.server).get('/api/v1/communications/sending/queue?status=sent').set(as('data_steward')).expect(200);
     expect(queue.body.items.length).toBeGreaterThanOrEqual(3);
     expect(queue.body.items[0].to).toMatch(/\*\*\*/);
+    expect(queue.body.items[0].why.title).toBe('Handed to the mail server');
+    // pages: one row a page, the total stays the same, a page past the end shows the last one
+    const p1 = await request(t.server).get('/api/v1/communications/sending/queue?status=sent&limit=1').set(as('data_steward')).expect(200);
+    expect(p1.body).toMatchObject({ page: 1, size: 1, total: queue.body.items.length });
+    const p2 = await request(t.server).get('/api/v1/communications/sending/queue?status=sent&limit=1&page=2').set(as('data_steward')).expect(200);
+    expect(p2.body.items[0].id).not.toBe(p1.body.items[0].id);
+    const past = await request(t.server).get('/api/v1/communications/sending/queue?status=sent&limit=1&page=9999').set(as('data_steward')).expect(200);
+    expect(past.body.page).toBe(queue.body.items.length);
+    const cancelled = await request(t.server).get('/api/v1/communications/sending/queue?status=cancelled').set(as('data_steward')).expect(200);
+    expect(cancelled.body.items[0].why.title).toBe('Stopped with "Stop all"');
   });
 
   it('the unsubscribe link asks first, then records the opt-out; a forged link does nothing', async () => {

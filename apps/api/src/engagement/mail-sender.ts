@@ -16,7 +16,7 @@ import {
   type CampaignKind,
   type DataMode,
   type MailControlView,
-  type MailQueueItem,
+  type MailQueuePage,
   type MailQueueQuery,
   type MailSource,
   type ManualMemberSend,
@@ -46,6 +46,7 @@ import { renderSupportMail, type SupportMailKind } from '../support/support-mail
 import { EngagementService } from './engagement.service.js';
 import { contactColumns, gate } from './gate.js';
 import { GLOBAL_SCOPE, readMailControl, readUnsubscribeToken, unsubscribeToken } from './mail-control.js';
+import { mailStatusReason, safeMailError, type MailReasonContext } from './mail-reasons.js';
 import { nextSendTime } from './schedule.js';
 
 export interface MailActor {
@@ -227,7 +228,15 @@ export class MailSender {
     return rows.rows.length;
   }
 
-  async queue(q: MailQueueQuery): Promise<{ items: MailQueueItem[] }> {
+  async queue(q: MailQueueQuery): Promise<MailQueuePage> {
+    const where = and(
+      q.panel ? eq(mailOutbox.panel, q.panel) : sql`true`,
+      q.status ? eq(mailOutbox.status, q.status) : sql`true`,
+    );
+    const [{ n } = { n: 0 }] = await this.db.select({ n: sql<number>`count(*)::int` }).from(mailOutbox).where(where);
+    const total = Number(n);
+    const last = Math.max(1, Math.ceil(total / q.limit));
+    const page = Math.min(q.page, last);
     const rows = await this.db
       .select({
         o: mailOutbox,
@@ -237,12 +246,15 @@ export class MailSender {
       .from(mailOutbox)
       .leftJoin(automations, eq(automations.id, mailOutbox.automationId))
       .leftJoin(campaigns, eq(campaigns.id, mailOutbox.campaignId))
-      .where(
-        and(q.panel ? eq(mailOutbox.panel, q.panel) : sql`true`, q.status ? eq(mailOutbox.status, q.status) : sql`true`),
-      )
-      .orderBy(desc(mailOutbox.createdAt))
-      .limit(q.limit);
+      .where(where)
+      .orderBy(desc(mailOutbox.createdAt), desc(mailOutbox.id))
+      .limit(q.limit)
+      .offset((page - 1) * q.limit);
+    const ctx = await this.reasonContext([...new Set(rows.map((r) => r.o.panel))]);
     return {
+      total,
+      page,
+      size: q.limit,
       items: rows.map(({ o, automation, campaign }) => ({
         id: o.id,
         panel: o.panel,
@@ -256,10 +268,41 @@ export class MailSender {
         notBefore: o.notBefore.toISOString(),
         sentAt: o.sentAt ? o.sentAt.toISOString() : null,
         attempts: o.attempts,
-        lastError: o.lastError,
+        lastError: safeMailError(o.lastError),
         reason: o.reason,
         createdAt: o.createdAt.toISOString(),
+        why: mailStatusReason(o, ctx),
       })),
+    };
+  }
+
+  /** Switches, daily limits and quiet hours right now, for the reasons in the Queue and log. */
+  private async reasonContext(panels: string[]): Promise<MailReasonContext> {
+    const now = this.clock();
+    const ctl = await this.control();
+    const sent = new Map(
+      (
+        await this.db.execute<{ panel: string; n: string }>(sql`
+          select panel, count(*) as n from mail_outbox where source <> 'test' and status = 'sent'
+            and sent_at > ${new Date(now.getTime() - DAY)} group by panel`)
+      ).rows.map((r) => [r.panel, Number(r.n)]),
+    );
+    const quiet = new Map<string, { start: number; end: number }>();
+    for (const p of panels) {
+      try {
+        const pol = await this.engagement.policy(p);
+        quiet.set(p, { start: pol.quietStartHour, end: pol.quietEndHour });
+      } catch {
+        // a brand without a policy row still gets a reason, just without the hours
+      }
+    }
+    return {
+      now,
+      masterLive: ctl.global.live,
+      brandLive: (p) => ctl.isLive(p),
+      dailyLimit: (p) => ctl.panel(p).dailyLimit,
+      sentLast24h: (p) => sent.get(p) ?? 0,
+      quiet: (p) => quiet.get(p) ?? null,
     };
   }
 
@@ -747,7 +790,7 @@ export class MailSender {
     } catch (e) {
       const attempts = row.attempts + 1;
       const final = attempts >= RETRY_MINUTES.length;
-      const error = (e as Error).message.slice(0, 250);
+      const error = (safeMailError((e as Error).message) ?? 'Unknown error').slice(0, 250);
       await this.db
         .update(mailOutbox)
         .set({

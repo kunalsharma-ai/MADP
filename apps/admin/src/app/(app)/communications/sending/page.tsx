@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { DataMode, MailControlView, MailQueueItem, PanelCode } from '@madp/contracts';
+import type { DataMode, MailControlView, MailQueuePage, PanelCode } from '@madp/contracts';
 import { api } from '@/lib/api';
-import { Badge, Card, CardHeader, DataModeBadge, DemoBanner, EmptyState, PageHeader, PanelChip, Table, fmt, fmtDate, pill } from '@/components/ui';
+import { Badge, Card, CardHeader, DataModeBadge, DemoBanner, EmptyState, PageHeader, PanelChip, Pager, Table, fmt, fmtDate, pill } from '@/components/ui';
+import { StatusReason } from '@/components/status-reason';
+import { PAGE_SIZES, readPaging } from '@/lib/paging';
 import { StepGuide } from '@/components/step-guide';
 import { FlaskConical, Power, Send, ShieldCheck } from 'lucide-react';
 import { CancelMail, ManualSend, MasterSwitch, PanelSending, StopAll, TestAddresses, TestSend, type VersionOption } from './sending-forms';
@@ -19,12 +21,15 @@ const STATUS_TONE: Record<string, 'teal' | 'warn' | 'danger' | 'neutral'> = {
 };
 const STATUSES = ['queued', 'sent', 'failed', 'cancelled', 'skipped'] as const;
 
-export default async function SendingPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+export default async function SendingPage({ searchParams }: { searchParams: Promise<{ status?: string; page?: string; size?: string }> }) {
   const sp = await searchParams;
   const status = STATUSES.includes(sp.status as (typeof STATUSES)[number]) ? sp.status : undefined;
+  const paging = readPaging(sp);
+  const queueQs = new URLSearchParams({ limit: String(paging.size), page: String(paging.page) });
+  if (status) queueQs.set('status', status);
   const [view, queue, tpl] = await Promise.all([
     api<MailControlView>('/communications/sending'),
-    api<{ items: MailQueueItem[] }>(`/communications/sending/queue?limit=100${status ? `&status=${status}` : ''}`),
+    api<MailQueuePage>(`/communications/sending/queue?${queueQs}`),
     api<{ items: { id: string; panel: PanelCode; name: string; versions: { id: string; version: number; status: string }[] }[] }>(
       '/communications/templates',
     ),
@@ -40,6 +45,8 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
       .map((v) => ({ id: v.id, panel: t.panel, label: `${t.panel.toUpperCase()} · ${t.name} v${v.version} (${v.status.replace('_', ' ')})` })),
   );
   const anyBrandLive = view.panels.some((p) => p.live);
+  // a picked page size stays when the status filter changes; the page goes back to 1
+  const sizeQs = paging.size !== PAGE_SIZES[0] ? `size=${paging.size}` : '';
   return (
     <>
       <PageHeader
@@ -127,17 +134,17 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
           <ManualSend versions={approved} canSend={view.canSend} />
         </div>
       </Card>
-      <Card className="mt-4">
+      <Card className="mt-4 scroll-mt-24" id="queue">
         <CardHeader
           title="Queue and log"
-          hint="Every mail MADP sends: waiting, sent, failed, cancelled. Addresses are masked."
+          hint="Every mail MADP sends: waiting, sent, failed, cancelled. Addresses are masked. Point at (or tap) a status to see why."
           action={
             <span className="flex flex-wrap gap-1.5">
-              <Link className={pill(!status)} href="/communications/sending">
+              <Link className={pill(!status)} href={`/communications/sending${sizeQs ? `?${sizeQs}` : ''}#queue`}>
                 All
               </Link>
               {STATUSES.map((s) => (
-                <Link key={s} className={pill(status === s)} href={`/communications/sending?status=${s}`}>
+                <Link key={s} className={pill(status === s)} href={`/communications/sending?status=${s}${sizeQs ? `&${sizeQs}` : ''}#queue`}>
                   {s}
                 </Link>
               ))}
@@ -161,8 +168,22 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
                   {m.subject}
                 </td>
                 <td className="px-5 py-2.5">
-                  <Badge tone={STATUS_TONE[m.status] ?? 'neutral'}>{m.status}</Badge>
-                  {m.lastError ? <span className="block text-[11px] text-fg-3">{m.lastError}</span> : null}
+                  <StatusReason
+                    tone={STATUS_TONE[m.status] ?? 'neutral'}
+                    badge={<Badge tone={STATUS_TONE[m.status] ?? 'neutral'}>{m.status}</Badge>}
+                    title={m.why.title}
+                    lines={[
+                      m.why.at ? `${m.status === 'sent' ? 'At' : 'Until'} ${fmtDate(m.why.at)}` : null,
+                      m.why.detail,
+                      m.reason ? `Why it was queued: ${m.reason}` : null,
+                    ]}
+                    error={m.why.error}
+                  />
+                  {m.status === 'failed' || (m.status === 'queued' && m.attempts > 0) ? (
+                    <span className="mt-0.5 block max-w-56 truncate text-[11px] text-fg-3" title={m.why.title}>
+                      {m.why.title}
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-5 py-2.5 text-[12px] text-fg-2">{fmtDate(m.sentAt ?? m.notBefore)}</td>
                 <td className="px-5 py-2.5">{m.status === 'queued' && view.canSend ? <CancelMail id={m.id} /> : null}</td>
@@ -170,6 +191,15 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
             ))}
           </Table>
         )}
+        <Pager
+          total={queue.total}
+          page={queue.page}
+          size={queue.size}
+          sizes={PAGE_SIZES}
+          path="/communications/sending"
+          params={{ status, size: sp.size }}
+          anchor="queue"
+        />
       </Card>
     </>
   );

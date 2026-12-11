@@ -41,6 +41,13 @@ Every change asks for a reason and goes to the audit log (`mail.*`, `automation.
 
 - `mail_outbox`: one row per mail, rendered when queued (brand logo and legal footer added, as in the preview). The
   member's timeline line (`communication_event`) moves from `queued` to `sent`, `failed` or `cancelled`.
+- Queue and log (11 Dec 2026): pages of 25, 50 or 100 rows (`GET /communications/sending/queue?limit=&page=`
+  returns `total`, `page`, `size`). Each row carries `why`, a plain-words reason for its status, built when the list is
+  read from the row and the switches and daily limits right now (`apps/api/src/engagement/mail-reasons.ts`): a queued
+  mail names the master or brand switch, the daily limit, a missing mail server, its planned time (quiet hours) or its
+  next retry; a failed one explains the mail server's error; cancelled, stopped, dropped and skipped say who or what.
+  Mail server errors are shown with addresses masked and passwords, tokens and AUTH payloads removed, and are stored
+  that way from now on. Hover, tap or tab to a status badge to see it.
 - `MailWorker` hands due rows to SMTP every 15 seconds and runs live automations every hour, each under a Postgres
   advisory lock (one replica at a time). Failed mails retry after 1, 5, 15, 60 and 240 minutes, then `failed`.
 - Each mail has `List-Unsubscribe` and one-click headers. The link (`/api/v1/mail/unsubscribe?t=...`, signed with a
