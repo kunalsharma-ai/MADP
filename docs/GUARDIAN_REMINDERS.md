@@ -53,3 +53,14 @@ the two-reminder limit and stops.
 Audit: `teen.guardian_reminders.saved|approved|rejected|live|dry_run|run|send_now|stopped` (no e-mail addresses).
 Tables: `guardian_reminder_setting`, `guardian_reminder_log`, `guardian_reminder_stop`; mails are `mail_outbox` rows
 with `source = 'guardian'`.
+
+## When a reminder does not go out (11 Dec 2026)
+
+- MFR reminders go "· panel": MADP asks MFR's own Remind route, and **MFR sends the mail itself** through its own
+  mail service. They never appear in Sending control → Queue and log, which lists only MADP's own outbox.
+- MFR answers 409 `email_off` while its Feature switch `email_admin_actions` is off. MADP used to drop such an attempt
+  silently and try again every hour. Now the attempt is kept as **failed with the panel's reason**, the card shows
+  "Last reminder that did not go out" plus a "Recent reminders" list (by the panel / by e-mail, accepted / not sent),
+  and the step is tried again in the next run. After one refusal, a run asks the panel no more.
+- "Accepted by the panel" means MFR took the request. Whether MFR's own mail service delivered it is recorded only
+  in MFR (the registration's `emails` log).

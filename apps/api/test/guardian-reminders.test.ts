@@ -31,6 +31,7 @@ interface Seen {
 
 function fakePanel() {
   const seen: Seen[] = [];
+  const state = { refuse: false };
   const read = (req: IncomingMessage) =>
     new Promise<string>((r) => {
       let s = '';
@@ -74,6 +75,13 @@ function fakePanel() {
         data: { counts: {}, items: st ? all.filter((i) => i.status === st) : all },
       });
     }
+    if (url.pathname === `${V}/teens/registrations/${E}/remind` && state.refuse)
+      return send(409, {
+        status: 'error',
+        code: 'email_off',
+        message:
+          'E-mails from the console are off for this brand (Switches: Console e-mails to one member). Nothing was sent.',
+      });
     if (url.pathname === `${V}/teens/registrations/${E}/remind`)
       return send(200, {
         status: 'success',
@@ -81,7 +89,7 @@ function fakePanel() {
       });
     return send(404, { status: 'error', code: 'not_found', message: 'Not found' });
   });
-  return { server, seen };
+  return { server, seen, state };
 }
 
 describe('guardian reminders', () => {
@@ -328,6 +336,38 @@ describe('guardian reminders', () => {
     const [a] = await audit('teen.guardian_reminders.send_now');
     expect(a.reason).toBe(REASON.reason);
     expect(JSON.stringify(a)).not.toContain('mum.b@example.invalid');
+  });
+
+  it('a panel refusal (MFR e-mail switch off) is kept with its reason, shown on the card, and tried again', async () => {
+    const rem = t.app.get(GuardianReminders);
+    await sql.query(`delete from guardian_reminder_log where registration_id = $1`, [E]);
+    panel.state.refuse = true;
+    const before = panel.seen.length;
+    const out = await rem.run('t2o', { dryRun: false }, { id: null, ip: null, system: true });
+    expect(out.failed).toBe(1);
+    expect(out.panelRefused).toContain('E-mails from the console are off');
+    expect(panel.seen.slice(before).filter((x) => x.method === 'POST')).toHaveLength(1);
+    const row = (
+      await sql.query(`select state, error from guardian_reminder_log where registration_id = $1`, [E])
+    ).rows[0];
+    expect(row).toMatchObject({ state: 'failed' });
+    expect(row.error).toContain('Console e-mails to one member');
+    const v = await request(t.server).get('/api/v1/panel/guardian-reminders').set(as('safe')).expect(200);
+    expect(v.body.last7Days.failed).toBe(1);
+    expect(v.body.lastFailure.message).toContain('E-mails from the console are off');
+    expect(v.body.recent.find((x: { state: string }) => x.state === 'failed')).toMatchObject({
+      via: 'panel',
+      step: 1,
+    });
+
+    // switched on at the panel: the next run tries again and the step counts as sent
+    panel.state.refuse = false;
+    const again = await rem.run('t2o', { dryRun: false }, { id: null, ip: null, system: true });
+    expect(again.failed).toBe(0);
+    const done = (
+      await sql.query(`select state, error from guardian_reminder_log where registration_id = $1`, [E])
+    ).rows;
+    expect(done).toEqual([{ state: 'done', error: null }]);
   });
 
   it('changing the rules switches the automation off and asks for approval again; preview renders both mails', async () => {
