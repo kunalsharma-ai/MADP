@@ -2,13 +2,18 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlarmClock, ArrowRight, ClipboardCheck, Hourglass, Link2Off } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { TEEN_REGISTRATION_STATUSES, type TeenRegistrationStatus } from '@madp/contracts';
+import {
+  TEEN_REGISTRATION_STATUSES,
+  type GuardianReminderView,
+  type TeenRegistrationStatus,
+} from '@madp/contracts';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { Card, CardHeader, EmptyState, PageHeader, btn, fmt, input } from '@/components/ui';
 import { DownloadMenu } from '@/components/files';
 import { RegistrationBoard, type Registration } from './registration-board';
 import { LABEL } from './labels';
+import { GuardianReminders } from './guardian-reminders';
 
 export const metadata: Metadata = { title: 'Teen registrations' };
 
@@ -99,7 +104,7 @@ export default async function TeenRegistrationsPage({
       <PageHeader
         eyebrow="Teen Panel"
         title="Teen registrations"
-        description="Start with the to-do box: it shows what needs a person today. Click a teen to see the whole timeline. Every action asks for a reason and goes in the audit log. Reminders and renewals e-mail the guardian a fresh link, only while the brand's console e-mail switch is on."
+        description="Start with the to-do box: it shows what needs a person today. Click a teen to see the whole timeline. Every action asks for a reason and goes in the audit log. Guardian reminders can run by themselves (rules, a second admin's approval and Sending control); the panel's own Remind and Renew e-mail a fresh link while its console e-mail switch is on."
         actions={
           <Link className={btn.secondary} href="/teens">
             Turning 18
@@ -114,6 +119,8 @@ export default async function TeenRegistrationsPage({
           canReview?: boolean;
           canOpenMember?: boolean;
         }>(`/panel/teens/registrations${qs.size ? `?${qs}` : ''}`);
+        // the guardian reminder card; a MADP without it (older API) just leaves the card out
+        const guardian = await api<GuardianReminderView>('/panel/guardian-reminders').catch(() => null);
         const c = (k: TeenRegistrationStatus) => r.counts[k] ?? 0;
         const todo = r.todo;
         // share that went on from each step: everyone at a later step (or active), out of everyone at it or later
@@ -219,6 +226,13 @@ export default async function TeenRegistrationsPage({
                 </div>
               </div>
             </Card>
+
+            {guardian ? (
+              <GuardianReminders
+                view={guardian}
+                waiting={c('pending_guardian_approval') + c('pending_onboarding') + c('pending_consent')}
+              />
+            ) : null}
 
             <Card>
               <form className="flex flex-wrap items-end gap-3 px-5 py-4 text-[13px]" method="get">

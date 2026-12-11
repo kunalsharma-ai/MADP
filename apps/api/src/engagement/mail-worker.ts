@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleD
 import type { ApiEnv } from '@madp/config';
 import { API_ENV } from '../common/tokens.js';
 import { SupportStore } from '../support/support-store.js';
+import { GuardianReminders } from '../panel-admin/guardian-reminders.js';
 import { AutomationService } from './automation.service.js';
 import { MailSender } from './mail-sender.js';
 
@@ -28,6 +29,7 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly store: SupportStore,
     private readonly sender: MailSender,
     private readonly automations: AutomationService,
+    private readonly guardians: GuardianReminders,
   ) {}
 
   onApplicationBootstrap() {
@@ -67,6 +69,12 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
       } catch (e) {
         this.log.warn(`Automation ${id}: ${(e as Error).message}`);
       }
+    }
+    // Guardian reminders for teen registrations (approved and Live, sending on): their own hourly run.
+    try {
+      queued += (await this.guardians.runLive()).queued;
+    } catch (e) {
+      this.log.warn(`Guardian reminders: ${(e as Error).message}`);
     }
     return { automations: ids.length, queued };
   }

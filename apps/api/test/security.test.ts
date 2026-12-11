@@ -26,6 +26,9 @@ const PUBLIC_ALLOWED = new Set([
   // (mail-sending.test.ts). Opening it only asks; the button records the opt-out.
   'GET /mail/unsubscribe',
   'POST /mail/unsubscribe',
+  // The guardian's "Stop these reminders" link: a signed token names brand + keyed e-mail hash; 404 for any other
+  'GET /mail/guardian-stop',
+  'POST /mail/guardian-stop',
 ]);
 const PUBLIC_PREFIXES_WITH_OWN_AUTH = ['/supply360/', '/webhooks/', '/support/intake/'];
 /** Any signed-in admin may use these, with no extra permission (their own session). */
