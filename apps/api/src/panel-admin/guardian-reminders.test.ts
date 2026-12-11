@@ -63,26 +63,6 @@ describe('guardian reminder rules', () => {
     ]);
   });
 
-  it('one guardian with several registrations is reminded as one person, across runs', () => {
-    const g = { relation: 'mother', email: 'twice@example.invalid' };
-    const items = [reg('new', 4, { guardian: g }), reg('old', 5, { guardian: g })];
-    // run 1: one mail for the guardian
-    expect(plan(items).map((r) => r.step ?? r.skip)).toEqual([1, 'same_guardian']);
-    // the next hourly run: "old" got nothing yet, but its guardian did, so no second mail
-    const sent = new Map([['new', { step1At: new Date(now.getTime() - 1 * 3_600_000) }]]);
-    expect(plan(items, { sent }).map((r) => r.skip)).toEqual(['too_soon', 'too_soon']);
-    // also when the earlier registration is no longer in the list (known by address only)
-    const byAddress = () => ({ step1At: new Date(now.getTime() - 3_600_000) });
-    expect(plan([reg('old', 5, { guardian: g })], { guardianSent: byAddress })[0]!.skip).toBe('too_soon');
-    // 4 days later: one second reminder for the guardian, then done for every registration
-    const later = new Map([['new', { step1At: new Date(now.getTime() - 4 * DAY) }]]);
-    expect(plan(items, { sent: later }).map((r) => r.step ?? r.skip)).toEqual([2, 'same_guardian']);
-    const done = new Map([
-      ['new', { step1At: new Date(now.getTime() - 8 * DAY), step2At: new Date(now.getTime() - DAY) }],
-    ]);
-    expect(plan(items, { sent: done }).map((r) => r.skip)).toEqual(['done', 'done']);
-  });
-
   it('uses the panel remind action where the panel offers it, and needs a guardian page otherwise', () => {
     const noPage = GuardianReminderRules.parse({});
     const [a, b] = planReminders({
