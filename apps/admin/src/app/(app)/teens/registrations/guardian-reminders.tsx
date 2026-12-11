@@ -398,12 +398,76 @@ export function GuardianReminders({ view, waiting }: { view: GuardianReminderVie
               <span className="num font-semibold">{fmt(view.last7Days.step1)}</span> first ·{' '}
               <span className="num font-semibold">{fmt(view.last7Days.step2)}</span> last ·{' '}
               <span className="num font-semibold">{fmt(view.last7Days.stopped)}</span> asked to stop
+              {view.last7Days.failed ? (
+                <>
+                  {' '}
+                  · <span className="num font-semibold text-warn">{fmt(view.last7Days.failed)}</span> not sent
+                </>
+              ) : null}
             </p>
             <p className="mt-1 text-[11.5px] text-fg-3">
               {view.lastRunAt ? `Last automatic run ${fmtDate(view.lastRunAt)}` : 'Not run automatically yet'}
             </p>
           </div>
         </div>
+
+        {view.lastFailure ? (
+          <div className="rounded-xl border border-warn/40 bg-warn-soft/40 px-4 py-3 text-[13px]">
+            <p className="font-semibold">
+              Last reminder that did not go out ({fmtDate(view.lastFailure.at)})
+            </p>
+            <p className="mt-1 text-fg-2">{view.lastFailure.message}</p>
+            <p className="mt-1 text-[11.5px] text-fg-3">
+              It is tried again in the next hourly run. If the panel refused, fix it on the panel side first
+              (for MFR: Feature switches → email_admin_actions on).
+            </p>
+          </div>
+        ) : null}
+
+        {view.recent.length ? (
+          <details className="rounded-xl border border-border px-4 py-3 text-[13px]">
+            <summary className="cursor-pointer font-semibold">
+              Recent reminders <span className="font-normal text-fg-3">(last {view.recent.length})</span>
+            </summary>
+            <p className="mt-2 text-[11.5px] text-fg-3">
+              “By the panel” reminders are e-mailed by the panel itself (MFR), so they do not appear in
+              Sending control’s Queue and log; “Accepted” means the panel took the request. “By e-mail” ones
+              are MADP’s own mails and are in Queue and log.
+            </p>
+            <table className="mt-2 w-full text-left text-[12.5px]">
+              <thead className="text-fg-3">
+                <tr>
+                  <th className="py-1 pr-3 font-medium">When</th>
+                  <th className="py-1 pr-3 font-medium">Registration</th>
+                  <th className="py-1 pr-3 font-medium">Step</th>
+                  <th className="py-1 pr-3 font-medium">How</th>
+                  <th className="py-1 font-medium">Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {view.recent.map((x, i) => (
+                  <tr key={i} className="border-t border-border/60 align-top">
+                    <td className="py-1 pr-3 whitespace-nowrap">{fmtDate(x.at)}</td>
+                    <td className="py-1 pr-3">{x.reference}</td>
+                    <td className="py-1 pr-3">
+                      {x.step} of 2{x.trigger === 'manual' ? ' · by hand' : ''}
+                    </td>
+                    <td className="py-1 pr-3">{x.via === 'panel' ? 'By the panel' : 'By e-mail'}</td>
+                    <td className="py-1">
+                      {x.state === 'failed' ? (
+                        <span className="text-warn">Not sent: {x.error ?? 'failed'}</span>
+                      ) : x.via === 'panel' ? (
+                        'Accepted by the panel'
+                      ) : (
+                        'Queued in MADP'
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        ) : null}
 
         {askLive ? (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warn/40 bg-warn-soft/40 px-4 py-3 text-[13px]">

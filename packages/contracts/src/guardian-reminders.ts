@@ -142,6 +142,8 @@ export interface GuardianReminderPlan {
   /** For real runs: how many were queued or done, and how many failed at the panel. */
   queued?: number;
   failed?: number;
+  /** The panel refused the remind request this run (its reason); no more panel requests were made this run. */
+  panelRefused?: string;
   rows: GuardianReminderPlanRow[];
 }
 
@@ -160,6 +162,21 @@ export interface GuardianReminderView {
   sendingLive: boolean;
   lastRunAt: string | null;
   last7Days: { step1: number; step2: number; failed: number; stopped: number };
+  /** The latest attempt that did not go out in the last 7 days, with the reason (e.g. the panel refused). */
+  lastFailure: { at: string; message: string } | null;
+  /**
+   * The latest 20 attempts (7 days). "panel" ones are e-mailed by the panel itself, so they never appear in
+   * Sending control's Queue and log; "done" there means the panel accepted the request.
+   */
+  recent: {
+    reference: string;
+    step: number;
+    via: GuardianReminderVia;
+    state: 'queued' | 'done' | 'failed';
+    error: string | null;
+    trigger: 'auto' | 'manual';
+    at: string;
+  }[];
   canEdit: boolean;
   canApprove: boolean;
   canFlip: boolean;

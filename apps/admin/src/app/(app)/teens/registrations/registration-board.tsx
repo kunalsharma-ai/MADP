@@ -180,7 +180,8 @@ export function RegistrationBoard({
       toast.success(
         `${res.data.queued ?? 0} guardian reminder${res.data.queued === 1 ? '' : 's'} queued. They go out while Sending control is on.`,
       );
-      if (res.data.failed) toast.error(`${res.data.failed} could not be sent; try again later`);
+      if (res.data.panelRefused) toast.error(`The panel refused: ${res.data.panelRefused}`);
+      else if (res.data.failed) toast.error(`${res.data.failed} could not be sent; try again later`);
       setGPlan(null);
       setGReason('');
       setTicked([]);

@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ConflictException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
-import { and, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import {
   DEFAULT_GUARDIAN_PAGES,
   GUARDIAN_MAX_REMINDERS,
@@ -57,6 +57,16 @@ export interface Sent {
 export interface Decision extends GuardianReminderPlanRow {
   email: string | null;
   relation: string | null;
+}
+
+/** What went wrong, in the panel's own words where it gave some (MFR: "E-mails from the console are off ..."). */
+export function failReason(e: unknown): string {
+  const r = (e as { getResponse?: () => unknown })?.getResponse?.();
+  const m =
+    r && typeof r === 'object' && 'message' in r
+      ? String((r as { message: unknown }).message)
+      : (e as Error)?.message;
+  return (m || 'Failed').slice(0, 300);
 }
 
 /** A full (unmasked) guardian address, or null when the panel sent a masked or empty one. */
@@ -247,6 +257,19 @@ export class GuardianReminders {
       .select({ n: sql<number>`count(*)::int` })
       .from(guardianReminderStops)
       .where(and(eq(guardianReminderStops.panel, panel), gte(guardianReminderStops.createdAt, since)));
+    const latest = await this.db
+      .select()
+      .from(guardianReminderLog)
+      .where(
+        and(
+          eq(guardianReminderLog.panel, panel),
+          eq(guardianReminderLog.dataMode, this.mode()),
+          gte(guardianReminderLog.createdAt, since),
+        ),
+      )
+      .orderBy(desc(guardianReminderLog.createdAt))
+      .limit(20);
+    const lastFail = latest.find((r) => r.state === 'failed');
     const ctl = await this.sender.control();
     const ok = (st: number) =>
       recent.filter((r) => r.step === st && r.state !== 'failed').reduce((n, r) => n + r.n, 0);
@@ -269,6 +292,18 @@ export class GuardianReminders {
         failed: recent.filter((r) => r.state === 'failed').reduce((n, r) => n + r.n, 0),
         stopped: stopped[0]?.n ?? 0,
       },
+      lastFailure: lastFail
+        ? { at: lastFail.createdAt.toISOString(), message: lastFail.error ?? 'Failed' }
+        : null,
+      recent: latest.map((r) => ({
+        reference: r.reference ?? r.registrationId,
+        step: r.step,
+        via: r.via as GuardianReminderVia,
+        state: r.state as 'queued' | 'done' | 'failed',
+        error: r.error,
+        trigger: r.trigger as 'auto' | 'manual',
+        at: r.createdAt.toISOString(),
+      })),
       canEdit: can.edit,
       canApprove: can.approve,
       canFlip: can.flip,
@@ -415,6 +450,7 @@ export class GuardianReminders {
         ),
       );
     for (const r of rows) {
+      if (r.state === 'failed') continue; // did not go out: still open
       const s = map.get(r.registrationId) ?? {};
       if (r.step === 1) s.step1At = r.createdAt;
       else s.step2At = r.createdAt;
@@ -488,8 +524,24 @@ export class GuardianReminders {
     const mode = this.mode();
     let queued = 0;
     let failed = 0;
+    // After the panel refuses once (e.g. MFR's console e-mail switch is off) the rest of this run would be refused
+    // the same way: don't ask again until the next run.
+    let panelRefused: string | null = null;
     for (const d of decisions) {
       if (!d.step || !d.via || !d.email) continue;
+      if (d.via === 'panel' && panelRefused) {
+        failed++;
+        continue;
+      }
+      const fresh = {
+        via: d.via,
+        state: 'queued',
+        error: null,
+        outboxId: null,
+        trigger: manual ? 'manual' : 'auto',
+        createdBy: actor.system ? null : actor.id,
+        createdAt: now,
+      };
       const [log] = await this.db
         .insert(guardianReminderLog)
         .values({
@@ -498,13 +550,19 @@ export class GuardianReminders {
           registrationId: d.id,
           reference: d.reference,
           step: d.step,
-          via: d.via,
-          state: 'queued',
-          trigger: manual ? 'manual' : 'auto',
-          createdBy: actor.system ? null : actor.id,
-          createdAt: now,
+          ...fresh,
         })
-        .onConflictDoNothing()
+        // a step that failed before is tried again; one that went out (or is going) never twice
+        .onConflictDoUpdate({
+          target: [
+            guardianReminderLog.dataMode,
+            guardianReminderLog.panel,
+            guardianReminderLog.registrationId,
+            guardianReminderLog.step,
+          ],
+          set: fresh,
+          setWhere: eq(guardianReminderLog.state, 'failed'),
+        })
         .returning({ id: guardianReminderLog.id });
       if (!log) continue; // a parallel run took this step
       try {
@@ -550,10 +608,13 @@ export class GuardianReminders {
         queued++;
       } catch (e) {
         failed++;
-        // the step stays open for the next run
-        await this.db.delete(guardianReminderLog).where(eq(guardianReminderLog.id, log.id));
-        d.skip = null;
-        void e;
+        // kept as failed with the reason, so the card shows it; the step stays open for the next run
+        const why = failReason(e);
+        await this.db
+          .update(guardianReminderLog)
+          .set({ state: 'failed', error: why })
+          .where(eq(guardianReminderLog.id, log.id));
+        if (d.via === 'panel') panelRefused = why;
       }
     }
     if (!manual)
@@ -567,10 +628,16 @@ export class GuardianReminders {
       manual ? 'teen.guardian_reminders.send_now' : 'teen.guardian_reminders.run',
       {
         reason: opts.reason ?? null,
-        metadata: { ...meta, queued, failed, ...(manual ? { ticked: opts.ids!.length } : {}) },
+        metadata: {
+          ...meta,
+          queued,
+          failed,
+          ...(panelRefused ? { panelRefused } : {}),
+          ...(manual ? { ticked: opts.ids!.length } : {}),
+        },
       },
     );
-    return { ...plan, queued, failed };
+    return { ...plan, queued, failed, ...(panelRefused ? { panelRefused } : {}) };
   }
 
   /** Hourly: every brand whose rules are approved and Live, while Sending control's master and brand switches are on. */
