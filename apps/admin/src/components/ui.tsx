@@ -12,9 +12,10 @@ import { ScreenInfo } from './screen-info';
 import { PageHero, ScreenIcon, ShortDescription } from './page-header-parts';
 import { CountUp, TiltCard } from './dashboard/fx';
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
+export function Card({ className, children, id }: { className?: string; children: ReactNode; id?: string }) {
   return (
     <section
+      id={id}
       className={cn(
         'card-sheen rise rounded-2xl border border-border/80 bg-surface shadow-soft transition-shadow duration-300 hover:shadow-lift',
         className,
@@ -302,69 +303,136 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
   );
 }
 
-/** Page links under a long list. params are the current search params; only "page" changes. */
+/**
+ * Page links under a long list. params are the current search params; only "page" (and "size" when the reader
+ * picks another page size) change. With `sizes`, a "Rows per page" choice is shown too; picking one goes back to page 1.
+ */
 export function Pager({
   total,
   page,
   size,
   path,
   params,
+  sizes,
+  sizeParam = 'size',
+  pageParam = 'page',
+  anchor,
 }: {
   total: number;
   page: number;
   size: number;
   path: string;
   params: Record<string, string | undefined>;
+  /** Page sizes the reader can pick, e.g. PAGE_SIZES. Leave out for a fixed size. */
+  sizes?: readonly number[];
+  sizeParam?: string;
+  /** Use another name when two lists on one screen page on their own. */
+  pageParam?: string;
+  /** An element id to land on, so a list lower down the screen stays in view after a page change. */
+  anchor?: string;
 }) {
   const pages = Math.max(1, Math.ceil(total / size));
-  if (pages <= 1) return null;
-  const href = (n: number) => {
+  const smallest = sizes?.length ? Math.min(...sizes) : size;
+  if (pages <= 1 && total <= smallest) return null;
+  const href = (n: number, s = size) => {
     const q = new URLSearchParams(
-      Object.entries(params).filter((e): e is [string, string] => !!e[1] && e[0] !== 'page'),
+      Object.entries(params).filter(
+        (e): e is [string, string] => !!e[1] && e[0] !== pageParam && e[0] !== sizeParam,
+      ),
     );
-    if (n > 1) q.set('page', String(n));
-    const s = q.toString();
-    return s ? `${path}?${s}` : path;
+    if (sizes?.length && s !== sizes[0]) q.set(sizeParam, String(s));
+    else if (!sizes?.length && params[sizeParam]) q.set(sizeParam, params[sizeParam]!);
+    if (n > 1) q.set(pageParam, String(n));
+    const str = q.toString();
+    return `${str ? `${path}?${str}` : path}${anchor ? `#${anchor}` : ''}`;
   };
-  const near = [...new Set([1, page - 1, page, page + 1, pages])]
+  const shown = Math.min(Math.max(page, 1), pages);
+  const near = [...new Set([1, shown - 1, shown, shown + 1, pages])]
     .filter((n) => n >= 1 && n <= pages)
     .sort((a, b) => a - b);
-  const cell = 'grid h-9 min-w-9 place-items-center rounded-xl px-3 text-[13px] font-semibold transition';
+  const cell =
+    'grid h-9 min-w-9 place-items-center rounded-xl px-3 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+  const plain = 'border border-border bg-surface hover:bg-surface-2';
+  const off = 'border border-border bg-surface opacity-40 pointer-events-none';
   return (
     <nav
       aria-label="Pages"
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border px-5 py-3"
     >
       <p className="text-[13px] text-fg-3">
-        Showing {fmt((page - 1) * size + 1)}–{fmt(Math.min(total, page * size))} of {fmt(total)}
+        {total === 0 ? (
+          'Nothing to show'
+        ) : (
+          <>
+            Showing <b className="text-fg-2">{fmt((shown - 1) * size + 1)}–{fmt(Math.min(total, shown * size))}</b> of{' '}
+            <b className="text-fg-2">{fmt(total)}</b>
+            {pages > 1 ? (
+              <span className="whitespace-nowrap">
+                {' '}
+                · page {fmt(shown)} of {fmt(pages)}
+              </span>
+            ) : null}
+          </>
+        )}
       </p>
-      <div className="flex items-center gap-1">
-        {page > 1 ? (
-          <a href={href(page - 1)} className={cn(cell, 'border border-border bg-surface hover:bg-surface-2')}>
-            Previous
-          </a>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {sizes?.length ? (
+          <div className="flex items-center gap-1.5 text-[12px] text-fg-3" role="group" aria-label="Rows per page">
+            <span className="whitespace-nowrap">Rows per page</span>
+            {sizes.map((s) => (
+              <a
+                key={s}
+                href={href(1, s)}
+                aria-current={s === size ? 'true' : undefined}
+                className={cn(
+                  'grid h-8 min-w-9 place-items-center rounded-lg px-2 text-[12px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                  s === size
+                    ? 'bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow-soft'
+                    : 'border border-border bg-surface text-fg-2 hover:bg-surface-2',
+                )}
+              >
+                {s}
+              </a>
+            ))}
+          </div>
         ) : null}
-        {near.map((n, i) => (
-          <span key={n} className="flex items-center gap-1">
-            {i > 0 && n - near[i - 1]! > 1 ? <span className="px-1 text-fg-3">…</span> : null}
-            <a
-              href={href(n)}
-              aria-current={n === page ? 'page' : undefined}
-              className={cn(
-                cell,
-                n === page
-                  ? 'bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow-soft'
-                  : 'border border-border bg-surface hover:bg-surface-2',
-              )}
-            >
-              {n}
-            </a>
-          </span>
-        ))}
-        {page < pages ? (
-          <a href={href(page + 1)} className={cn(cell, 'border border-border bg-surface hover:bg-surface-2')}>
-            Next
-          </a>
+        {pages > 1 ? (
+          <div className="flex flex-wrap items-center gap-1">
+            {shown > 1 ? (
+              <a href={href(shown - 1)} rel="prev" className={cn(cell, plain)}>
+                Previous
+              </a>
+            ) : (
+              <span aria-hidden className={cn(cell, off)}>
+                Previous
+              </span>
+            )}
+            {near.map((n, i) => (
+              <span key={n} className="flex items-center gap-1">
+                {i > 0 && n - near[i - 1]! > 1 ? <span className="px-1 text-fg-3">…</span> : null}
+                <a
+                  href={href(n)}
+                  aria-current={n === shown ? 'page' : undefined}
+                  aria-label={`Page ${n}`}
+                  className={cn(
+                    cell,
+                    n === shown ? 'bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow-soft' : plain,
+                  )}
+                >
+                  {n}
+                </a>
+              </span>
+            ))}
+            {shown < pages ? (
+              <a href={href(shown + 1)} rel="next" className={cn(cell, plain)}>
+                Next
+              </a>
+            ) : (
+              <span aria-hidden className={cn(cell, off)}>
+                Next
+              </span>
+            )}
+          </div>
         ) : null}
       </div>
     </nav>

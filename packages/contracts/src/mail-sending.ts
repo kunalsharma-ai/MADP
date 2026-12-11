@@ -92,7 +92,10 @@ export type MailCancel = z.infer<typeof MailCancel>;
 export const MailQueueQuery = z.object({
   panel: PanelCode.optional(),
   status: z.enum(['queued', 'sending', 'sent', 'failed', 'cancelled', 'skipped']).optional(),
+  /** Page size. */
   limit: z.coerce.number().int().min(1).max(200).default(50),
+  /** 1-based page (Queue and log pages, 11 Dec 2026). */
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
 });
 export type MailQueueQuery = z.infer<typeof MailQueueQuery>;
 
@@ -152,4 +155,23 @@ export interface MailQueueItem {
   lastError: string | null;
   reason: string | null;
   createdAt: string;
+  /** Why it has this status, in plain words, for the hover card on the status badge. */
+  why: MailStatusReason;
+}
+
+/** Why a queued mail waits, why one failed, or why it was cancelled or skipped. Never holds a secret or a full address. */
+export interface MailStatusReason {
+  title: string;
+  detail: string | null;
+  /** The mail server's own words, with addresses masked and anything secret removed. */
+  error: string | null;
+  /** A time that goes with the title (planned send, next try, sent at). */
+  at: string | null;
+}
+
+export interface MailQueuePage {
+  items: MailQueueItem[];
+  total: number;
+  page: number;
+  size: number;
 }
