@@ -44,6 +44,7 @@ import { PanelDirectory } from '../panels/panel-directory.js';
 import { MemberTypes } from './member-types.js';
 import { SegmentDirectory } from '../segments/segment-directory.js';
 import { MemberTagStore } from './member-tags.js';
+import { fillMarketing } from './member-marketing.js';
 
 /** Fields of a list row; a member page carries more, which the tag list must not pass on. */
 export const LIST_FIELDS = [
@@ -70,6 +71,7 @@ const MemberId = z.string().regex(/^[a-f0-9]{24}$/i, 'a member id');
 const SessionId = z.string().regex(/^[a-f0-9]{24}$/i, 'a session id');
 type Row = {
   id: string;
+  marketingOptIn?: unknown;
   segment?: string;
   category?: string;
   types?: Record<string, string[]>;
@@ -203,6 +205,7 @@ export class MembersController {
       data.items.map((r) => r.id),
     );
     for (const r of data.items) r.tags = tagsOf.get(r.id) ?? [];
+    await fillMarketing(data.items, (ids) => this.copy.marketing(brand, ids));
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.search',
@@ -275,6 +278,7 @@ export class MembersController {
     const brand = b as PanelCode;
     // Admins with pii.view see the full e-mail and phone (Kunal, 30 Nov 2026); the audit entry says so.
     const { m, full, staleSince } = await this.readMember(p, brand, id, req);
+    const [shown] = await fillMarketing([{ ...m }], (ids) => this.copy.marketing(brand, ids));
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.view',
@@ -284,7 +288,7 @@ export class MembersController {
       ...(full ? { metadata: { fullContact: true } } : {}),
     });
     return {
-      ...m,
+      ...shown!,
       canUnmask: hasOn(p, brand, ['pii.view']),
       canResendEmail: hasOn(p, brand, ['members.resend_email']),
       canLoginAs: hasOn(p, brand, ['members.impersonate']),

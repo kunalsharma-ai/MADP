@@ -31,8 +31,13 @@ export interface MemberRow {
 }
 
 /** "Send me news and offers": only an explicit tick counts as marketing consent. */
-export function marketingLabel(m?: MemberRow['marketingOptIn']): { text: string; tone: 'teal' | 'neutral' | 'warn' } {
-  if (!m?.asked) return { text: 'Not asked', tone: 'neutral' };
+export function marketingLabel(m?: MemberRow['marketingOptIn']): {
+  text: string;
+  tone: 'teal' | 'neutral' | 'warn';
+} {
+  // a panel that leaves `asked` out (T2O) still means asked when it sends a real yes or no
+  if (!m || m.asked === false || typeof m.granted !== 'boolean')
+    return { text: 'Not asked', tone: 'neutral' };
   if (m.granted) return { text: 'Opted in', tone: 'teal' };
   return { text: m.source === 'signup' ? 'Declined' : 'Withdrawn', tone: 'warn' };
 }

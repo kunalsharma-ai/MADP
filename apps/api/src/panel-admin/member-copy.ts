@@ -4,6 +4,7 @@ import type { PanelCode } from '@madp/contracts';
 import { Database } from '../db/database.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { activityDaysSql } from './activity-days.js';
+import { ledgerMarketing, type MarketingView } from './member-marketing.js';
 
 const DAY = 86_400_000;
 const RESPONSE_PAGE = 25;
@@ -212,5 +213,30 @@ export class MemberCopy {
         rating: null,
       })),
     };
+  }
+
+  /**
+   * The e-mail marketing opt-in MADP's consent ledger holds for these panel members (purpose email_marketing), for the
+   * Members screen when the panel's own admin API says nothing (see member-marketing.ts).
+   */
+  async marketing(panel: PanelCode, ids: string[]): Promise<Map<string, MarketingView>> {
+    const safe = ids.filter((id) => /^[\w-]{1,64}$/.test(id));
+    const out = new Map<string, MarketingView>();
+    if (!safe.length) return out;
+    const { dataMode } = this.registry.get(panel);
+    const rows = (
+      await this.database.db.execute<{ id: string; status: string; at: Date | null }>(sql`
+        select si.source_member_id as id, cr.status::text as status, cr.captured_at as at
+        from source_identity si
+        join consent_record cr on cr.master_person_id = si.master_person_id and cr.panel = si.panel
+          and cr.data_mode = si.data_mode and cr.purpose = 'email_marketing'
+        where si.data_mode = ${dataMode} and si.panel = ${panel}
+          and si.source_member_id = any(${`{${safe.join(',')}}`}::text[])`)
+    ).rows;
+    for (const r of rows) {
+      const v = ledgerMarketing(r.status, r.at);
+      if (v) out.set(r.id, v);
+    }
+    return out;
   }
 }
