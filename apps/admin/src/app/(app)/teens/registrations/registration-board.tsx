@@ -5,11 +5,14 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
-import { Ban, BellRing, Check, Copy, ExternalLink, RefreshCw, UserRound, X } from 'lucide-react';
+import { Ban, BellRing, Check, Copy, ExternalLink, Mail, RefreshCw, UserRound, X } from 'lucide-react';
+import type { GuardianReminderPlan } from '@madp/contracts';
 import type { TeenRegistrationStatus } from '@madp/contracts';
 import { reasonAction } from '@/app/step4-actions';
 import { Badge, btn, fmtDate, input } from '@/components/ui';
 import { LABEL } from './labels';
+import { guardianSendNow } from './guardian-actions';
+import { PlanResult } from './guardian-reminders';
 
 type Action = 'approve' | 'cancel' | 'renew' | 'remind';
 
@@ -161,6 +164,28 @@ export function RegistrationBoard({
   const [bulkAsk, setBulkAsk] = useState<Action | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const open = items.find((i) => i.id === openId) ?? null;
+  // "Remind now (e-mail)": MADP's guardian reminder for the ticked rows, dry run first
+  const [gPlan, setGPlan] = useState<GuardianReminderPlan | null>(null);
+  const [gReason, setGReason] = useState('');
+  const guardianDry = () =>
+    start(async () => {
+      const res = await guardianSendNow(ticked, true);
+      if (!res.ok) return void toast.error(res.error);
+      setGPlan(res.data);
+    });
+  const guardianGo = () =>
+    start(async () => {
+      const res = await guardianSendNow(ticked, false, gReason.trim());
+      if (!res.ok) return void toast.error(res.error);
+      toast.success(
+        `${res.data.queued ?? 0} guardian reminder${res.data.queued === 1 ? '' : 's'} queued. They go out while Sending control is on.`,
+      );
+      if (res.data.failed) toast.error(`${res.data.failed} could not be sent; try again later`);
+      setGPlan(null);
+      setGReason('');
+      setTicked([]);
+      router.refresh();
+    });
 
   const one = (r: Registration, a: Action | 'reject', reason: string) =>
     start(async () => {
@@ -200,7 +225,35 @@ export function RegistrationBoard({
       {ticked.length > 0 && canReview ? (
         <div className="sticky top-16 z-20 mx-5 mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-accent/40 bg-[color-mix(in_oklab,var(--accent)_8%,var(--surface))] px-4 py-2 text-[13px] shadow-soft backdrop-blur">
           <span className="font-semibold">{ticked.length} ticked</span>
-          {bulkAsk ? (
+          {gPlan ? (
+            <div className="grid w-full gap-3 py-2">
+              <PlanResult
+                plan={gPlan}
+                title="Remind now (e-mail): dry run for the ticked registrations. Nothing was sent."
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  autoFocus
+                  className={`${input} max-w-sm`}
+                  value={gReason}
+                  onChange={(e) => setGReason(e.target.value)}
+                  placeholder="Why now? e.g. Guardians waiting over a week"
+                  aria-label="Reason"
+                />
+                <button
+                  className={btn.primary}
+                  disabled={pending || gReason.trim().length < 5 || gPlan.send.step1 + gPlan.send.step2 === 0}
+                  onClick={guardianGo}
+                >
+                  <Mail className="size-4" aria-hidden /> Send {gPlan.send.step1 + gPlan.send.step2} reminder
+                  {gPlan.send.step1 + gPlan.send.step2 === 1 ? '' : 's'}
+                </button>
+                <button className={btn.ghost} onClick={() => setGPlan(null)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : bulkAsk ? (
             <div className="w-full max-w-md">
               <ReasonBox
                 action={bulkAsk}
@@ -211,25 +264,36 @@ export function RegistrationBoard({
               />
             </div>
           ) : (
-            (['remind', 'renew', 'cancel'] as const).map((a) => {
-              const n = possible(a);
-              const Icon = ACT[a].icon;
-              return (
-                <button
-                  key={a}
-                  className={ACT[a].danger ? `${btn.secondary} text-danger` : btn.secondary}
-                  disabled={pending || n === 0}
-                  title={n === 0 ? 'None of the ticked registrations allows this' : undefined}
-                  onClick={() => setBulkAsk(a)}
-                >
-                  <Icon className="size-3.5" aria-hidden /> {ACT[a].label} ({n})
-                </button>
-              );
-            })
+            [
+              <button
+                key="guardian"
+                className={btn.secondary}
+                disabled={pending}
+                title="MADP's branded guardian reminder: a dry run first"
+                onClick={guardianDry}
+              >
+                <Mail className="size-3.5" aria-hidden /> Remind now (e-mail)
+              </button>,
+              ...(['remind', 'renew', 'cancel'] as const).map((a) => {
+                const n = possible(a);
+                const Icon = ACT[a].icon;
+                return (
+                  <button
+                    key={a}
+                    className={ACT[a].danger ? `${btn.secondary} text-danger` : btn.secondary}
+                    disabled={pending || n === 0}
+                    title={n === 0 ? 'None of the ticked registrations allows this' : undefined}
+                    onClick={() => setBulkAsk(a)}
+                  >
+                    <Icon className="size-3.5" aria-hidden /> {ACT[a].label} ({n})
+                  </button>
+                );
+              }),
+            ]
           )}
           <button
             className={`${btn.ghost} ml-auto`}
-            onClick={() => (setTicked([]), setBulkAsk(null))}
+            onClick={() => (setTicked([]), setBulkAsk(null), setGPlan(null))}
             aria-label="Clear ticks"
           >
             <X className="size-4" aria-hidden />
@@ -283,7 +347,8 @@ export function RegistrationBoard({
                       {r.teen || 'Teen'}
                     </button>
                     <div className="text-[11px] text-fg-3">
-                      born {r.birthYear ?? '—'} · <span className="whitespace-nowrap font-mono">{r.reference}</span>
+                      born {r.birthYear ?? '—'} ·{' '}
+                      <span className="whitespace-nowrap font-mono">{r.reference}</span>
                     </div>
                   </td>
                   <td className="px-3 py-3">

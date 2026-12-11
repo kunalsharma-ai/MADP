@@ -2379,6 +2379,68 @@ export const mailOutbox = pgTable(
 );
 
 /**
+ * Guardian reminders (11 Dec 2026): one row per brand with the rules, whether a second admin approved them, and the
+ * automation's own Live switch (off until Super Admin turns it on). Changing the rules sends them back for approval
+ * and switches the automation off.
+ */
+export const guardianReminderSettings = pgTable('guardian_reminder_setting', {
+  panel: text('panel').primaryKey(),
+  rules: jsonb('rules').notNull(),
+  /** draft, pending, approved or rejected. */
+  status: text('status').notNull().default('draft'),
+  live: boolean('live').notNull().default(false),
+  editedBy: uuid('edited_by'),
+  editedAt: timestamp('edited_at', { withTimezone: true }),
+  approvedBy: uuid('approved_by'),
+  approvedAt: timestamp('approved_at', { withTimezone: true }),
+  reason: text('reason'),
+  note: text('note'),
+  lastRunAt: timestamp('last_run_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Each guardian reminder MADP sent or asked the panel to send: the panel's registration id and reference, the step
+ * (1 or 2) and how (`mail` through mail_outbox, or `panel` through the panel's remind action). No e-mail address and
+ * no name here; the address is encrypted in mail_outbox only. A step is never sent twice for a registration.
+ */
+export const guardianReminderLog = pgTable(
+  'guardian_reminder_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    registrationId: text('registration_id').notNull(),
+    reference: text('reference'),
+    step: smallint('step').notNull(),
+    via: text('via').notNull(),
+    /** queued (mail waiting in the outbox), done (panel sent it), failed. */
+    state: text('state').notNull(),
+    outboxId: uuid('outbox_id'),
+    error: text('error'),
+    /** auto (hourly run) or manual ("Remind guardian now"). */
+    trigger: text('trigger').notNull(),
+    createdBy: uuid('created_by'),
+    createdAt: created(),
+  },
+  (t) => [
+    uniqueIndex('guardian_reminder_step_uq').on(t.dataMode, t.panel, t.registrationId, t.step),
+    index('guardian_reminder_panel_idx').on(t.panel, t.createdAt),
+  ],
+);
+
+/** A guardian who pressed "Stop these reminders": keyed e-mail hash only, per brand. */
+export const guardianReminderStops = pgTable(
+  'guardian_reminder_stop',
+  {
+    panel: text('panel').notNull(),
+    emailHash: text('email_hash').notNull(),
+    createdAt: created(),
+  },
+  (t) => [primaryKey({ columns: [t.panel, t.emailHash] })],
+);
+
+/**
  * Account actions MADP carried out on a panel member from Data requests (9 Dec 2026): hold, deactivate for N days,
  * delete (soft, with a 30/60-day window before the permanent delete) or reactivate. `dueAt` is when a deactivation
  * ends (the worker reactivates the member) or when the permanent delete may happen. Panel ids only, no personal data.

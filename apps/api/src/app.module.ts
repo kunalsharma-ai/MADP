@@ -80,6 +80,8 @@ import { BrandsController } from './brands/brands.controller.js';
 import { AbuseService } from './common/abuse.service.js';
 import { PanelAdminService } from './panel-admin/panel-admin.service.js';
 import { AccountActions } from './panel-admin/account-actions.js';
+import { GuardianReminders } from './panel-admin/guardian-reminders.js';
+import { GuardianRemindersController, GuardianStopController } from './panel-admin/guardian-reminders.controller.js';
 import { MembersController } from './panel-admin/members.controller.js';
 import { MemberCopy } from './panel-admin/member-copy.js';
 import { PanelCopy } from './panel-admin/panel-copy.js';
@@ -170,6 +172,8 @@ export class AppModule {
         AutomationController,
         MailController,
         UnsubscribeController,
+        GuardianRemindersController,
+        GuardianStopController,
         LoyaltyController,
         ParticipationController,
         Supply360Controller,
@@ -211,6 +215,7 @@ export class AppModule {
         AdminsService,
         PanelAdminService,
         AccountActions,
+        GuardianReminders,
         MemberTypes,
         MemberTagStore,
         AbuseService,

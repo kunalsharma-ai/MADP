@@ -403,6 +403,44 @@ export class MailSender {
   }
 
   /**
+   * A reminder to a teen's parent or guardian (guardian reminders, 11 Dec 2026), rendered by the caller. It waits here
+   * like every other mail: master and brand switches, the brand's mail server, daily limit, quiet hours (`notBefore`),
+   * the 48-hour stale drop and Stop all. Its unsubscribe link is the guardian's "Stop these reminders" link.
+   */
+  async enqueueGuardian(input: {
+    dataMode: DataMode;
+    panel: string;
+    to: string;
+    subject: string;
+    html: string;
+    text: string;
+    stopUrl: string;
+    notBefore: Date;
+    reason: string;
+    actor: MailActor;
+  }): Promise<string> {
+    const [row] = await this.db
+      .insert(mailOutbox)
+      .values({
+        dataMode: input.dataMode,
+        panel: input.panel,
+        source: 'guardian',
+        templateVersionId: null,
+        toEnc: this.crypto.encrypt(input.to)!,
+        toMasked: maskEmail(input.to),
+        subject: input.subject,
+        bodyHtml: input.html,
+        bodyText: input.text,
+        unsubscribeUrl: input.stopUrl,
+        notBefore: input.notBefore,
+        reason: input.reason,
+        createdBy: input.actor.system ? null : input.actor.id,
+      })
+      .returning({ id: mailOutbox.id });
+    return row!.id;
+  }
+
+  /**
    * A brand's support e-mail with sample text, sent straight away to one address on the test list, through the
    * brand's own server (else the shared one). Needs the server only, not the Live switches. Never to a member.
    */
