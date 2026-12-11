@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { Country } from '@/components/country';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, btn, fmt, input } from '@/components/ui';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, btn, fmt, input } from '@/components/ui';
 import { NewMembersStrip } from '@/components/new-members';
 import { TopicInfo } from '@/components/screen-info';
 import { ArchiveCheck } from './archive-check';
@@ -400,20 +400,13 @@ export default async function MembersPage({
                   </tbody>
                 </table>
               </div>
-              {pages > 1 ? (
-                <div className="flex justify-end gap-2 border-t border-border px-5 py-3">
-                  {page > 1 ? (
-                    <Link href={link(page - 1)} className={btn.secondary}>
-                      Previous
-                    </Link>
-                  ) : null}
-                  {page < pages ? (
-                    <Link href={link(page + 1)} className={btn.secondary}>
-                      Next
-                    </Link>
-                  ) : null}
-                </div>
-              ) : null}
+              <Pager
+                total={data.total}
+                page={page}
+                size={data.pageSize}
+                path="/members"
+                params={Object.fromEntries(new URLSearchParams(link(1).split('?')[1]))}
+              />
             </Card>
             <ArchiveCheck />
           </div>

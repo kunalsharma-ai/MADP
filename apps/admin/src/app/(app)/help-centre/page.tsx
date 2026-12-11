@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, fmtDate } from '@/components/ui';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Table, fmtDate } from '@/components/ui';
+import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
 import { HelpEditor, HelpImport, HelpStatusButtons } from './help-forms';
 
 export const metadata: Metadata = { title: 'Help centre' };
@@ -21,7 +22,12 @@ interface Entry {
 }
 const TONE = { draft: 'neutral', published: 'teal', archived: 'danger' } as const;
 
-export default async function HelpCentrePage() {
+export default async function HelpCentrePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const sp = await searchParams;
   return (
     <>
       <PageHeader
@@ -31,6 +37,8 @@ export default async function HelpCentrePage() {
       />
       {await withPanel(async () => {
         const rows = await api<Entry[]>('/panel/help');
+        const paging = readPaging(sp);
+        const pg = slicePage(rows, paging.page, paging.size);
         return (
           <div className="grid gap-4">
             <HelpEditor />
@@ -77,7 +85,7 @@ export default async function HelpCentrePage() {
                 </EmptyState>
               ) : (
                 <Table head={['Question', 'Topic', 'Shown to', 'Status', 'Updated', '']}>
-                  {rows.map((e) => (
+                  {pg.rows.map((e) => (
                     <tr key={e.id}>
                       <td className="px-5 py-2.5">
                         <p className="font-medium">{e.title}</p>
@@ -101,6 +109,7 @@ export default async function HelpCentrePage() {
                   ))}
                 </Table>
               )}
+              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/help-centre" params={sp} />
             </Card>
           </div>
         );

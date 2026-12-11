@@ -3,18 +3,7 @@ import Link from 'next/link';
 import type { SocialFollowDetail, SocialFollowItem } from '@madp/contracts';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import {
-  Badge,
-  Card,
-  CardHeader,
-  EmptyState,
-  PageHeader,
-  Stat,
-  pill,
-  Table,
-  fmt,
-  fmtDate,
-} from '@/components/ui';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, fmt, fmtDate, pill } from '@/components/ui';
 import { Donut3D } from '@/components/dashboard/charts-kit';
 import { SocialFollowDecision, SocialFollowRefresh } from '@/components/social-follow-decision';
 import { DownloadMenu } from '@/components/files';
@@ -291,22 +280,13 @@ export default async function SocialFollowsPage({
                   ))}
                 </Table>
               )}
-              {pages > 1 ? (
-                <div className="flex items-center justify-between border-t border-border px-5 py-3 text-[12.5px]">
-                  {r.page > 1 ? (
-                    <Link className="text-accent hover:underline" href={href({ page: r.page - 1 })}>
-                      ← Previous page
-                    </Link>
-                  ) : (
-                    <span />
-                  )}
-                  {r.page < pages ? (
-                    <Link className="text-accent hover:underline" href={href({ page: r.page + 1 })}>
-                      Next page →
-                    </Link>
-                  ) : null}
-                </div>
-              ) : null}
+              <Pager
+                total={r.total}
+                page={r.page}
+                size={r.pageSize || 50}
+                path="/social-follows"
+                params={Object.fromEntries(new URLSearchParams(href({ page: 1 }).split('?')[1]))}
+              />
             </Card>
           </div>
         );

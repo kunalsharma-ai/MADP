@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, btn, fmtDate } from '@/components/ui';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Table, btn, fmtDate } from '@/components/ui';
+import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
 import type { MemberRow } from '../shared';
 import { BulkMerge, MergeGroup, UndoMerge } from './merge-tools';
 import { DownloadMenu } from '@/components/files';
@@ -28,7 +29,11 @@ interface MergeRow {
   undoneAt: string | null;
 }
 
-export default async function DuplicatesPage({ searchParams }: { searchParams: Promise<{ by?: string }> }) {
+export default async function DuplicatesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ by?: string; page?: string; size?: string; hpage?: string; hsize?: string }>;
+}) {
   const sp = await searchParams;
   const by = RULES.some(([k]) => k === sp.by) ? sp.by! : 'email';
   return (
@@ -59,6 +64,10 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
           }),
           api<{ items: MergeRow[] }>('/panel/duplicates/merges'),
         ]);
+        const paging = readPaging(sp);
+        const groups = slicePage(found?.items ?? [], paging.page, paging.size);
+        const hp = readPaging(sp, { pageParam: 'hpage', sizeParam: 'hsize' });
+        const hpg = slicePage(history.items, hp.page, hp.size);
         return (
           <div className="grid gap-4">
             <div className="flex flex-wrap gap-2">
@@ -95,9 +104,25 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
                   key={found.items.map((g) => g.members.map((m) => m.id).join('-')).join('|')}
                   groups={found.items.map((g) => g.members)}
                 />
-                {found.items.map((g, i) => (
-                  <MergeGroup key={g.members.map((m) => m.id).join('-')} n={i + 1} members={g.members} />
+                {groups.rows.map((g, i) => (
+                  <MergeGroup
+                    key={g.members.map((m) => m.id).join('-')}
+                    n={(groups.page - 1) * paging.size + i + 1}
+                    members={g.members}
+                  />
                 ))}
+                {groups.total > PAGE_SIZES[0] ? (
+                  <Card>
+                    <Pager
+                      total={groups.total}
+                      page={groups.page}
+                      size={paging.size}
+                      sizes={PAGE_SIZES}
+                      path="/members/duplicates"
+                      params={sp}
+                    />
+                  </Card>
+                ) : null}
               </>
             )}
             <Card>
@@ -137,7 +162,7 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
                 <EmptyState title="No merges yet" />
               ) : (
                 <Table head={['When', 'Kept', 'Closed', 'Moved', 'Reason', '']}>
-                  {history.items.map((m) => (
+                  {hpg.rows.map((m) => (
                     <tr key={m.id}>
                       <td className="px-5 py-2">{fmtDate(m.createdAt)}</td>
                       <td className="px-5 py-2">
@@ -159,6 +184,16 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
                   ))}
                 </Table>
               )}
+              <Pager
+                total={hpg.total}
+                page={hpg.page}
+                size={hp.size}
+                sizes={PAGE_SIZES}
+                path="/members/duplicates"
+                params={sp}
+                pageParam="hpage"
+                sizeParam="hsize"
+              />
             </Card>
           </div>
         );
