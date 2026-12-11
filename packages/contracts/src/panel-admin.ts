@@ -1067,6 +1067,11 @@ export const SwitchKey = z.enum([
   // auto reminders (MFR#105)
   'email_reminders',
   'sms',
+  // every switch the three panels list (11 Dec 2026: these were refused with "Validation failed" before)
+  'email_admin_actions',
+  'email_chat_reply',
+  'ads_site',
+  'ads_member',
 ]);
 export type SwitchKey = z.infer<typeof SwitchKey>;
 /** Segments a switch or prize machine can be narrowed to (the panel's member types). */
