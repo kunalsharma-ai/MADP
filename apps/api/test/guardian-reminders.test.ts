@@ -21,6 +21,7 @@ const B = 'aaaaaaaaaaaaaaaaaaaaaa02'; // waiting 1 day
 const C = 'aaaaaaaaaaaaaaaaaaaaaa03'; // onboarding, 10 days
 const D = 'aaaaaaaaaaaaaaaaaaaaaa04'; // manual review
 const E = 'aaaaaaaaaaaaaaaaaaaaaa05'; // the panel offers remind
+const F = 'aaaaaaaaaaaaaaaaaaaaaa06'; // same guardian as A
 
 type T = Awaited<ReturnType<typeof startTestApp>>;
 interface Seen {
@@ -67,6 +68,8 @@ function fakePanel() {
         reg(C, 'pending_onboarding', 10, mail('gran.c@example.invalid')),
         reg(D, 'manual_review', 9, mail('dad.d@example.invalid')),
         reg(E, 'pending_guardian_approval', 4, mail('mum.e@example.invalid'), ['remind', 'cancel']),
+        // the same guardian as A (the teen signed up twice): one person, never a mail per registration
+        reg(F, 'pending_guardian_approval', 6, mail('dad.a@example.invalid')),
       ];
       const st = url.searchParams.get('status');
       return send(200, {
@@ -155,7 +158,7 @@ describe('guardian reminders', () => {
       .set(as('safe'))
       .expect(201);
     expect(r.body.send).toEqual({ step1: 2, step2: 0, mail: 1, panel: 1 });
-    expect(r.body.skipped).toEqual({ too_soon: 1 });
+    expect(r.body.skipped).toEqual({ too_soon: 1, same_guardian: 1 });
     expect(JSON.stringify(r.body)).not.toContain('dad.a@example.invalid');
     expect(panel.seen.find((s) => s.path.includes('/teens/registrations?'))!.path).toContain('full=1');
     expect(await outbox()).toHaveLength(0);
@@ -245,8 +248,11 @@ describe('guardian reminders', () => {
     expect(remind.path).toBe(`/api/v1/admin/teens/registrations/${E}/remind`);
     expect(String(remind.body!.reason)).toContain('Automatic guardian reminder (step 1 of 2)');
 
-    // the same hour again: nothing twice
+    // the same hour again: nothing twice, and F (A's guardian) gets nothing either
     expect(await rem.runLive()).toEqual({ panels: 1, queued: 0 });
+    const logged = await sql.query(`select registration_id, email_hash from guardian_reminder_log`);
+    expect(logged.rows.map((r) => r.registration_id)).not.toContain(F);
+    expect(logged.rows.every((r) => !!r.email_hash)).toBe(true);
 
     // 3 days later: too soon; 5 days later: the second and last
     const real = rem.clock;

@@ -1,0 +1,2 @@
+ALTER TABLE "guardian_reminder_log" ADD COLUMN "email_hash" text;--> statement-breakpoint
+CREATE INDEX "guardian_reminder_email_idx" ON "guardian_reminder_log" USING btree ("panel","data_mode","email_hash");

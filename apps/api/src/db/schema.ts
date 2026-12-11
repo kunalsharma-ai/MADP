@@ -2420,12 +2420,15 @@ export const guardianReminderLog = pgTable(
     error: text('error'),
     /** auto (hourly run) or manual ("Remind guardian now"). */
     trigger: text('trigger').notNull(),
+    /** Keyed hash of the guardian's address, so one guardian with several registrations is reminded as one. */
+    emailHash: text('email_hash'),
     createdBy: uuid('created_by'),
     createdAt: created(),
   },
   (t) => [
     uniqueIndex('guardian_reminder_step_uq').on(t.dataMode, t.panel, t.registrationId, t.step),
     index('guardian_reminder_panel_idx').on(t.panel, t.createdAt),
+    index('guardian_reminder_email_idx').on(t.panel, t.dataMode, t.emailHash),
   ],
 );
 

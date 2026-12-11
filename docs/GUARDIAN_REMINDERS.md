@@ -34,6 +34,10 @@ The guardian is the only recipient, never the teen.
   for 2 days; then never again. At most 2 per registration (unique per step).
 - Only the steps picked (default "Waiting for guardian"; onboarding and consent can be added).
 - Requests waiting over **60 days** are left alone. At most **50** per hourly run. One mail per guardian per run.
+- One guardian is one person (fix of 11 Dec 2026): when the same address waits on several registrations (a teen who
+  signed up twice, or brothers and sisters), the two steps count for the guardian, not per registration. Before this,
+  such a guardian got reminder 1 again in the next hourly run for each other registration. The log keeps a keyed hash
+  of the address (`email_hash`, migration 0049) so this holds across runs; older rows get it on the next run.
 - A guardian who presses "Stop these reminders" (also the mail's List-Unsubscribe) gets none again for that brand
   (keyed e-mail hash only).
 - Quiet hours are the brand's (Sending control), counted in the rule's time zone (default Asia/Kolkata).
