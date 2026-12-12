@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   AgeBand,
   AudienceCategory,
+  BusinessFilter,
   HealthAccessPurpose,
   PanelCode,
   countryAliases,
@@ -19,6 +20,7 @@ import { Mongo } from '../mongo/mongo.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { AudienceService } from '../audience/audience.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { BUSINESS_FILTER_SQL } from '../verification/business-checks.service.js';
 
 const ListQuery = z.object({
   panel: PanelCode.optional(),
@@ -45,6 +47,8 @@ const ListQuery = z.object({
   issue: z.enum(['under18_not_teen', 'unverified_email', 'no_location', 'no_birth_year']).optional(),
   /** Social follow requests (contract 1.11.0): verified = an approved follow on any (or the chosen) panel; pending = one waiting. */
   social: z.enum(['verified', 'pending']).optional(),
+  /** Business website and company check (T2O/MFR): the auto-check result, or the admin's decision. */
+  business: BusinessFilter.optional(),
   sort: z.enum(['id', 'newest', 'oldest_born', 'youngest_born', 'country']).default('id'),
   /** Row offset for sorts other than id (id uses the keyset cursor). */
   offset: z.coerce.number().int().min(0).max(10_000).optional(),
@@ -178,7 +182,9 @@ export class PanellistsController {
             and coalesce((select cr.status::text from consent_record cr where cr.master_person_id = p.id and cr.purpose = 'guardian_consent' order by cr.created_at desc limit 1), 'unknown') = 'unknown') as guardian_waiting,
           count(*) filter (where ${UNDER18_NOT_TEEN('p')}) as under18_not_teen,
           count(*) filter (where coalesce(p.country, '') = '') as no_location,
-          count(*) filter (where exists (${SOCIAL_FOLLOW('p', 'approved')})) as social_verified
+          count(*) filter (where exists (${SOCIAL_FOLLOW('p', 'approved')})) as social_verified,
+          count(*) filter (where exists (select 1 from business_check bc where bc.person_id = p.id and bc.data_mode = ${mode}
+            and bc.decision is null and bc.auto_status = 'needs_review')) as business_review
         from p`)
     ).rows;
     const n = (k: string) => Number(r?.[k] ?? 0);
@@ -202,6 +208,7 @@ export class PanellistsController {
       under18NotTeen: n('under18_not_teen'),
       noLocation: n('no_location'),
       socialVerified: n('social_verified'),
+      businessReview: n('business_review'),
       countries: [...byCountry]
         .sort((a, b) => b[1] - a[1])
         .slice(0, 12)
@@ -264,6 +271,7 @@ export class PanellistsController {
       conds.push(
         sql`exists (${SOCIAL_FOLLOW('mp', q.social === 'verified' ? 'approved' : 'pending')}${q.panel ? sql` and sf.panel = ${q.panel}` : sql``})`,
       );
+    if (q.business) conds.push(BUSINESS_FILTER_SQL(q.business, q.panel));
     if (q.search) {
       const h = this.crypto.emailHash(q.search);
       conds.push(

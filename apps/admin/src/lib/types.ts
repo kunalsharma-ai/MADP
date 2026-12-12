@@ -160,6 +160,8 @@ export interface PanellistSummary {
   noLocation: number;
   /** People with a verified social follow (MADP's copy of the panels' Social follows). */
   socialVerified?: number;
+  /** T2O/MFR business professionals whose website & company auto-check needs a person, not decided yet. */
+  businessReview?: number;
   countries: { code: string; people: number }[];
 }
 

@@ -65,6 +65,8 @@ import { QualityController } from './verification/quality.controller.js';
 import { QualityThresholdsController } from './verification/quality-thresholds.controller.js';
 import { QualityThresholdsService } from './verification/quality-thresholds.service.js';
 import { VerificationController } from './verification/verification.controller.js';
+import { BusinessChecksController } from './verification/business-checks.controller.js';
+import { BusinessChecks } from './verification/business-checks.service.js';
 import { ReportsService } from './reports/reports.service.js';
 import { ReportsController } from './reports/reports.controller.js';
 import { FilesController } from './exports/files.controller.js';
@@ -81,7 +83,10 @@ import { AbuseService } from './common/abuse.service.js';
 import { PanelAdminService } from './panel-admin/panel-admin.service.js';
 import { AccountActions } from './panel-admin/account-actions.js';
 import { GuardianReminders } from './panel-admin/guardian-reminders.js';
-import { GuardianRemindersController, GuardianStopController } from './panel-admin/guardian-reminders.controller.js';
+import {
+  GuardianRemindersController,
+  GuardianStopController,
+} from './panel-admin/guardian-reminders.controller.js';
 import { MembersController } from './panel-admin/members.controller.js';
 import { MemberCopy } from './panel-admin/member-copy.js';
 import { PanelCopy } from './panel-admin/panel-copy.js';
@@ -182,6 +187,7 @@ export class AppModule {
         PrivacyController,
         FreshnessController,
         VerificationController,
+        BusinessChecksController,
         QualityController,
         QualityThresholdsController,
         SocialFollowsController,
@@ -240,6 +246,7 @@ export class AppModule {
         PrivacyService,
         FreshnessService,
         VerificationService,
+        BusinessChecks,
         QualityService,
         QualityThresholdsService,
         ReportsService,

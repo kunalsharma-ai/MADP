@@ -141,3 +141,38 @@ export type QualityPanelQuery = z.infer<typeof QualityPanelQuery>;
 /** A "please check your details" reminder draft for members failing a profile check. Sends nothing by itself. */
 export const QualityReminderDraft = z.object({ panel: PanelCode });
 export type QualityReminderDraft = z.infer<typeof QualityReminderDraft>;
+
+/**
+ * Business website and company check (T2O and MFR business professionals). MADP checks the member's "Organisation
+ * website" and company name answers with fixed rules (no AI) and an admin can decide by hand. Nothing goes to the
+ * panel or the member.
+ */
+export const BUSINESS_AUTO_STATUSES = ['verified', 'needs_review', 'failed'] as const;
+export const BusinessAutoStatus = z.enum(BUSINESS_AUTO_STATUSES);
+export type BusinessAutoStatus = z.infer<typeof BusinessAutoStatus>;
+
+export const BUSINESS_DECISIONS = ['approved', 'rejected', 'needs_info'] as const;
+export const BusinessDecisionKind = z.enum(BUSINESS_DECISIONS);
+export type BusinessDecisionKind = z.infer<typeof BusinessDecisionKind>;
+
+/** The filter on the Panellist directory: the auto-check result or the admin's decision. */
+export const BUSINESS_FILTERS = [
+  'needs_review',
+  'verified',
+  'failed',
+  'approved',
+  'rejected',
+  'needs_info',
+] as const;
+export const BusinessFilter = z.enum(BUSINESS_FILTERS);
+export type BusinessFilter = z.infer<typeof BusinessFilter>;
+
+export const BusinessDecision = z.object({
+  panel: PanelCode,
+  decision: BusinessDecisionKind,
+  reason: z.string().trim().min(3).max(500),
+});
+export type BusinessDecision = z.infer<typeof BusinessDecision>;
+
+export const BusinessRecheck = z.object({ panel: PanelCode });
+export type BusinessRecheck = z.infer<typeof BusinessRecheck>;

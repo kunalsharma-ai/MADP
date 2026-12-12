@@ -438,6 +438,28 @@ export function PanellistBoard({
               Social follow verified{summary.socialVerified ? ` · ${fmt(summary.socialVerified)}` : ''}
             </Pill>
             <select
+              value={f.business ?? ''}
+              onChange={(e) =>
+                setF((c) =>
+                  clean({ ...c, business: (e.target.value || undefined) as DirFilters['business'] }),
+                )
+              }
+              className="rounded-full border border-border bg-surface px-2.5 py-1 text-[12.5px]"
+              aria-label="Business website and company check"
+              title="T2O and MFR business professionals: the website & company check. Open a person to see the reasons and decide."
+            >
+              <option value="">Any business check</option>
+              <option value="needs_review">
+                Business check: needs review
+                {summary.businessReview ? ` (${fmt(summary.businessReview)})` : ''}
+              </option>
+              <option value="verified">Business check: auto-verified</option>
+              <option value="failed">Business check: failed</option>
+              <option value="approved">Business: approved by admin</option>
+              <option value="rejected">Business: rejected by admin</option>
+              <option value="needs_info">Business: needs more info</option>
+            </select>
+            <select
               value={f.membership ?? ''}
               onChange={(e) =>
                 setF((c) =>
@@ -634,6 +656,15 @@ export function PanellistBoard({
   );
 }
 
+const BUSINESS_LABEL: Record<NonNullable<DirFilters['business']>, string> = {
+  needs_review: 'business check needs review',
+  verified: 'business check auto-verified',
+  failed: 'business check failed',
+  approved: 'business approved by admin',
+  rejected: 'business rejected by admin',
+  needs_info: 'business needs more info',
+};
+
 function describeFilters(f: DirFilters, panels: PanelInfo[], seg: Record<string, string>) {
   const parts = [
     f.panel ? panelShort(f.panel, panels) : '',
@@ -648,6 +679,7 @@ function describeFilters(f: DirFilters, panels: PanelInfo[], seg: Record<string,
       : f.social === 'pending'
         ? 'social follow waiting'
         : '',
+    f.business ? BUSINESS_LABEL[f.business] : '',
     f.issue ? ISSUE[f.issue].label : '',
     f.q ? `search "${f.q}"` : '',
   ].filter(Boolean);
