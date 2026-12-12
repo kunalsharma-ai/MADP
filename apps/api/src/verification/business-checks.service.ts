@@ -1,0 +1,448 @@
+import { createHash } from 'node:crypto';
+import {
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnApplicationBootstrap,
+  type OnModuleDestroy,
+} from '@nestjs/common';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import type { ApiEnv } from '@madp/config';
+import type { BusinessDecisionKind, BusinessFilter, DataMode, PanelCode } from '@madp/contracts';
+import { API_ENV } from '../common/tokens.js';
+import { AuditService, type AuditEntry } from '../audit/audit.service.js';
+import { AudienceService } from '../audience/audience.service.js';
+import { FieldCrypto } from '../crypto/field-crypto.js';
+import { Database } from '../db/database.js';
+import { adminUsers, businessChecks, categoryMemberships, sourceIdentities } from '../db/schema.js';
+import { Mongo } from '../mongo/mongo.js';
+import { BUSINESS_PANELS, evaluate, parseWebsite, questionRole, type CheckLine } from './business-rules.js';
+import { probeWebsite } from './business-probe.js';
+
+/** How often the worker looks for newly synced answers. */
+const CHECK_EVERY_MS = 60_000;
+/** Members checked per round, and how many website visits run at once. Keeps the panels' sync and MADP light. */
+const PER_ROUND = 15;
+const PARALLEL = 3;
+/** Answers read per round while looking for members to check. */
+const SCAN = 300;
+/** "Check again" requests that may run at the same time across admins. */
+const MAX_MANUAL = 2;
+const LOCK_KEY = 4_206_742_310;
+/** Question ids per panel are read again after this long (a new question shows up after a Full import). */
+const QUESTIONS_TTL_MS = 10 * 60_000;
+
+type Actor = Pick<AuditEntry, 'actorId' | 'actorType' | 'actorRole' | 'ip' | 'userAgent' | 'requestId'> & {
+  actorId: string;
+};
+type Row = typeof businessChecks.$inferSelect;
+
+export const BUSINESS_FILTER_SQL = (f: BusinessFilter, panel?: PanelCode) => {
+  const p = panel ? sql` and bc.panel = ${panel}` : sql``;
+  const cond =
+    f === 'approved' || f === 'rejected' || f === 'needs_info'
+      ? sql`bc.decision = ${f}`
+      : sql`bc.decision is null and bc.auto_status = ${f}`;
+  return sql`exists (select 1 from business_check bc where bc.person_id = mp.id and bc.data_mode = mp.data_mode and ${cond}${p})`;
+};
+
+/**
+ * Business website and company check for T2O and MFR business professionals (rules only, no AI).
+ *
+ * After each sync, a background round (every minute, one API instance at a time) picks members whose website or
+ * company answer is new or changed, at most 15 a round, 3 website visits at a time, each visit capped at a few
+ * seconds and to public addresses only. Nothing runs when a page opens. An admin can run one member again ("Check
+ * again") and decide by hand (approved, rejected, needs info) with a reason; every decision is audited. Nothing is
+ * sent to the panel or the member.
+ */
+@Injectable()
+export class BusinessChecks implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly log = new Logger('BusinessChecks');
+  private timer: NodeJS.Timeout | null = null;
+  private manual = 0;
+  /** Per data mode and panel: where the last round stopped in the answers (ingestedAt, member id). */
+  private readonly cursor = new Map<string, { at: Date; member: string }>();
+  private readonly questions = new Map<string, { at: number; website: string[]; company: string[] }>();
+
+  constructor(
+    @Inject(API_ENV) private readonly env: ApiEnv,
+    private readonly database: Database,
+    private readonly mongo: Mongo,
+    private readonly crypto: FieldCrypto,
+    private readonly audit: AuditService,
+    private readonly audience: AudienceService,
+  ) {}
+
+  private get db() {
+    return this.database.db;
+  }
+
+  onApplicationBootstrap() {
+    if (this.env.NODE_ENV === 'test') return;
+    this.timer = setInterval(
+      () => void this.tickLocked().catch((e) => this.log.warn(String(e))),
+      CHECK_EVERY_MS,
+    );
+    this.timer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  private async tickLocked() {
+    const client = await this.database.pool.connect();
+    try {
+      const got = await client.query<{ ok: boolean }>('select pg_try_advisory_lock($1) ok', [LOCK_KEY]);
+      if (!got.rows[0]?.ok) return;
+      try {
+        const mode = this.audience.defaultMode();
+        for (const panel of BUSINESS_PANELS) await this.round(mode, panel);
+      } finally {
+        await client.query('select pg_advisory_unlock($1)', [LOCK_KEY]);
+      }
+    } finally {
+      client.release();
+    }
+  }
+
+  /** The website and company question ids of one panel: the known ids plus any question whose label says so. */
+  async questionIds(mode: DataMode, panel: PanelCode) {
+    const key = `${mode}|${panel}`;
+    const hit = this.questions.get(key);
+    if (hit && Date.now() - hit.at < QUESTIONS_TTL_MS) return hit;
+    const docs = await this.mongo.questionVersions
+      .find({ dataMode: mode, panel }, { projection: { _id: 0, sourceQuestionId: 1, label: 1 } })
+      .toArray();
+    const website = new Set(['orgwebsite', 'add-company-website']);
+    const company = new Set<string>();
+    for (const d of docs) {
+      const role = questionRole(d.sourceQuestionId, d.label);
+      if (role === 'website') website.add(d.sourceQuestionId);
+      if (role === 'company') company.add(d.sourceQuestionId);
+    }
+    for (const id of [
+      'add-company',
+      'orgname',
+      'companyname',
+      'company-name',
+      'organisation-name',
+      'organization-name',
+    ])
+      company.add(id);
+    const out = { at: Date.now(), website: [...website], company: [...company] };
+    this.questions.set(key, out);
+    return out;
+  }
+
+  /** One round for one panel: members whose answers came in after the cursor. Returns how many were checked. */
+  async round(mode: DataMode, panel: PanelCode, limit = PER_ROUND): Promise<number> {
+    const key = `${mode}|${panel}`;
+    let cur = this.cursor.get(key);
+    if (!cur) {
+      const [last] = await this.db
+        .select({ at: businessChecks.answersAt, member: businessChecks.sourceMemberId })
+        .from(businessChecks)
+        .where(and(eq(businessChecks.dataMode, mode), eq(businessChecks.panel, panel)))
+        .orderBy(sql`${businessChecks.answersAt} desc, ${businessChecks.sourceMemberId} desc`)
+        .limit(1);
+      cur = last ?? { at: new Date(0), member: '' };
+    }
+    const q = await this.questionIds(mode, panel);
+    const ids = [...q.website, ...q.company];
+    const docs = await this.mongo.profileAnswers
+      .find(
+        {
+          dataMode: mode,
+          panel,
+          sourceQuestionId: { $in: ids },
+          $or: [{ ingestedAt: { $gt: cur.at } }, { ingestedAt: cur.at, sourceMemberId: { $gt: cur.member } }],
+        },
+        { projection: { _id: 0, sourceMemberId: 1, ingestedAt: 1 } },
+      )
+      .sort({ ingestedAt: 1, sourceMemberId: 1 })
+      .limit(SCAN)
+      .toArray();
+    const members: { member: string; at: Date }[] = [];
+    for (const d of docs) {
+      if (members.some((m) => m.member === d.sourceMemberId)) continue;
+      if (members.length >= limit) break;
+      members.push({ member: d.sourceMemberId, at: d.ingestedAt });
+    }
+    if (!members.length) {
+      this.cursor.set(key, cur);
+      return 0;
+    }
+    let done = 0;
+    for (let i = 0; i < members.length; i += PARALLEL) {
+      await Promise.all(
+        members.slice(i, i + PARALLEL).map((m) =>
+          this.checkMember(mode, panel, m.member, false)
+            .then(() => done++)
+            .catch((e) => this.log.warn(`${panel} member check failed: ${String(e)}`)),
+        ),
+      );
+    }
+    const last = members.at(-1)!;
+    this.cursor.set(key, { at: last.at, member: last.member });
+    return done;
+  }
+
+  /** Reads the member's two answers and registered e-mail domain, runs the rules, saves the result. */
+  async checkMember(
+    mode: DataMode,
+    panel: PanelCode,
+    sourceMemberId: string,
+    force: boolean,
+  ): Promise<Row | null> {
+    const q = await this.questionIds(mode, panel);
+    const answers = await this.mongo.profileAnswers
+      .find(
+        { dataMode: mode, panel, sourceMemberId, sourceQuestionId: { $in: [...q.website, ...q.company] } },
+        { projection: { _id: 0, personId: 1, sourceQuestionId: 1, values: 1, ingestedAt: 1 } },
+      )
+      .toArray();
+    const pick = (list: string[]) =>
+      answers
+        .filter((a) => list.includes(a.sourceQuestionId))
+        .map((a) => a.values.join(' ').trim())
+        .find(Boolean) ?? null;
+    const website = pick(q.website)?.slice(0, 500) ?? null;
+    const company = pick(q.company)?.slice(0, 300) ?? null;
+    const [existing] = await this.db
+      .select()
+      .from(businessChecks)
+      .where(
+        and(
+          eq(businessChecks.dataMode, mode),
+          eq(businessChecks.panel, panel),
+          eq(businessChecks.sourceMemberId, sourceMemberId),
+        ),
+      );
+    if (!website && !company) return existing ?? null;
+    const personId = answers[0]!.personId;
+    const answersAt = new Date(Math.max(...answers.map((a) => a.ingestedAt.getTime())));
+    const [ident] = await this.db
+      .select({ emailEnc: sourceIdentities.emailEnc })
+      .from(sourceIdentities)
+      .where(
+        and(
+          eq(sourceIdentities.dataMode, mode),
+          eq(sourceIdentities.panel, panel),
+          eq(sourceIdentities.sourceMemberId, sourceMemberId),
+        ),
+      )
+      .limit(1);
+    const email = ident ? this.crypto.decrypt(ident.emailEnc) : null;
+    const emailDomain = email?.includes('@') ? email.split('@').pop()!.trim().toLowerCase() : null;
+    const inputHash = createHash('sha256')
+      .update(JSON.stringify([website, company, emailDomain]))
+      .digest('hex');
+    if (existing && !force && existing.inputHash === inputHash) {
+      if (existing.personId !== personId || existing.answersAt < answersAt)
+        await this.db
+          .update(businessChecks)
+          .set({ personId, answersAt })
+          .where(eq(businessChecks.id, existing.id));
+      return existing;
+    }
+    const site = website ? parseWebsite(website) : null;
+    const probe = site?.ok && !site.shared ? await probeWebsite(site.url) : null;
+    const domain = site?.ok ? site.domain : null;
+    let duplicates = 0;
+    if (domain && !(site?.ok && site.shared)) {
+      const [r] = await this.db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(businessChecks)
+        .where(
+          and(
+            eq(businessChecks.dataMode, mode),
+            eq(businessChecks.panel, panel),
+            eq(businessChecks.domain, domain),
+            ne(businessChecks.sourceMemberId, sourceMemberId),
+          ),
+        );
+      duplicates = r?.n ?? 0;
+    }
+    const { status, checks } = evaluate({ website, company, emailDomain, duplicates }, site, probe);
+    const now = new Date();
+    const values = {
+      personId,
+      website,
+      company,
+      domain,
+      inputHash,
+      answersAt,
+      autoStatus: status,
+      checks,
+      checkedAt: now,
+      updatedAt: now,
+    };
+    const [row] = await this.db
+      .insert(businessChecks)
+      .values({ dataMode: mode, panel, sourceMemberId, ...values })
+      .onConflictDoUpdate({
+        target: [businessChecks.dataMode, businessChecks.panel, businessChecks.sourceMemberId],
+        set: values,
+      })
+      .returning();
+    return row ?? null;
+  }
+
+  /**
+   * The member page card: one entry per T2O/MFR account that answered, or that is in the Business (b2b) segment
+   * ("not filled" when no answer was synced yet). Consumers who never answered get no card.
+   */
+  async forPerson(personId: string) {
+    const mode = this.audience.defaultMode();
+    const memberships = await this.db
+      .select({ panel: categoryMemberships.panel })
+      .from(categoryMemberships)
+      .where(
+        and(
+          eq(categoryMemberships.masterPersonId, personId),
+          eq(categoryMemberships.dataMode, mode),
+          eq(categoryMemberships.category, 'b2b'),
+          inArray(categoryMemberships.panel, [...BUSINESS_PANELS]),
+        ),
+      );
+    const rows = await this.db
+      .select()
+      .from(businessChecks)
+      .where(and(eq(businessChecks.personId, personId), eq(businessChecks.dataMode, mode)));
+    const deciders = [...new Set(rows.map((r) => r.decidedBy).filter((x): x is string => !!x))];
+    const names = new Map(
+      deciders.length
+        ? (
+            await this.db
+              .select({ id: adminUsers.id, name: adminUsers.displayName })
+              .from(adminUsers)
+              .where(inArray(adminUsers.id, deciders))
+          ).map((a) => [a.id, a.name])
+        : [],
+    );
+    const panels = [...new Set([...memberships.map((m) => m.panel), ...rows.map((r) => r.panel)])].sort();
+    return {
+      dataMode: mode,
+      items: panels.map((panel) => {
+        const r = rows.find((x) => x.panel === panel);
+        if (!r) return { panel, filled: false as const };
+        return {
+          panel,
+          filled: true as const,
+          website: r.website,
+          company: r.company,
+          autoStatus: r.autoStatus,
+          checks: r.checks as CheckLine[],
+          checkedAt: r.checkedAt.toISOString(),
+          decision: r.decision,
+          decisionReason: r.decisionReason,
+          decidedBy: r.decidedBy ? (names.get(r.decidedBy) ?? 'an admin') : null,
+          decidedAt: r.decidedAt?.toISOString() ?? null,
+          /** The member changed the answers after the admin decided. */
+          changedSinceDecision: !!r.decision && r.decidedHash !== r.inputHash,
+        };
+      }),
+    };
+  }
+
+  private async sourceMember(mode: DataMode, personId: string, panel: PanelCode) {
+    const [m] = await this.db
+      .select({ id: sourceIdentities.sourceMemberId })
+      .from(sourceIdentities)
+      .where(
+        and(
+          eq(sourceIdentities.dataMode, mode),
+          eq(sourceIdentities.panel, panel),
+          eq(sourceIdentities.masterPersonId, personId),
+        ),
+      )
+      .limit(1);
+    if (!m) throw new NotFoundException(`This person is not a member of ${panel.toUpperCase()}`);
+    return m.id;
+  }
+
+  /** "Check again" for one member: runs now, at most two at a time across admins, well inside the gateway limit. */
+  async recheck(personId: string, panel: PanelCode, actor: Actor) {
+    if (!(BUSINESS_PANELS as readonly string[]).includes(panel))
+      throw new NotFoundException('The business check covers T2O and MFR only');
+    if (this.manual >= MAX_MANUAL)
+      throw new HttpException(
+        'Another check is running. Try again in a few seconds.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    this.manual++;
+    try {
+      const mode = this.audience.defaultMode();
+      const member = await this.sourceMember(mode, personId, panel);
+      const row = await this.checkMember(mode, panel, member, true);
+      if (!row)
+        throw new NotFoundException('This member has not answered the website or company question yet');
+      await this.audit.record({
+        ...actor,
+        panel,
+        action: 'business_check.rechecked',
+        targetType: 'master_person',
+        targetId: personId,
+        metadata: { result: row.autoStatus },
+      });
+      return { autoStatus: row.autoStatus };
+    } finally {
+      this.manual--;
+    }
+  }
+
+  /** An admin's decision, with a reason. It sits beside the auto-check result and is audited. */
+  async decide(
+    personId: string,
+    panel: PanelCode,
+    decision: BusinessDecisionKind,
+    reason: string,
+    actor: Actor,
+  ) {
+    const mode = this.audience.defaultMode();
+    const [row] = await this.db
+      .select()
+      .from(businessChecks)
+      .where(
+        and(
+          eq(businessChecks.dataMode, mode),
+          eq(businessChecks.panel, panel),
+          eq(businessChecks.personId, personId),
+        ),
+      )
+      .limit(1);
+    if (!row)
+      throw new NotFoundException('Nothing to decide: the member has not answered these questions yet');
+    const now = new Date();
+    const [updated] = await this.db
+      .update(businessChecks)
+      .set({
+        decision,
+        decisionReason: reason,
+        decidedBy: actor.actorId,
+        decidedAt: now,
+        decidedHash: row.inputHash,
+        updatedAt: now,
+      })
+      .where(and(eq(businessChecks.id, row.id), eq(businessChecks.updatedAt, row.updatedAt)))
+      .returning();
+    if (!updated) throw new ConflictException('Changed by someone else; reload');
+    await this.audit.record({
+      ...actor,
+      panel,
+      action: 'business_check.decided',
+      targetType: 'master_person',
+      targetId: personId,
+      before: { decision: row.decision, autoStatus: row.autoStatus },
+      after: { decision },
+      reason,
+      metadata: { businessCheckId: row.id },
+    });
+    return { decision };
+  }
+}

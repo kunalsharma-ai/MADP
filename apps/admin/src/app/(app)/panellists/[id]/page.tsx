@@ -12,6 +12,7 @@ import { HELP, Titled } from '../../participation/help';
 import { api, ApiError } from '@/lib/api';
 import type { PanellistDetail } from '@/lib/types';
 import { DownloadMenu } from '@/components/files';
+import { BusinessCheckCard, type BusinessItem } from './business-check';
 import {
   Badge,
   Card,
@@ -138,6 +139,10 @@ export default async function PanellistPage({
   ]);
   // Only roles with loyalty.read see the wallets.
   const wallets = await api<Wallets>(`/loyalty/persons/${encodeURIComponent(id)}`).catch(() => null);
+  // Business website & company check (T2O/MFR): MADP's stored result only, never a website visit on page load.
+  const business = await api<{ items: BusinessItem[] }>(
+    `/business-checks/person/${encodeURIComponent(id)}`,
+  ).catch(() => null);
   return (
     <>
       <PageHeader
@@ -368,6 +373,7 @@ export default async function PanellistPage({
           </Table>
         </Card>
       ) : null}
+      {business?.items.length ? <BusinessCheckCard personId={d.person.id} items={business.items} /> : null}
       <Card className="mt-4">
         <CardHeader
           title="Profile answers"

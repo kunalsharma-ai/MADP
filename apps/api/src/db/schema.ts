@@ -2479,3 +2479,48 @@ export const accountActions = pgTable(
     index('account_action_member_idx').on(t.panel, t.dataMode, t.memberId),
   ],
 );
+
+/**
+ * Business website and company check for T2O and MFR business professionals: one row per panel member who answered
+ * the website or company question. The rule-based auto-check result and reasons are MADP's own; an admin's decision
+ * (approved, rejected, needs info) sits beside it and wins on screen. Nothing here goes to the panel or the member.
+ */
+export const businessChecks = pgTable(
+  'business_check',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    sourceMemberId: text('source_member_id').notNull(),
+    /** The master person the answers belonged to at the last check (moves with identity merges on the next check). */
+    personId: uuid('person_id').notNull(),
+    website: text('website'),
+    company: text('company'),
+    /** The website's registrable host (lower case, no www.), for the duplicate check. */
+    domain: text('domain'),
+    /** A hash of the answers the check ran on; a new answer runs the check again. */
+    inputHash: text('input_hash').notNull(),
+    /** The newest ingestedAt of the answers read, so the worker resumes after it. */
+    answersAt: timestamp('answers_at', { withTimezone: true }).notNull(),
+    /** verified, needs_review, failed. */
+    autoStatus: text('auto_status').notNull(),
+    /** [{ key, result: pass|warn|fail|info, text }] in plain words. */
+    checks: jsonb('checks').notNull(),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
+    /** approved, rejected, needs_info; null until an admin decides. */
+    decision: text('decision'),
+    decisionReason: text('decision_reason'),
+    decidedBy: uuid('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    /** The input hash the admin decided on; a different current hash means the member changed the answers since. */
+    decidedHash: text('decided_hash'),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [
+    uniqueIndex('business_check_member_idx').on(t.dataMode, t.panel, t.sourceMemberId),
+    index('business_check_person_idx').on(t.personId),
+    index('business_check_domain_idx').on(t.dataMode, t.panel, t.domain),
+    index('business_check_status_idx').on(t.dataMode, t.panel, t.autoStatus, t.decision),
+  ],
+);

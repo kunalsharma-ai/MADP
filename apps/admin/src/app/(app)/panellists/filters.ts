@@ -1,4 +1,4 @@
-import { AGE_BANDS, type AgeBand } from '@madp/contracts';
+import { AGE_BANDS, BUSINESS_FILTERS, type AgeBand, type BusinessFilter } from '@madp/contracts';
 import type { PanellistIssue } from '@/lib/types';
 
 /** The directory's filters, read from the address and written back to it, so a link opens the same view. */
@@ -12,6 +12,8 @@ export interface DirFilters {
   multi?: 'true';
   /** People with an approved (verified) or waiting social follow request on a panel. */
   social?: 'verified' | 'pending';
+  /** Business website & company check (T2O/MFR): the auto result, or the admin's decision. */
+  business?: BusinessFilter;
   membership?: 'active' | 'inactive' | 'deleted';
   guardian?: 'granted' | 'unknown' | 'denied' | 'withdrawn';
   issue?: PanellistIssue;
@@ -45,6 +47,7 @@ export function readDirFilters(sp: SP, panelCodes: string[], segmentKeys: string
     minor: pick(one(sp.minor), ['true'] as const),
     multi: pick(one(sp.multi), ['true'] as const),
     social: pick(one(sp.social), ['verified', 'pending'] as const),
+    business: pick(one(sp.business), BUSINESS_FILTERS),
     membership: pick(one(sp.membership), ['active', 'inactive', 'deleted'] as const),
     guardian: pick(one(sp.guardian), ['granted', 'unknown', 'denied', 'withdrawn'] as const),
     issue: pick(one(sp.issue), ISSUES),
