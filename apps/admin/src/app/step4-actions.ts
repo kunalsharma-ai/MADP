@@ -132,7 +132,11 @@ export async function carryOutAction(
 ) {
   return run(
     () =>
-      api<{ action: string; dueAt: string | null }>(`/panel/data-requests/${e(id)}/carry-out`, {
+      api<{
+        action: string;
+        dueAt: string | null;
+        mail?: { queued: boolean; to?: string | null; skipped?: string };
+      }>(`/panel/data-requests/${e(id)}/carry-out`, {
         method: 'POST',
         json: body,
       }),

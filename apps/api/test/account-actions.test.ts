@@ -23,7 +23,7 @@ const MOVES: Record<string, { from: string[]; to: string }> = {
 
 function fakePanel() {
   const seen: { method: string; path: string; body: Record<string, unknown>; actor: string }[] = [];
-  const members = new Map<string, { status: string; by?: string; teen?: boolean; openRewards?: number }>();
+  const members = new Map<string, { status: string; by?: string; teen?: boolean; openRewards?: number; email?: string | null; broken?: boolean }>();
   const requests = new Map<string, { member: string; kind: string; days: number | null; status: string }>();
   /** Brands whose panel can't suspend yet (T2O/MHO before the status route). */
   const noStatus = new Set<string>();
@@ -65,6 +65,14 @@ function fakePanel() {
     const key = `${origin}:${m[1]}`;
     const cur = members.get(key) ?? { status: 'active' };
     members.set(key, cur);
+    // the member page (app/admin/members.js detail): the full address only with full=1; a purged member is gone
+    if (req.method === 'GET' && !m[2]) {
+      if (cur.status === 'purged') return err(404, 'not_found', 'Member not found');
+      if (cur.broken) return err(500, 'server_error', 'Something went wrong');
+      const full = new URL(req.url!, 'http://x').searchParams.get('full') === '1';
+      const email = cur.email === undefined ? `member-${m[1]}@example.com` : cur.email;
+      return ok({ id: m[1], name: 'Asha K.', email: full ? (email ?? '') : 'm***@example.com', segment: cur.teen ? 'teen' : 'consumer', status: cur.status });
+    }
     if (String(body.reason ?? '').trim().length < 5) return err(400, 'reason_required', 'A reason is required');
     if (m[2] === 'status') {
       if (noStatus.has(origin)) return err(501, 'not_supported', 'Suspending or closing a member is not available on this panel');
@@ -101,7 +109,7 @@ describe('carrying out data requests: hold, deactivate, delete, reactivate', () 
   const origins: Record<string, string> = {};
   let n = 0;
   /** A fresh member and request on the brand. */
-  const seed = (brand: string, kind: string, days: number | null = null, extra: { teen?: boolean; openRewards?: number } = {}) => {
+  const seed = (brand: string, kind: string, days: number | null = null, extra: { teen?: boolean; openRewards?: number; email?: string | null; broken?: boolean } = {}) => {
     n++;
     const member = n.toString(16).padStart(24, 'a');
     const id = n.toString(16).padStart(24, 'd');
@@ -133,6 +141,17 @@ describe('carrying out data requests: hold, deactivate, delete, reactivate', () 
     await t?.stop();
     panel?.server.close();
   });
+  /** The account mails queued for a member, oldest first. */
+  const mails = async (brand: string, member: string) =>
+    (
+      await sql.query<{ subject: string; to_masked: string; status: string; body_text: string; unsubscribe_url: string | null }>(
+        `select o.subject, o.to_masked, o.status, o.body_text, o.unsubscribe_url from mail_outbox o
+          where o.source = 'account' and o.panel = $1 and o.id::text in (
+            select metadata->>'outboxId' from audit_event where action = 'account_action.mail_queued' and panel = $1 and target_id = $2)
+          order by o.created_at, o.subject`,
+        [brand, member],
+      )
+    ).rows;
   const audit = async (action: string, brand: string) =>
     (await sql.query('select actor_type, target_id, reason, before, after, metadata from audit_event where action = $1 and panel = $2 order by id desc limit 1', [action, brand])).rows[0];
 
@@ -143,8 +162,17 @@ describe('carrying out data requests: hold, deactivate, delete, reactivate', () 
       expect(r.body).toMatchObject({ action: 'hold', dueAt: null, member: { before: 'active', after: 'suspended' }, request: { after: 'done' } });
       expect(state(brand, h.member)).toBe('suspended');
       expect(reqStatus(brand, h.id)).toBe('done');
-      expect(panel.seen.at(-1)!.body).toMatchObject({ status: 'done', note: 'Your account is on hold' });
+      expect(panel.seen.filter((x) => x.path.endsWith('/decision')).at(-1)!.body).toMatchObject({ status: 'done', note: 'Your account is on hold' });
       expect(await audit('data_request.carry_out.hold', brand)).toMatchObject({ target_id: h.id, reason: 'Member asked for a break', after: { request: 'done', member: 'suspended' } });
+      // the member is told, with the note, in a service mail that waits for Sending control (no unsubscribe link)
+      expect(r.body.mail).toMatchObject({ queued: true, to: expect.stringContaining('***') });
+      expect(r.body.mail.to).not.toContain(`member-${h.member}`);
+      const held = await mails(brand, h.member);
+      expect(held).toHaveLength(1);
+      expect(held[0]).toMatchObject({ status: 'queued', unsubscribe_url: null, subject: expect.stringMatching(/account is on hold$/) });
+      expect(held[0]!.body_text).toContain('Hi Asha,');
+      expect(held[0]!.body_text).toContain('A note from our team: Your account is on hold');
+      expect(await audit('account_action.mail_queued', brand)).toMatchObject({ target_id: h.member, metadata: { kind: 'hold', fullContact: true } });
 
       const d = seed(brand, 'deactivate', 60);
       await carry(brand, d.id, { action: 'deactivate', days: 45, reason: 'Member asked for a break' }).expect(400);
@@ -160,6 +188,11 @@ describe('carrying out data requests: hold, deactivate, delete, reactivate', () 
       expect(await t.app.get(AccountActions).reactivateDue()).toBe(1);
       expect(state(brand, d.member)).toBe('active');
       expect(await audit('account_action.reactivate', brand)).toMatchObject({ actor_type: 'system', target_id: d.member, metadata: { automatic: true } });
+      // deactivated until a date, then active again by itself: two mails
+      const dm = await mails(brand, d.member);
+      expect(dm.map((x) => x.subject)).toEqual([expect.stringMatching(/deactivated for now$/), expect.stringMatching(/active again$/)]);
+      expect(dm[0]!.body_text).toMatch(/Active again on: \d{1,2} \w+ \d{4}/);
+      expect(await audit('account_action.mail_queued', brand)).toMatchObject({ target_id: d.member, metadata: { kind: 'reactivate' } });
 
       // the member asks to come back: reactivate ends the hold
       const back = seed(brand, 'reactivate');
@@ -190,6 +223,11 @@ describe('carrying out data requests: hold, deactivate, delete, reactivate', () 
       await request(t.server).post(`/api/v1/panel/account-actions/${r.body.id}/purge`).set(bearer(tok.super2!, brand)).send({ reason: 'Window is over' }).expect(201);
       expect(state(brand, d.member)).toBe('purged');
       expect(await audit('account_action.purge', brand)).toMatchObject({ target_id: d.member, metadata: { removed: { answers: 3 } } });
+      // deleted (with the restore date), then deleted for good: the address was read before the panel removed it
+      const gone = await mails(brand, d.member);
+      expect(gone.map((x) => x.subject)).toEqual([expect.stringMatching(/has been deleted$/), expect.stringMatching(/deleted for good$/)]);
+      expect(gone[0]!.body_text).toContain('Change of mind possible until:');
+      expect(gone[0]!.body_text).toContain('Deleted for good after:');
 
       // a delete can be undone from MADP while it is restorable
       const u = seed(brand, 'delete');
@@ -197,6 +235,7 @@ describe('carrying out data requests: hold, deactivate, delete, reactivate', () 
       await request(t.server).post(`/api/v1/panel/account-actions/${r2.body.id}/end`).set(bearer(tok.super!, brand)).send({ reason: 'Member changed their mind' }).expect(201);
       expect(state(brand, u.member)).toBe('active');
       expect(await audit('account_action.restore', brand)).toMatchObject({ target_id: u.member });
+      expect((await mails(brand, u.member)).map((x) => x.subject)).toEqual([expect.stringMatching(/has been deleted$/), expect.stringMatching(/active again$/)]);
     }
   });
 
@@ -214,6 +253,30 @@ describe('carrying out data requests: hold, deactivate, delete, reactivate', () 
     await carry('t2o', h.id, { action: 'hold', reason: 'Member asked for a break' }).expect(501);
     expect(reqStatus('t2o', h.id)).toBe('requested');
     panel.noStatus.delete(origins.t2o!);
+  });
+
+  it('still carries out the step when the member has no address or the panel read fails, and says so', async () => {
+    const none = seed('mfr', 'hold', null, { email: '' });
+    const r = await carry('mfr', none.id, { action: 'hold', reason: 'Member asked for a break' }).expect(201);
+    expect(r.body.mail).toEqual({ queued: false, skipped: 'no_email' });
+    expect(state('mfr', none.member)).toBe('suspended');
+    expect(await mails('mfr', none.member)).toHaveLength(0);
+
+    const broken = seed('mho', 'hold', null, { broken: true });
+    const b = await carry('mho', broken.id, { action: 'hold', reason: 'Member asked for a break' }).expect(201);
+    expect(b.body.mail).toMatchObject({ queued: false, skipped: 'error' });
+    expect(state('mho', broken.member)).toBe('suspended');
+    expect(reqStatus('mho', broken.id)).toBe('done');
+  });
+
+  it('shows the account mails for every panel in the Mailer library, read-only', async () => {
+    const r = await request(t.server).get('/api/v1/communications/mailers/account').set({ authorization: `Bearer ${tok.super}` }).expect(200);
+    for (const p of ['t2o', 'mfr', 'mho'])
+      expect(r.body.mails.filter((m: { panel: string }) => m.panel === p).map((m: { kind: string }) => m.kind)).toEqual(['hold', 'deactivate', 'delete', 'purged', 'reactivate']);
+    for (const m of r.body.mails as { html: string; text: string }[]) {
+      expect(m.html).not.toMatch(/\{\{[^}]*\}\}|\{[A-Za-z_][\w.]*\}/);
+      expect(m.text).toContain('service e-mail');
+    }
   });
 
   it('needs data_requests.manage and members.status, and teen.read for a teen', async () => {

@@ -102,7 +102,16 @@ export type MailQueueQuery = z.infer<typeof MailQueueQuery>;
 /** Where a mail came from. */
 /** `support`: a ticket reply or "solved" mail from the Ticket desk (9 Dec 2026). */
 /** `guardian`: a reminder to a teen's parent or guardian (11 Dec 2026), never to the teen. */
-export const MAIL_SOURCES = ['automation', 'campaign', 'manual', 'test', 'support', 'guardian'] as const;
+/** `account`: the member's account is on hold, deactivated, deleted or active again (Data requests, 14 Dec 2026). */
+export const MAIL_SOURCES = [
+  'automation',
+  'campaign',
+  'manual',
+  'test',
+  'support',
+  'guardian',
+  'account',
+] as const;
 export type MailSource = (typeof MAIL_SOURCES)[number];
 
 export interface MailPanelControl {

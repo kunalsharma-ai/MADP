@@ -104,7 +104,7 @@ export function AccountCarryOut({ id, kind, days }: { id: string; kind: string; 
         className={`${input} py-1 text-[12px]`}
         value={note}
         onChange={(ev) => setNote(ev.target.value)}
-        placeholder="Note for the member (optional)"
+        placeholder="Note for the member (optional, also in their e-mail)"
         maxLength={300}
       />
       <div className="flex gap-1.5">
@@ -120,10 +120,19 @@ export function AccountCarryOut({ id, kind, days }: { id: string; kind: string; 
                 ...(note.trim() ? { note: note.trim() } : {}),
               });
               if (!r.ok) return void toast.error(r.error);
+              const label = ACTIONS.find((a) => a.key === action)!.label;
+              // The member's e-mail waits in Sending control's queue until the master and brand switches are on.
+              const mail = r.data.mail?.queued
+                ? ` The member's e-mail${r.data.mail.to ? ` to ${r.data.mail.to}` : ''} is queued in Sending control.`
+                : r.data.mail?.skipped === 'no_email'
+                  ? ' No e-mail sent: the panel has no usable address for this member.'
+                  : r.data.mail
+                    ? ' The member could not be e-mailed.'
+                    : '';
               toast.success(
                 r.data.dueAt
-                  ? `${ACTIONS.find((a) => a.key === action)!.label}: done. Ends ${new Date(r.data.dueAt).toLocaleDateString('en-GB')}`
-                  : `${ACTIONS.find((a) => a.key === action)!.label}: done`,
+                  ? `${label}: done. Ends ${new Date(r.data.dueAt).toLocaleDateString('en-GB')}.${mail}`
+                  : `${label}: done.${mail}`,
               );
               setOpen(false);
             })

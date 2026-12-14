@@ -83,6 +83,24 @@ export default async function MailersPage({
           }
         />
       </Card>
+      <Card className="mb-4">
+        <CardHeader
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              Account mails <Badge tone="teal">Sent by MADP</Badge>
+            </span>
+          }
+          hint="The on hold, deactivated, deleted, deleted for good and active again e-mails from Data requests, in each panel's own look, with sample dates. Read-only."
+          action={
+            <Link
+              className="text-[13px] text-accent underline"
+              href={`/communications/mailers/account${panel ? `?panel=${panel}` : ''}`}
+            >
+              See the previews
+            </Link>
+          }
+        />
+      </Card>
       {data.packs.length === 0 ? <EmptyState title="No mailer packs for this brand" /> : null}
       <div className="space-y-4">
         {data.packs.map((p) => {
