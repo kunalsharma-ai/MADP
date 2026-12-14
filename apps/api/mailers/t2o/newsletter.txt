@@ -1,4 +1,4 @@
-What’s new at Turn2Opinion this month
+{{ user.name.first }}, your Turn2Opinion newsletter is here
 
 Hi {{ user.name.first }},
 

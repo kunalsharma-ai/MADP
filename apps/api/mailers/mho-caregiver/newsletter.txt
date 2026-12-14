@@ -1,4 +1,4 @@
-What’s new at MyHealthOpinions this month
+{{ user.name.first }}, your MyHealthOpinions newsletter is here
 
 Hi {{ user.name.first }},
 

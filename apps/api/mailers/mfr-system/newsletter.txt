@@ -1,4 +1,4 @@
-What’s new at MyFrequentRewards this month
+{{ user.name.first }}, your MyFrequentRewards newsletter is here
 
 Hi {{ user.name.first }},
 

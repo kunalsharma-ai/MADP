@@ -18,7 +18,7 @@ const q = async <R extends Record<string, unknown>>(query: ReturnType<typeof sql
 const as = (who: string, brand?: string) => ({ authorization: `Bearer ${tok[who]}`, ...(brand ? { 'x-madp-brand': brand } : {}) });
 
 beforeAll(async () => {
-  t = await startTestApp({ DEMO_POPULATION_SIZE: '10' });
+  t = await startTestApp({ DEMO_POPULATION_SIZE: '40' });
   for (const role of ['data_steward', 'privacy_officer', 'analyst', 'super_admin'] as const) tok[role] = (await t.adminToken(role)).token;
 }, 120_000);
 afterAll(async () => t?.stop());
@@ -159,7 +159,7 @@ describe('newsletter, end to end', () => {
     const made = await request(t.server)
       .post('/api/v1/communications/mailers/mho-patient/newsletter/studio')
       .set(as('data_steward', 'mho'))
-      .send({ subject: 1 })
+      .send({})
       .expect(201);
     const v = made.body.version.id as string;
     expect(made.body.version.subject).toContain('{{firstName}}');
@@ -176,7 +176,13 @@ describe('newsletter, end to end', () => {
 
     const r = await request(t.server).post(`/api/v1/communications/campaigns/${c.body.id}/run`).set(as('data_steward')).send({}).expect(200);
     expect(r.body).toMatchObject({ dryRun: true, basis: 'marketing', consentRequired: 'email_marketing' });
-    expect(r.body.audience).toBeGreaterThan(0);
+    // The audience is exactly the MHO patients, not caregivers or HCPs.
+    const [patients] = await q<{ n: string }>(sql`
+      select count(distinct pm.master_person_id) as n from panel_membership pm
+      join category_membership cm on cm.master_person_id = pm.master_person_id and cm.panel = pm.panel and cm.category = 'patient'
+      where pm.panel = 'mho' and pm.data_mode = ${c.body.dataMode}`);
+    expect(Number(patients!.n)).toBeGreaterThan(0);
+    expect(r.body.audience).toBe(Number(patients!.n));
     expect(r.body.audience).toBe(r.body.suppressed + r.body.planned);
 
     // Everyone it would reach is an MHO patient with the e-mail marketing opt-in, and not a minor.

@@ -39,8 +39,8 @@ export const NEWSLETTERS = [
     site: 'www.turn2opinion.com',
     sample: { name: 'Aarav', email: 'aarav.mehta@example.com' },
     subjects: [
-      'What’s new at Turn2Opinion this month',
       '{{ user.name.first }}, your Turn2Opinion newsletter is here',
+      'What’s new at Turn2Opinion this month',
       'News, tips and rewards from Turn2Opinion',
     ],
     preheader: 'Panel news, one tip for more invitations and how to redeem. A two-minute read.',
@@ -107,8 +107,8 @@ export const NEWSLETTERS = [
     site: 'www.myfrequentrewards.com',
     sample: { name: 'Priya', email: 'priya.s@example.com' },
     subjects: [
-      'What’s new at MyFrequentRewards this month',
       '{{ user.name.first }}, your MyFrequentRewards newsletter is here',
+      'What’s new at MyFrequentRewards this month',
       'News, tips and rewards from MyFrequentRewards',
     ],
     preheader: 'Panel news, one tip for more invitations and how to redeem. A two-minute read.',
@@ -250,8 +250,8 @@ function mhoSpec(segment) {
     site: 'www.myhealthopinions.com',
     sample,
     subjects: [
-      'What’s new at MyHealthOpinions this month',
       '{{ user.name.first }}, your MyHealthOpinions newsletter is here',
+      'What’s new at MyHealthOpinions this month',
       'News, tips and rewards from MyHealthOpinions',
     ],
     preheader: 'Panel news, one tip for more invitations and how to redeem. A two-minute read.',
