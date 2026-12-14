@@ -167,11 +167,17 @@ export class BusinessChecks implements OnApplicationBootstrap, OnModuleDestroy {
       .sort({ ingestedAt: 1, sourceMemberId: 1 })
       .limit(SCAN)
       .toArray();
-    const members: { member: string; at: Date }[] = [];
+    // The cursor moves past every answer read for the members checked this round, not only each member's first one:
+    // a member's website and company answers can be ingested at different times, and stopping at the first would
+    // check that member again next round.
+    const members: string[] = [];
+    let next = cur;
     for (const d of docs) {
-      if (members.some((m) => m.member === d.sourceMemberId)) continue;
-      if (members.length >= limit) break;
-      members.push({ member: d.sourceMemberId, at: d.ingestedAt });
+      if (!members.includes(d.sourceMemberId)) {
+        if (members.length >= limit) break;
+        members.push(d.sourceMemberId);
+      }
+      next = { at: d.ingestedAt, member: d.sourceMemberId };
     }
     if (!members.length) {
       this.cursor.set(key, cur);
@@ -181,14 +187,13 @@ export class BusinessChecks implements OnApplicationBootstrap, OnModuleDestroy {
     for (let i = 0; i < members.length; i += PARALLEL) {
       await Promise.all(
         members.slice(i, i + PARALLEL).map((m) =>
-          this.checkMember(mode, panel, m.member, false)
+          this.checkMember(mode, panel, m, false)
             .then(() => done++)
             .catch((e) => this.log.warn(`${panel} member check failed: ${String(e)}`)),
         ),
       );
     }
-    const last = members.at(-1)!;
-    this.cursor.set(key, { at: last.at, member: last.member });
+    this.cursor.set(key, next);
     return done;
   }
 

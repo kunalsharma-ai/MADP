@@ -1,5 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sql } from 'drizzle-orm';
+import { Database } from '../src/db/database.js';
 import { lintTemplate, render } from '../src/engagement/render.js';
 import { ensureFooterLinks, flattenLiquid, liquidToStudio } from '../src/mailers/to-studio.js';
 import { startTestApp } from './helpers.js';
@@ -11,11 +13,13 @@ import { startTestApp } from './helpers.js';
  */
 let t: Awaited<ReturnType<typeof startTestApp>>;
 const tok: Record<string, string> = {};
+const q = async <R extends Record<string, unknown>>(query: ReturnType<typeof sql>) =>
+  (await t.app.get(Database).db.execute<R>(query)).rows;
 const as = (who: string, brand?: string) => ({ authorization: `Bearer ${tok[who]}`, ...(brand ? { 'x-madp-brand': brand } : {}) });
 
 beforeAll(async () => {
-  t = await startTestApp({ DEMO_POPULATION_SIZE: '10' });
-  for (const role of ['data_steward', 'privacy_officer', 'analyst'] as const) tok[role] = (await t.adminToken(role)).token;
+  t = await startTestApp({ DEMO_POPULATION_SIZE: '40' });
+  for (const role of ['data_steward', 'privacy_officer', 'analyst', 'super_admin'] as const) tok[role] = (await t.adminToken(role)).token;
 }, 120_000);
 afterAll(async () => t?.stop());
 
@@ -68,6 +72,12 @@ describe('mailer to studio template', () => {
     ['mfr', 'mfr-lifecycle', 'case4-partial', 'profile_recovery'],
     ['mho', 'mho-patient', 'birthday', 'birthday'],
     ['mho', 'mho-hcp', 'birthday', 'birthday'],
+    // The newsletter MADP adds to every pack (ops/mailers/newsletters.mjs).
+    ['t2o', 't2o', 'newsletter', 'newsletter'],
+    ['mfr', 'mfr-system', 'newsletter', 'newsletter'],
+    ['mho', 'mho-patient', 'newsletter', 'newsletter'],
+    ['mho', 'mho-caregiver', 'newsletter', 'newsletter'],
+    ['mho', 'mho-hcp', 'newsletter', 'newsletter'],
   ] as const;
 
   it.each(CASES)('%s: %s/%s becomes a draft that passes the studio checks', async (panel, pack, id, kind) => {
@@ -86,6 +96,13 @@ describe('mailer to studio template', () => {
     // The pack's own frame is kept; images point at the admin's copies.
     expect(p.body.html).toContain(`/mailers/${pack}/`);
     expect(p.body.html).not.toContain('[legal footer not set');
+    if (id === 'newsletter') {
+      // The pack has its own unsubscribe and preferences links, so nothing is bolted on.
+      expect(r.body.added).toEqual([]);
+      expect(r.body.version.bodyHtml).toContain('{{unsubscribeUrl}}');
+      expect(r.body.version.bodyText).toContain('{{unsubscribeUrl}}');
+      expect(p.body.html).toContain('you chose to receive news and offers');
+    }
     if (id === 'case3-noprofiles') {
       expect(r.body.template.name).toContain('only members with no completed profile');
       expect(r.body.added[0]).toContain('Send it only to them');
@@ -133,5 +150,52 @@ describe('mailer to studio template', () => {
       .send({ panel: 'mho', key: 'mho-caregiver-birthday', name: 'Hand-made', kind: 'birthday' })
       .expect(201);
     await request(t.server).post('/api/v1/communications/mailers/mho-caregiver/birthday/studio').set(as('data_steward', 'mho')).send({}).expect(409);
+  });
+});
+
+describe('newsletter, end to end', () => {
+  it('mailer -> studio template -> review -> campaign for one MHO segment -> dry run, only to opted-in adults, nothing sent', async () => {
+    await request(t.server).post('/api/v1/connectors/mho/import').set(as('super_admin')).send({ dryRun: false }).expect(200);
+    const made = await request(t.server)
+      .post('/api/v1/communications/mailers/mho-patient/newsletter/studio')
+      .set(as('data_steward', 'mho'))
+      .send({})
+      .expect(201);
+    const v = made.body.version.id as string;
+    expect(made.body.version.subject).toContain('{{firstName}}');
+    await request(t.server).post(`/api/v1/communications/template-versions/${v}/submit`).set(as('data_steward')).expect(200);
+    await request(t.server).post(`/api/v1/communications/template-versions/${v}/review`).set(as('privacy_officer')).send({ decision: 'approve' }).expect(200);
+
+    const c = await request(t.server)
+      .post('/api/v1/communications/campaigns')
+      .set(as('data_steward'))
+      .send({ name: 'MHO patients newsletter', templateVersionId: v, audience: { categories: ['patient'] } })
+      .expect(201);
+    expect(c.body).toMatchObject({ panel: 'mho', kind: 'newsletter', audience: { categories: ['patient'] }, status: 'draft' });
+    await request(t.server).post(`/api/v1/communications/campaigns/${c.body.id}/decision`).set(as('privacy_officer')).send({ decision: 'approve' }).expect(200);
+
+    const r = await request(t.server).post(`/api/v1/communications/campaigns/${c.body.id}/run`).set(as('data_steward')).send({}).expect(200);
+    expect(r.body).toMatchObject({ dryRun: true, basis: 'marketing', consentRequired: 'email_marketing' });
+    // The audience is exactly the MHO patients, not caregivers or HCPs.
+    const [patients] = await q<{ n: string }>(sql`
+      select count(distinct pm.master_person_id) as n from panel_membership pm
+      join category_membership cm on cm.master_person_id = pm.master_person_id and cm.panel = pm.panel and cm.category = 'patient'
+      where pm.panel = 'mho' and pm.data_mode = ${c.body.dataMode}`);
+    expect(Number(patients!.n)).toBeGreaterThan(0);
+    expect(r.body.audience).toBe(Number(patients!.n));
+    expect(r.body.audience).toBe(r.body.suppressed + r.body.planned);
+
+    // Everyone it would reach is an MHO patient with the e-mail marketing opt-in, and not a minor.
+    const [wrong] = await q<{ n: string }>(sql`
+      select count(*) as n from communication_event ce where ce.campaign_id = ${c.body.id} and ce.state = 'planned' and (
+        not exists (select 1 from consent_record cr where cr.master_person_id = ce.master_person_id and cr.panel = ce.panel
+          and cr.purpose = 'email_marketing' and cr.status = 'granted')
+        or not exists (select 1 from category_membership cm where cm.master_person_id = ce.master_person_id and cm.panel = 'mho'
+          and cm.category = 'patient')
+        or exists (select 1 from category_membership cm where cm.master_person_id = ce.master_person_id and cm.panel = 'mho'
+          and cm.is_minor))`);
+    expect(Number(wrong!.n)).toBe(0);
+    const [sent] = await q<{ n: string }>(sql`select count(*) as n from communication_event where not dry_run`);
+    expect(Number(sent!.n)).toBe(0);
   });
 });

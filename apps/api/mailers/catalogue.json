@@ -652,6 +652,35 @@
       "user._id",
       "user.name.first"
      ]
+    },
+    {
+     "id": "newsletter",
+     "code": null,
+     "name": "Newsletter",
+     "group": "Engagement",
+     "transactional": false,
+     "internal": false,
+     "trigger": "Sent by MADP as a newsletter campaign, only to members who opted in to news and offers",
+     "subjects": [
+      "{{ user.name.first }}, your Turn2Opinion newsletter is here",
+      "What’s new at Turn2Opinion this month",
+      "News, tips and rewards from Turn2Opinion"
+     ],
+     "subjectsSample": [
+      "Aarav, your Turn2Opinion newsletter is here",
+      "What’s new at Turn2Opinion this month",
+      "News, tips and rewards from Turn2Opinion"
+     ],
+     "preheader": "Panel news, one tip for more invitations and how to redeem. A two-minute read.",
+     "cta": "Go to my dashboard",
+     "reason": "You are receiving this because you chose to receive news and offers from Turn2Opinion. You can unsubscribe at any time.",
+     "campaignKind": "newsletter",
+     "fields": [
+      "preferences_url",
+      "unsubscribe_url",
+      "user.mail",
+      "user.name.first"
+     ]
     }
    ]
   },
@@ -1273,6 +1302,36 @@
       "user._id",
       "user.name.first"
      ]
+    },
+    {
+     "id": "newsletter",
+     "code": null,
+     "name": "Newsletter",
+     "group": "Engagement",
+     "transactional": false,
+     "internal": false,
+     "trigger": "Sent by MADP as a newsletter campaign, only to members who opted in to news and offers",
+     "subjects": [
+      "{{ user.name.first }}, your MyFrequentRewards newsletter is here",
+      "What’s new at MyFrequentRewards this month",
+      "News, tips and rewards from MyFrequentRewards"
+     ],
+     "subjectsSample": [
+      "Priya, your MyFrequentRewards newsletter is here",
+      "What’s new at MyFrequentRewards this month",
+      "News, tips and rewards from MyFrequentRewards"
+     ],
+     "preheader": "Panel news, one tip for more invitations and how to redeem. A two-minute read.",
+     "cta": "Go to my dashboard",
+     "reason": "You are receiving this because you chose to receive news and offers from MyFrequentRewards. You can unsubscribe at any time.",
+     "campaignKind": "newsletter",
+     "fields": [
+      "member.email",
+      "preferences_url",
+      "unsubscribe_url",
+      "user.mail",
+      "user.name.first"
+     ]
     }
    ]
   },
@@ -1822,6 +1881,35 @@
      "campaignKind": null,
      "fields": [
       "user._id",
+      "user.name.first"
+     ]
+    },
+    {
+     "id": "newsletter",
+     "code": null,
+     "name": "Newsletter",
+     "group": "Engagement",
+     "transactional": false,
+     "internal": false,
+     "trigger": "Sent by MADP as a newsletter campaign, only to members who opted in to news and offers",
+     "subjects": [
+      "{{ user.name.first }}, your MyHealthOpinions newsletter is here",
+      "What’s new at MyHealthOpinions this month",
+      "News, tips and rewards from MyHealthOpinions"
+     ],
+     "subjectsSample": [
+      "Ananya, your MyHealthOpinions newsletter is here",
+      "What’s new at MyHealthOpinions this month",
+      "News, tips and rewards from MyHealthOpinions"
+     ],
+     "preheader": "Panel news, one tip for more invitations and how to redeem. A two-minute read.",
+     "cta": "Go to my dashboard",
+     "reason": "You are receiving this because you chose to receive news and offers from MyHealthOpinions. You can unsubscribe at any time.",
+     "campaignKind": "newsletter",
+     "fields": [
+      "preferences_url",
+      "unsubscribe_url",
+      "user.mail",
       "user.name.first"
      ]
     }
@@ -2375,6 +2463,35 @@
       "user._id",
       "user.name.first"
      ]
+    },
+    {
+     "id": "newsletter",
+     "code": null,
+     "name": "Newsletter",
+     "group": "Engagement",
+     "transactional": false,
+     "internal": false,
+     "trigger": "Sent by MADP as a newsletter campaign, only to members who opted in to news and offers",
+     "subjects": [
+      "{{ user.name.first }}, your MyHealthOpinions newsletter is here",
+      "What’s new at MyHealthOpinions this month",
+      "News, tips and rewards from MyHealthOpinions"
+     ],
+     "subjectsSample": [
+      "Meera, your MyHealthOpinions newsletter is here",
+      "What’s new at MyHealthOpinions this month",
+      "News, tips and rewards from MyHealthOpinions"
+     ],
+     "preheader": "Panel news, one tip for more invitations and how to redeem. A two-minute read.",
+     "cta": "Go to my dashboard",
+     "reason": "You are receiving this because you chose to receive news and offers from MyHealthOpinions. You can unsubscribe at any time.",
+     "campaignKind": "newsletter",
+     "fields": [
+      "preferences_url",
+      "unsubscribe_url",
+      "user.mail",
+      "user.name.first"
+     ]
     }
    ]
   },
@@ -2924,6 +3041,35 @@
      "campaignKind": null,
      "fields": [
       "user._id",
+      "user.name.first"
+     ]
+    },
+    {
+     "id": "newsletter",
+     "code": null,
+     "name": "Newsletter",
+     "group": "Engagement",
+     "transactional": false,
+     "internal": false,
+     "trigger": "Sent by MADP as a newsletter campaign, only to members who opted in to news and offers",
+     "subjects": [
+      "{{ user.name.first }}, your MyHealthOpinions newsletter is here",
+      "What’s new at MyHealthOpinions this month",
+      "News, tips and rewards from MyHealthOpinions"
+     ],
+     "subjectsSample": [
+      "Rohan, your MyHealthOpinions newsletter is here",
+      "What’s new at MyHealthOpinions this month",
+      "News, tips and rewards from MyHealthOpinions"
+     ],
+     "preheader": "Panel news, one tip for more invitations and how to redeem. A two-minute read.",
+     "cta": "Go to my dashboard",
+     "reason": "You are receiving this because you chose to receive news and offers from MyHealthOpinions. You can unsubscribe at any time.",
+     "campaignKind": "newsletter",
+     "fields": [
+      "preferences_url",
+      "unsubscribe_url",
+      "user.mail",
       "user.name.first"
      ]
     }
