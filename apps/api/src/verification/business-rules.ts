@@ -45,6 +45,15 @@ const COMPANY_IDS = new Set([
 const COMPANY_LABEL =
   /\b(company|organi[sz]ation|employer|business|firm)('?s)?\s+name\b|\bname of (your |the )?(company|organi[sz]ation|employer|business|firm)\b/i;
 
+/**
+ * Question ids that say what they are even without a label (a question MADP has not read yet, e.g. MFR's
+ * `organizationname`, stored as v0 until a Full import brings its label).
+ */
+const COMPANY_ID_PATTERN =
+  /^(add[-_]?)?(org|organi[sz]ation|company|employer|business|firm)[-_]?name$|name[-_]?of[-_]?(the[-_]?|your[-_]?)?(organi[sz]ation|company|employer|business|firm)$/;
+const WEBSITE_ID_PATTERN =
+  /^(add[-_]?)?(org|organi[sz]ation|company|employer|business|firm)[-_]?web[-_]?site$/;
+
 export type QuestionRole = 'website' | 'company' | null;
 
 /** Which of the two questions a profile question is, from its id and label. LinkedIn and address questions are not. */
@@ -54,10 +63,11 @@ export function questionRole(id: string, label: string | null | undefined): Ques
   if (/linkedin|address|revenue|size|industry/.test(k) || /linkedin|address/.test(l)) return null;
   if (
     WEBSITE_IDS.has(k) ||
+    WEBSITE_ID_PATTERN.test(k) ||
     (/\bweb ?site\b/.test(l) && /(organi[sz]ation|company|business|employer|work)/.test(l))
   )
     return 'website';
-  if (COMPANY_IDS.has(k) || COMPANY_LABEL.test(l)) return 'company';
+  if (COMPANY_IDS.has(k) || COMPANY_ID_PATTERN.test(k) || COMPANY_LABEL.test(l)) return 'company';
   return null;
 }
 

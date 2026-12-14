@@ -30,6 +30,8 @@ const PER_ROUND = 15;
 const PARALLEL = 3;
 /** Answers read per round while looking for members to check. */
 const SCAN = 300;
+/** Members the backfill looks at per round (unchanged ones cost a few database reads, no website visit). */
+const BACKFILL_MEMBERS = 200;
 /** "Check again" requests that may run at the same time across admins. */
 const MAX_MANUAL = 2;
 const LOCK_KEY = 4_206_742_310;
@@ -67,6 +69,10 @@ export class BusinessChecks implements OnApplicationBootstrap, OnModuleDestroy {
   /** Per data mode and panel: where the last round stopped in the answers (ingestedAt, member id). */
   private readonly cursor = new Map<string, { at: Date; member: string }>();
   private readonly questions = new Map<string, { at: number; website: string[]; company: string[] }>();
+  /** Per data mode and panel: the backfill's place (member id), while one is due. */
+  private readonly backfill = new Map<string, { after: string }>();
+  /** Website visits made since the process started (the backfill stops a round after PER_ROUND of them). */
+  private probes = 0;
 
   constructor(
     @Inject(API_ENV) private readonly env: ApiEnv,
@@ -101,7 +107,10 @@ export class BusinessChecks implements OnApplicationBootstrap, OnModuleDestroy {
       if (!got.rows[0]?.ok) return;
       try {
         const mode = this.audience.defaultMode();
-        for (const panel of BUSINESS_PANELS) await this.round(mode, panel);
+        for (const panel of BUSINESS_PANELS) {
+          await this.round(mode, panel);
+          await this.backfillRound(mode, panel);
+        }
       } finally {
         await client.query('select pg_advisory_unlock($1)', [LOCK_KEY]);
       }
@@ -110,7 +119,12 @@ export class BusinessChecks implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
-  /** The website and company question ids of one panel: the known ids plus any question whose label says so. */
+  /**
+   * The website and company question ids of one panel: the known ids, any question whose label says so, and any
+   * answered question whose id says so (a question MADP has no label for yet, e.g. MFR's `organizationname` at v0).
+   * When the set changes (and once after each start), every member who answered one of them is looked at again by
+   * the backfill, so members who answered before a question was recognised are not left as "Not filled".
+   */
   async questionIds(mode: DataMode, panel: PanelCode) {
     const key = `${mode}|${panel}`;
     const hit = this.questions.get(key);
@@ -118,25 +132,81 @@ export class BusinessChecks implements OnApplicationBootstrap, OnModuleDestroy {
     const docs = await this.mongo.questionVersions
       .find({ dataMode: mode, panel }, { projection: { _id: 0, sourceQuestionId: 1, label: 1 } })
       .toArray();
+    const labels = new Map<string, string>();
+    for (const d of docs) if (d.label) labels.set(d.sourceQuestionId, d.label);
+    const answered = (await this.mongo.profileAnswers.distinct('sourceQuestionId', {
+      dataMode: mode,
+      panel,
+    })) as string[];
     const website = new Set(['orgwebsite', 'add-company-website']);
-    const company = new Set<string>();
-    for (const d of docs) {
-      const role = questionRole(d.sourceQuestionId, d.label);
-      if (role === 'website') website.add(d.sourceQuestionId);
-      if (role === 'company') company.add(d.sourceQuestionId);
-    }
-    for (const id of [
+    const company = new Set<string>([
       'add-company',
       'orgname',
       'companyname',
       'company-name',
       'organisation-name',
       'organization-name',
-    ])
-      company.add(id);
-    const out = { at: Date.now(), website: [...website], company: [...company] };
+      'organizationname',
+      'organisationname',
+    ]);
+    for (const id of new Set([...docs.map((d) => d.sourceQuestionId), ...answered])) {
+      const role = questionRole(id, labels.get(id) ?? null);
+      if (role === 'website') website.add(id);
+      if (role === 'company') company.add(id);
+    }
+    const out = { at: Date.now(), website: [...website].sort(), company: [...company].sort() };
+    const same =
+      hit &&
+      hit.website.join('|') === out.website.join('|') &&
+      hit.company.join('|') === out.company.join('|');
+    if (!same) this.backfill.set(key, { after: '' });
     this.questions.set(key, out);
     return out;
+  }
+
+  /**
+   * Looks again at every member who answered a website or company question, by member id, after the question set
+   * changed. Members whose answers are unchanged cost no website visit (same input hash); at most PER_ROUND visits
+   * and BACKFILL_MEMBERS members a round. Returns how many members were looked at.
+   */
+  async backfillRound(mode: DataMode, panel: PanelCode): Promise<number> {
+    const key = `${mode}|${panel}`;
+    const q = await this.questionIds(mode, panel);
+    const state = this.backfill.get(key);
+    if (!state) return 0;
+    const docs = await this.mongo.profileAnswers
+      .find(
+        {
+          dataMode: mode,
+          panel,
+          sourceQuestionId: { $in: [...q.website, ...q.company] },
+          sourceMemberId: { $gt: state.after },
+        },
+        { projection: { _id: 0, sourceMemberId: 1 } },
+      )
+      .sort({ sourceMemberId: 1 })
+      .limit(SCAN)
+      .toArray();
+    const members = [...new Set(docs.map((d) => d.sourceMemberId))].slice(0, BACKFILL_MEMBERS);
+    if (!members.length) {
+      this.backfill.delete(key);
+      return 0;
+    }
+    const probesAtStart = this.probes;
+    let looked = 0;
+    for (let i = 0; i < members.length && this.probes - probesAtStart < PER_ROUND; i += PARALLEL) {
+      const batch = members.slice(i, i + PARALLEL);
+      await Promise.all(
+        batch.map((m) =>
+          this.checkMember(mode, panel, m, false).catch((e) =>
+            this.log.warn(`${panel} member check failed: ${String(e)}`),
+          ),
+        ),
+      );
+      looked += batch.length;
+      state.after = batch.at(-1)!;
+    }
+    return looked;
   }
 
   /** One round for one panel: members whose answers came in after the cursor. Returns how many were checked. */
@@ -256,6 +326,7 @@ export class BusinessChecks implements OnApplicationBootstrap, OnModuleDestroy {
       return existing;
     }
     const site = website ? parseWebsite(website) : null;
+    if (site?.ok && !site.shared) this.probes++;
     const probe = site?.ok && !site.shared ? await probeWebsite(site.url) : null;
     const domain = site?.ok ? site.domain : null;
     let duplicates = 0;
