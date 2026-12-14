@@ -15,6 +15,16 @@ import type { Request } from 'express';
 import type { ApiEnv } from '@madp/config';
 import { API_ENV } from '../common/tokens.js';
 import { AuditService } from '../audit/audit.service.js';
+import { maskEmail } from '../crypto/field-crypto.js';
+import { MailSender } from '../engagement/mail-sender.js';
+import { SupportMailer } from '../support/support-mailer.js';
+import {
+  memberFirst,
+  renderAccountMail,
+  type AccountMailInput,
+  type AccountMailKind,
+} from './account-mail.js';
+import { usableEmail } from './guardian-reminders.js';
 import { AudienceService } from '../audience/audience.service.js';
 import type { Principal } from '../auth/auth.types.js';
 import { hasOn } from '../auth/access.js';
@@ -39,6 +49,17 @@ interface PanelRequest {
   status: string;
   member: { id: string; teen: boolean } | null;
 }
+/** What MADP did about the member's e-mail: queued (waits for Sending control) or why not. */
+export interface AccountMailOutcome {
+  queued: boolean;
+  to?: string | null;
+  skipped?: 'no_email' | 'error';
+  error?: string;
+}
+interface MemberContact {
+  email: string | null;
+  firstName: string;
+}
 interface Change {
   before?: { status?: string };
   after?: { status?: string; restoreUntil?: string };
@@ -61,6 +82,11 @@ export function suggestedAction(kind: string): AccountActionKind {
  * - reactivate:  {action: reactivate} for a held or deactivated member.
  *
  * Then the request is marked done on the panel, with the admin's note for the member.
+ *
+ * The member is told by e-mail (14 Dec 2026, Kunal): on hold, deactivated until a date, deleted (and until when it can
+ * be restored), deleted for good, and active again, whether an admin or this worker did it. The mail waits in MADP's
+ * outbox for Sending control (master and brand switches, the panel's own mail server) and is never sent to a DEMO
+ * member. A failed mail never undoes or blocks the step on the account.
  */
 @Injectable()
 export class AccountActions implements OnApplicationBootstrap, OnModuleDestroy {
@@ -73,6 +99,8 @@ export class AccountActions implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly panel: PanelAdminService,
     private readonly audit: AuditService,
     private readonly audience: AudienceService,
+    private readonly sender: MailSender,
+    private readonly mailer: SupportMailer,
   ) {}
 
   private get db() {
@@ -179,6 +207,62 @@ export class AccountActions implements OnApplicationBootstrap, OnModuleDestroy {
     );
   }
 
+  /** The member's full e-mail and first name, read from the panel to send the account mail. */
+  private async contact(panel: PanelCode, actor: string, memberId: string): Promise<MemberContact> {
+    const m = await this.panel.call<{ email?: string | null; name?: string | null }>(
+      panel,
+      actor,
+      'GET',
+      R.member(memberId),
+      { full: 1 },
+    );
+    return { email: usableEmail(m.email), firstName: memberFirst(m.name) };
+  }
+
+  /**
+   * Queues the account mail. Never throws: the account step is already done on the panel. Reading the member's
+   * address for it is audited (fullContact), with the address masked.
+   */
+  private async notify(
+    panel: PanelCode,
+    actor: string | null,
+    memberId: string,
+    mail: Omit<AccountMailInput, 'firstName'>,
+    known?: MemberContact | null,
+  ): Promise<AccountMailOutcome> {
+    const kind: AccountMailKind = mail.kind;
+    try {
+      const c = known ?? (await this.contact(panel, actor ?? ACCOUNT_SCHEDULER_ACTOR, memberId));
+      if (!c.email) return { queued: false, skipped: 'no_email' };
+      const body = renderAccountMail(await this.mailer.brand(panel), { ...mail, firstName: c.firstName });
+      const outboxId = await this.sender.enqueueAccount({
+        dataMode: this.mode(),
+        panel,
+        to: c.email,
+        subject: body.subject,
+        html: body.html,
+        text: body.text,
+        reason: `Account ${kind === 'purged' ? 'deleted for good' : kind}`,
+        actor: { id: actor, ip: null, system: !actor },
+      });
+      const to = maskEmail(c.email);
+      await this.audit.record({
+        actorId: actor,
+        actorType: actor ? 'admin' : 'system',
+        panel,
+        action: 'account_action.mail_queued',
+        targetType: 'member',
+        targetId: memberId,
+        metadata: { kind, to, outboxId, fullContact: true },
+      });
+      return { queued: true, to };
+    } catch (e) {
+      const error = (e as Error).message.slice(0, 300);
+      this.log.warn(`The ${kind} mail to a ${panel} member was not queued: ${error}`);
+      return { queued: false, skipped: 'error', error };
+    }
+  }
+
   /** Hold, deactivate, delete or reactivate the member of a data request, then mark the request done. */
   async carryOut(p: Principal, panel: PanelCode, requestId: string, body: DataRequestCarryOut, req: Request) {
     const dr = await this.panel.call<PanelRequest>(panel, p.id, 'GET', R.dataRequest(requestId));
@@ -276,6 +360,14 @@ export class AccountActions implements OnApplicationBootstrap, OnModuleDestroy {
         accountActionId: row.id,
       },
     });
+    const mail = await this.notify(panel, p.id, memberId, {
+      kind: action,
+      at: now,
+      until: dueAt,
+      days: body.days ?? null,
+      restoreUntil: action === 'delete' ? new Date(now.getTime() + 30 * DAY) : null,
+      note: note ?? null,
+    });
     return {
       id: row.id,
       action,
@@ -283,6 +375,7 @@ export class AccountActions implements OnApplicationBootstrap, OnModuleDestroy {
       dueAt: dueAt?.toISOString() ?? null,
       member: { id: memberId, before: change.before?.status ?? null, after: change.after?.status ?? null },
       request: { before: dr.status, after: 'done' },
+      mail,
     };
   }
 
@@ -316,7 +409,8 @@ export class AccountActions implements OnApplicationBootstrap, OnModuleDestroy {
       reason,
       metadata: { accountActionId: row.id, action: row.action },
     });
-    return { id: row.id, state, member: change.after?.status ?? null };
+    const mail = await this.notify(panel, p.id, row.memberId, { kind: 'reactivate', at: new Date() });
+    return { id: row.id, state, member: change.after?.status ?? null, mail };
   }
 
   /**
@@ -340,6 +434,8 @@ export class AccountActions implements OnApplicationBootstrap, OnModuleDestroy {
         code: 'four_eyes',
         message: 'A second admin must confirm a permanent delete',
       });
+    // The panel removes the address with the account, so it is read first, for the last mail.
+    const contact = await this.contact(panel, p.id, row.memberId).catch(() => null);
     const change = await this.panel.call<Change & { removed?: Record<string, number> }>(
       panel,
       p.id,
@@ -363,7 +459,14 @@ export class AccountActions implements OnApplicationBootstrap, OnModuleDestroy {
       reason,
       metadata: { accountActionId: row.id, ...(change.removed ? { removed: change.removed } : {}) },
     });
-    return { id: row.id, state: 'purged' };
+    const mail = contact
+      ? await this.notify(panel, p.id, row.memberId, { kind: 'purged', at: new Date() }, contact)
+      : ({
+          queued: false,
+          skipped: 'error',
+          error: 'The address could not be read before the delete',
+        } as const);
+    return { id: row.id, state: 'purged', mail };
   }
 
   private async tickLocked() {
@@ -434,6 +537,7 @@ export class AccountActions implements OnApplicationBootstrap, OnModuleDestroy {
           reason,
           metadata: { accountActionId: row.id, automatic: true },
         });
+        await this.notify(panel, null, row.memberId, { kind: 'reactivate', at: now });
         done++;
       } catch (e) {
         const message = (e as Error).message.slice(0, 500);

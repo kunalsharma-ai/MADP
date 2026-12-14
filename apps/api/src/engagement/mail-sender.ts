@@ -484,6 +484,43 @@ export class MailSender {
   }
 
   /**
+   * A mail about the member's own account (14 Dec 2026): on hold, deactivated, deleted, deleted for good or active
+   * again, rendered by the caller (account-mail.ts). It waits here like every other member mail: master and brand
+   * switches, the brand's own mail server, daily limit, the 48-hour stale drop and Stop all, and never to a DEMO
+   * member. A service message, so no marketing opt-in and no unsubscribe link, and it goes at once, not after quiet
+   * hours: it tells the member why they can no longer sign in.
+   */
+  async enqueueAccount(input: {
+    dataMode: DataMode;
+    panel: string;
+    to: string;
+    subject: string;
+    html: string;
+    text: string;
+    reason: string;
+    actor: MailActor;
+  }): Promise<string> {
+    const [row] = await this.db
+      .insert(mailOutbox)
+      .values({
+        dataMode: input.dataMode,
+        panel: input.panel,
+        source: 'account',
+        templateVersionId: null,
+        toEnc: this.crypto.encrypt(input.to)!,
+        toMasked: maskEmail(input.to),
+        subject: input.subject,
+        bodyHtml: input.html,
+        bodyText: input.text,
+        notBefore: this.clock(),
+        reason: input.reason,
+        createdBy: input.actor.system ? null : input.actor.id,
+      })
+      .returning({ id: mailOutbox.id });
+    return row!.id;
+  }
+
+  /**
    * A brand's support e-mail with sample text, sent straight away to one address on the test list, through the
    * brand's own server (else the shared one). Needs the server only, not the Live switches. Never to a member.
    */
