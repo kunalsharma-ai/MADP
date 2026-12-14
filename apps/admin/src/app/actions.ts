@@ -185,9 +185,13 @@ export async function versionAction(versionId: string, action: 'submit' | 'appro
   });
 }
 
-export async function createCampaignAction(name: string, templateVersionId: string) {
+export async function createCampaignAction(
+  name: string,
+  templateVersionId: string,
+  audience: { categories?: string[] } = {},
+) {
   return attempt(async () => {
-    await api('/communications/campaigns', { method: 'POST', json: { name, templateVersionId } });
+    await api('/communications/campaigns', { method: 'POST', json: { name, templateVersionId, audience } });
     revalidatePath('/communications');
   });
 }

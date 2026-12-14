@@ -1,0 +1,72 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { KIND_BASIS, MAILER_TO_STUDIO, type MailerPack } from '@madp/contracts';
+import { liquidToStudio } from './to-studio.js';
+
+/**
+ * The newsletter MADP adds to every mailer pack (ops/mailers/newsletters.mjs): one per T2O, MFR and each MHO segment,
+ * a marketing campaign kind, only studio fields, and the opt-in reason, unsubscribe and legal footer in every copy.
+ */
+const DIR = fileURLToPath(new URL('../../mailers/', import.meta.url));
+const catalogue = JSON.parse(readFileSync(join(DIR, 'catalogue.json'), 'utf8')) as { packs: MailerPack[] };
+const PACKS = ['t2o', 'mfr-system', 'mho-patient', 'mho-caregiver', 'mho-hcp'];
+
+describe('newsletter mailers', () => {
+  it('exist for all three panels and every MHO segment', () => {
+    const withNewsletter = catalogue.packs.filter((p) => p.templates.some((t) => t.id === 'newsletter'));
+    expect(withNewsletter.map((p) => p.id).sort()).toEqual([...PACKS].sort());
+    expect(new Set(withNewsletter.map((p) => p.panel))).toEqual(new Set(['t2o', 'mfr', 'mho']));
+  });
+
+  it.each(PACKS)(
+    '%s: a marketing newsletter that only needs studio fields and carries the footer',
+    (pack) => {
+      const p = catalogue.packs.find((x) => x.id === pack)!;
+      const t = p.templates.find((x) => x.id === 'newsletter')!;
+      expect(t).toMatchObject({
+        group: 'Engagement',
+        campaignKind: 'newsletter',
+        internal: false,
+        transactional: false,
+      });
+      expect(KIND_BASIS.newsletter).toBe('marketing');
+      for (const f of t.fields) expect(MAILER_TO_STUDIO[f], f).toBeDefined();
+      const read = (ext: string) => readFileSync(join(DIR, pack, `newsletter.${ext}`), 'utf8');
+      const liquid = read('liquid');
+      const text = read('txt');
+      for (const part of [liquid, text, ...t.subjects]) expect(liquidToStudio(part).blocks).toEqual([]);
+      for (const part of [liquid, text]) {
+        expect(part).toContain('{{ unsubscribe_url }}');
+        expect(part).toContain('{{ preferences_url }}');
+        expect(part).toContain('you chose to receive news and offers');
+        expect(part).toContain('70/1/2 Mangolpur Kalan, First Floor, West Enclave, Pitampura, Delhi 110085');
+      }
+      // Nothing from the "Account active" mail it was made from is left behind.
+      expect(liquid.replace(/\{%-?\s*comment[\s\S]*?endcomment\s*-?%\}/, '')).not.toMatch(
+        /account was just activated|user\.origin|memberId|Account active|Account live/,
+      );
+      // The support address and logo are the panel's own.
+      const site = { t2o: 'turn2opinion.com', mfr: 'myfrequentrewards.com', mho: 'myhealthopinions.com' }[
+        p.panel
+      ]!;
+      expect(liquid).toContain(`support@${site}`);
+      expect(liquid).toMatch(/brand\/[a-z0-9-]+logo\.png/);
+      // Every image is one the admin app serves for previews.
+      for (const m of liquid.matchAll(
+        new RegExp(`${p.assetHost.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^"')\\s]+)`, 'g'),
+      ))
+        expect(() => readFileSync(join(DIR, '../../admin/public/mailers', pack, m[1]!))).not.toThrow();
+      // The sample render has no Liquid left.
+      expect(read('html')).not.toContain('{{');
+    },
+  );
+
+  it('say nothing about a member’s health', () => {
+    for (const pack of PACKS.filter((x) => x.startsWith('mho-'))) {
+      const t = readFileSync(join(DIR, pack, 'newsletter.txt'), 'utf8').toLowerCase();
+      expect(t).not.toMatch(/your (condition|diagnosis|illness|treatment|health)/);
+    }
+  });
+});

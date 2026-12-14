@@ -9,6 +9,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeNewsletters } from './newsletters.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const src = process.argv[2];
@@ -108,3 +109,5 @@ for (const pack of PACKS) {
   console.log(`${pack.id}: ${templates.length} templates, ${used.size} images (${Math.round(bytes / 1024)} KB) -> ${relative(root, out)}`);
 }
 writeFileSync(join(apiOut, 'catalogue.json'), `${JSON.stringify(catalogue, null, 1)}\n`);
+// The packs have no newsletter: MADP makes one per pack from its "Account active" mailer (newsletters.mjs).
+writeNewsletters(apiOut);

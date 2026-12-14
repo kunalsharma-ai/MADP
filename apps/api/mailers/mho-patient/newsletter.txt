@@ -1,0 +1,24 @@
+What’s new at MyHealthOpinions this month
+
+Hi {{ user.name.first }},
+
+Thank you for being part of MyHealthOpinions. Here is a short round-up of what has been happening this month.
+
+IN THIS ISSUE
+- New studies every week: each invitation shows the reward and the length before you start.
+- Keep your profiles up to date: a two-minute update helps us invite you to more of the studies that fit you.
+- Redeem what you earn: your rewards are waiting on your dashboard.
+
+Go to my dashboard: https://www.myhealthopinions.com/?login
+
+Your answers are used for research only. They are reported in aggregate, never attributed to you by name, and never sold on or used for advertising.
+
+Questions? Write to support@myhealthopinions.com
+
+You are receiving this because you chose to receive news and offers from MyHealthOpinions. You can unsubscribe at any time.
+Sent to {{ user.mail }}
+Email preferences: {{ preferences_url }}
+Unsubscribe: {{ unsubscribe_url }}
+
+FREQUENT RESEARCH FIELDWORK SOLUTIONS PRIVATE LIMITED
+70/1/2 Mangolpur Kalan, First Floor, West Enclave, Pitampura, Delhi 110085, India

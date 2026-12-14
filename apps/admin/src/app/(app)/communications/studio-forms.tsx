@@ -4,7 +4,7 @@ import { usePanels } from '@/components/panels-context';
 
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
-import { CampaignKind } from '@madp/contracts';
+import { AUDIENCE_CATEGORIES, AUDIENCE_CATEGORY_LABELS, CampaignKind } from '@madp/contracts';
 import { addTemplateVersion, campaignAction, createCampaignAction, createTemplateAction, versionAction } from '../../actions';
 import { btn } from '@/components/ui';
 import { unwrap, type Result } from '@/lib/result';
@@ -138,8 +138,18 @@ export function VersionButtons({ id, status }: { id: string; status: string }) {
   );
 }
 
-export function NewCampaign({ versions }: { versions: { id: string; label: string }[] }) {
+export interface CampaignVersionOption {
+  id: string;
+  label: string;
+  /** The segment the template's mailer pack was written for (e.g. MHO patients), if any. */
+  category?: string | null;
+}
+
+export function NewCampaign({ versions }: { versions: CampaignVersionOption[] }) {
   const [open, setOpen] = useState(false);
+  const [versionId, setVersionId] = useState('');
+  // undefined: follow the chosen template's segment; '': all members; a key: only that segment.
+  const [segment, setSegment] = useState<string | undefined>(undefined);
   const { pending, act } = useAct();
   if (!versions.length) return null;
   if (!open)
@@ -148,16 +158,37 @@ export function NewCampaign({ versions }: { versions: { id: string; label: strin
         New campaign
       </button>
     );
+  const chosen = versions.find((v) => v.id === versionId) ?? versions[0]!;
+  const who = segment ?? chosen.category ?? '';
   return (
     <form
       className="flex flex-wrap items-center gap-1.5"
-      action={(f) => act(() => createCampaignAction(String(f.get('name')), String(f.get('version'))), 'Campaign drafted')}
+      action={(f) =>
+        act(() => createCampaignAction(String(f.get('name')), chosen.id, who ? { categories: [who] } : {}), 'Campaign drafted')
+      }
     >
       <input name="name" required minLength={2} placeholder="Campaign name" className={field} aria-label="Campaign name" />
-      <select name="version" className={field} aria-label="Template version">
+      <select
+        className={field}
+        aria-label="Template version"
+        value={chosen.id}
+        onChange={(e) => {
+          setVersionId(e.target.value);
+          setSegment(undefined);
+        }}
+      >
         {versions.map((v) => (
           <option key={v.id} value={v.id}>
             {v.label}
+          </option>
+        ))}
+      </select>
+      <select className={field} aria-label="Who gets it" value={who} onChange={(e) => setSegment(e.target.value)}>
+        <option value="">All members of the panel</option>
+        {AUDIENCE_CATEGORIES.map((c) => (
+          <option key={c} value={c}>
+            Only {AUDIENCE_CATEGORY_LABELS[c] ?? c}
+            {chosen.category === c ? ' (the template is written for them)' : ''}
           </option>
         ))}
       </select>

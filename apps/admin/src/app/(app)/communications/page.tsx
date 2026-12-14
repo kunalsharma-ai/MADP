@@ -3,6 +3,7 @@ import { getPanels } from '@/lib/panels';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import {
+  AUDIENCE_CATEGORY_LABELS,
   brandKitGaps,
   SUPPRESSION_REASONS,
   type BrandKit,
@@ -68,6 +69,7 @@ interface Campaign {
   kind: string;
   status: string;
   createdAt: string;
+  audience?: { categories?: string[]; countries?: string[] } | null;
   lastRun: Run | null;
 }
 
@@ -101,15 +103,22 @@ export default async function CommunicationsPage({
   const picked = sp.panel ?? (brand && brand !== 'all' ? brand : undefined);
   const panel = panelList.map((x) => x.code).includes(picked ?? '') ? (picked as PanelCode) : undefined;
   const qs = panel ? `?panel=${panel}` : '';
-  const [tpl, camp, sending] = await Promise.all([
+  const [tpl, camp, sending, mailers] = await Promise.all([
     api<{ brandKits: Record<PanelCode, BrandKit>; items: Template[] }>(`/communications/templates${qs}`),
     api<{ dataMode: DataMode; sendingEnabled: boolean; items: Campaign[] }>(`/communications/campaigns${qs}`),
     api<MailControlView>('/communications/sending'),
+    // A template made from a mailer pack written for one segment (MHO's patient, caregiver and HCP packs) suggests it.
+    api<{ packs: { id: string; category: string | null }[] }>('/communications/mailers').catch(() => ({ packs: [] })),
   ]);
+  const packCategory = new Map(mailers.packs.map((p) => [p.id, p.category]));
   const approved = tpl.items.flatMap((t) =>
     t.versions
       .filter((v) => v.status === 'approved')
-      .map((v) => ({ id: v.id, label: `${t.panel.toUpperCase()} · ${t.name} v${v.version}` })),
+      .map((v) => ({
+        id: v.id,
+        label: `${t.panel.toUpperCase()} · ${t.name} v${v.version}`,
+        category: (t.source?.pack && packCategory.get(t.source.pack)) || null,
+      })),
   );
   return (
     <>
@@ -306,6 +315,9 @@ export default async function CommunicationsPage({
                     <span className="font-medium">{c.name}</span>
                     <Badge>{c.kind.replace('_', ' ')}</Badge>
                     <Badge tone={TONE[c.status] ?? 'neutral'}>{c.status}</Badge>
+                    {c.audience?.categories?.length ? (
+                      <Badge>Only {c.audience.categories.map((k) => AUDIENCE_CATEGORY_LABELS[k] ?? k).join(', ')}</Badge>
+                    ) : null}
                     <span className="ml-auto flex flex-wrap items-center gap-1">
                       <CampaignButtons id={c.id} status={c.status} />
                       {c.status === 'approved' && sending.canSend ? (
