@@ -35,6 +35,7 @@ async function answer(
   m: { person: string; member: string },
   qid: string,
   value: string,
+  ingestedAt = new Date(),
 ) {
   const mode = t.app.get(AudienceService).defaultMode();
   await t.app.get(Mongo).profileAnswers.updateOne(
@@ -46,7 +47,7 @@ async function answer(
         values: [value],
         sensitivity: 'standard',
         sourceUpdatedAt: new Date(),
-        ingestedAt: new Date(),
+        ingestedAt,
         importJobId: 'test',
       },
     },
@@ -213,5 +214,27 @@ describe('business website and company check', () => {
       .send({ panel: 't2o' })
       .expect(200)
       .expect((r) => expect(r.body.autoStatus).toBe('failed'));
+  });
+
+  it('reads a company question MADP has no label for yet, also for members who answered before (backfill)', async () => {
+    const mode = t.app.get(AudienceService).defaultMode();
+    const checks = t.app.get(BusinessChecks);
+    const m = await member('mfr', 1);
+    await answer('mfr', m, 'orgwebsite', 'not a site either');
+    await checks.round(mode, 'mfr');
+    // MFR's "Name of the Organization" (organizationname, v0) answered long ago, behind the round's cursor.
+    await answer('mfr', m, 'organizationname', 'FrequentResearchabcd', new Date(0));
+    expect(await checks.round(mode, 'mfr')).toBe(0);
+    expect(await checks.backfillRound(mode, 'mfr')).toBeGreaterThan(0);
+    const card = (
+      await request(t.server)
+        .get(`/api/v1/business-checks/person/${m.person}`)
+        .set(as('data_steward'))
+        .expect(200)
+    ).body;
+    expect(card.items.find((i: { panel: string }) => i.panel === 'mfr')).toMatchObject({
+      company: 'FrequentResearchabcd',
+      website: 'not a site either',
+    });
   });
 });

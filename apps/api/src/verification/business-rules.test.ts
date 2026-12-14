@@ -23,6 +23,13 @@ describe('business check rules', () => {
     expect(questionRole('add-company-website', 'Company website')).toBe('website');
     expect(questionRole('add-company', 'Company / organisation name')).toBe('company');
     expect(questionRole('x1', 'Company / organisation name')).toBe('company');
+    // MFR's question, before MADP knows its label (v0).
+    expect(questionRole('organizationname', null)).toBe('company');
+    expect(questionRole('company_name', null)).toBe('company');
+    expect(questionRole('name-of-the-organization', null)).toBe('company');
+    expect(questionRole('businesswebsite', null)).toBe('website');
+    expect(questionRole('orgsize', null)).toBeNull();
+    expect(questionRole('username', null)).toBeNull();
     expect(questionRole('orglinkedin', 'Organization LinkedIn URL')).toBeNull();
     expect(questionRole('company-address', 'Organization Address')).toBeNull();
     expect(questionRole('q-77', 'What is your company name?')).toBe('company');
