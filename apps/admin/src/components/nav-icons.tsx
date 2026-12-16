@@ -1,4 +1,5 @@
 import {
+  Clapperboard,
   Send,
   Bot,
   Power,
@@ -111,6 +112,7 @@ export const ICONS = {
   FileX2,
   ToggleRight,
   Scale,
+  Clapperboard,
   BellRing,
   Send,
   Bot,

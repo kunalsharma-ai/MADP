@@ -110,6 +110,7 @@ import { SocialFollowsController } from './panel-admin/social-follows.controller
 import { RatingsController } from './panel-admin/ratings.controller.js';
 import { ChatController } from './panel-admin/chat.controller.js';
 import { ContentAdminController } from './panel-admin/content-admin.controller.js';
+import { SiteVideosController } from './panel-admin/site-videos.controller.js';
 import { RewardsAdminController } from './panel-admin/rewards-admin.controller.js';
 import { SupportStore } from './support/support-store.js';
 import { SupportPanelGateway } from './support/panel-gateway.js';
@@ -170,6 +171,7 @@ export class AppModule {
         PointsQualityController,
         SupportAdminController,
         ContentAdminController,
+        SiteVideosController,
         RewardsAdminController,
         IdentityController,
         WebhookController,

@@ -217,6 +217,13 @@ export const NAV: NavGroup[] = [
         permission: 'content.manage',
         brandScoped: true,
       },
+      {
+        href: '/site-videos',
+        label: 'Site videos',
+        icon: 'Clapperboard',
+        permission: 'content.manage',
+        brandScoped: true,
+      },
     ],
   },
   {

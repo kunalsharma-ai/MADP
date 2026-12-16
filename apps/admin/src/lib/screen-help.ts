@@ -406,6 +406,16 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'The panel’s site. Until a page is published, the site shows its built-in text. Legal pages need a second admin.',
     how: ['Open a page and edit the draft.', 'Publish (or ask a second admin for a legal page).'],
   },
+  '/site-videos': {
+    why: 'Choose the YouTube video behind the “Watch our videos” button and the video band on each page of the brand’s website, and its channel link.',
+    where:
+      'Saved on the panel as the site page “site-videos”; the website reads it when a page opens. A page with no link plays the video built into the website.',
+    how: [
+      'Paste a YouTube link next to the page (Home is first).',
+      'Leave it as it is to keep today’s video, or press “Website’s video” to go back to it.',
+      'Press Save: the site shows it on the next page load, no deploy needed.',
+    ],
+  },
   '/questions': {
     why: 'See every question from every panel by segment and profile, and add or change profile questions.',
     where:
