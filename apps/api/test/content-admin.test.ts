@@ -194,3 +194,81 @@ describe('content and legal pages through the panel admin API', () => {
     await request(t.server).get(`/api/v1/panel/content/${ids.mfr}`).set(bearer(tok.editor!, 't2o')).expect(404);
   });
 });
+
+/**
+ * Site videos (Kunal, 16 Dec 2026): the YouTube video of each website page, kept as the ordinary console page
+ * `site-videos` (one Page | YouTube link table) that the websites read from GET /api/v1/content/site-videos.
+ */
+describe('site videos through the panel content API', () => {
+  let t: Awaited<ReturnType<typeof startTestApp>>;
+  let panel: ReturnType<typeof fakePanel>;
+  let sql: pg.Client;
+  const tok: Record<string, string> = {};
+
+  beforeAll(async () => {
+    panel = fakePanel();
+    await new Promise<void>((r) => panel.server.listen(0, '127.0.0.1', () => r()));
+    const base = `http://127.0.0.1:${(panel.server.address() as AddressInfo).port}`;
+    t = await startTestApp({ PANEL_ADMIN_API_SECRET: SECRET, T2O_ADMIN_API_BASE_URL: base, MFR_ADMIN_API_BASE_URL: base, MHO_ADMIN_API_BASE_URL: base });
+    sql = new pg.Client({ connectionString: t.dbUrl });
+    await sql.connect();
+    tok.editor = (await t.adminToken('brand_admin', 'editor.videos@example.invalid')).token;
+    tok.manager = (await t.adminToken('panel_manager', 'pm.videos@example.invalid')).token;
+  }, 120_000);
+  afterAll(async () => {
+    await sql?.end();
+    await t?.stop();
+    panel?.server.close();
+  });
+  const r = () => request(t!.server);
+  const builtIn: Record<string, string> = { t2o: '', mfr: 'https://youtu.be/WtviSqm8rEE', mho: 'https://youtu.be/dYAhbVpQsXw' };
+
+  for (const brand of ['t2o', 'mfr', 'mho'] as const)
+    it(`${brand}: shows the website's own videos, then saves and publishes MADP's links`, async () => {
+      const first = await r().get('/api/v1/panel/site-videos').set(bearer(tok.editor!, brand)).expect(200);
+      expect(first.body.page).toBeNull();
+      expect(first.body.rows[0]).toMatchObject({ page: '/', builtIn: builtIn[brand], link: '', known: true });
+      expect(first.body.channel.builtIn).toMatch(/^https:\/\/www\.youtube\.com\/@/);
+
+      // Save exactly what the screen starts with (the built-in videos), with a new home video.
+      const rows = first.body.rows.map((x: { page: string; builtIn: string }) => ({ page: x.page, link: x.page === '/' ? 'https://www.youtube.com/watch?v=9WwyCMOozsQ' : x.builtIn }));
+      const saved = await r().put('/api/v1/panel/site-videos').set(bearer(tok.editor!, brand)).send({ rows, channel: '', reason: 'New home film' }).expect(200);
+      expect(saved.body.page).toMatchObject({ version: 1 });
+      expect(saved.body.rows[0].link).toBe('https://www.youtube.com/watch?v=9WwyCMOozsQ');
+
+      const page = panel.pages.find((p) => p.key === 'site-videos' && p.origin.includes(brand === 't2o' ? 'turn2opinion' : brand === 'mfr' ? 'myfrequentrewards' : 'myhealthopinions'))!;
+      expect(page.kind).toBe('page');
+      expect(page.draft).toBeNull();
+      const table = (page.live!.body[0] as { table: { head: string[]; rows: string[][] } }).table;
+      expect(table.head).toEqual(['Page', 'YouTube link']);
+      expect(table.rows[0]).toEqual(['/', 'https://www.youtube.com/watch?v=9WwyCMOozsQ']);
+      expect(table.rows.every(([, link]) => link !== '')).toBe(true); // empty links (built-in video) are left out
+
+      // A second save updates the same page (version 2) and can set the channel.
+      await r().put('/api/v1/panel/site-videos').set(bearer(tok.editor!, brand)).send({ rows: [{ page: '/', link: '' }], channel: 'https://youtube.com/@NewChannel/' }).expect(200);
+      expect(panel.pages.filter((p) => p.key === 'site-videos' && p.origin === page.origin)).toHaveLength(1);
+      expect(page.version).toBe(2);
+      expect((page.live!.body[0] as { table: { rows: string[][] } }).table.rows).toEqual([['channel', 'https://www.youtube.com/@NewChannel']]);
+
+      const audits = (await sql.query("select before, after, metadata from audit_event where action = 'site_videos.save' and panel = $1 order by id", [brand])).rows;
+      expect(audits).toHaveLength(2);
+      expect(audits[0].after.links['/']).toBe('https://www.youtube.com/watch?v=9WwyCMOozsQ');
+      expect(audits[0].metadata).toMatchObject({ key: 'site-videos', version: 1, reason: 'New home film' });
+      expect(audits[1].before.links['/']).toBe('https://www.youtube.com/watch?v=9WwyCMOozsQ');
+      expect(audits[1].after).toEqual({ links: {}, channel: 'https://youtube.com/@NewChannel/' });
+    });
+
+  it('refuses links that are not YouTube, bad pages and people without content.manage', async () => {
+    const before = panel.actors.length;
+    const put = (b: object, who = tok.editor!) => r().put('/api/v1/panel/site-videos').set(bearer(who, 'mfr')).send(b);
+    await put({ rows: [{ page: '/', link: 'https://evil.example.invalid/watch?v=9WwyCMOozsQ' }], channel: '' }).expect(400);
+    await put({ rows: [{ page: '/', link: 'javascript:alert(1)' }], channel: '' }).expect(400);
+    await put({ rows: [{ page: 'home<script>', link: '' }], channel: '' }).expect(400);
+    await put({ rows: [{ page: '/', link: '' }, { page: '/', link: '' }], channel: '' }).expect(400);
+    await put({ rows: [], channel: 'https://example.invalid/@x' }).expect(400);
+    expect(panel.actors.length).toBe(before);
+    await r().get('/api/v1/panel/site-videos').set(bearer(tok.manager!, 'mfr')).expect(403);
+    await put({ rows: [], channel: '' }, tok.manager!).expect(403);
+    await r().get('/api/v1/panel/site-videos').set(bearer(tok.editor!, 'all')).expect(400);
+  });
+});
