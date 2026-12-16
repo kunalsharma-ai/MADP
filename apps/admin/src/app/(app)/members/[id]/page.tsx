@@ -212,7 +212,26 @@ export default async function MemberPage({
                         `${m.guardian.email}, ${m.guardian.relation ?? ''}, consent ${m.guardian.consent === true ? 'YES' : m.guardian.consent === false ? 'NO' : 'pending'} ${m.guardian.consentVersion ?? ''}`,
                       )
                     : null}
-                  {m.teen ? row('Teen registration', `${m.teen.status} (${m.teen.reference})`) : null}
+                  {m.teen
+                    ? row(
+                        'Teen registration',
+                        <span>
+                          {`${m.teen.status} (${m.teen.reference})`}
+                          {m.guardian ? (
+                            <>
+                              {' · '}
+                              <Link
+                                className="text-accent hover:underline"
+                                href={`/teens/registrations?q=${encodeURIComponent(m.fullName.split(' ')[0] ?? '')}`}
+                                title="Wrong guardian e-mail? Find this registration and press Change e-mail"
+                              >
+                                Change guardian e-mail
+                              </Link>
+                            </>
+                          ) : null}
+                        </span>,
+                      )
+                    : null}
                 </dl>
               </Card>
               <Card>

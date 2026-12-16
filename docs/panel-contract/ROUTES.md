@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.13.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.14.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -435,6 +435,14 @@ Teen registrations, guardian links, turning 18.
 | POST | `/api/v1/admin/teens/{id}/close` | either | yes | yes | Close when adult terms were not accepted in time |
 | GET | `/api/v1/admin/teens/registrations` | either |  | yes | Teen registration pipeline |
 | POST | `/api/v1/admin/teens/registrations/{id}/{action}` | either | yes | yes | Approve, cancel, renew or remind (fresh guardian link by e-mail) a registration |
+
+## `admin.teens.guardian_address` Change a teen's guardian e-mail
+
+When a teen typed the parent's or guardian's e-mail wrong, an admin changes it from MADP with a reason, while the registration still waits for the guardian's first answer. The old link stops working and a fresh invitation goes to the new address while the panel's console e-mail switch is on.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| PUT | `/api/v1/admin/teens/registrations/{id}/guardian-email` | either | yes | yes | Change the guardian's e-mail while the registration waits for the guardian's first answer: body {email, reason, ticket_no?}; answers {id, reference, status, before {email}, after {email} (masked), linkSent, linkReason} |
 
 ## `admin.tickets` Support tickets
 

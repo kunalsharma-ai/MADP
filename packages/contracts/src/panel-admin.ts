@@ -1426,6 +1426,29 @@ export const TeenPipelineQuery = z.object({
 export type TeenPipelineQuery = z.infer<typeof TeenPipelineQuery>;
 export const TeenRegistrationAction = z.enum(['approve', 'cancel', 'renew', 'remind']);
 export type TeenRegistrationAction = z.infer<typeof TeenRegistrationAction>;
+/**
+ * A new e-mail for the teen's parent or guardian, when the teen typed it wrong (contract 1.14.0,
+ * admin.teens.guardian_address). Only while the registration waits for the guardian's first answer.
+ */
+export const TeenGuardianEmailChange = z
+  .object({
+    email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+    reason: Reason,
+    /** The support ticket the family asked in, so the audit entry links to it. */
+    ticketNo: z.string().trim().max(40).optional(),
+  })
+  .strict();
+export type TeenGuardianEmailChange = z.infer<typeof TeenGuardianEmailChange>;
+/** The panel's answer: addresses masked; linkReason says why no link went out (email_off, teen_not_verified, send_failed). */
+export interface TeenGuardianEmailResult {
+  id: string;
+  reference: string;
+  status: string;
+  before: { email: string };
+  after: { email: string };
+  linkSent: boolean;
+  linkReason: string | null;
+}
 
 export const DataRequestList = z.object({
   status: z.enum(['open', 'all', 'requested', 'approved', 'rejected', 'done', 'cancelled']).optional(),

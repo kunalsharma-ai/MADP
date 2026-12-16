@@ -119,6 +119,8 @@ export default async function TeenRegistrationsPage({
           items: Registration[];
           canReview?: boolean;
           canOpenMember?: boolean;
+          canChangeGuardianEmail?: boolean;
+          guardianEmailOffered?: boolean;
         }>(`/panel/teens/registrations${qs.size ? `?${qs}` : ''}`);
         // the guardian reminder card; a MADP without it (older API) just leaves the card out
         const guardian = await api<GuardianReminderView>('/panel/guardian-reminders').catch(() => null);
@@ -350,6 +352,8 @@ export default async function TeenRegistrationsPage({
                   items={pg.rows}
                   canReview={r.canReview ?? true}
                   canOpenMember={r.canOpenMember ?? false}
+                  canChangeGuardianEmail={r.canChangeGuardianEmail ?? false}
+                  guardianEmailOffered={r.guardianEmailOffered ?? false}
                 />
               )}
               <Pager

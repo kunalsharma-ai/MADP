@@ -40,6 +40,8 @@ import {
   TeenReason,
   TeenPipelineQuery,
   TeenRegistrationAction,
+  TeenGuardianEmailChange,
+  type TeenGuardianEmailResult,
   type BrandSelection,
   type PanelCode,
   type PrizeMachineList,
@@ -756,7 +758,50 @@ export class RewardsAdminController {
       ...r,
       canReview: hasOn(p, brand, ['teen.review']),
       canOpenMember: hasOn(p, brand, ['members.read']),
+      // typing a new guardian e-mail is personal data: teen.review and pii.view (contract 1.14.0)
+      canChangeGuardianEmail: hasOn(p, brand, ['teen.review', 'pii.view']),
+      guardianEmailOffered: this.panel.offers(brand, 'admin.teens.guardian_address'),
     };
+  }
+
+  /**
+   * A new e-mail for the teen's parent or guardian, when the teen typed it wrong (contract 1.14.0,
+   * admin.teens.guardian_address). Only while the registration waits for the guardian's first answer; the panel
+   * stops the old link and sends a fresh invitation to the new address while its console e-mail switch is on.
+   * Needs teen.review and pii.view, a reason; audited with masked addresses and the ticket number.
+   */
+  @RequirePermissions('teen.review', 'pii.view')
+  @Put('teens/registrations/:id/guardian-email')
+  async teenGuardianEmail(
+    @Param('id', new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(TeenGuardianEmailChange)) body: TeenGuardianEmailChange,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const brand = b as PanelCode;
+    const { email, reason, ticketNo } = body;
+    const r = await this.panel.call<TeenGuardianEmailResult>(
+      brand,
+      p.id,
+      'PUT',
+      R.teenGuardianEmail(id),
+      undefined,
+      { email, reason, ...(ticketNo ? { ticket_no: ticketNo } : {}) },
+    );
+    await this.log(req, brand, 'teen.registration.guardian_email', 'teen_registration', id, {
+      before: r.before,
+      after: r.after,
+      reason,
+      metadata: {
+        reference: r.reference,
+        status: r.status,
+        linkSent: r.linkSent,
+        ...(r.linkReason ? { linkReason: r.linkReason } : {}),
+        ...(ticketNo ? { ticketNo } : {}),
+      },
+    });
+    return r;
   }
 
   /** approve (manual review), cancel, renew (expired invitation) or remind (fresh guardian link by e-mail), each with a reason. */
