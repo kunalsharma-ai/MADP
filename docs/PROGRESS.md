@@ -1,5 +1,24 @@
 # Progress
 
+## Change a teen's guardian e-mail from MADP (2026-12-16)
+
+A teen wrote in a ticket that they typed their father's e-mail wrong at sign-up. Nobody could fix it: no panel served a
+change and MADP had no screen. Contract 1.14.0 adds `admin.teens.guardian_address` (MFR, T2O and MHO PRs).
+
+### Completed and tested
+- Teen registrations: a **Change e-mail** link under the guardian's address on rows still waiting for the guardian
+  (and expired ones). New address, reason, optional ticket no.; the toast says whether the fresh link went out, or why
+  not (console e-mail switch off, teen not confirmed yet, mail failed). Member page: "Change guardian e-mail" opens the
+  registration.
+- API `PUT /panel/teens/registrations/:id/guardian-email`: needs `teen.review` and `pii.view`; audited as
+  `teen.registration.guardian_email` with masked addresses, the ticket and whether a link was sent.
+- `test/teen-guardian-email.test.ts` for T2O, MFR and MHO against a stand-in panel (501 without the capability, 403
+  without the permissions, the panel's 409 passed on). Panel tests in each panel PR (MongoDB).
+
+### Not done
+- Not deployed: needs new panel images (MFR `main`, T2O and MHO `Main`) and a new MADP image, then Check contract.
+- Once the guardian has answered from the wrong address, the change is refused; cancel the registration instead.
+
 ## Team chat in MADP (2026-12-09)
 
 Members of MFR write to the team from the Messages page of the member area; until now nobody could read those chats

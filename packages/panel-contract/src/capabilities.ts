@@ -326,6 +326,14 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  // ---- the guardian's e-mail on a teen registration (since 1.14.0) ----------------------------------------------
+  'admin.teens.guardian_address': {
+    title: "Change a teen's guardian e-mail",
+    purpose:
+      "When a teen typed the parent's or guardian's e-mail wrong, an admin changes it from MADP with a reason, while the registration still waits for the guardian's first answer. The old link stops working and a fresh invitation goes to the new address while the panel's console e-mail switch is on.",
+    surface: 'admin',
+    personal: true,
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -361,6 +369,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.social_follows',
   'admin.ratings',
   'admin.chat',
+  'admin.teens.guardian_address',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(

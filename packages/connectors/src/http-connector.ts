@@ -607,6 +607,8 @@ export const PANEL_ADMIN_ROUTES = {
   teenRegistrations: adm('teenRegistrations'),
   teenRegistrationAction: (id: string, action: 'approve' | 'cancel' | 'renew' | 'remind') =>
     adm('teenRegistrationAction', { id, action }),
+  // the guardian's e-mail typed wrong by the teen (contract 1.14.0, admin.teens.guardian_address)
+  teenGuardianEmail: (id: string) => adm('teenGuardianEmail', { id }),
   dataRequests: adm('dataRequests'),
   dataRequest: (id: string) => adm('dataRequest', { id }),
   dataRequestDecision: (id: string) => adm('dataRequestDecision', { id }),

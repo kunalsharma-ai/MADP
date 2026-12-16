@@ -839,6 +839,14 @@ const ADMIN: Record<string, ResourceSpec> = {
     methods: { POST: 'Approve, cancel, renew or remind (fresh guardian link by e-mail) a registration' },
     enums: { action: ['approve', 'cancel', 'renew', 'remind'] },
   },
+  // the parent or guardian's e-mail typed wrong by the teen (since 1.14.0)
+  teenGuardianEmail: {
+    path: `${A}/teens/registrations/{id}/guardian-email`,
+    capability: 'admin.teens.guardian_address',
+    methods: {
+      PUT: "Change the guardian's e-mail while the registration waits for the guardian's first answer: body {email, reason, ticket_no?}; answers {id, reference, status, before {email}, after {email} (masked), linkSent, linkReason}",
+    },
+  },
   // data requests
   dataRequests: {
     path: `${A}/data-requests`,

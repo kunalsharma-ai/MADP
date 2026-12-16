@@ -5,13 +5,24 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
-import { Ban, BellRing, Check, Copy, ExternalLink, Mail, RefreshCw, UserRound, X } from 'lucide-react';
+import {
+  Ban,
+  BellRing,
+  Check,
+  Copy,
+  ExternalLink,
+  Mail,
+  PencilLine,
+  RefreshCw,
+  UserRound,
+  X,
+} from 'lucide-react';
 import type { GuardianReminderPlan } from '@madp/contracts';
-import type { TeenRegistrationStatus } from '@madp/contracts';
+import type { TeenGuardianEmailResult, TeenRegistrationStatus } from '@madp/contracts';
 import { reasonAction } from '@/app/step4-actions';
 import { Badge, btn, fmtDate, input } from '@/components/ui';
 import { LABEL } from './labels';
-import { guardianSendNow } from './guardian-actions';
+import { changeGuardianEmail, guardianSendNow } from './guardian-actions';
 import { PlanResult } from './guardian-reminders';
 
 type Action = 'approve' | 'cancel' | 'renew' | 'remind';
@@ -93,6 +104,87 @@ function expiry(r: Registration) {
   return { text: `link until ${fmtDate(r.expiresAt)}`, tone: 'neutral' as const };
 }
 
+/** Steps in which the guardian has not answered yet, so their e-mail can still be changed (contract 1.14.0). */
+const EMAIL_CHANGE_STEPS = new Set<string>(['pending_guardian_approval', 'expired']);
+const canChangeEmailAt = (r: Registration) =>
+  EMAIL_CHANGE_STEPS.has(r.status) || (r.status === 'initial_registration' && Boolean(r.guardian.email));
+
+/** What happened to the link after a new guardian e-mail, in plain words. */
+function emailChangeMessage(res: TeenGuardianEmailResult) {
+  const to = res.after.email;
+  if (res.linkSent)
+    return `New guardian e-mail saved. A fresh invitation went to ${to}; the old link stopped working.`;
+  if (res.linkReason === 'email_off')
+    return "New guardian e-mail saved and the old link stopped working. No mail went out because the panel's console e-mail switch is off: send the link with Remind guardian or Remind now (e-mail).";
+  if (res.linkReason === 'teen_not_verified')
+    return 'New guardian e-mail saved. The invitation goes to the new address as soon as the teen confirms their own e-mail.';
+  return 'New guardian e-mail saved, but the mail could not be sent just now. Try Remind guardian in a few minutes.';
+}
+
+/** The form to type the guardian's right e-mail (the teen typed it wrong), with a reason and the ticket number. */
+function GuardianEmailBox({
+  r,
+  pending,
+  onGo,
+  onCancel,
+}: {
+  r: Registration;
+  pending: boolean;
+  onGo: (email: string, reason: string, ticketNo: string) => void;
+  onCancel: () => void;
+}) {
+  const [email, setEmail] = useState('');
+  const [reason, setReason] = useState('');
+  const [ticket, setTicket] = useState('');
+  const ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && reason.trim().length >= 5;
+  return (
+    <div className="grid w-full max-w-80 min-w-60 gap-1.5 text-[12px]">
+      <p className="text-fg-3">
+        Now: <span className="font-mono">{r.guardian.email || 'none'}</span>
+      </p>
+      <input
+        autoFocus
+        type="email"
+        className={input}
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder="The guardian's right e-mail"
+        aria-label="New guardian e-mail"
+      />
+      <input
+        className={input}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Reason, e.g. Teen typed his father's e-mail wrong"
+        aria-label="Reason"
+      />
+      <input
+        className={input}
+        value={ticket}
+        onChange={(e) => setTicket(e.target.value)}
+        placeholder="Ticket no. (optional)"
+        aria-label="Ticket number"
+      />
+      <p className="text-fg-3">
+        Check the address with the family first. The old link stops working, and a fresh invitation goes to
+        the new address while the panel&apos;s console e-mail switch is on.
+      </p>
+      <div className="flex gap-2">
+        <button
+          className={btn.primary}
+          disabled={pending || !ok}
+          onClick={() => onGo(email.trim(), reason.trim(), ticket.trim())}
+        >
+          Change e-mail
+        </button>
+        <button className={btn.ghost} onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** A reason box under the buttons, for one registration or for the ticked ones. */
 function ReasonBox({
   action,
@@ -152,10 +244,16 @@ export function RegistrationBoard({
   items,
   canReview,
   canOpenMember,
+  canChangeGuardianEmail = false,
+  guardianEmailOffered = false,
 }: {
   items: Registration[];
   canReview: boolean;
   canOpenMember: boolean;
+  /** teen.review and pii.view */
+  canChangeGuardianEmail?: boolean;
+  /** whether this panel's build serves the change (contract 1.14.0) */
+  guardianEmailOffered?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -163,6 +261,17 @@ export function RegistrationBoard({
   const [asking, setAsking] = useState<{ id: string; action: Action | 'reject' } | null>(null);
   const [bulkAsk, setBulkAsk] = useState<Action | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const changeEmail = (r: Registration, email: string, reason: string, ticketNo: string) =>
+    start(async () => {
+      const res = await changeGuardianEmail(r.id, email, reason, ticketNo || undefined);
+      if (!res.ok) return void toast.error(res.error);
+      const msg = `${r.reference}: ${emailChangeMessage(res.data)}`;
+      if (res.data.linkSent || res.data.linkReason === 'teen_not_verified') toast.success(msg);
+      else toast.warning(msg);
+      setEditing(null);
+      router.refresh();
+    });
   const open = items.find((i) => i.id === openId) ?? null;
   // "Remind now (e-mail)": MADP's guardian reminder for the ticked rows, dry run first
   const [gPlan, setGPlan] = useState<GuardianReminderPlan | null>(null);
@@ -393,9 +502,30 @@ export function RegistrationBoard({
                         </button>
                       ) : null}
                     </div>
+                    {canChangeGuardianEmail && canChangeEmailAt(r) ? (
+                      <button
+                        className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:text-fg-3 disabled:no-underline"
+                        disabled={!guardianEmailOffered}
+                        title={
+                          guardianEmailOffered
+                            ? 'The teen typed it wrong? Type the right one; a fresh link goes there'
+                            : "This panel's build can't change it yet. Once the panel is updated, press Check contract on Panel connections."
+                        }
+                        onClick={() => (setAsking(null), setEditing(r.id))}
+                      >
+                        <PencilLine className="size-3" aria-hidden /> Change e-mail
+                      </button>
+                    ) : null}
                   </td>
                   <td className="px-3 py-3">
-                    {ask ? (
+                    {editing === r.id ? (
+                      <GuardianEmailBox
+                        r={r}
+                        pending={pending}
+                        onGo={(email, reason, ticket) => changeEmail(r, email, reason, ticket)}
+                        onCancel={() => setEditing(null)}
+                      />
+                    ) : ask ? (
                       <ReasonBox
                         action={ask}
                         count={1}
@@ -412,7 +542,7 @@ export function RegistrationBoard({
                                 <button
                                   key={a}
                                   className={`${btn.ghost} ${ACT[a].danger ? 'text-danger' : a === 'approve' ? 'text-teal' : ''}`}
-                                  onClick={() => setAsking({ id: r.id, action: a })}
+                                  onClick={() => (setEditing(null), setAsking({ id: r.id, action: a }))}
                                 >
                                   <Icon className="size-3.5" aria-hidden /> {ACT[a].label}
                                 </button>

@@ -209,6 +209,16 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.14.0** (2026-12-16): one optional capability so support fixes a guardian e-mail the teen typed wrong. Not assumed
+  for the shared backend; a panel without it answers 501 in MADP before anything is sent.
+  - `admin.teens.guardian_address`: `PUT /api/v1/admin/teens/registrations/{id}/guardian-email` with `{email, reason,
+ticket_no?}` (`{id}` as the registration pipeline lists it: MFR's registration id, T2O's and MHO's teen member id).
+    Only while the guardian has not answered (`pending_guardian_approval` or `expired`; MHO also before the teen
+    confirmed their e-mail); otherwise 409 `bad_state`. 422 `invalid_email`, `guardian_own_email` (the teen's
+    address), `guardian_is_teen`; 409 `unchanged`; a reason of at least 5 characters. The old guardian link stops
+    working at once, and a fresh invitation goes to the new address while the panel's `email_admin_actions` switch is
+    on. Answers `{id, reference, status, before {email}, after {email} (masked), linkSent, linkReason (null |
+    email_off | teen_not_verified | send_failed)}`.
 - **1.13.0** (2026-12-09): one optional capability so the team answers members' Messages-page chat from MADP. MFR
   already serves these routes (it declared `admin.chat` before MADP knew it). Not assumed for the shared backend; a
   panel without it answers 501 in MADP before anything is sent. T2O and MHO have no member chat.

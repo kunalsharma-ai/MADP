@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import type { GuardianReminderPlan, GuardianReminderRules } from '@madp/contracts';
+import type { GuardianReminderPlan, GuardianReminderRules, TeenGuardianEmailResult } from '@madp/contracts';
 import { api, ApiError } from '@/lib/api';
 
 /** Guardian reminders on the Teen registrations screen. MADP's API checks permissions and writes the audit trail. */
@@ -50,4 +50,17 @@ export async function guardianSendNow(ids: string[], dryRun: boolean, reason?: s
 
 export async function guardianPreview(step: 1 | 2) {
   return run(() => api<{ subject: string; html: string; text: string }>(`${P}/preview?step=${step}`), false);
+}
+
+/**
+ * A new e-mail for the teen's parent or guardian, when the teen typed it wrong (contract 1.14.0). The panel stops the
+ * old link and, while its console e-mail switch is on, sends a fresh invitation to the new address.
+ */
+export async function changeGuardianEmail(id: string, email: string, reason: string, ticketNo?: string) {
+  return run(() =>
+    api<TeenGuardianEmailResult>(`/panel/teens/registrations/${encodeURIComponent(id)}/guardian-email`, {
+      method: 'PUT',
+      json: { email, reason, ...(ticketNo ? { ticketNo } : {}) },
+    }),
+  );
 }
