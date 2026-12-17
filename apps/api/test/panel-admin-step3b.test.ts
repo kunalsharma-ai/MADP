@@ -151,7 +151,9 @@ describe('super admin step 3b through the panel admin API', () => {
     // no address on this ticket, so no support e-mail is queued (see support-mail.test.ts for one that is)
     expect(r.body.memberMail).toBe('no_address');
     const sentReply = panel.seen.filter((s) => s.path.endsWith('/reply')).at(-1)!;
-    expect(String(sentReply.body!.agentName)).toContain('(support team)');
+    // members see the panel's support team, never the admin who answered
+    expect(String(sentReply.body!.agentName)).toMatch(/^Team .+ Support$/);
+    expect(String(sentReply.body!.agentName)).not.toMatch(/agent|\(support team\)/i);
     const [a] = await audit('support.ticket.reply');
     expect(JSON.stringify(a)).not.toContain('asked the client'); // the text stays in the panel, not the audit log
     await request(t.server)

@@ -43,6 +43,7 @@ import { adminUsers } from '../db/schema.js';
 import { PanelAdminService } from './panel-admin.service.js';
 import { MailSender } from '../engagement/mail-sender.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
+import { SupportMailer } from '../support/support-mailer.js';
 
 const Id = z.string().regex(/^[a-f0-9]{24}$/i, 'an id');
 type Change = { before: Record<string, unknown> | null; after: Record<string, unknown> };
@@ -66,6 +67,7 @@ export class SupportAdminController {
     private readonly audit: AuditService,
     private readonly sender: MailSender,
     private readonly registry: ConnectorRegistry,
+    private readonly mailer: SupportMailer,
   ) {}
 
   /**
@@ -227,9 +229,15 @@ export class SupportAdminController {
     const left = body.internal ? [] : unfilledPlaceholders(body.message);
     if (left.length) throw new UnprocessableEntityException(unfilledMessage(left));
     const t = await this.ticket(p, brand, id, req);
-    const me = await this.database.db.query.adminUsers.findFirst({ where: eq(adminUsers.id, p.id) });
-    // members see the agent's first name only
-    const agentName = `${(me?.displayName ?? 'Support').split(' ')[0]} (support team)`;
+    // Members see the panel's support team (its signature, e.g. "Team Turn2Opinion Support"), never the admin's own
+    // name (Kunal, 17 Dec 2026). An internal note, which only the team sees, keeps the admin's first name. Who
+    // answered is always in the audit log below (actor).
+    const me = body.internal
+      ? await this.database.db.query.adminUsers.findFirst({ where: eq(adminUsers.id, p.id) })
+      : null;
+    const agentName = body.internal
+      ? (me?.displayName ?? 'Support').split(' ')[0]
+      : await this.mailer.teamName(brand);
     const r = await this.panel.call<{ id: string; internal: boolean; status: string; emailSent: boolean }>(
       brand,
       p.id,
