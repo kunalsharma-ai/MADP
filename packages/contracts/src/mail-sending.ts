@@ -89,9 +89,26 @@ export type AutomationSendNow = z.infer<typeof AutomationSendNow>;
 export const MailCancel = z.object({ reason: Reason }).strict();
 export type MailCancel = z.infer<typeof MailCancel>;
 
+/**
+ * A mail's status in the Queue and log. `panel_sent` and `panel_failed` (17 Dec 2026) are mails a panel sends itself
+ * from its own mail server when MADP asks it to (MFR's guardian Remind and Renew): MADP never sends or retries them and
+ * they do not count towards the brand's daily limit. They are listed so an admin can see whether the mail went.
+ */
+export const MAIL_STATUSES = [
+  'queued',
+  'sending',
+  'sent',
+  'failed',
+  'cancelled',
+  'skipped',
+  'panel_sent',
+  'panel_failed',
+] as const;
+export type MailStatus = (typeof MAIL_STATUSES)[number];
+
 export const MailQueueQuery = z.object({
   panel: PanelCode.optional(),
-  status: z.enum(['queued', 'sending', 'sent', 'failed', 'cancelled', 'skipped']).optional(),
+  status: z.enum(MAIL_STATUSES).optional(),
   /** Page size. */
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** 1-based page (Queue and log pages, 11 Dec 2026). */
@@ -142,7 +159,7 @@ export interface MailControlView {
   /** The data this MADP holds: DEMO members are never e-mailed, whatever the switches say. */
   dataMode: string;
   panels: MailPanelControl[];
-  totals: Record<'queued' | 'sending' | 'sent' | 'failed' | 'cancelled' | 'skipped', number>;
+  totals: Record<MailStatus, number>;
   canFlip: boolean;
   canSend: boolean;
 }

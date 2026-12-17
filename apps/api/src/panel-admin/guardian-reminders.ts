@@ -533,11 +533,11 @@ export class GuardianReminders {
         failed++;
         continue;
       }
+      // outboxId is kept on a retry: a panel reminder updates its earlier Queue and log row instead of adding one
       const fresh = {
         via: d.via,
         state: 'queued',
         error: null,
-        outboxId: null,
         trigger: manual ? 'manual' : 'auto',
         createdBy: actor.system ? null : actor.id,
         createdAt: now,
@@ -563,20 +563,19 @@ export class GuardianReminders {
           set: fresh,
           setWhere: eq(guardianReminderLog.state, 'failed'),
         })
-        .returning({ id: guardianReminderLog.id });
+        .returning({ id: guardianReminderLog.id, outboxId: guardianReminderLog.outboxId });
       if (!log) continue; // a parallel run took this step
+      const why = `${manual ? 'Remind guardian now' : 'Automatic guardian reminder'} (step ${d.step} of ${GUARDIAN_MAX_REMINDERS})`;
       try {
         if (d.via === 'panel') {
           await this.panel.call(panel, actorId, 'POST', R.teenRegistrationAction(d.id, 'remind'), undefined, {
-            reason:
-              `${manual ? 'Remind guardian now' : 'Automatic guardian reminder'} (step ${d.step} of ${GUARDIAN_MAX_REMINDERS})${opts.reason ? `: ${opts.reason}` : ''}`.slice(
-                0,
-                500,
-              ),
+            reason: `${why}${opts.reason ? `: ${opts.reason}` : ''}`.slice(0, 500),
           });
+          // the panel mailed the guardian itself: listed in the Queue and log as "sent by the panel"
+          const outboxId = await this.panelMailRow(mode, panel, d, log.outboxId, why, actor, true, null);
           await this.db
             .update(guardianReminderLog)
-            .set({ state: 'done' })
+            .set({ state: 'done', outboxId })
             .where(eq(guardianReminderLog.id, log.id));
         } else {
           const stopUrl = this.stopUrl(panel, d.email);
@@ -609,12 +608,19 @@ export class GuardianReminders {
       } catch (e) {
         failed++;
         // kept as failed with the reason, so the card shows it; the step stays open for the next run
-        const why = failReason(e);
+        const fail = failReason(e);
+        let outboxId = log.outboxId;
+        if (d.via === 'panel') {
+          panelRefused = fail;
+          // shown in the Queue and log as "the panel did not send it", one row per reminder step
+          outboxId = await this.panelMailRow(mode, panel, d, log.outboxId, why, actor, false, fail).catch(
+            () => log.outboxId,
+          );
+        }
         await this.db
           .update(guardianReminderLog)
-          .set({ state: 'failed', error: why })
+          .set({ state: 'failed', error: fail, outboxId })
           .where(eq(guardianReminderLog.id, log.id));
-        if (d.via === 'panel') panelRefused = why;
       }
     }
     if (!manual)
@@ -660,6 +666,82 @@ export class GuardianReminders {
       queued += out.queued ?? 0;
     }
     return { panels, queued };
+  }
+
+  /** The Queue and log row of a reminder the panel sends itself (sent, or refused with the panel's reason). */
+  private panelMailRow(
+    mode: DataMode,
+    panel: string,
+    d: Decision,
+    existing: string | null,
+    why: string,
+    actor: Actor,
+    ok: boolean,
+    error: string | null,
+  ): Promise<string> {
+    return this.sender.recordPanelMail({
+      id: existing,
+      dataMode: mode,
+      panel,
+      to: d.email,
+      step: d.step,
+      subject: `Guardian reminder ${d.step} of ${GUARDIAN_MAX_REMINDERS}: fresh consent link (${d.reference})`,
+      ok,
+      error,
+      reason: `${why}, sent by ${panel.toUpperCase()}'s own Remind`,
+      actor,
+    });
+  }
+
+  /**
+   * Remind or Renew pressed on a Teen registrations row (17 Dec 2026): the panel e-mails the guardian a fresh link
+   * itself. Written to the Queue and log like the automatic ones, so the admin sees whether it went. Best effort: the
+   * guardian's address is looked up (masked, never in full) by the registration's reference; a failure here never
+   * changes the answer of the action itself.
+   */
+  async recordBoardAction(
+    panel: PanelCode,
+    id: string,
+    action: 'remind' | 'renew',
+    result: { ok: true; reference: string | null } | { ok: false; error: string },
+    reason: string,
+    actor: Actor,
+  ): Promise<void> {
+    try {
+      let reference = result.ok ? result.reference : null;
+      let toMasked: string | null = null;
+      try {
+        const r = await this.panel.call<{ items?: PanelRegistration[] }>(
+          panel,
+          actor.id ?? GUARDIAN_SCHEDULER_ACTOR,
+          'GET',
+          R.teenRegistrations,
+          reference ? { q: reference } : { q: id },
+        );
+        const row = (r.items ?? []).find((i) => i?.id === id);
+        if (row) {
+          reference = reference ?? row.reference ?? null;
+          const raw = row.guardian?.email ? String(row.guardian.email) : null;
+          toMasked = raw ? (/[*•…]/.test(raw) ? raw : maskEmail(raw)) : null;
+        }
+      } catch {
+        /* the row is written without the address */
+      }
+      const label = action === 'remind' ? 'Guardian reminder' : 'Guardian link renewed';
+      await this.sender.recordPanelMail({
+        dataMode: this.mode(),
+        panel,
+        to: null,
+        toMasked,
+        subject: `${label} from Teen registrations: fresh consent link (${reference ?? id})`,
+        ok: result.ok,
+        error: result.ok ? null : result.error,
+        reason: `${action === 'remind' ? 'Remind' : 'Renew'} pressed on Teen registrations: ${reason}`,
+        actor,
+      });
+    } catch {
+      /* never fails the admin's action */
+    }
   }
 
   // --- the guardian's own "Stop these reminders" link ----------------------------------------------------------
