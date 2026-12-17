@@ -18,8 +18,13 @@ const STATUS_TONE: Record<string, 'teal' | 'warn' | 'danger' | 'neutral'> = {
   failed: 'danger',
   cancelled: 'neutral',
   skipped: 'neutral',
+  panel_sent: 'teal',
+  panel_failed: 'danger',
 };
-const STATUSES = ['queued', 'sent', 'failed', 'cancelled', 'skipped'] as const;
+const STATUSES = ['queued', 'sent', 'failed', 'cancelled', 'skipped', 'panel_sent', 'panel_failed'] as const;
+/** What a status is called on screen: the two panel ones are mails a panel sends from its own mail server. */
+const STATUS_LABEL: Record<string, string> = { panel_sent: 'sent by panel', panel_failed: 'panel did not send' };
+const statusLabel = (s: string) => STATUS_LABEL[s] ?? s;
 
 export default async function SendingPage({ searchParams }: { searchParams: Promise<{ status?: string; page?: string; size?: string }> }) {
   const sp = await searchParams;
@@ -83,6 +88,9 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
               Waiting {fmt(view.totals.queued)} · sent {fmt(view.totals.sent)} · failed {fmt(view.totals.failed)} · cancelled{' '}
               {fmt(view.totals.cancelled)}
               {view.totals.skipped ? ` · DEMO skipped ${fmt(view.totals.skipped)}` : ''}
+              {view.totals.panel_sent || view.totals.panel_failed
+                ? ` · sent by a panel ${fmt(view.totals.panel_sent)}${view.totals.panel_failed ? ` (${fmt(view.totals.panel_failed)} refused)` : ''}`
+                : ''}
             </p>
             {!view.smtpReady ? (
               <p className="text-[12px] text-warn">
@@ -137,7 +145,7 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
       <Card className="mt-4 scroll-mt-24" id="queue">
         <CardHeader
           title="Queue and log"
-          hint="Every mail MADP sends: waiting, sent, failed, cancelled. Addresses are masked. Point at (or tap) a status to see why."
+          hint="Every mail MADP sends: waiting, sent, failed, cancelled. Mails a panel sends itself (MFR's guardian Remind) show as sent by panel. Addresses are masked. Point at (or tap) a status to see why."
           action={
             <span className="flex flex-wrap gap-1.5">
               <Link className={pill(!status)} href={`/communications/sending${sizeQs ? `?${sizeQs}` : ''}#queue`}>
@@ -145,7 +153,7 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
               </Link>
               {STATUSES.map((s) => (
                 <Link key={s} className={pill(status === s)} href={`/communications/sending?status=${s}${sizeQs ? `&${sizeQs}` : ''}#queue`}>
-                  {s}
+                  {statusLabel(s)}
                 </Link>
               ))}
             </span>
@@ -170,16 +178,16 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
                 <td className="px-5 py-2.5">
                   <StatusReason
                     tone={STATUS_TONE[m.status] ?? 'neutral'}
-                    badge={<Badge tone={STATUS_TONE[m.status] ?? 'neutral'}>{m.status}</Badge>}
+                    badge={<Badge tone={STATUS_TONE[m.status] ?? 'neutral'}>{statusLabel(m.status)}</Badge>}
                     title={m.why.title}
                     lines={[
-                      m.why.at ? `${m.status === 'sent' ? 'At' : 'Until'} ${fmtDate(m.why.at)}` : null,
+                      m.why.at ? `${m.status === 'sent' || m.status === 'panel_sent' ? 'At' : 'Until'} ${fmtDate(m.why.at)}` : null,
                       m.why.detail,
                       m.reason ? `Why it was queued: ${m.reason}` : null,
                     ]}
                     error={m.why.error}
                   />
-                  {m.status === 'failed' || (m.status === 'queued' && m.attempts > 0) ? (
+                  {m.status === 'failed' || m.status === 'panel_failed' || (m.status === 'queued' && m.attempts > 0) ? (
                     <span className="mt-0.5 block max-w-56 truncate text-[11px] text-fg-3" title={m.why.title}>
                       {m.why.title}
                     </span>

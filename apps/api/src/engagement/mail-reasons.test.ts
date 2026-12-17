@@ -121,3 +121,29 @@ describe('mailStatusReason', () => {
     ).toBe('Dropped by the sender: more than 48 hours late');
   });
 });
+
+describe('mails a panel sends itself (17 Dec 2026)', () => {
+  it('panel_sent says the panel mailed it, not MADP', () => {
+    const r = mailStatusReason(
+      row({ source: 'guardian', panel: 'mfr', status: 'panel_sent', sentAt: now }),
+      ctx({ masterLive: false }),
+    );
+    expect(r.title).toBe('Sent by MFR itself');
+    expect(r.detail).toMatch(/not through MADP/);
+    expect(r.at).toBe(now.toISOString());
+  });
+  it('panel_failed explains the console e-mail switch', () => {
+    const r = mailStatusReason(
+      row({
+        source: 'guardian',
+        panel: 'mfr',
+        status: 'panel_failed',
+        lastError: 'E-mails from the console are off for this brand',
+      }),
+      ctx(),
+    );
+    expect(r.title).toBe('MFR did not send it');
+    expect(r.detail).toMatch(/Feature switches/);
+    expect(r.error).toMatch(/console are off/);
+  });
+});

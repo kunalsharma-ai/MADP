@@ -57,7 +57,12 @@ with `source = 'guardian'`.
 ## When a reminder does not go out (11 Dec 2026)
 
 - MFR reminders go "· panel": MADP asks MFR's own Remind route, and **MFR sends the mail itself** through its own
-  mail service. They never appear in Sending control → Queue and log, which lists only MADP's own outbox.
+  mail service. Since 17 Dec 2026 each such reminder is also written to Sending control → Queue and log as **sent by
+  panel** (MFR accepted it) or **panel did not send** (MFR refused, with its reason). The same happens when an admin
+  presses Remind or Renew on Teen registrations. These rows are a record only: MADP never sends, retries or cancels
+  them, they do not count towards the brand's daily limit, and the master/brand switches do not apply to them.
+  MHO and T2O have no `remind` route (501), so nothing is listed for them from the panel; T2O's reminders are MADP's
+  own mails and already show as normal rows.
 - MFR answers 409 `email_off` while its Feature switch `email_admin_actions` is off. MADP used to drop such an attempt
   silently and try again every hour. Now the attempt is kept as **failed with the panel's reason**, the card shows
   "Last reminder that did not go out" plus a "Recent reminders" list (by the panel / by e-mail, accepted / not sent),

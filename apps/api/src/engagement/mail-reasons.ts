@@ -171,6 +171,22 @@ export function mailStatusReason(o: MailReasonRow, c: MailReasonContext): MailSt
         error: null,
         at: null,
       };
+    case 'panel_sent':
+      return {
+        title: `Sent by ${brand(o.panel)} itself`,
+        detail: `${brand(o.panel)} accepted the request and sent the mail from its own mail server, not through MADP. MADP's switches, daily limit and quiet hours do not apply to it. Whether it reached the inbox is recorded only in ${brand(o.panel)}.`,
+        error: null,
+        at: o.sentAt?.toISOString() ?? null,
+      };
+    case 'panel_failed':
+      return {
+        title: `${brand(o.panel)} did not send it`,
+        detail: /e-?mails? from the console are off|email_off/i.test(o.lastError ?? '')
+          ? `${brand(o.panel)}'s own console e-mail switch is off, so it refused. Turn it on in ${brand(o.panel)}'s Feature switches (after its mail server works). MADP tries again in the next run.`
+          : `${brand(o.panel)} refused or could not be reached. MADP tries again in the next run if the reminder is still due.`,
+        error: err,
+        at: null,
+      };
     case 'queued':
       return queuedReason(o, c, err, tries);
     default:

@@ -60,6 +60,7 @@ import { brandSettings } from '../db/schema.js';
 import { PanelAdminService } from './panel-admin.service.js';
 import { PanelCopy } from './panel-copy.js';
 import { AccountActions } from './account-actions.js';
+import { GuardianReminders, failReason } from './guardian-reminders.js';
 import { panelLacksRoute } from './member-copy.js';
 
 const Id = z.string().regex(/^[a-f0-9]{24}$/i, 'an id');
@@ -92,6 +93,7 @@ export class RewardsAdminController {
     private readonly audit: AuditService,
     private readonly copy: PanelCopy,
     private readonly accounts: AccountActions,
+    private readonly guardian: GuardianReminders,
   ) {}
 
   private log(
@@ -816,14 +818,28 @@ export class RewardsAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const r = await this.panel.call<{ reference: string; status: string }>(
-      brand,
-      p.id,
-      'POST',
-      R.teenRegistrationAction(id, action),
-      undefined,
-      body,
-    );
+    // Remind and Renew make the panel e-mail the guardian itself: listed in Sending control's Queue and log too
+    const mails = action === 'remind' || action === 'renew';
+    const actor = { id: p.id, ip: req.ip ?? null };
+    const who = mails ? await this.guardian.boardWho(brand, id, p.id) : { reference: null, toMasked: null };
+    let r: { reference: string; status: string };
+    try {
+      r = await this.panel.call<{ reference: string; status: string }>(
+        brand,
+        p.id,
+        'POST',
+        R.teenRegistrationAction(id, action),
+        undefined,
+        body,
+      );
+    } catch (e) {
+      // a panel without the action (501/404) sent nothing and there is no mail to list
+      if (mails && !panelLacksRoute(e))
+        await this.guardian.recordBoardAction(brand, id, action, { ok: false, error: failReason(e) }, body.reason, actor, who);
+      throw e;
+    }
+    if (mails)
+      await this.guardian.recordBoardAction(brand, id, action, { ok: true, reference: r.reference ?? null }, body.reason, actor, who);
     await this.log(req, brand, `teen.registration.${action}`, 'teen_registration', id, {
       after: { status: r.status },
       reason: body.reason,

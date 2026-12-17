@@ -136,7 +136,15 @@ describe('guardian reminders', () => {
   });
 
   const outbox = async () =>
-    (await sql.query(`select * from mail_outbox where source = 'guardian' order by created_at`)).rows;
+    (
+      await sql.query(
+        `select * from mail_outbox where source = 'guardian' and status not like 'panel\\_%' order by created_at`,
+      )
+    ).rows;
+  /** The mails a panel sends itself: record-only rows in the Queue and log (17 Dec 2026). */
+  const panelRows = async () =>
+    (await sql.query(`select * from mail_outbox where source = 'guardian' and status like 'panel\\_%' order by created_at`))
+      .rows;
   const audit = async (action: string) =>
     (await sql.query('select * from audit_event where action = $1 order by id desc', [action])).rows;
 
@@ -252,6 +260,11 @@ describe('guardian reminders', () => {
     const remind = panel.seen.find((s) => s.method === 'POST')!;
     expect(remind.path).toBe(`/api/v1/admin/teens/registrations/${E}/remind`);
     expect(String(remind.body!.reason)).toContain('Automatic guardian reminder (step 1 of 2)');
+    // MFR-style panel mail: listed in the Queue and log as sent by the panel, never sent or counted by MADP
+    const pr = await panelRows();
+    expect(pr).toHaveLength(1);
+    expect(pr[0]).toMatchObject({ status: 'panel_sent', step: 1, panel: 't2o', source: 'guardian' });
+    expect(pr[0].to_masked).toMatch(/\*/);
 
     // the same hour again: nothing twice
     expect(await rem.runLive()).toEqual({ panels: 1, queued: 0 });

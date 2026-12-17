@@ -123,7 +123,7 @@ export class MailSender {
         select panel, status, count(*) as n, count(*) filter (where sent_at > ${since}) as recent
         from mail_outbox group by panel, status`)
     ).rows;
-    const totals = { queued: 0, sending: 0, sent: 0, failed: 0, cancelled: 0, skipped: 0 };
+    const totals = { queued: 0, sending: 0, sent: 0, failed: 0, cancelled: 0, skipped: 0, panel_sent: 0, panel_failed: 0 };
     for (const c of counts) if (c.status in totals) totals[c.status as keyof typeof totals] += Number(c.n);
     const panels = [];
     for (const p of this.panels.all()) {
@@ -478,6 +478,67 @@ export class MailSender {
         notBefore: input.notBefore,
         reason: input.reason,
         createdBy: input.actor.system ? null : input.actor.id,
+      })
+      .returning({ id: mailOutbox.id });
+    return row!.id;
+  }
+
+  /**
+   * A mail the panel sent itself (17 Dec 2026): MFR's guardian Remind and Renew e-mail a fresh link from MFR's own mail
+   * server, so MADP never holds the mail. It is written to the Queue and log anyway, as `panel_sent` (the panel said it
+   * sent it) or `panel_failed` (the panel refused, with its reason), so an admin can see whether the guardian was
+   * mailed. MADP never sends, retries or cancels such a row (only `queued` rows are), and it does not count towards the
+   * brand's daily limit. With `id`, an earlier row of the same reminder is updated instead of adding a new one.
+   */
+  async recordPanelMail(input: {
+    id?: string | null;
+    dataMode: DataMode;
+    panel: string;
+    to: string | null;
+    toMasked?: string | null;
+    step?: number | null;
+    subject: string;
+    ok: boolean;
+    error?: string | null;
+    reason: string;
+    actor: MailActor;
+  }): Promise<string> {
+    const now = this.clock();
+    const note = input.ok
+      ? `${input.panel.toUpperCase()} sent this mail itself from its own mail server. MADP did not hold or send it.`
+      : `${input.panel.toUpperCase()} did not send this mail.`;
+    const set = {
+      status: input.ok ? 'panel_sent' : 'panel_failed',
+      lastError: input.ok ? null : (input.error ?? 'The panel refused').slice(0, 300),
+      sentAt: input.ok ? now : null,
+      notBefore: now,
+      reason: input.reason.slice(0, 500),
+      createdAt: now,
+      createdBy: input.actor.system ? null : input.actor.id,
+    };
+    if (input.id) {
+      const [row] = await this.db
+        .update(mailOutbox)
+        .set(set)
+        .where(and(eq(mailOutbox.id, input.id), inArray(mailOutbox.status, ['panel_sent', 'panel_failed'])))
+        .returning({ id: mailOutbox.id });
+      if (row) return row.id;
+    }
+    const [row] = await this.db
+      .insert(mailOutbox)
+      .values({
+        dataMode: input.dataMode,
+        panel: input.panel,
+        source: 'guardian',
+        step: input.step ?? null,
+        templateVersionId: null,
+        // the address is kept encrypted like every other row; empty when the panel did not give it
+        toEnc: this.crypto.encrypt(input.to) ?? '',
+        toMasked: input.to ? maskEmail(input.to) : (input.toMasked ?? null),
+        subject: input.subject,
+        bodyHtml: `<p>${note}</p>`,
+        bodyText: note,
+        ...set,
       })
       .returning({ id: mailOutbox.id });
     return row!.id;
