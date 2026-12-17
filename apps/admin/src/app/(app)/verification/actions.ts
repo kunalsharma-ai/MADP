@@ -58,7 +58,7 @@ export async function decideFix(id: string, decision: 'approve' | 'reject') {
 /** A "please check your details" automation draft. Sends nothing until it is approved. */
 export async function draftQualityReminder(panel: string) {
   return attempt(async () => {
-    const a = await api<{ id: string }>('/verification/reminder-draft', { method: 'POST', json: { panel } });
+    const a = await api<{ id: string; note: string }>('/verification/reminder-draft', { method: 'POST', json: { panel } });
     done();
     return a;
   });

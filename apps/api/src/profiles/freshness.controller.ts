@@ -12,7 +12,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Request } from 'express';
 import {
@@ -32,13 +32,11 @@ import {
   freshnessGoals,
   freshnessOffers,
   freshnessRules,
-  messageTemplates,
-  messageTemplateVersions,
 } from '../db/schema.js';
 import { Mongo } from '../mongo/mongo.js';
 import { AudienceService } from '../audience/audience.service.js';
 import { AuditService } from '../audit/audit.service.js';
-import { AutomationService } from '../engagement/automation.service.js';
+import { ProfileRecoveryDrafts, reminderAnswer } from '../mailers/profile-recovery.js';
 import { FreshnessService, DEFAULT_STALE_DAYS } from './freshness.service.js';
 import { maxAgeFor, topicOf } from './freshness-rules.js';
 
@@ -52,7 +50,7 @@ export class FreshnessController {
     private readonly database: Database,
     private readonly mongo: Mongo,
     private readonly audit: AuditService,
-    private readonly automations: AutomationService,
+    private readonly profileRecovery: ProfileRecoveryDrafts,
   ) {}
 
   /**
@@ -196,28 +194,18 @@ export class FreshnessController {
     @CurrentPrincipal() p: Principal,
     @Req() req: Request,
   ) {
-    const versions = await this.database.db
-      .select({ id: messageTemplateVersions.id, status: messageTemplateVersions.status })
-      .from(messageTemplateVersions)
-      .innerJoin(messageTemplates, eq(messageTemplates.id, messageTemplateVersions.templateId))
-      .where(and(eq(messageTemplates.panel, b.panel), eq(messageTemplates.kind, 'profile_recovery')))
-      .orderBy(desc(messageTemplateVersions.createdAt));
-    const pick = versions.find((v) => v.status === 'approved') ?? versions[0];
-    if (!pick)
-      throw new BadRequestException(
-        'This panel has no "profile recovery" message yet. Make one in the Mailer library first.',
-      );
-    return this.automations.create(
+    const r = await this.profileRecovery.create(
       this.audience.defaultMode(),
-      {
-        panel: b.panel,
+      b.panel,
+      (templateVersionId) => ({
         name: `Profile freshness reminder (${b.days} days)`,
         trigger: 'stale_profile',
         config: { audience: {}, completionThreshold: 0.8, requiredQuestionIds: [], minDaysBetween: 30 },
-        steps: [{ atDays: b.days, templateVersionId: pick.id, onlyIfIncomplete: false }],
-      },
+        steps: [{ atDays: b.days, templateVersionId, onlyIfIncomplete: false }],
+      }),
       { id: p.id, ip: req.ip ?? null },
     );
+    return reminderAnswer(r);
   }
 
   /**

@@ -22,7 +22,7 @@ export async function setRule(panel: string, topic: string, maxAgeDays: number |
 /** A draft reminder automation. It sends nothing until it is approved in Lifecycle automations. */
 export async function draftReminder(panel: string, days: number) {
   return attempt(async () => {
-    const a = await api<{ id: string }>('/profiles/freshness/reminder-draft', {
+    const a = await api<{ id: string; note: string }>('/profiles/freshness/reminder-draft', {
       method: 'POST',
       json: { panel, days },
     });

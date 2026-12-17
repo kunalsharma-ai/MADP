@@ -73,6 +73,7 @@ import { FilesController } from './exports/files.controller.js';
 import { InsightsService } from './insights/insights.service.js';
 import { InsightsController } from './insights/insights.controller.js';
 import { MailersService } from './mailers/mailers.service.js';
+import { ProfileRecoveryDrafts } from './mailers/profile-recovery.js';
 import { MailersController } from './mailers/mailers.controller.js';
 import { ServiceAuthGuard } from './supply360/service-auth.guard.js';
 import { ServiceClientsController, Supply360Controller } from './supply360/supply360.controller.js';
@@ -254,6 +255,7 @@ export class AppModule {
         ReportsService,
         InsightsService,
         MailersService,
+        ProfileRecoveryDrafts,
         SupportStore,
         SupportPanelGateway,
         SupportEngine,

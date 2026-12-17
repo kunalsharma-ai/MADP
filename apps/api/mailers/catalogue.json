@@ -681,6 +681,36 @@
       "user.mail",
       "user.name.first"
      ]
+    },
+    {
+     "id": "profile-check",
+     "code": null,
+     "name": "Please check your profile",
+     "group": "Lifecycle reminders",
+     "transactional": false,
+     "internal": false,
+     "trigger": "Sent by MADP from a \"please check your details\" automation (Verification & quality, Profile freshness)",
+     "subjects": [
+      "{{ user.name.first }}, could you check your Turn2Opinion profile?",
+      "A quick check of your Turn2Opinion profile details",
+      "Is your Turn2Opinion profile still up to date?"
+     ],
+     "subjectsSample": [
+      "Aarav, could you check your Turn2Opinion profile?",
+      "A quick check of your Turn2Opinion profile details",
+      "Is your Turn2Opinion profile still up to date?"
+     ],
+     "preheader": "Two minutes to check your details, such as your country, so the right surveys reach you.",
+     "cta": "Check my profile",
+     "reason": "You are receiving this because you are a member of Turn2Opinion and some of your profile details may be missing or out of date. You can change which e-mails you get at any time.",
+     "campaignKind": "profile_recovery",
+     "fields": [
+      "links.profiles",
+      "preferences_url",
+      "unsubscribe_url",
+      "user.mail",
+      "user.name.first"
+     ]
     }
    ]
   },
@@ -1332,6 +1362,37 @@
       "user.mail",
       "user.name.first"
      ]
+    },
+    {
+     "id": "profile-check",
+     "code": null,
+     "name": "Please check your profile",
+     "group": "Lifecycle reminders",
+     "transactional": false,
+     "internal": false,
+     "trigger": "Sent by MADP from a \"please check your details\" automation (Verification & quality, Profile freshness)",
+     "subjects": [
+      "{{ user.name.first }}, could you check your MyFrequentRewards profile?",
+      "A quick check of your MyFrequentRewards profile details",
+      "Is your MyFrequentRewards profile still up to date?"
+     ],
+     "subjectsSample": [
+      "Priya, could you check your MyFrequentRewards profile?",
+      "A quick check of your MyFrequentRewards profile details",
+      "Is your MyFrequentRewards profile still up to date?"
+     ],
+     "preheader": "Two minutes to check your details, such as your country, so the right surveys reach you.",
+     "cta": "Check my profile",
+     "reason": "You are receiving this because you are a member of MyFrequentRewards and some of your profile details may be missing or out of date. You can change which e-mails you get at any time.",
+     "campaignKind": "profile_recovery",
+     "fields": [
+      "links.profiles",
+      "member.email",
+      "preferences_url",
+      "unsubscribe_url",
+      "user.mail",
+      "user.name.first"
+     ]
     }
    ]
   },
@@ -1907,6 +1968,36 @@
      "reason": "You are receiving this because you chose to receive news and offers from MyHealthOpinions. You can unsubscribe at any time.",
      "campaignKind": "newsletter",
      "fields": [
+      "preferences_url",
+      "unsubscribe_url",
+      "user.mail",
+      "user.name.first"
+     ]
+    },
+    {
+     "id": "profile-check",
+     "code": null,
+     "name": "Please check your profile",
+     "group": "Lifecycle reminders",
+     "transactional": false,
+     "internal": false,
+     "trigger": "Sent by MADP from a \"please check your details\" automation (Verification & quality, Profile freshness)",
+     "subjects": [
+      "{{ user.name.first }}, could you check your MyHealthOpinions profile?",
+      "A quick check of your MyHealthOpinions profile details",
+      "Is your MyHealthOpinions profile still up to date?"
+     ],
+     "subjectsSample": [
+      "Ananya, could you check your MyHealthOpinions profile?",
+      "A quick check of your MyHealthOpinions profile details",
+      "Is your MyHealthOpinions profile still up to date?"
+     ],
+     "preheader": "Two minutes to check your details, such as your country, so the right surveys reach you.",
+     "cta": "Check my profile",
+     "reason": "You are receiving this because you are a member of MyHealthOpinions and some of your profile details may be missing or out of date. You can change which e-mails you get at any time.",
+     "campaignKind": "profile_recovery",
+     "fields": [
+      "links.profiles",
       "preferences_url",
       "unsubscribe_url",
       "user.mail",
@@ -2492,6 +2583,36 @@
       "user.mail",
       "user.name.first"
      ]
+    },
+    {
+     "id": "profile-check",
+     "code": null,
+     "name": "Please check your profile",
+     "group": "Lifecycle reminders",
+     "transactional": false,
+     "internal": false,
+     "trigger": "Sent by MADP from a \"please check your details\" automation (Verification & quality, Profile freshness)",
+     "subjects": [
+      "{{ user.name.first }}, could you check your MyHealthOpinions profile?",
+      "A quick check of your MyHealthOpinions profile details",
+      "Is your MyHealthOpinions profile still up to date?"
+     ],
+     "subjectsSample": [
+      "Meera, could you check your MyHealthOpinions profile?",
+      "A quick check of your MyHealthOpinions profile details",
+      "Is your MyHealthOpinions profile still up to date?"
+     ],
+     "preheader": "Two minutes to check your details, such as your country, so the right surveys reach you.",
+     "cta": "Check my profile",
+     "reason": "You are receiving this because you are a member of MyHealthOpinions and some of your profile details may be missing or out of date. You can change which e-mails you get at any time.",
+     "campaignKind": "profile_recovery",
+     "fields": [
+      "links.profiles",
+      "preferences_url",
+      "unsubscribe_url",
+      "user.mail",
+      "user.name.first"
+     ]
     }
    ]
   },
@@ -3067,6 +3188,36 @@
      "reason": "You are receiving this because you chose to receive news and offers from MyHealthOpinions. You can unsubscribe at any time.",
      "campaignKind": "newsletter",
      "fields": [
+      "preferences_url",
+      "unsubscribe_url",
+      "user.mail",
+      "user.name.first"
+     ]
+    },
+    {
+     "id": "profile-check",
+     "code": null,
+     "name": "Please check your profile",
+     "group": "Lifecycle reminders",
+     "transactional": false,
+     "internal": false,
+     "trigger": "Sent by MADP from a \"please check your details\" automation (Verification & quality, Profile freshness)",
+     "subjects": [
+      "{{ user.name.first }}, could you check your MyHealthOpinions profile?",
+      "A quick check of your MyHealthOpinions profile details",
+      "Is your MyHealthOpinions profile still up to date?"
+     ],
+     "subjectsSample": [
+      "Rohan, could you check your MyHealthOpinions profile?",
+      "A quick check of your MyHealthOpinions profile details",
+      "Is your MyHealthOpinions profile still up to date?"
+     ],
+     "preheader": "Two minutes to check your details, such as your country, so the right surveys reach you.",
+     "cta": "Check my profile",
+     "reason": "You are receiving this because you are a member of MyHealthOpinions and some of your profile details may be missing or out of date. You can change which e-mails you get at any time.",
+     "campaignKind": "profile_recovery",
+     "fields": [
+      "links.profiles",
       "preferences_url",
       "unsubscribe_url",
       "user.mail",

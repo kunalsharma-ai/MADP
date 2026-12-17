@@ -146,7 +146,7 @@ export function MembersPanel({
                 <button
                   className={btn.secondary}
                   disabled={pending}
-                  onClick={() => run(() => draftQualityReminder(p.panel), 'Reminder saved as a draft. It sends nothing until it is approved.')}
+                  onClick={() => run(() => draftQualityReminder(p.panel), (d) => d.note)}
                 >
                   <BellRing className="size-4" aria-hidden /> Reminder draft
                 </button>

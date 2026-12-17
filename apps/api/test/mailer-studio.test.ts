@@ -78,6 +78,12 @@ describe('mailer to studio template', () => {
     ['mho', 'mho-patient', 'newsletter', 'newsletter'],
     ['mho', 'mho-caregiver', 'newsletter', 'newsletter'],
     ['mho', 'mho-hcp', 'newsletter', 'newsletter'],
+    // The "Please check your profile" mailer MADP adds to every pack (ops/mailers/profile-check.mjs).
+    ['t2o', 't2o', 'profile-check', 'profile_recovery'],
+    ['mfr', 'mfr-system', 'profile-check', 'profile_recovery'],
+    ['mho', 'mho-patient', 'profile-check', 'profile_recovery'],
+    ['mho', 'mho-caregiver', 'profile-check', 'profile_recovery'],
+    ['mho', 'mho-hcp', 'profile-check', 'profile_recovery'],
   ] as const;
 
   it.each(CASES)('%s: %s/%s becomes a draft that passes the studio checks', async (panel, pack, id, kind) => {
@@ -102,6 +108,11 @@ describe('mailer to studio template', () => {
       expect(r.body.version.bodyHtml).toContain('{{unsubscribeUrl}}');
       expect(r.body.version.bodyText).toContain('{{unsubscribeUrl}}');
       expect(p.body.html).toContain('you chose to receive news and offers');
+    }
+    if (id === 'profile-check') {
+      expect(r.body.added).toEqual([]);
+      expect(r.body.version.bodyHtml).toContain('{{ profileUrl | default: "https://www.');
+      expect(p.body.html).toContain('some of your profile details may be missing or out of date');
     }
     if (id === 'case3-noprofiles') {
       expect(r.body.template.name).toContain('only members with no completed profile');

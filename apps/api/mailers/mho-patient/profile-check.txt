@@ -1,0 +1,24 @@
+A quick check of your MyHealthOpinions profile details
+
+Hi {{ user.name.first }},
+
+Thank you for being part of MyHealthOpinions. Some of your profile details, such as your country, may be missing or no longer correct. Could you take two minutes to check them?
+
+THREE QUICK STEPS
+1. Log in and open your profile (About You).
+2. Check your country, city and the other basic details, and correct anything that has changed.
+3. Fill in any question you skipped. Your answers save as you go.
+
+Correct details mean we can invite you to the surveys that fit you, with fewer screen-outs.
+
+Check my profile: {{ links.profiles | default: "https://www.myhealthopinions.com/?login" }}
+
+Questions? Write to support@myhealthopinions.com
+
+You are receiving this because you are a member of MyHealthOpinions and some of your profile details may be missing or out of date. You can change which e-mails you get at any time.
+Sent to {{ user.mail }}
+Email preferences: {{ preferences_url }}
+Unsubscribe: {{ unsubscribe_url }}
+
+FREQUENT RESEARCH FIELDWORK SOLUTIONS PRIVATE LIMITED
+70/1/2 Mangolpur Kalan, First Floor, West Enclave, Pitampura, Delhi 110085, India
