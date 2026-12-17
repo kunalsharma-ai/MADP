@@ -40,7 +40,7 @@ export function TodayFixes({
   const passing = data.checks.filter((c) => !(p.checks[c.key] ?? 0));
   const fixWaiting = data.fixes.some((f) => f.panel === p.panel && f.status === 'draft');
   const remind = () =>
-    run(() => draftQualityReminder(p.panel), 'Reminder saved as a draft in Lifecycle automations. It sends nothing until a second admin approves it.');
+    run(() => draftQualityReminder(p.panel), (d) => d.note);
   return (
     <Box
       id="today"

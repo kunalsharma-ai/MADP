@@ -481,13 +481,10 @@ function AdviceBox({
   const remind = () =>
     start(async () => {
       try {
-        await unwrap(draftReminder(p.panel, days));
-        toast.success(
-          'Reminder saved as a draft in Lifecycle automations. It sends nothing until it is approved.',
-          {
-            action: { label: 'Open', onClick: () => (window.location.href = '/communications/automations') },
-          },
-        );
+        const d = await unwrap(draftReminder(p.panel, days));
+        toast.success(d.note, {
+          action: { label: 'Open', onClick: () => (window.location.href = '/communications/automations') },
+        });
       } catch (e) {
         toast.error((e as Error).message);
       }
@@ -988,10 +985,8 @@ function Reminders({
           onClick={() =>
             start(async () => {
               try {
-                await unwrap(draftReminder(p.panel, days));
-                toast.success(
-                  'Saved as a draft in Lifecycle automations. It sends nothing until it is approved.',
-                );
+                const d = await unwrap(draftReminder(p.panel, days));
+                toast.success(d.note);
               } catch (e) {
                 toast.error((e as Error).message);
               }

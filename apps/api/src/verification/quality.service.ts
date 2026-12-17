@@ -12,15 +12,13 @@ import {
 } from '@madp/contracts';
 import { Database } from '../db/database.js';
 import {
-  messageTemplates,
-  messageTemplateVersions,
   qualityFixes,
   qualityGoals,
   qualityRules,
   qualitySnapshots,
 } from '../db/schema.js';
 import { AuditService } from '../audit/audit.service.js';
-import { AutomationService } from '../engagement/automation.service.js';
+import { ProfileRecoveryDrafts, reminderAnswer } from '../mailers/profile-recovery.js';
 import { CHECK_LABELS, summaryCheckSql, VerificationService } from './verification.service.js';
 import {
   adviseQuality,
@@ -53,7 +51,7 @@ export class QualityService {
     private readonly database: Database,
     private readonly verification: VerificationService,
     private readonly audit: AuditService,
-    private readonly automations: AutomationService,
+    private readonly profileRecovery: ProfileRecoveryDrafts,
   ) {}
 
   /**
@@ -415,30 +413,24 @@ export class QualityService {
   }
 
   /**
-   * A "please check your details" automation draft with the panel's newest profile-recovery message. It sends nothing
-   * until it is submitted, approved by a second admin and switched on in Lifecycle automations.
+   * "Please check your details" automation drafts with the panel's profile-recovery message (one per MHO segment when
+   * MADP drafts the message from the packs). They send nothing until they are submitted, approved by a second admin
+   * and switched on in Lifecycle automations.
    */
   async reminderDraft(mode: DataMode, panel: PanelCode, actor: Actor) {
-    const versions = await this.database.db
-      .select({ id: messageTemplateVersions.id, status: messageTemplateVersions.status })
-      .from(messageTemplateVersions)
-      .innerJoin(messageTemplates, eq(messageTemplates.id, messageTemplateVersions.templateId))
-      .where(and(eq(messageTemplates.panel, panel), eq(messageTemplates.kind, 'profile_recovery')))
-      .orderBy(desc(messageTemplateVersions.createdAt));
-    const pick = versions.find((v) => v.status === 'approved') ?? versions[0];
-    if (!pick)
-      throw new BadRequestException('This panel has no "profile recovery" message yet. Make one in the Mailer library first.');
-    return this.automations.create(
+    const r = await this.profileRecovery.create(
       mode,
-      {
-        panel,
+      panel,
+      (templateVersionId) => ({
         name: 'Data quality: please check your details',
         trigger: 'incomplete_profile',
         config: { audience: {}, completionThreshold: 0.8, requiredQuestionIds: [], minDaysBetween: 30 },
-        steps: [{ atDays: 0, templateVersionId: pick.id, onlyIfIncomplete: true }],
-      },
+        // The trigger already picks members whose profile is incomplete; onlyIfIncomplete is for registration steps.
+        steps: [{ atDays: 0, templateVersionId, onlyIfIncomplete: false }],
+      }),
       actor,
     );
+    return reminderAnswer(r);
   }
 
   /** Reviews per admin over the last 30 days and their current streak of days in a row with a review. */

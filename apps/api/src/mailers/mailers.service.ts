@@ -107,6 +107,11 @@ export class MailersService {
     return { subject: template.subjectsSample[0] ?? template.name, preheader: template.preheader, html };
   }
 
+  /** The panel's packs that have this mailer, in catalogue order. */
+  packsWith(panel: PanelCode, id: string): MailerPack[] {
+    return this.catalogue.packs.filter((p) => p.panel === panel && p.templates.some((t) => t.id === id));
+  }
+
   private find(panels: PanelCode[], packId: string, id: string): { pack: MailerPack; template: MailerTemplate } {
     const pack = this.catalogue.packs.find((p) => p.id === packId && panels.includes(p.panel));
     const template = pack?.templates.find((t) => t.id === id);

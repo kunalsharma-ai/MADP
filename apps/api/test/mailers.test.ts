@@ -25,7 +25,7 @@ describe('mailer library', () => {
     const packs = r.body.packs as Pack[];
     expect(packs.map((p) => p.id).sort()).toEqual(['mfr-lifecycle', 'mfr-system', 'mho-caregiver', 'mho-hcp', 'mho-patient', 't2o']);
     expect(new Set(packs.map((p) => p.panel))).toEqual(new Set(['t2o', 'mfr', 'mho']));
-    expect(packs.reduce((n, p) => n + p.templates.length, 0)).toBe(103); // 98 from the packs + a newsletter in t2o, mfr-system and the three MHO packs
+    expect(packs.reduce((n, p) => n + p.templates.length, 0)).toBe(108); // 98 from the packs + a newsletter and a "Please check your profile" mail in t2o, mfr-system and the three MHO packs
     expect(packs.filter((p) => p.panel === 'mho').map((p) => p.category).sort()).toEqual(['caregiver', 'healthcare_professional', 'patient']);
     for (const p of packs) for (const tp of p.templates) expect(tp.unmappedFields, `${p.id}/${tp.id}`).toEqual([]);
     // Only marketing and lifecycle mailers can become MADP campaigns; account and support mail stays with the panel.
