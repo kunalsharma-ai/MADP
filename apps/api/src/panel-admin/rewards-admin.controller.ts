@@ -821,6 +821,7 @@ export class RewardsAdminController {
     // Remind and Renew make the panel e-mail the guardian itself: listed in Sending control's Queue and log too
     const mails = action === 'remind' || action === 'renew';
     const actor = { id: p.id, ip: req.ip ?? null };
+    const who = mails ? await this.guardian.boardWho(brand, id, p.id) : { reference: null, toMasked: null };
     let r: { reference: string; status: string };
     try {
       r = await this.panel.call<{ reference: string; status: string }>(
@@ -834,11 +835,11 @@ export class RewardsAdminController {
     } catch (e) {
       // a panel without the action (501/404) sent nothing and there is no mail to list
       if (mails && !panelLacksRoute(e))
-        await this.guardian.recordBoardAction(brand, id, action, { ok: false, error: failReason(e) }, body.reason, actor);
+        await this.guardian.recordBoardAction(brand, id, action, { ok: false, error: failReason(e) }, body.reason, actor, who);
       throw e;
     }
     if (mails)
-      await this.guardian.recordBoardAction(brand, id, action, { ok: true, reference: r.reference ?? null }, body.reason, actor);
+      await this.guardian.recordBoardAction(brand, id, action, { ok: true, reference: r.reference ?? null }, body.reason, actor, who);
     await this.log(req, brand, `teen.registration.${action}`, 'teen_registration', id, {
       after: { status: r.status },
       reason: body.reason,

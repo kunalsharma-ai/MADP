@@ -706,33 +706,16 @@ export class GuardianReminders {
     result: { ok: true; reference: string | null } | { ok: false; error: string },
     reason: string,
     actor: Actor,
+    who: { reference: string | null; toMasked: string | null },
   ): Promise<void> {
     try {
-      let reference = result.ok ? result.reference : null;
-      let toMasked: string | null = null;
-      try {
-        const r = await this.panel.call<{ items?: PanelRegistration[] }>(
-          panel,
-          actor.id ?? GUARDIAN_SCHEDULER_ACTOR,
-          'GET',
-          R.teenRegistrations,
-          reference ? { q: reference } : { q: id },
-        );
-        const row = (r.items ?? []).find((i) => i?.id === id);
-        if (row) {
-          reference = reference ?? row.reference ?? null;
-          const raw = row.guardian?.email ? String(row.guardian.email) : null;
-          toMasked = raw ? (/[*•…]/.test(raw) ? raw : maskEmail(raw)) : null;
-        }
-      } catch {
-        /* the row is written without the address */
-      }
+      const reference = (result.ok ? result.reference : null) ?? who.reference;
       const label = action === 'remind' ? 'Guardian reminder' : 'Guardian link renewed';
       await this.sender.recordPanelMail({
         dataMode: this.mode(),
         panel,
         to: null,
-        toMasked,
+        toMasked: who.toMasked,
         subject: `${label} from Teen registrations: fresh consent link (${reference ?? id})`,
         ok: result.ok,
         error: result.ok ? null : result.error,
@@ -741,6 +724,28 @@ export class GuardianReminders {
       });
     } catch {
       /* never fails the admin's action */
+    }
+  }
+
+  /**
+   * Who a Remind/Renew on Teen registrations goes to: the registration's reference and its guardian's address as the
+   * panel lists it (masked here, never kept in full). Read before the action, so the panel's last call stays the
+   * action itself; any failure just leaves the Queue and log row without an address.
+   */
+  async boardWho(panel: PanelCode, id: string, actorId: string) {
+    try {
+      const r = await this.panel.call<{ items?: PanelRegistration[] }>(panel, actorId, 'GET', R.teenRegistrations, {
+        q: id,
+        full: 1,
+      });
+      const row = (r.items ?? []).find((i) => i?.id === id);
+      const raw = row?.guardian?.email ? String(row.guardian.email) : null;
+      return {
+        reference: row?.reference ?? null,
+        toMasked: raw ? (/[*•…]/.test(raw) ? raw : maskEmail(raw)) : null,
+      };
+    } catch {
+      return { reference: null, toMasked: null };
     }
   }
 
