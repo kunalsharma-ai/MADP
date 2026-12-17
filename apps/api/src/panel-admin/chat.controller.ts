@@ -32,6 +32,7 @@ import type { Principal } from '../auth/auth.types.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { AuditService } from '../audit/audit.service.js';
 import { PanelAdminService } from './panel-admin.service.js';
+import { SupportMailer } from '../support/support-mailer.js';
 
 const Id = z.string().regex(/^[a-f0-9]{24}$/i, 'a conversation id');
 
@@ -51,6 +52,7 @@ export class ChatController {
   constructor(
     private readonly panel: PanelAdminService,
     private readonly audit: AuditService,
+    private readonly mailer: SupportMailer,
   ) {}
 
   private log(req: Request, brand: PanelCode, action: string, targetId?: string, extra: object = {}) {
@@ -160,6 +162,8 @@ export class ChatController {
     const brand = b as PanelCode;
     const r = await this.panel.call<ChatReplyResult>(brand, p.id, 'POST', R.chatThreadReply(id), undefined, {
       message: body.message,
+      // the member sees the panel's support team, never the admin's own name
+      agentName: await this.mailer.teamName(brand),
       close: body.close,
       ...(body.clientId ? { clientId: body.clientId } : {}),
     });

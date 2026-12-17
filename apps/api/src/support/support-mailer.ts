@@ -10,6 +10,7 @@ import { brandSettings, supportEmailOutbox, supportMessages, supportTickets } fr
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { SupportStore } from './support-store.js';
 import { memberReplyTo } from './reply-to.js';
+import { supportTeamName } from './team-name.js';
 import { renderSupportMail, supportMailTheme, type SupportMailBrand } from './support-mail-template.js';
 
 export interface SmtpSetting {
@@ -140,6 +141,13 @@ export class SupportMailer {
     } catch (e) {
       return { ok: false, message: (e as Error).message.slice(0, 200) };
     }
+  }
+
+  /** The team name members see beside a support reply, never the admin's own name (see team-name.ts). */
+  async teamName(panel: string): Promise<string> {
+    const cfg = (await this.store.config()).panels[panel];
+    const b = await this.db.query.brandSettings.findFirst({ where: eq(brandSettings.panel, panel) });
+    return supportTeamName(cfg?.signature, b?.displayName ?? this.store.panels.shortName(panel as PanelCode));
   }
 
   /** What a brand's support e-mail shows: logo, name, signature, legal footer, privacy link and site. */

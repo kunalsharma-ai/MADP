@@ -285,6 +285,7 @@ describe('team chat in MADP (contract 1.13.0)', () => {
     expect(r.body).toMatchObject({ status: 'waiting', duplicate: false, emailSent: false });
     expect(panel.seen.at(-1)!.body).toEqual({
       message: 'Hi Asha, your points are on the way.',
+      agentName: expect.stringMatching(/^Team .+ Support$/), // the team, never the admin's own name
       close: false,
       clientId: 'click-123456',
     });
