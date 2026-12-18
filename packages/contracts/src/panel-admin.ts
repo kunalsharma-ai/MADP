@@ -389,6 +389,12 @@ export const ProfileUpdate = z
     icon: z.string().max(200).optional(),
     sortOrder: z.number().int().min(0).max(10_000).optional(),
     isActive: z.boolean().optional(),
+    /**
+     * Primary ("finish first") profile. T2O, MFR and MHO all keep surveys and the other profiles closed until a
+     * member's primary profiles are complete (MFR Profile.isPrimary, T2O/MHO Profile.primary; all three take
+     * `isPrimary` on this route).
+     */
+    isPrimary: z.boolean().optional(),
     points: z.number().int().min(0).max(10_000).nullable().optional(),
     estimatedMinutes: z.number().int().min(1).max(120).nullable().optional(),
     pages: z
@@ -435,6 +441,50 @@ export interface AboutYouCategory {
   aboutYou: { slug: string; name: string }[];
   locked: number;
   profiles: { slug: string; name: string }[];
+}
+/**
+ * The About You lock as members get it, worked out by MADP from the profiles' primary flags (all three panels), so it
+ * also shows on T2O and MHO, which have no About You list route. Saving sets the flag on every live profile of one
+ * segment: ticked = finish first.
+ */
+export const AboutYouPrimarySave = z
+  .object({
+    /** The segment as the panel spells it (any profile of the segment). */
+    category: z.string().trim().min(1).max(60),
+    ids: z
+      .array(z.string().regex(/^[a-f0-9]{24}$/i, 'a profile id'))
+      .min(1, 'Tick at least one profile')
+      .max(30),
+    reason: Reason,
+  })
+  .strict();
+export type AboutYouPrimarySave = z.infer<typeof AboutYouPrimarySave>;
+export interface AboutYouLockProfile {
+  id: string;
+  slug: string;
+  name: string;
+  isPrimary: boolean;
+}
+export interface AboutYouLockSegment {
+  /** Normalised segment key ("care giver" and "Caregiver" are one segment). Empty: profiles with no segment. */
+  key: string;
+  /** The segment as the panel spells it. */
+  category: string;
+  /**
+   * primary: the flagged profiles (what the panel uses). list: MFR's About You list (only for a segment without
+   * flags). default: no flag set yet, the panel's built-in default names. none: profiles without a segment.
+   */
+  source: 'primary' | 'list' | 'default' | 'none';
+  first: AboutYouLockProfile[];
+  /** Live profiles of the segment, in the members' order. */
+  profiles: AboutYouLockProfile[];
+  locked: number;
+}
+export interface AboutYouLock {
+  segments: AboutYouLockSegment[];
+  /** The panel also refuses locked surveys on direct links and its API (MFR). Otherwise only the member screen. */
+  serverLock: boolean;
+  canEdit: boolean;
 }
 export interface AboutYouView {
   saved: boolean;

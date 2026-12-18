@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Clock3, Gauge, Layers, TrendingDown, UserX } from 'lucide-react';
-import type { AboutYouView } from '@madp/contracts';
+import type { AboutYouLock as AboutYouLockView } from '@madp/contracts';
 import { api, ApiError } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { Card, CardHeader, EmptyState, PageHeader, btn, fmt } from '@/components/ui';
@@ -109,7 +109,7 @@ export default async function ProfilesPage({
             if (e instanceof ApiError) return { profiles: [], failed: e.message } as Completion;
             throw e;
           }),
-          api<AboutYouView & { canEdit: boolean }>(`/panel/about-you`).catch((e: unknown) => {
+          api<AboutYouLockView>(`/panel/about-you/lock`).catch((e: unknown) => {
             if (e instanceof ApiError) return null;
             throw e;
           }),
@@ -190,14 +190,14 @@ export default async function ProfilesPage({
             <Card>
               <CardHeader
                 title="About You lock"
-                hint="What a member must finish before surveys and the other profiles open. The panel checks it on every survey link and API call."
+                hint="What a member must finish before surveys and the other profiles open: the profiles set as first in each segment."
               />
               {aboutYou ? (
-                <AboutYouLock view={aboutYou} canEdit={aboutYou.canEdit} focus={category} />
+                <AboutYouLock view={aboutYou} focus={category} />
               ) : (
-                <EmptyState title="This panel does not offer the About You lock yet">
-                  The panel backend gets it with its next deploy. Until then only the member screen shows the
-                  lock.
+                <EmptyState title="The About You lock could not be read">
+                  The panel did not answer with its profile list. The profiles below are unchanged; try again
+                  in a moment.
                 </EmptyState>
               )}
             </Card>

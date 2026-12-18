@@ -1,6 +1,22 @@
-import { BadRequestException, Body, Controller, Get, Header, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Header,
+  NotFoundException,
+  NotImplementedException,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { z } from 'zod';
 import {
+  AboutYouPrimarySave,
   AboutYouSave,
   BankFile,
   MissingTranslations,
@@ -15,6 +31,7 @@ import {
   ProfileUpdate,
   QuestionCreate,
   QuestionUpdate,
+  type AboutYouLock,
   type AboutYouView,
   type BankOverview,
   type BrandSelection,
@@ -30,6 +47,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { PanelAdminService } from './panel-admin.service.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { bankToXlsx, xlsxToBank } from './bank-workbook.js';
+import { lockSegments, primaryWrites, type PanelProfile } from './about-you-lock.js';
 
 const QuestionName = z
   .string()
@@ -55,7 +73,12 @@ type Row = Record<string, unknown>;
 const VersionNumber = z.coerce.number().int().min(1).max(1_000_000);
 const ImportQuery = z.object({ dryRun: z.enum(['0', '1']).default('1') });
 /** An .xlsx file, base64 in JSON (the import route's large-body parser allows 25 MB). */
-const WorkbookUpload = z.object({ file: z.string().max(25 * 1024 * 1024).regex(/^[A-Za-z0-9+/]+={0,2}$/, 'base64') });
+const WorkbookUpload = z.object({
+  file: z
+    .string()
+    .max(25 * 1024 * 1024)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'base64'),
+});
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 type Change = { before: Record<string, unknown> | null; after: Record<string, unknown> };
 
@@ -108,7 +131,11 @@ export class QuestionBankController {
     @CurrentBrand() b: BrandSelection,
     @CurrentPrincipal() p: Principal,
   ) {
-    const { data: q } = await this.panel.cachedRead<Row & { options?: Row[] }>(b as PanelCode, p.id, R.question(name));
+    const { data: q } = await this.panel.cachedRead<Row & { options?: Row[] }>(
+      b as PanelCode,
+      p.id,
+      R.question(name),
+    );
     const options = Array.isArray(q.options) ? q.options : [];
     // whether this panel's build takes one answer at a time (contract 1.10.0); the long-list editor says so if not
     const oneAnswer = this.panel.offers(b as PanelCode, 'admin.question_bank.option');
@@ -126,12 +153,20 @@ export class QuestionBankController {
     @CurrentBrand() b: BrandSelection,
     @CurrentPrincipal() p: Principal,
   ) {
-    const { data: q } = await this.panel.cachedRead<Row & { options?: Row[] }>(b as PanelCode, p.id, R.question(name), undefined, {
-      freshMs: 60_000,
-    });
+    const { data: q } = await this.panel.cachedRead<Row & { options?: Row[] }>(
+      b as PanelCode,
+      p.id,
+      R.question(name),
+      undefined,
+      {
+        freshMs: 60_000,
+      },
+    );
     const all = (Array.isArray(q.options) ? q.options : []).filter((o) => o.isActive !== false);
     const w = query.q?.toLowerCase();
-    const hits = w ? all.filter((o) => `${String(o.value ?? '')} ${String(o.label ?? '')}`.toLowerCase().includes(w)) : all;
+    const hits = w
+      ? all.filter((o) => `${String(o.value ?? '')} ${String(o.label ?? '')}`.toLowerCase().includes(w))
+      : all;
     const pages = Math.max(1, Math.ceil(hits.length / OPTIONS_PAGE));
     const page = Math.min(query.page, pages);
     return {
@@ -384,7 +419,10 @@ export class QuestionBankController {
       'PUT',
       R.questionTranslations(name),
       undefined,
-      { ...rest, ...(options ? { options: Object.fromEntries(options.map((o) => [o.value, o.label])) } : {}) },
+      {
+        ...rest,
+        ...(options ? { options: Object.fromEntries(options.map((o) => [o.value, o.label])) } : {}),
+      },
     );
     await this.log(req, brand, 'qb.translation.set', 'question', name, {
       before: r.before,
@@ -438,11 +476,24 @@ export class QuestionBankController {
   /** The same export as an Excel workbook (Profile, Question and Option sheets, plus About). Audited like the JSON. */
   @RequirePermissions('qb.read')
   @Get('qb/export/xlsx')
-  async exportXlsx(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal, @Req() req: Request, @Res() res: Response) {
+  async exportXlsx(
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
     const brand = b as PanelCode;
-    const r = await this.panel.bankExport<{ exportedAt?: string; counts?: unknown; Profile?: Record<string, unknown>[]; Question?: Record<string, unknown>[]; Option?: Record<string, unknown>[] }>(brand, p.id);
+    const r = await this.panel.bankExport<{
+      exportedAt?: string;
+      counts?: unknown;
+      Profile?: Record<string, unknown>[];
+      Question?: Record<string, unknown>[];
+      Option?: Record<string, unknown>[];
+    }>(brand, p.id);
     const dataMode = this.registry.get(brand).dataMode;
-    await this.log(req, brand, 'qb.export', 'question_bank', brand, { metadata: { counts: r.counts, format: 'xlsx', dataMode } });
+    await this.log(req, brand, 'qb.export', 'question_bank', brand, {
+      metadata: { counts: r.counts, format: 'xlsx', dataMode },
+    });
     const name = `question-bank-${brand}${dataMode === 'demo' ? '-DEMO' : ''}-${new Date().toISOString().slice(0, 10)}.xlsx`;
     res.setHeader('content-type', XLSX);
     res.setHeader('content-disposition', `attachment; filename="${name}"`);
@@ -478,13 +529,28 @@ export class QuestionBankController {
     @Req() req: Request,
   ) {
     const { bank, problems } = await xlsxToBank(Buffer.from(body.file, 'base64'));
-    if (problems.length) throw new BadRequestException({ message: 'The workbook needs fixing before import', problems: problems.slice(0, 50) });
+    if (problems.length)
+      throw new BadRequestException({
+        message: 'The workbook needs fixing before import',
+        problems: problems.slice(0, 50),
+      });
     const parsed = BankFile.safeParse(bank);
-    if (!parsed.success) throw new BadRequestException({ message: 'The workbook is not in the bank shape', problems: parsed.error.issues.slice(0, 20).map((i) => `${i.path.join('.')}: ${i.message}`) });
+    if (!parsed.success)
+      throw new BadRequestException({
+        message: 'The workbook is not in the bank shape',
+        problems: parsed.error.issues.slice(0, 20).map((i) => `${i.path.join('.')}: ${i.message}`),
+      });
     return this.runImport(b as PanelCode, q.dryRun === '0', parsed.data, p, req, 'xlsx');
   }
 
-  private async runImport(brand: PanelCode, write: boolean, body: BankFile, p: Principal, req: Request, format: 'json' | 'xlsx') {
+  private async runImport(
+    brand: PanelCode,
+    write: boolean,
+    body: BankFile,
+    p: Principal,
+    req: Request,
+    format: 'json' | 'xlsx',
+  ) {
     if (write && !(p.brandPermissions[brand] ?? []).includes('qb.publish')) PanelAdminService.forbidden();
     const r = await this.panel.call<Record<string, unknown>>(
       brand,
@@ -607,6 +673,82 @@ export class QuestionBankController {
     const brand = b as PanelCode;
     const r = await this.panel.call<AboutYouView>(brand, p.id, 'GET', R.aboutYou);
     return { ...r, canEdit: hasOn(p, brand, ['profiles.manage']) };
+  }
+
+  /**
+   * The About You lock as members get it, on every panel: the primary flags of each segment's profiles (MFR, T2O and
+   * MHO all lock with those). MFR's About You list only counts for a segment with no flag, so it is read when the panel
+   * offers it (T2O and MHO don't: their lock is on the member screen only).
+   */
+  @RequirePermissions('qb.read')
+  @Get('about-you/lock')
+  async aboutYouLock(
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+  ): Promise<AboutYouLock> {
+    const brand = b as PanelCode;
+    const [profiles, list] = await Promise.all([
+      this.panel.call<PanelProfile[]>(brand, p.id, 'GET', R.profiles),
+      this.panel.call<AboutYouView>(brand, p.id, 'GET', R.aboutYou).catch((e: unknown) => {
+        if (e instanceof NotFoundException || e instanceof NotImplementedException) return null;
+        throw e;
+      }),
+    ]);
+    return {
+      segments: lockSegments(Array.isArray(profiles) ? profiles : [], list),
+      serverLock: list !== null,
+      canEdit: hasOn(p, brand, ['profiles.manage']),
+    };
+  }
+
+  /**
+   * Sets which profiles of one segment a member finishes first: the ticked ones get the primary flag, every other live
+   * profile of the segment gets it cleared (written explicitly, because on T2O and MHO an unset flag can still count).
+   */
+  @RequirePermissions('profiles.manage')
+  @Put('about-you/primary')
+  async saveAboutYouPrimary(
+    @Body(new ZodPipe(AboutYouPrimarySave)) body: AboutYouPrimarySave,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const brand = b as PanelCode;
+    const profiles = await this.panel.call<PanelProfile[]>(brand, p.id, 'GET', R.profiles);
+    const plan = primaryWrites(Array.isArray(profiles) ? profiles : [], body.category, body.ids);
+    if ('error' in plan) throw new BadRequestException({ code: 'invalid_value', message: plan.error });
+    const before = plan.writes.map((w) => ({
+      slug: w.slug,
+      isPrimary: profiles.find((x) => x.id === w.id)?.isPrimary === true,
+    }));
+    const failed: string[] = [];
+    // a segment has a few dozen profiles at most; four at a time keeps well inside the gateway's time limit
+    for (let i = 0; i < plan.writes.length; i += 4) {
+      await Promise.all(
+        plan.writes.slice(i, i + 4).map((w) =>
+          this.panel
+            .call(brand, p.id, 'PUT', R.profile(w.id), undefined, { isPrimary: w.isPrimary })
+            .catch((e: unknown) => {
+              failed.push(`${w.slug}: ${e instanceof Error ? e.message : 'failed'}`);
+            }),
+        ),
+      );
+    }
+    await this.log(req, brand, 'qb.about_you.primary', 'about_you', body.category, {
+      reason: body.reason,
+      metadata: {
+        category: body.category,
+        before: before.filter((x) => x.isPrimary).map((x) => x.slug),
+        after: plan.writes.filter((w) => w.isPrimary).map((w) => w.slug),
+        ...(failed.length ? { failed } : {}),
+      },
+    });
+    if (failed.length)
+      throw new BadGatewayException({
+        code: 'about_you_primary',
+        message: `${plan.writes.length - failed.length} of ${plan.writes.length} profiles were saved; ${failed.length} failed (${failed[0]}). Save again to retry.`,
+      });
+    return { ok: true, first: plan.writes.filter((w) => w.isPrimary).map((w) => w.slug) };
   }
 
   @RequirePermissions('profiles.manage')

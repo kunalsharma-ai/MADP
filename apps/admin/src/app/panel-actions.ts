@@ -354,6 +354,11 @@ export async function aboutYouSaveAction(body: {
   return run(() => api(`/panel/about-you`, { method: 'PUT', json: body }), '/profiles');
 }
 
+/** Sets which live profiles of one segment members finish first (their primary flag); the others are cleared. */
+export async function aboutYouPrimaryAction(body: { category: string; ids: string[]; reason: string }) {
+  return run(() => api(`/panel/about-you/primary`, { method: 'PUT', json: body }), '/profiles');
+}
+
 // ---- step 3a: segments, audiences, surveys, points, quality; question bank versions -----------------------------
 export async function segmentSaveAction(name: string, patch: Record<string, unknown>, reason: string) {
   return run(
