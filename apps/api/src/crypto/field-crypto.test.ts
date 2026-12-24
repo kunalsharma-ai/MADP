@@ -16,7 +16,8 @@ describe('FieldCrypto', () => {
   });
   it('detects tampering', () => {
     const t = c.encrypt('x')!.split('.');
-    t[3] = Buffer.from('y').toString('base64url');
+    // Flip the byte: a fixed one would equal the random ciphertext once in 256 runs, and nothing would be tampered.
+    t[3] = Buffer.from([Buffer.from(t[3]!, 'base64url')[0]! ^ 1]).toString('base64url');
     expect(() => c.decrypt(t.join('.'))).toThrow();
   });
   it('hashes e-mails case-insensitively and rejects junk', () => {

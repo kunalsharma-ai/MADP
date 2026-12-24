@@ -10,7 +10,10 @@ import {
   ServiceClientCreate,
   ServiceClientDelivery,
   ServiceCountsRequest,
+  Supply360Choose,
   Supply360MembersQuery,
+  Supply360PanelSettings,
+  Supply360PointsDecision,
 } from '@madp/contracts';
 import { CurrentPrincipal, Public, RequirePermissions } from '../auth/decorators.js';
 import type { Principal } from '../auth/auth.types.js';
@@ -18,6 +21,7 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import { AudienceService } from '../audience/audience.service.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { CurrentService, RequireScope, ServiceAuthGuard, type ServicePrincipal } from './service-auth.guard.js';
+import { SurveyCards } from './survey-cards.js';
 import { SurveyInvites } from './survey-invites.js';
 import { Supply360Service } from './supply360.service.js';
 
@@ -189,7 +193,10 @@ export class ServiceClientsController {
 /** Who each Supply360 project's survey went to, for MADP admins. Supply360 itself never gets this. */
 @Controller('supply360-projects')
 export class Supply360ProjectsController {
-  constructor(private readonly invites: SurveyInvites) {}
+  constructor(
+    private readonly invites: SurveyInvites,
+    private readonly cards: SurveyCards,
+  ) {}
 
   @RequirePermissions('service_clients.manage')
   @Get()
@@ -201,5 +208,27 @@ export class Supply360ProjectsController {
   @Get('members')
   members(@Query(new ZodPipe(Supply360MembersQuery)) q: Supply360MembersQuery, @CurrentPrincipal() p: Principal) {
     return this.invites.members(q, { id: p.id, pii: p.permissions.includes('panellists.pii.read') });
+  }
+
+  /** Name, minutes and points of the survey card, whether it shows on the panels, and to whom. */
+  @RequirePermissions('service_clients.manage')
+  @Put('panel')
+  panel(@Body(new ZodPipe(Supply360PanelSettings)) b: Supply360PanelSettings, @CurrentPrincipal() p: Principal) {
+    return this.cards.save(b, p);
+  }
+
+  @RequirePermissions('service_clients.manage', 'panellists.read')
+  @Post('choose')
+  @HttpCode(200)
+  choose(@Body(new ZodPipe(Supply360Choose)) b: Supply360Choose, @CurrentPrincipal() p: Principal) {
+    return this.cards.choose(b, p);
+  }
+
+  /** Approve or reject the points of members who finished. Nothing is added to a balance before this. */
+  @RequirePermissions('service_clients.manage', 'points.adjust')
+  @Post('points')
+  @HttpCode(200)
+  points(@Body(new ZodPipe(Supply360PointsDecision)) b: Supply360PointsDecision, @CurrentPrincipal() p: Principal) {
+    return this.cards.decide(b, p);
   }
 }

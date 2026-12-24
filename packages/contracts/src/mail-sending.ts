@@ -96,6 +96,8 @@ export type MailCancel = z.infer<typeof MailCancel>;
  */
 export const MAIL_STATUSES = [
   'queued',
+  /** A Supply360 survey mail that waits until an admin chooses the member (24 Dec 2026). */
+  'held',
   'sending',
   'sent',
   'failed',

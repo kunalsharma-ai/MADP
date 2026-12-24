@@ -334,6 +334,14 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  // ---- partner surveys with a personal link per member (since 1.15.0) --------------------------------------------
+  'admin.partner_surveys': {
+    title: "Partner surveys on the member's Surveys page",
+    purpose:
+      "MADP sends one card per member for a partner's survey (Supply360): the name, minutes, points and the member's own link. The panel lists it with the member's other surveys and gives out the link only when the member starts it. How it ended and whether points are due come from MADP, never from the member's browser.",
+    surface: 'admin',
+    personal: true,
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -370,6 +378,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.ratings',
   'admin.chat',
   'admin.teens.guardian_address',
+  'admin.partner_surveys',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(

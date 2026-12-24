@@ -27,6 +27,7 @@ import { nextSendTime } from '../engagement/schedule.js';
 import { SupportMailer } from '../support/support-mailer.js';
 import { signServiceRequest } from './signature.js';
 import type { ServicePrincipal } from './service-auth.guard.js';
+import { cardView, SurveyCards, type CardColumns, type SentLink } from './survey-cards.js';
 import { renderSurveyMail } from './survey-mail.js';
 
 const HOUR = 3_600_000;
@@ -112,6 +113,7 @@ export class SurveyInvites {
     private readonly engagement: EngagementService,
     private readonly mail: MailSender,
     private readonly mailer: SupportMailer,
+    private readonly cards: SurveyCards,
   ) {}
 
   private get db() {
@@ -135,6 +137,9 @@ export class SurveyInvites {
     const brands = new Map(await Promise.all(svc.panels.map(async (p) => [p, await this.brandState(p)] as const)));
 
     const results = await this.db.transaction(async (tx) => {
+      // Members an admin has not chosen keep their mail on hold, when this project goes to chosen members only.
+      const onHold = await this.cards.notChosen(tx, svc.id, body.projectRef);
+      const links: SentLink[] = [];
       const ids = body.deliveries.map((d) => d.invitationId);
       // The lock makes a repeated or parallel call see what the first one queued.
       const invitations = new Map(
@@ -149,9 +154,11 @@ export class SurveyInvites {
       const known = [...invitations.keys()];
       const prior = known.length
         ? (
-            await tx.execute<{ id: string; invitation_id: string; kind: string; status: string; reason: string | null; at: string }>(sql`
-              select id, invitation_id, kind, status, reason, coalesce(not_before, created_at) as at from survey_delivery
-              where invitation_id = any(${arr(known)}::uuid[]) order by created_at`)
+            await tx.execute<{ id: string; invitation_id: string; kind: string; status: string; reason: string | null; at: string; held: boolean }>(sql`
+              select d.id, d.invitation_id, d.kind, d.status, d.reason, coalesce(d.not_before, d.created_at) as at,
+                coalesce(mo.status = 'held', false) as held
+              from survey_delivery d left join mail_outbox mo on mo.id = d.mail_id
+              where d.invitation_id = any(${arr(known)}::uuid[]) order by d.created_at`)
           ).rows
         : [];
       const people = new Map(
@@ -203,7 +210,7 @@ export class SurveyInvites {
           refuse('demo_member');
           continue;
         }
-        const stop = this.rule(d, inv, went, now) ?? (linkAllowed(d.link, callbackUrl, this.env.NODE_ENV === 'production') ? null : 'bad_link');
+        const stop = this.rule(d, inv, went.filter((p) => !p.held), now) ?? (linkAllowed(d.link, callbackUrl, this.env.NODE_ENV === 'production') ? null : 'bad_link');
         if (stop) {
           refuse(stop);
           continue;
@@ -224,11 +231,12 @@ export class SurveyInvites {
           refuse('survey_closed');
           continue;
         }
-        if (!brand.open || brand.room <= 0) {
+        const held = onHold(inv.m);
+        if (!brand.open || (!held && brand.room <= 0)) {
           answer('refused', { reason: 'sending_off' });
           continue;
         }
-        brand.room--;
+        if (!held) brand.room--;
         const unsubscribeUrl = this.mail.unsubscribeUrl(person.m);
         const mail = renderSurveyMail(brand.look, {
           kind: d.kind,
@@ -245,6 +253,7 @@ export class SurveyInvites {
           dataMode: 'live',
           panel: person.panel,
           source: 'supply360',
+          status: held ? 'held' : 'queued',
           masterPersonId: person.person,
           eventId,
           toEnc: this.crypto.encrypt(to)!,
@@ -258,12 +267,14 @@ export class SurveyInvites {
         });
         rows.push({ id, dataMode: 'live', clientId: svc.id, invitationId: inv.id, kind: d.kind, channel: d.channel, status: 'queued', mailId, eventId, notBefore, statusAt: now });
         answer('queued', { messageId: id, notBefore });
+        links.push({ membership: inv.m, panel: person.panel, invitationId: inv.id, link: d.link });
       }
       for (let i = 0; i < mails.length; i += 100) {
         await tx.insert(communicationEvents).values(events.slice(i, i + 100));
         await tx.insert(mailOutbox).values(mails.slice(i, i + 100));
       }
       if (rows.length) await tx.insert(surveyDeliveries).values(rows);
+      await this.cards.keepLinks(tx, svc, body, links);
       return out;
     });
 
@@ -336,7 +347,7 @@ export class SurveyInvites {
         select d.id, mo.status as mail, mo.last_error as error, ce.state
         from survey_delivery d join mail_outbox mo on mo.id = d.mail_id
         left join communication_event ce on ce.id = d.event_id
-        where (d.status = 'queued' and mo.status not in ('queued', 'sending'))
+        where (d.status = 'queued' and mo.status not in ('queued', 'held', 'sending'))
           or (d.status in ('sent', 'delivered', 'opened') and ce.state in ('delivered', 'opened', 'bounced', 'complained') and ce.state <> d.status)
         limit 1000`);
       if (!rows.length) return total;
@@ -522,14 +533,17 @@ export class SurveyInvites {
     if (!project) throw new NotFoundException('No members were held for this project');
     const rows = this.memberRows(sql`ar.client_id = ${q.client} and ar.project_ref = ${q.project}`);
     const filter = sql`${q.status ? sql`r.status = ${q.status}` : sql`true`} and ${q.panel ? sql`r.panel = ${q.panel}` : sql`true`}`;
-    const [{ n } = { n: '0' }] = (await this.db.execute<{ n: string }>(sql`select count(*) as n from (${rows}) r where ${filter}`)).rows;
+    const cards = this.cards.joinTo(q.card);
+    const [{ n } = { n: '0' }] = (
+      await this.db.execute<{ n: string }>(sql`select count(*) as n from (${rows}) r ${cards.join} where ${filter} and ${cards.filter}`)
+    ).rows;
     const total = Number(n);
     const page = Math.min(q.page, Math.max(1, Math.ceil(total / q.limit)));
     const list = (
-      await this.db.execute<MemberRow & { first_name_enc: string | null; last_name_enc: string | null; email_masked: string | null }>(sql`
-        select r.*, si.first_name_enc, si.last_name_enc, si.email_masked from (${rows}) r
+      await this.db.execute<MemberRow & CardColumns & { first_name_enc: string | null; last_name_enc: string | null; email_masked: string | null }>(sql`
+        select r.*, si.first_name_enc, si.last_name_enc, si.email_masked, ${cards.columns} from (${rows}) r ${cards.join}
         join panel_membership pm on pm.id = r.m join source_identity si on si.id = pm.source_identity_id
-        where ${filter} order by r.updated_at desc, r.m limit ${q.limit} offset ${(page - 1) * q.limit}`)
+        where ${filter} and ${cards.filter} order by r.updated_at desc, r.m limit ${q.limit} offset ${(page - 1) * q.limit}`)
     ).rows;
     await this.audit.record({
       actorId: admin.id,
@@ -541,6 +555,7 @@ export class SurveyInvites {
     });
     const iso = (d: string | null) => (d ? new Date(d).toISOString() : null);
     const items: Supply360Member[] = list.map((r) => ({
+      memberId: r.m,
       personId: r.person,
       panel: r.panel,
       name: admin.pii
@@ -548,13 +563,14 @@ export class SurveyInvites {
         : null,
       email: r.email_masked,
       status: r.status,
-      reason: r.reason,
+      reason: r.reason ?? (r.status === 'waiting' && r.audience === 'chosen' && !r.chosen ? 'not_chosen' : null),
       heldAt: iso(r.held_at)!,
       sentAt: iso(r.sent_at),
       clickedAt: iso(r.clicked_at),
       reminders: Number(r.reminders),
       updatedAt: iso(r.updated_at)!,
+      card: cardView(r),
     }));
-    return { project, items, total, page, size: q.limit, namesShown: admin.pii };
+    return { project, onPanel: await this.cards.view(q.client, q.project), items, total, page, size: q.limit, namesShown: admin.pii };
   }
 }

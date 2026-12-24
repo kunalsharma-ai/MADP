@@ -209,6 +209,14 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.15.0** (2026-12-24): one optional capability so a partner's survey (Supply360) shows on the member's own Surveys
+  page. A panel survey has one link for everybody; here every member has their own. Not assumed for the shared
+  backend; MADP sends nothing to a panel without it and says so on the project page.
+  - `admin.partner_surveys`: `POST /api/v1/admin/partner-surveys` with `{project, items}` (up to 200), each
+    `{key, memberId, name, link (https), minutes, points, closesAt | null, status}`. `status` is `open`, `started`,
+    `review` (finished, points wait for an admin), `complete`, `terminate`, `overquota`, `rejected` or `withdrawn`.
+    `key` is MADP's id of the card, so the same list can be sent again. Answers `{results: [{key, ok, status?,
+    reason?}]}`; one bad item never stops the others. Points are credited only by `complete`, and only once.
 - **1.14.0** (2026-12-16): one optional capability so support fixes a guardian e-mail the teen typed wrong. Not assumed
   for the shared backend; a panel without it answers 501 in MADP before anything is sent.
   - `admin.teens.guardian_address`: `PUT /api/v1/admin/teens/registrations/{id}/guardian-email` with `{email, reason,

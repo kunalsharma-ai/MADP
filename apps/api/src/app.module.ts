@@ -52,6 +52,7 @@ import { LoyaltyService } from './loyalty/loyalty.service.js';
 import { LoyaltyController } from './loyalty/loyalty.controller.js';
 import { ParticipationController } from './loyalty/participation.controller.js';
 import { ParticipationService } from './loyalty/participation.service.js';
+import { SurveyCards } from './supply360/survey-cards.js';
 import { SurveyInvites } from './supply360/survey-invites.js';
 import { Supply360Service } from './supply360/supply360.service.js';
 import { ConsentService } from './consent/consent.service.js';
@@ -245,6 +246,7 @@ export class AppModule {
         MailWorker,
         LoyaltyService,
         ParticipationService,
+        SurveyCards,
         SurveyInvites,
         Supply360Service,
         ServiceAuthGuard,

@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.14.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.15.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -214,6 +214,14 @@ Bonus offers and ending them.
 | GET | `/api/v1/admin/offers` | either |  |  | Offers |
 | POST | `/api/v1/admin/offers` | either | yes |  | Add an offer |
 | POST | `/api/v1/admin/offers/{id}/end` | either | yes |  | End an offer |
+
+## `admin.partner_surveys` Partner surveys on the member's Surveys page
+
+MADP sends one card per member for a partner's survey (Supply360): the name, minutes, points and the member's own link. The panel lists it with the member's other surveys and gives out the link only when the member starts it. How it ended and whether points are due come from MADP, never from the member's browser.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| POST | `/api/v1/admin/partner-surveys` | either | yes | yes | Create, change, withdraw or end up to 200 cards of one project: body {project, items [{key, memberId, name, link (https), minutes, points, closesAt (or null), status (open|started|review|complete|terminate|overquota|rejected|withdrawn)}]}. `key` is MADP's id of the card; the same list can be sent again safely. Answers {results [{key, ok, status?, reason?}]} |
 
 ## `admin.points` Points
 

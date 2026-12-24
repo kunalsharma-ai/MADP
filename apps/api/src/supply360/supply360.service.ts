@@ -40,6 +40,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { AudienceService } from '../audience/audience.service.js';
 import { EngagementService } from '../engagement/engagement.service.js';
 import { contactColumns, gate, type GateRow } from '../engagement/gate.js';
+import { SurveyCards } from './survey-cards.js';
 import { SurveyInvites } from './survey-invites.js';
 import type { ServicePrincipal } from './service-auth.guard.js';
 
@@ -69,6 +70,7 @@ export class Supply360Service {
     private readonly segments: SegmentDirectory,
     private readonly mongo: Mongo,
     private readonly invites: SurveyInvites,
+    private readonly cards: SurveyCards,
   ) {}
 
   private get db() {
@@ -508,6 +510,7 @@ export class Supply360Service {
     if (r.status !== 'active') throw new ConflictException(`This reservation is ${r.status}`);
     await this.db.update(audienceReservations).set({ status: 'released', releasedAt: new Date() }).where(eq(audienceReservations.id, id));
     await this.invites.cancelWaiting(sql`si.reservation_id = ${id}`, 'Dropped: Supply360 released the hold');
+    await this.cards.touch(sql`c.invitation_id in (select id from survey_invitation where reservation_id = ${id})`);
     await this.log(svc, 'service.reservation_released', { projectRef: r.projectRef }, id);
     return { reservationId: id, status: 'released' };
   }
@@ -601,7 +604,9 @@ export class Supply360Service {
             and pe.event in ('click', 'start', 'partial', 'complete', 'terminate', 'quota_full', 'quality_fail'))),
           updated_at = now()
         where si.id = ${id}`);
-    await this.invites.stopAfterEvents([...new Set(written.map((w) => w.invitationId))]);
+    const changed = [...new Set(written.map((w) => w.invitationId))];
+    await this.invites.stopAfterEvents(changed);
+    if (changed.length) await this.cards.touch(sql`c.invitation_id = any(${arr(changed)}::uuid[])`);
     const out = { accepted: written.length, duplicates: valid.length - written.length, unknownInvitations: body.events.length - valid.length };
     await this.log(svc, 'service.participation_received', out);
     return out;

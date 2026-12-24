@@ -961,6 +961,14 @@ const ADMIN: Record<string, ResourceSpec> = {
       POST: 'Approve (show on the site) or reject (hide): body {decision: approve|reject, reason}. An approved rating can be rejected later and the other way round; the same decision twice answers 409 bad_transition. Answers {id, member, before {status}, after {status}}',
     },
   },
+  // partner surveys: one card with a personal link per member (since 1.15.0)
+  partnerSurveys: {
+    path: `${A}/partner-surveys`,
+    capability: 'admin.partner_surveys',
+    methods: {
+      POST: "Create, change, withdraw or end up to 200 cards of one project: body {project, items [{key, memberId, name, link (https), minutes, points, closesAt (or null), status (open|started|review|complete|terminate|overquota|rejected|withdrawn)}]}. `key` is MADP's id of the card; the same list can be sent again safely. Answers {results [{key, ok, status?, reason?}]}",
+    },
+  },
   // members' team chat from the panel's Messages page (since 1.13.0)
   chatSummary: {
     path: `${A}/chat/summary`,

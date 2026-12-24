@@ -123,7 +123,7 @@ export class MailSender {
         select panel, status, count(*) as n, count(*) filter (where sent_at > ${since}) as recent
         from mail_outbox group by panel, status`)
     ).rows;
-    const totals = { queued: 0, sending: 0, sent: 0, failed: 0, cancelled: 0, skipped: 0, panel_sent: 0, panel_failed: 0 };
+    const totals = { queued: 0, held: 0, sending: 0, sent: 0, failed: 0, cancelled: 0, skipped: 0, panel_sent: 0, panel_failed: 0 };
     for (const c of counts) if (c.status in totals) totals[c.status as keyof typeof totals] += Number(c.n);
     const panels = [];
     for (const p of this.panels.all()) {
@@ -228,7 +228,7 @@ export class MailSender {
   /** Emergency stop: the master switch off and every waiting mail cancelled, at once. */
   async stopAll(reason: string, actor: MailActor) {
     await this.upsert(GLOBAL_SCOPE, { live: false, reason: `Stop all: ${reason}` }, actor);
-    const cancelled = await this.cancelWhere(sql`status = 'queued'`, `Stopped: ${reason}`);
+    const cancelled = await this.cancelWhere(sql`true`, `Stopped: ${reason}`);
     await this.log(actor, 'mail.stop_all', 'mail_control', GLOBAL_SCOPE, { reason, cancelled });
     return { live: false, cancelled };
   }
@@ -236,17 +236,17 @@ export class MailSender {
   async cancel(id: string, reason: string, actor: MailActor) {
     const row = await this.db.query.mailOutbox.findFirst({ where: eq(mailOutbox.id, id) });
     if (!row) throw new NotFoundException();
-    if (row.status !== 'queued') throw new ConflictException(`This mail is ${row.status}, not waiting`);
+    if (!['queued', 'held'].includes(row.status)) throw new ConflictException(`This mail is ${row.status}, not waiting`);
     await this.cancelWhere(sql`id = ${id}`, `Cancelled: ${reason}`);
     await this.log(actor, 'mail.cancelled', 'mail_outbox', id, { reason }, row.panel);
     return { status: 'cancelled' };
   }
 
-  /** Cancels waiting mails and moves their timeline lines to cancelled. Returns how many. */
+  /** Cancels waiting mails (held ones too) and moves their timeline lines to cancelled. Returns how many. */
   async cancelWhere(where: ReturnType<typeof sql>, why: string): Promise<number> {
     const rows = await this.db.execute<{ id: string; event_id: string | null }>(sql`
       update mail_outbox set status = 'cancelled', last_error = ${why.slice(0, 250)}
-      where status = 'queued' and (${where}) returning id, event_id`);
+      where status in ('queued', 'held') and (${where}) returning id, event_id`);
     const events = rows.rows.map((r) => r.event_id).filter((x): x is string => !!x);
     for (let i = 0; i < events.length; i += 1000)
       await this.db
@@ -816,7 +816,7 @@ export class MailSender {
   async sendDue(): Promise<{ sent: number; failed: number; skipped: number; waiting: number }> {
     const now = this.clock();
     const ctl = await this.control();
-    await this.cancelWhere(sql`source <> 'test' and not_before < ${new Date(now.getTime() - STALE_MS)}`, 'Dropped: more than 48 hours late');
+    await this.cancelWhere(sql`status = 'queued' and source <> 'test' and not_before < ${new Date(now.getTime() - STALE_MS)}`, 'Dropped: more than 48 hours late');
     await this.cancelWhere(
       sql`automation_id in (select id from automation where not send_live or status <> 'active')`,
       'Dropped: its automation was switched off',

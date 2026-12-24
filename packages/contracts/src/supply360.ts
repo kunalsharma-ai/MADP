@@ -146,6 +146,79 @@ export const SURVEY_MEMBER_STATUSES = [
 ] as const;
 export type SurveyMemberStatus = (typeof SURVEY_MEMBER_STATUSES)[number];
 
+/**
+ * How a project's survey shows on the panels' Surveys page (24 Dec 2026). `live` is off until an admin turns it on.
+ * `audience`: everyone Supply360 sends to, or only the members an admin chooses in MADP. While it is `chosen`, the
+ * survey mail of the others is held too.
+ */
+export const Supply360PanelSettings = z
+  .object({
+    client: z.string().uuid(),
+    project: projectRef,
+    name: z.string().trim().min(2).max(160),
+    minutes: z.number().int().min(1).max(600).nullable(),
+    points: z.number().int().min(0).max(100_000),
+    live: z.boolean(),
+    audience: z.enum(['all', 'chosen']),
+    reason: z.string().trim().min(5).max(500),
+  })
+  .strict();
+export type Supply360PanelSettings = z.infer<typeof Supply360PanelSettings>;
+
+/** Choose (or take back) members one by one, or the first `count` who are not chosen yet. */
+export const Supply360Choose = z
+  .object({
+    client: z.string().uuid(),
+    project: projectRef,
+    chosen: z.boolean(),
+    members: z.array(z.string().uuid()).max(500).default([]),
+    count: z.number().int().min(1).max(5000).optional(),
+    panel: PanelCode.optional(),
+  })
+  .strict()
+  .refine((b) => (b.count ? b.chosen && !b.members.length : b.members.length > 0), 'Pick members, or a number of members to choose');
+export type Supply360Choose = z.infer<typeof Supply360Choose>;
+
+/** Points for members who finished the survey: added only once an admin approves them here. */
+export const Supply360PointsDecision = z
+  .object({
+    client: z.string().uuid(),
+    project: projectRef,
+    members: z.array(z.string().uuid()).min(1).max(500),
+    decision: z.enum(['approve', 'reject']),
+    reason: z.string().trim().min(5).max(500),
+  })
+  .strict();
+export type Supply360PointsDecision = z.infer<typeof Supply360PointsDecision>;
+
+/** The card on the panel's Surveys page, as the panel last confirmed it. */
+export interface Supply360Card {
+  chosen: boolean;
+  /** open, started, review, complete, terminate, overquota, rejected, withdrawn; null = not on the panel. */
+  state: string | null;
+  /** The next change still has to reach the panel. */
+  syncing: boolean;
+  error: string | null;
+  points: number | null;
+  /** The member finished and the points wait for an admin. */
+  pointsWaiting: boolean;
+  decision: 'approved' | 'rejected' | null;
+}
+
+export interface Supply360PanelView {
+  name: string;
+  minutes: number | null;
+  points: number;
+  live: boolean;
+  audience: 'all' | 'chosen';
+  chosen: number;
+  onPanel: number;
+  pointsWaiting: number;
+  errors: number;
+  /** Panels of this project whose build can't show the card yet. */
+  unsupported: string[];
+}
+
 export interface Supply360Project {
   clientId: string;
   clientName: string;
@@ -162,12 +235,16 @@ export const Supply360MembersQuery = z.object({
   project: projectRef,
   status: z.enum(SURVEY_MEMBER_STATUSES).optional(),
   panel: PanelCode.optional(),
+  /** `points`: finished, points waiting for an admin. */
+  card: z.enum(['chosen', 'points', 'errors']).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(25),
   page: z.coerce.number().int().min(1).max(100_000).default(1),
 });
 export type Supply360MembersQuery = z.infer<typeof Supply360MembersQuery>;
 
 export interface Supply360Member {
+  /** The panel membership: the id to choose or decide on. */
+  memberId: string;
   personId: string;
   panel: string;
   /** Null without panellists.pii.read. */
@@ -182,10 +259,13 @@ export interface Supply360Member {
   clickedAt: string | null;
   reminders: number;
   updatedAt: string;
+  card: Supply360Card | null;
 }
 
 export interface Supply360MembersPage {
   project: Supply360Project;
+  /** Null until an admin fills in the panel card of this project. */
+  onPanel: Supply360PanelView | null;
   items: Supply360Member[];
   total: number;
   page: number;

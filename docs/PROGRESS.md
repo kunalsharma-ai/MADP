@@ -1,5 +1,30 @@
 # Progress
 
+## Supply360 surveys on the panels' Surveys page (2026-12-24)
+
+A Supply360 survey reached members by e-mail only. A panel survey has one link for everybody, so MADP could not show a
+Supply360 survey, whose link is personal, on the Surveys page. Contract 1.15.0 adds `admin.partner_surveys` (T2O, MFR
+and MHO PRs).
+
+### Completed and tested
+- Project page (`/supply360/projects/...`): name, minutes, points, a switch (off at first) and who gets it: everyone
+  Supply360 sends to, or only members chosen in MADP, one by one or the next N. The mails of the others are held.
+- The card follows Supply360's events: shown, started, finished, screened out, quota full, taken off when the hold ends.
+- Points are added only after an admin with `points.adjust` approves them. Above the brand's four-eyes amount it takes
+  `payouts.approve` and an admin other than the one who last saved the points.
+- A project without these settings behaves as before; the existing Supply360 tests pass unchanged.
+- `test/supply360-cards.test.ts` runs T2O, MFR and MHO against a stand-in panel; `src/supply360/survey-cards.test.ts`
+  covers the states. Panel tests in each panel PR (MongoDB). Migration `0051`.
+- MHO PR also fixes two bugs: an invited survey disappeared from the member's list and could not be started, and the
+  result of a survey was not saved when the member came back.
+
+### Not done
+- Not deployed: new panel images first, then MADP (API and admin), then Check contract on Panel connections. Not yet
+  run against a live panel or the real Supply360.
+- Members mailed before this version get no card, because their link was not kept.
+- A card needs an active hold, and Supply360 hands over links only while its mail switches are on.
+- Held mails count towards the weekly and monthly mail limits.
+
 ## Attribute options and several panels for Supply360 (2026-12-24)
 
 Supply360 got attribute names from MADP but no options, so its filters showed an empty text box.
