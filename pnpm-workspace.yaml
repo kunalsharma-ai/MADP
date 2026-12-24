@@ -19,3 +19,6 @@ overrides:
   'cross-spawn@>=7.0.0 <7.1.0': 7.1.2
   # GHSA-2756-j7rr-9464: exceljs 4.4.0 (the latest) pulls in unzipper 0.10.x. 0.12.5 is the patched release.
   'unzipper@<0.12.4': 0.12.5
+  # GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr: mailparser (also its latest) > htmlparser2 10 pulls in domutils 3.x. 4.1.0 is
+  # the first patched release.
+  'domutils@<4.1.0': 4.1.2
