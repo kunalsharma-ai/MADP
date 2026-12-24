@@ -32,6 +32,7 @@ const REASONS: Record<string, string> = {
   channel_not_supported: 'SMS is not available, only e-mail',
   final_outcome: 'Already finished the survey',
   reserved_elsewhere: 'Held for another project',
+  same_person: 'Already in this project through another panel',
   not_invited_yet: 'A reminder came before any invite',
   too_soon: 'Less than a day since the last mail',
   reminder_limit: 'Reminder limit reached',

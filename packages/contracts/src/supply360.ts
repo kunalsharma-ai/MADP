@@ -55,6 +55,11 @@ export const MatchRequest = z.object({
   ...criteria,
   projectRef,
   limit: z.number().int().min(1).max(5000).default(500),
+  /**
+   * One membership per person, for a project that uses several panels. A person already held or invited for this
+   * project keeps that membership; their others are left out as `same_person`. The answer repeats the flag.
+   */
+  onePerPerson: z.boolean().optional(),
 });
 export type MatchRequest = z.infer<typeof MatchRequest>;
 
@@ -63,6 +68,8 @@ export const ReservationCreate = z.object({
   refs: z.array(ref).min(1).max(5000),
   /** At most 14 days ahead. */
   expiresAt: z.string().datetime(),
+  /** Refuses a ref (`same_person`) when its person is already held or invited for this project through another ref. */
+  onePerPerson: z.boolean().optional(),
 });
 export type ReservationCreate = z.infer<typeof ReservationCreate>;
 

@@ -1,5 +1,20 @@
 # Progress
 
+## Attribute options and several panels for Supply360 (2026-12-24)
+
+Supply360 got attribute names from MADP but no options, so its filters showed an empty text box.
+
+### Completed and tested
+- `GET /supply360/attributes` also returns `approvedMappings`, `values` and `options` per attribute, for the client's
+  panels and data mode. Existing fields are unchanged. `test/supply360.test.ts` covers T2O, MFR and MHO.
+
+- `onePerPerson` on match and reservations: a project may use several panels and still reach each person once. Calls
+  without it behave as before.
+
+### Not done
+- One person across panels means one MADP identity: accounts MADP has not linked count as two people.
+- Not deployed. Options appear only for questions approved on the Mappings page; other attributes list none.
+
 ## Supply360 survey invites and member list (2026-12-24)
 
 Supply360 could hold and authorise members, but MADP had no route to send the survey, so its batches stayed blocked,

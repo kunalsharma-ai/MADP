@@ -8,7 +8,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { ApiEnv } from '@madp/config';
 import {
   type ConsentCheck,
@@ -31,8 +31,10 @@ import {
   serviceClients,
   serviceIdempotency,
   serviceReferences,
+  sourceQuestionMappings,
   surveyInvitations,
 } from '../db/schema.js';
+import { Mongo } from '../mongo/mongo.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AudienceService } from '../audience/audience.service.js';
@@ -42,8 +44,10 @@ import { SurveyInvites } from './survey-invites.js';
 import type { ServicePrincipal } from './service-auth.guard.js';
 
 const MAX_RESERVATION_DAYS = 14;
-type Reason = SuppressionReason | 'reserved_elsewhere';
-type Row = GateRow & Record<string, unknown> & { membership: string; panel: PanelCode; country: string | null; categories: string[] | null; reserved: boolean };
+/** Longer lists are not sent: nobody can pick from them, and the reply would grow without limit. */
+const MAX_ATTRIBUTE_OPTIONS = 200;
+type Reason = SuppressionReason | 'reserved_elsewhere' | 'same_person';
+type Row = GateRow & Record<string, unknown> & { membership: string; person: string; panel: PanelCode; country: string | null; categories: string[] | null; reserved: boolean };
 
 const newRef = () => `ref_${randomBytes(16).toString('base64url')}`;
 const arr = (xs: string[]) => `{${xs.map((x) => `"${x.replace(/["\\]/g, '')}"`).join(',')}}`;
@@ -63,6 +67,7 @@ export class Supply360Service {
     private readonly audience: AudienceService,
     private readonly engagement: EngagementService,
     private readonly segments: SegmentDirectory,
+    private readonly mongo: Mongo,
     private readonly invites: SurveyInvites,
   ) {}
 
@@ -226,12 +231,72 @@ export class Supply360Service {
   async attributes(svc: ServicePrincipal) {
     const rows = await this.db.query.attributeDefinitions.findMany({ orderBy: (a, { asc }) => [asc(a.key)] });
     const health = svc.scopes.includes('health.aggregate');
+    const options = await this.attributeOptions(svc, health);
     return {
       categories: this.segments.keys(),
       attributes: rows
         .filter((a) => health || a.sensitivity !== 'special_category')
-        .map((a) => ({ key: a.key, label: a.label, sensitivity: a.sensitivity })),
+        .map((a) => {
+          const o = options.get(a.key);
+          const list = [...(o?.labels ?? [])].map(([value, label]) => ({ value, label }));
+          return {
+            key: a.key,
+            label: a.label,
+            sensitivity: a.sensitivity,
+            /** Approved questions behind this attribute on the client's panels. 0: every filter on it counts nobody. */
+            approvedMappings: o?.mappings ?? 0,
+            // Left out when there is nothing to list or the list is too long to pick from; the caller types values.
+            ...(list.length && list.length <= MAX_ATTRIBUTE_OPTIONS
+              ? { values: list.map((x) => x.value), options: list }
+              : {}),
+          };
+        }),
     };
+  }
+
+  /**
+   * The values a filter on each attribute can match, from the approved mappings of the client's panels and mode.
+   * Same rule as `AudienceService.resolveAttributes`: the value map's value, or the source value without one.
+   * Options of special-category questions are listed only with the health scope.
+   */
+  private async attributeOptions(svc: ServicePrincipal, health: boolean) {
+    const out = new Map<string, { mappings: number; labels: Map<string, string> }>();
+    const mappings = await this.db
+      .select()
+      .from(sourceQuestionMappings)
+      .where(
+        and(
+          eq(sourceQuestionMappings.dataMode, svc.dataMode),
+          eq(sourceQuestionMappings.status, 'approved'),
+          inArray(sourceQuestionMappings.panel, svc.panels),
+        ),
+      )
+      .orderBy(asc(sourceQuestionMappings.panel), asc(sourceQuestionMappings.sourceQuestionId), asc(sourceQuestionMappings.questionVersion));
+    if (!mappings.length) return out;
+    const docs = await this.mongo.questionVersions
+      .find(
+        { dataMode: svc.dataMode, sourceQuestionId: { $in: [...new Set(mappings.map((m) => m.sourceQuestionId))] } },
+        { projection: { panel: 1, sourceQuestionId: 1, version: 1, sensitivity: 1, 'options.value': 1, 'options.label': 1 } },
+      )
+      .toArray();
+    const byVersion = new Map(docs.map((d) => [`${d.panel}|${d.sourceQuestionId}|${d.version}`, d]));
+    for (const m of mappings) {
+      if (!m.attributeKey) continue;
+      const entry = out.get(m.attributeKey) ?? { mappings: 0, labels: new Map<string, string>() };
+      out.set(m.attributeKey, entry);
+      entry.mappings++;
+      const doc = byVersion.get(`${m.panel}|${m.sourceQuestionId}|${m.questionVersion}`);
+      if (!health && doc?.sensitivity === 'special_category') continue;
+      const map = (m.valueMap ?? {}) as Record<string, string>;
+      const add = (value: string, label: string) => {
+        if (value && value.length <= 200 && !entry.labels.has(value)) entry.labels.set(value, label);
+      };
+      // A shared value is its own label: panels word the same option differently.
+      if (doc?.options?.length)
+        for (const o of doc.options) add(map[o.value] ?? o.value, map[o.value] ?? (o.label || o.value));
+      else for (const v of Object.values(map)) add(v, v);
+    }
+    return out;
   }
 
   async counts(svc: ServicePrincipal, body: ServiceCountsRequest) {
@@ -259,7 +324,12 @@ export class Supply360Service {
     const panels = this.panelsFor(svc, body.panels);
     const attr = await this.audience.resolveAttributes(svc.dataMode, body.attributes ?? [], { permissions: [] });
     const rows = await this.eligibilityRows(svc, sql`${this.audience.where(svc.dataMode, { ...body, panels }, attr?.personIds ?? null)}`, body.projectRef);
-    const { eligible, reasons } = await this.split(rows);
+    const { eligible: passed, reasons } = await this.split(rows);
+    let eligible = passed;
+    if (body.onePerPerson) {
+      eligible = this.onePerPerson(passed, await this.engaged(svc, body.projectRef));
+      if (eligible.length < passed.length) reasons.same_person = passed.length - eligible.length;
+    }
     const min = this.env.MIN_CELL_SIZE;
     const enough = eligible.length >= min;
     const picked = enough ? eligible.slice(0, body.limit) : [];
@@ -267,6 +337,7 @@ export class Supply360Service {
     const out = {
       dataMode: svc.dataMode,
       projectRef: body.projectRef,
+      ...(body.onePerPerson ? { onePerPerson: true } : {}),
       eligible: enough ? eligible.length : null,
       suppressed: !enough,
       minimumCellSize: min,
@@ -283,11 +354,36 @@ export class Supply360Service {
     return out;
   }
 
+  /** Memberships this client already holds or has invited for a project, by person. */
+  private async engaged(svc: ServicePrincipal, projectRef: string) {
+    const rows = await this.db.execute<{ person: string; m: string }>(sql`
+      select pm.master_person_id as person, pm.id as m from panel_membership pm where pm.id in (
+        select rm.panel_membership_id from reservation_member rm join audience_reservation ar on ar.id = rm.reservation_id
+          where ar.client_id = ${svc.id} and ar.project_ref = ${projectRef} and ar.status = 'active' and ar.expires_at > now()
+        union select si.panel_membership_id from survey_invitation si
+          where si.client_id = ${svc.id} and si.project_ref = ${projectRef})`);
+    const out = new Map<string, Set<string>>();
+    for (const r of rows.rows) out.set(r.person, (out.get(r.person) ?? new Set()).add(r.m));
+    return out;
+  }
+
+  /** The first membership of each person, or the one already engaged for the project. */
+  private onePerPerson<T extends { person: string; membership: string }>(rows: T[], engaged: Map<string, Set<string>>) {
+    const seen = new Set<string>();
+    return rows.filter((r) => {
+      const mine = engaged.get(r.person);
+      if (mine) return mine.has(r.membership);
+      if (seen.has(r.person)) return false;
+      seen.add(r.person);
+      return true;
+    });
+  }
+
   /** Members with everything the contact gate needs, in a stable per-project order. */
   private async eligibilityRows(svc: ServicePrincipal, where: ReturnType<typeof sql>, projectRef: string, now = new Date()) {
     return (
       await this.db.execute<Row>(sql`
-      select pm.id as membership, pm.panel, mp.country, ${contactColumns('terms', now)},
+      select pm.id as membership, pm.master_person_id as person, pm.panel, mp.country, ${contactColumns('terms', now)},
         (select array_agg(distinct cm.category::text) from category_membership cm
           where cm.master_person_id = pm.master_person_id and cm.panel = pm.panel) as categories,
         exists (select 1 from reservation_member rm join audience_reservation ar on ar.id = rm.reservation_id
@@ -333,11 +429,11 @@ export class Supply360Service {
 
   /** This client's references, resolved to memberships. Unknown references are listed, never guessed. */
   private async resolve(svc: ServicePrincipal, refs: string[]) {
-    const rows = await this.db.execute<{ ref: string; m: string; panel: PanelCode }>(sql`
-      select sr.ref, sr.panel_membership_id as m, pm.panel from service_reference sr
+    const rows = await this.db.execute<{ ref: string; m: string; person: string; panel: PanelCode }>(sql`
+      select sr.ref, sr.panel_membership_id as m, pm.master_person_id as person, pm.panel from service_reference sr
       join panel_membership pm on pm.id = sr.panel_membership_id
       where sr.client_id = ${svc.id} and sr.ref = any(${arr(refs)}::text[])`);
-    const known = new Map(rows.rows.map((r) => [r.ref, { membership: r.m, panel: r.panel }]));
+    const known = new Map(rows.rows.map((r) => [r.ref, { membership: r.m, person: r.person, panel: r.panel }]));
     return { known, unknown: refs.filter((r) => !known.has(r)) };
   }
 
@@ -359,7 +455,14 @@ export class Supply360Service {
         ).rows.map((r) => r.m)
       : [];
     const heldSet = new Set(held);
-    const free = [...known.entries()].filter(([, k]) => !heldSet.has(k.membership));
+    let free = [...known.entries()].filter(([, k]) => !heldSet.has(k.membership));
+    let samePerson: string[] = [];
+    if (body.onePerPerson) {
+      const rows = free.map(([ref, k]) => ({ ref, person: k.person, membership: k.membership }));
+      const keep = new Set(this.onePerPerson(rows, await this.engaged(svc, body.projectRef)).map((x) => x.ref));
+      samePerson = rows.filter((x) => !keep.has(x.ref)).map((x) => x.ref);
+      free = free.filter(([ref]) => keep.has(ref));
+    }
     const res = await this.db.transaction(async (tx) => {
       const [r] = await tx
         .insert(audienceReservations)
@@ -372,11 +475,13 @@ export class Supply360Service {
     const out = {
       reservationId: res.id,
       projectRef: body.projectRef,
+      ...(body.onePerPerson ? { onePerPerson: true } : {}),
       expiresAt: res.expiresAt.toISOString(),
       held: free.length,
       refused: [
         ...unknown.map((ref) => ({ ref, reason: 'unknown_ref' })),
         ...[...known.entries()].filter(([, k]) => heldSet.has(k.membership)).map(([ref]) => ({ ref, reason: 'reserved_elsewhere' })),
+        ...samePerson.map((ref) => ({ ref, reason: 'same_person' })),
       ],
     };
     await this.log(svc, 'service.reservation_created', { projectRef: body.projectRef, held: out.held, refused: out.refused.length }, res.id);

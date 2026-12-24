@@ -140,6 +140,55 @@ describe('catalogue, counts and match', () => {
     await call(withHealth, 'POST', '/counts', { ...religion, purpose: 'study_feasibility' }).expect(200);
   });
 
+  it('lists the options of approved mappings on all three panels, and each one can be counted', async () => {
+    const listed = async (c: Client, key: string) =>
+      (await call(c, 'GET', '/attributes').expect(200)).body.attributes.find((a: { key: string }) => a.key === key);
+    const approve = async (panel: string, question: string, attributeKey: string, valueMap?: Record<string, string>) => {
+      const [m] = await q<{ id: string }>(sql`select id from source_question_mapping
+        where data_mode = 'demo' and panel = ${panel} and source_question_id = ${question} order by question_version desc limit 1`);
+      expect(m, `${panel} ${question}`).toBeDefined();
+      await request(t.server)
+        .post(`/api/v1/mappings/${m!.id}/decision`)
+        .set(as('super_admin'))
+        .send({ decision: 'approve', attributeKey, ...(valueMap ? { valueMap } : {}) })
+        .expect(201);
+    };
+    // Pending mappings: named, no options, and the caller can see why a filter would count nobody.
+    const before = await listed(main, 'demographics.gender');
+    expect(before).toMatchObject({ approvedMappings: 0 });
+    expect(before).not.toHaveProperty('values');
+    expect(before).not.toHaveProperty('options');
+
+    await approve('t2o', 'gender', 'demographics.gender', { Female: 'female', Male: 'male' });
+    await approve('mfr', 'hobbies', 'consumer.hobbies');
+    await approve('mho', 'education', 'consumer.education_level');
+    for (const [panel, key] of [['t2o', 'demographics.gender'], ['mfr', 'consumer.hobbies'], ['mho', 'consumer.education_level']] as const) {
+      const only = await newClient({ panels: [panel] });
+      const a = await listed(only, key);
+      expect(a.approvedMappings).toBe(1);
+      expect(a.options.map((o: { value: string }) => o.value)).toEqual(a.values);
+      for (const o of a.options) expect(o.label).toBeTruthy();
+      const people = async (values: string[]) =>
+        (await call(only, 'POST', '/counts', { attributes: [{ key, values }] }).expect(200)).body.uniquePeople as number;
+      expect(await people(a.values), `${panel} people across the options`).toBeGreaterThan(0);
+    }
+    // T2O's own codes give way to the shared values; the client sees only its own panels' questions.
+    const t2o = await listed(other, 'demographics.gender');
+    expect(t2o.values).toEqual(expect.arrayContaining(['female', 'male']));
+    expect(t2o.values).not.toContain('Female');
+    expect((await listed(other, 'consumer.hobbies')).approvedMappings).toBe(0);
+    expect((await listed(main, 'consumer.education_level')).approvedMappings).toBe(1);
+
+    // A health question tied to an everyday attribute keeps its options out without the health scope.
+    const [health] = await q<{ source_question_id: string }>(sql`select source_question_id from source_question_mapping
+      where data_mode = 'demo' and panel = 'mho' and suggested_attribute_key like 'patient.%' limit 1`);
+    expect(health).toBeDefined();
+    await approve('mho', health!.source_question_id, 'b2b.sector');
+    const e = await listed(main, 'b2b.sector');
+    expect(e.approvedMappings).toBe(1);
+    expect(e).not.toHaveProperty('values');
+  });
+
   it('counts all three panels separately', async () => {
     const r = await call(main, 'POST', '/counts', {}).expect(200);
     expect(r.body.dataMode).toBe('demo');
@@ -176,6 +225,48 @@ describe('catalogue, counts and match', () => {
     expect(few.body).toMatchObject({ suppressed: true, eligible: null, returned: 0, members: [] });
     const withHealth = await newClient({ scopes: ['audience.match', 'health.aggregate'] });
     await call(withHealth, 'POST', '/match', { projectRef: 'PRJ-1002', attributes: [{ key: 'demographics.religion', values: ['x'] }] }).expect(403);
+  });
+});
+
+describe('one membership per person', () => {
+  it('gives a person in several panels one ref per project, and keeps the one already held', async () => {
+    const c = await newClient({});
+    const personOf = async (refs: string[]) =>
+      new Map(
+        (await q<{ ref: string; person: string }>(sql`select sr.ref, pm.master_person_id as person from service_reference sr
+          join panel_membership pm on pm.id = sr.panel_membership_id where sr.client_id = ${c.id}`)).filter((r) => refs.includes(r.ref)).map((r) => [r.ref, r.person]),
+      );
+    const match = async (body: object) => (await call(c, 'POST', '/match', { projectRef: 'PRJ-MULTI', limit: 5000, ...body }).expect(200)).body;
+    const refsOf = (b: { members: { ref: string }[] }) => b.members.map((m) => m.ref);
+    // Without the flag nothing changes: one ref per membership, so people in two panels come twice.
+    const plain = await match({});
+    expect(plain).not.toHaveProperty('onePerPerson');
+    const people = await personOf(refsOf(plain));
+    const twice = [...people.entries()].filter(([ref, p]) => [...people.entries()].some(([r2, p2]) => p2 === p && r2 !== ref));
+    expect(twice.length).toBeGreaterThan(0);
+
+    const one = await match({ onePerPerson: true });
+    expect(one.onePerPerson).toBe(true);
+    expect(new Set([...(await personOf(refsOf(one))).values()]).size).toBe(one.returned);
+    expect(one.returned).toBe(new Set(people.values()).size);
+    expect(one.excluded.same_person).toBe(plain.returned - one.returned);
+
+    // Hold one of the two refs: the other is neither matched nor accepted for the project, whatever the panel.
+    const [held, person] = twice[0]!;
+    const sibling = twice.find(([r2, p2]) => p2 === person && r2 !== held)![0];
+    const expiresAt = new Date(Date.now() + 86_400_000).toISOString();
+    const both = await call(c, 'POST', '/reservations', { projectRef: 'PRJ-MULTI', refs: [held, sibling], expiresAt, onePerPerson: true }).expect(201);
+    expect(both.body).toMatchObject({ held: 1, onePerPerson: true });
+    expect(both.body.refused).toEqual([{ ref: expect.any(String), reason: 'same_person' }]);
+    const out = both.body.refused[0].ref as string;
+    const kept = out === held ? sibling : held;
+    const after = refsOf(await match({ onePerPerson: true }));
+    expect(after).toContain(kept);
+    expect(after).not.toContain(out);
+    const late = await call(c, 'POST', '/reservations', { projectRef: 'PRJ-MULTI', refs: [out], expiresAt, onePerPerson: true }).expect(201);
+    expect(late.body).toMatchObject({ held: 0, refused: [{ ref: out, reason: 'same_person' }] });
+    // Leave nothing held for the tests that follow.
+    for (const r of [both, late]) await call(c, 'DELETE', `/reservations/${r.body.reservationId}`).expect(200);
   });
 });
 
