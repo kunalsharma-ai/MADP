@@ -189,6 +189,14 @@ export function mailStatusReason(o: MailReasonRow, c: MailReasonContext): MailSt
         error: err,
         at: null,
       };
+    case 'held':
+      return {
+        title: 'Waits until you choose the member',
+        detail:
+          'This Supply360 project goes only to members an admin chooses. Open the project on the Supply360 screen and choose the member, or switch the project to everyone; the mail then goes by itself.',
+        error: null,
+        at: null,
+      };
     case 'queued':
       return queuedReason(o, c, err, tries);
     default:

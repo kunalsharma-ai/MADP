@@ -5,7 +5,7 @@ type Tone = 'teal' | 'warn' | 'danger' | 'neutral';
 
 export const STATUS: Record<SurveyMemberStatus, { label: string; tone: Tone; hint: string }> = {
   held: { label: 'Held', tone: 'neutral', hint: 'Kept for this project; Supply360 has not asked MADP to mail them yet.' },
-  waiting: { label: 'Waiting to send', tone: 'warn', hint: 'In the mail queue: quiet hours, a switch or the daily limit.' },
+  waiting: { label: 'Waiting to send', tone: 'warn', hint: 'In the mail queue: quiet hours, a switch, the daily limit, or your choice of members.' },
   invited: { label: 'Invited', tone: 'teal', hint: 'The survey mail was sent.' },
   opened: { label: 'Opened survey', tone: 'teal', hint: 'The member opened the survey link.' },
   started: { label: 'Started', tone: 'teal', hint: 'The member started but has not finished.' },
@@ -16,7 +16,20 @@ export const STATUS: Record<SurveyMemberStatus, { label: string; tone: Tone; hin
   released: { label: 'Released', tone: 'neutral', hint: 'The hold ended before an invite.' },
 };
 
+/** The survey card on the member's own Surveys page. */
+export const CARD: Record<string, { label: string; tone: Tone }> = {
+  open: { label: 'Shown', tone: 'teal' },
+  started: { label: 'Started', tone: 'teal' },
+  review: { label: 'Finished', tone: 'warn' },
+  complete: { label: 'Completed', tone: 'teal' },
+  terminate: { label: 'Screened out', tone: 'neutral' },
+  overquota: { label: 'Quota full', tone: 'neutral' },
+  rejected: { label: 'Not accepted', tone: 'danger' },
+  withdrawn: { label: 'Taken off', tone: 'neutral' },
+};
+
 const REASONS: Record<string, string> = {
+  not_chosen: 'Waits until you choose this member',
   opted_out: 'Opted out of e-mails',
   no_consent: 'Has not accepted the terms',
   no_email: 'No usable e-mail address',

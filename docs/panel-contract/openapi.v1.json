@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.14.0",
+    "version": "1.15.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -232,6 +232,10 @@
     {
       "name": "admin.teens.guardian_address",
       "description": "Change a teen's guardian e-mail. When a teen typed the parent's or guardian's e-mail wrong, an admin changes it from MADP with a reason, while the registration still waits for the guardian's first answer. The old link stops working and a fresh invitation goes to the new address while the panel's console e-mail switch is on."
+    },
+    {
+      "name": "admin.partner_surveys",
+      "description": "Partner surveys on the member's Surveys page. MADP sends one card per member for a partner's survey (Supply360): the name, minutes, points and the member's own link. The panel lists it with the member's other surveys and gives out the link only when the member starts it. How it ended and whether points are due come from MADP, never from the member's browser."
     },
     {
       "name": "admin.question_bank.option",
@@ -18751,6 +18755,98 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/partner-surveys": {
+      "post": {
+        "operationId": "admin.partnerSurveys.post",
+        "summary": "Create, change, withdraw or end up to 200 cards of one project: body {project, items [{key, memberId, name, link (https), minutes, points, closesAt (or null), status (open|started|review|complete|terminate|overquota|rejected|withdrawn)}]}. `key` is MADP's id of the card; the same list can be sent again safely. Answers {results [{key, ok, status?, reason?}]}",
+        "tags": [
+          "admin.partner_surveys"
+        ],
+        "x-madp-capability": "admin.partner_surveys",
+        "x-madp-writes": true,
+        "x-madp-personal-data": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [],
         "requestBody": {
           "required": false,
           "content": {

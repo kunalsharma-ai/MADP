@@ -3,6 +3,7 @@ import type { ApiEnv } from '@madp/config';
 import { API_ENV } from '../common/tokens.js';
 import { SupportStore } from '../support/support-store.js';
 import { GuardianReminders } from '../panel-admin/guardian-reminders.js';
+import { SurveyCards } from '../supply360/survey-cards.js';
 import { SurveyInvites } from '../supply360/survey-invites.js';
 import { AutomationService } from './automation.service.js';
 import { MailSender } from './mail-sender.js';
@@ -13,6 +14,7 @@ export const AUTOMATION_EVERY_MS = 60 * 60_000;
 const LOCK_SEND = 4_206_743_001;
 const LOCK_AUTOMATIONS = 4_206_743_002;
 const LOCK_REPORTS = 4_206_743_003;
+const LOCK_CARDS = 4_206_743_004;
 
 /**
  * Background sending for Sending control: hands due mails to the mail server every 15 seconds and runs the live
@@ -25,6 +27,7 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private busy = false;
   private reporting = false;
+  private pushing = false;
   private lastAutomations = 0;
 
   constructor(
@@ -34,6 +37,7 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly automations: AutomationService,
     private readonly guardians: GuardianReminders,
     private readonly invites: SurveyInvites,
+    private readonly cards: SurveyCards,
   ) {}
 
   onApplicationBootstrap() {
@@ -62,8 +66,22 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+  /** Survey cards to the panels, on their own too: a slow panel never holds up mails or reports. */
+  private async pushCards() {
+    if (this.pushing) return;
+    this.pushing = true;
+    try {
+      await this.locked(LOCK_CARDS, () => this.cards.push());
+    } catch (e) {
+      this.log.error(`Survey cards: ${(e as Error).message}`);
+    } finally {
+      this.pushing = false;
+    }
+  }
+
   private async tick() {
     void this.report();
+    void this.pushCards();
     if (this.busy) return;
     this.busy = true;
     try {

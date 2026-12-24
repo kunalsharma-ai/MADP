@@ -1285,6 +1285,83 @@ export const surveyDeliveries = pgTable(
   ],
 );
 
+/**
+ * How one Supply360 project shows on the panels' Surveys page (24 Dec 2026). No row, or `live` off: nothing shows and
+ * survey mails work as they did before.
+ */
+export const surveyProjects = pgTable(
+  'survey_project',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => serviceClients.id),
+    projectRef: text('project_ref').notNull(),
+    name: text('name').notNull(),
+    /** Null: the length Supply360 sends. */
+    minutes: integer('minutes'),
+    points: integer('points').notNull().default(0),
+    live: boolean('live').notNull().default(false),
+    /** all, or chosen: only members an admin chose get the card and the mail. */
+    audience: text('audience').notNull().default('all'),
+    updatedBy: uuid('updated_by'),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [uniqueIndex('survey_project_key').on(t.clientId, t.projectRef)],
+);
+
+/** One member's card for one Supply360 project: their own link, whether they were chosen, and what the panel shows. */
+export const surveyCards = pgTable(
+  'survey_card',
+  {
+    /** Also the card's key on the panel. */
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => serviceClients.id),
+    projectRef: text('project_ref').notNull(),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
+    panelMembershipId: uuid('panel_membership_id')
+      .notNull()
+      .references(() => panelMemberships.id),
+    /** The invitation Supply360 last handed over for this member; null while only chosen. */
+    invitationId: uuid('invitation_id').references(() => surveyInvitations.id),
+    linkEnc: text('link_enc'),
+    loiMinutes: integer('loi_minutes'),
+    closesAt: timestamp('closes_at', { withTimezone: true }),
+    chosenAt: timestamp('chosen_at', { withTimezone: true }),
+    chosenBy: uuid('chosen_by'),
+    /** The points the member was shown; kept once they finish. */
+    points: integer('points'),
+    /** approved or rejected, by an admin, after a complete. */
+    decision: text('decision'),
+    decidedBy: uuid('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionReason: text('decision_reason'),
+    /** The status the panel last confirmed; null when the card was never there. */
+    panelState: text('panel_state'),
+    /** What the panel last took, so an unchanged card is not sent again. */
+    pushedHash: text('pushed_hash'),
+    /** Set while a change waits to go to the panel; `rev` tells a change made during a push. */
+    nextPushAt: timestamp('next_push_at', { withTimezone: true }),
+    rev: integer('rev').notNull().default(0),
+    attempts: integer('attempts').notNull().default(0),
+    pushError: text('push_error'),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [
+    uniqueIndex('survey_card_member_key').on(t.clientId, t.projectRef, t.panelMembershipId),
+    index('survey_card_invitation_idx').on(t.invitationId),
+    index('survey_card_push_idx').on(t.nextPushAt),
+  ],
+);
+
 export const participationEvents = pgTable(
   'participation_event',
   {

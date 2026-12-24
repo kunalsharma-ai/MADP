@@ -14,6 +14,7 @@ export const metadata: Metadata = { title: 'Sending control' };
 const STATUS_TONE: Record<string, 'teal' | 'warn' | 'danger' | 'neutral'> = {
   sent: 'teal',
   queued: 'warn',
+  held: 'warn',
   sending: 'warn',
   failed: 'danger',
   cancelled: 'neutral',
@@ -21,9 +22,9 @@ const STATUS_TONE: Record<string, 'teal' | 'warn' | 'danger' | 'neutral'> = {
   panel_sent: 'teal',
   panel_failed: 'danger',
 };
-const STATUSES = ['queued', 'sent', 'failed', 'cancelled', 'skipped', 'panel_sent', 'panel_failed'] as const;
-/** What a status is called on screen: the two panel ones are mails a panel sends from its own mail server. */
-const STATUS_LABEL: Record<string, string> = { panel_sent: 'sent by panel', panel_failed: 'panel did not send' };
+const STATUSES = ['queued', 'held', 'sent', 'failed', 'cancelled', 'skipped', 'panel_sent', 'panel_failed'] as const;
+/** What a status is called on screen: "held" is a Supply360 mail whose member is not chosen yet; the two panel ones are mails a panel sends from its own mail server. */
+const STATUS_LABEL: Record<string, string> = { held: 'waits for your choice', panel_sent: 'sent by panel', panel_failed: 'panel did not send' };
 const statusLabel = (s: string) => STATUS_LABEL[s] ?? s;
 
 export default async function SendingPage({ searchParams }: { searchParams: Promise<{ status?: string; page?: string; size?: string }> }) {

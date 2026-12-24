@@ -557,6 +557,9 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     where:
       'MADP’s own record of holds, mails and the clicks and results Supply360 reports back. Supply360 never sees names or addresses.',
     how: [
+      'To show the survey on the members’ Surveys page, fill in its name and points, pick who gets it and turn the switch on. It is off at first.',
+      'With “Only members I choose”, tick members and press Send to ticked, or give a number. The mails of the others wait.',
+      'When a member finishes, tick them and approve or reject the points. No points are added before that.',
       'Click a status to see only those members, or pick a panel.',
       'Not sent shows the reason next to each member, such as no consent or the weekly limit.',
       'Click a name to open the member’s 360° profile.',
