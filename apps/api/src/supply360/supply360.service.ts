@@ -18,6 +18,7 @@ import {
   type ParticipationEvents,
   type ReservationCreate,
   type ServiceClientCreate,
+  type ServiceClientDelivery,
   type ServiceCountsRequest,
   type SuppressionReason,
 } from '@madp/contracts';
@@ -37,6 +38,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { AudienceService } from '../audience/audience.service.js';
 import { EngagementService } from '../engagement/engagement.service.js';
 import { contactColumns, gate, type GateRow } from '../engagement/gate.js';
+import { SurveyInvites } from './survey-invites.js';
 import type { ServicePrincipal } from './service-auth.guard.js';
 
 const MAX_RESERVATION_DAYS = 14;
@@ -61,6 +63,7 @@ export class Supply360Service {
     private readonly audience: AudienceService,
     private readonly engagement: EngagementService,
     private readonly segments: SegmentDirectory,
+    private readonly invites: SurveyInvites,
   ) {}
 
   private get db() {
@@ -132,7 +135,38 @@ export class Supply360Service {
       .where(and(eq(serviceClients.id, id), eq(serviceClients.status, 'active')))
       .returning();
     if (!row) throw new NotFoundException('No active client with this id');
+    await this.invites.cancelWaiting(sql`d.client_id = ${id}`, 'Dropped: the Supply360 client was revoked');
     await this.audit.record({ actorId, actorType: 'admin', action: 'service_client.revoked', targetType: 'service_client', targetId: id, metadata: {} });
+    return this.publicClient(row);
+  }
+
+  /** Lets a client send invitations (its invitations.send scope) and sets where delivery reports go. */
+  async setDelivery(id: string, body: ServiceClientDelivery, actorId: string) {
+    if (body.callbackUrl) {
+      const u = new URL(body.callbackUrl);
+      if (u.username || u.password || u.hash || u.search || !/^https?:$/.test(u.protocol))
+        throw new BadRequestException('Paste the address exactly as Supply360 shows it');
+      if (this.env.NODE_ENV === 'production' && u.protocol !== 'https:') throw new BadRequestException('Use an https:// address');
+    }
+    const [row] = await this.db
+      .update(serviceClients)
+      .set({
+        callbackUrl: body.callbackUrl,
+        scopes: body.send
+          ? sql`array_append(array_remove(${serviceClients.scopes}, 'invitations.send'), 'invitations.send')`
+          : sql`array_remove(${serviceClients.scopes}, 'invitations.send')`,
+      })
+      .where(and(eq(serviceClients.id, id), eq(serviceClients.status, 'active')))
+      .returning();
+    if (!row) throw new NotFoundException('No active client with this id');
+    await this.audit.record({
+      actorId,
+      actorType: 'admin',
+      action: 'service_client.delivery_updated',
+      targetType: 'service_client',
+      targetId: id,
+      metadata: { send: body.send, callbackUrl: body.callbackUrl },
+    });
     return this.publicClient(row);
   }
 
@@ -144,8 +178,18 @@ export class Supply360Service {
 
   // --- idempotency --------------------------------------------------------------------------------------------
 
-  /** Runs `fn` once per idempotency key: the same key and body return the first answer; another body is 409. */
-  async idempotent<T>(svc: ServicePrincipal, key: string | undefined, route: string, body: unknown, fn: () => Promise<T>): Promise<T> {
+  /**
+   * Runs `fn` once per idempotency key: the same key and body return the first answer; another body is 409. An answer
+   * that `keep` turns down is not stored, so the same key may try again.
+   */
+  async idempotent<T>(
+    svc: ServicePrincipal,
+    key: string | undefined,
+    route: string,
+    body: unknown,
+    fn: () => Promise<T>,
+    keep: (res: T) => boolean = () => true,
+  ): Promise<T> {
     if (!key) return fn();
     if (!/^[A-Za-z0-9._:-]{8,100}$/.test(key)) throw new BadRequestException('Invalid idempotency-key');
     const hash = createHash('sha256').update(JSON.stringify(body ?? null)).digest('hex');
@@ -158,6 +202,7 @@ export class Supply360Service {
       return prior.response as T;
     }
     const res = await fn();
+    if (!keep(res)) return res;
     await this.db
       .insert(serviceIdempotency)
       .values({ clientId: svc.id, key, route, requestHash: hash, status: 200, response: res as object })
@@ -357,6 +402,7 @@ export class Supply360Service {
     const r = await this.reservation(svc, id);
     if (r.status !== 'active') throw new ConflictException(`This reservation is ${r.status}`);
     await this.db.update(audienceReservations).set({ status: 'released', releasedAt: new Date() }).where(eq(audienceReservations.id, id));
+    await this.invites.cancelWaiting(sql`si.reservation_id = ${id}`, 'Dropped: Supply360 released the hold');
     await this.log(svc, 'service.reservation_released', { projectRef: r.projectRef }, id);
     return { reservationId: id, status: 'released' };
   }
@@ -365,8 +411,7 @@ export class Supply360Service {
 
   /**
    * Checks each reserved member again against consent and contact rules, and records an invitation for those who
-   * pass. MADP does not send anything here and hands out no address: delivery goes through MADP's own messaging
-   * once sending is approved.
+   * pass. MADP does not send anything here and hands out no address: `invitations/send` does the sending.
    */
   async authorize(svc: ServicePrincipal, body: InvitationAuthorize) {
     const r = await this.reservation(svc, body.reservationId);
@@ -387,6 +432,14 @@ export class Supply360Service {
       if (reason) refused.push({ ref: inRes.get(row.membership)!, reason });
       else ok.push(row);
     }
+    // Kept for the console's member list: who was left out at this check, and why.
+    const why = new Map(refused.map((x) => [x.ref, x.reason]));
+    const checked = [...inRes.values()].map((ref) => ({ ref, reason: why.get(ref) ?? null }));
+    if (checked.length)
+      await this.db.execute(sql`
+        update reservation_member rm set refused_reason = x.reason, refused_at = case when x.reason is null then null else now() end
+        from jsonb_to_recordset(${JSON.stringify(checked)}::jsonb) as x(ref text, reason text)
+        where rm.reservation_id = ${r.id} and rm.ref = x.ref`);
     if (ok.length)
       await this.db
         .insert(surveyInvitations)
@@ -443,6 +496,7 @@ export class Supply360Service {
             and pe.event in ('click', 'start', 'partial', 'complete', 'terminate', 'quota_full', 'quality_fail'))),
           updated_at = now()
         where si.id = ${id}`);
+    await this.invites.stopAfterEvents([...new Set(written.map((w) => w.invitationId))]);
     const out = { accepted: written.length, duplicates: valid.length - written.length, unknownInvitations: body.events.length - valid.length };
     await this.log(svc, 'service.participation_received', out);
     return out;

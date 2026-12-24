@@ -3,6 +3,8 @@ import type { Database } from '../db/database.js';
 import { mailControls } from '../db/schema.js';
 
 export const GLOBAL_SCOPE = 'global';
+/** The switch for Supply360 survey invitations. The colon keeps it apart from any panel code. */
+export const SUPPLY360_SCOPE = 'source:supply360';
 export const DEFAULT_DAILY_LIMIT = 500;
 
 export type MailControlRow = typeof mailControls.$inferSelect;
@@ -24,6 +26,7 @@ export async function readMailControl(database: Database) {
   return {
     global,
     panel: (code: string) => by.get(code) ?? off(code),
+    supply360: by.get(SUPPLY360_SCOPE) ?? off(SUPPLY360_SCOPE),
     /** Master switch and the brand's switch both on. */
     isLive: (code: string) => global.live && (by.get(code)?.live ?? false),
   };

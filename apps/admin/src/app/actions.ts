@@ -350,6 +350,14 @@ export async function createServiceClientAction(input: {
   });
 }
 
+export async function setServiceClientDeliveryAction(id: string, input: { send: boolean; callbackUrl: string | null }) {
+  return attempt(async () => {
+    await api(`/service-clients/${encodeURIComponent(id)}/delivery`, { method: 'PUT', json: input });
+    revalidatePath('/supply360');
+    return input.send ? 'Saved. Supply360 may now hand over invites.' : 'Saved. Supply360 may not send invites.';
+  });
+}
+
 export async function revokeServiceClientAction(id: string) {
   return attempt(async () => {
     await api(`/service-clients/${encodeURIComponent(id)}/revoke`, { method: 'POST', json: {} });

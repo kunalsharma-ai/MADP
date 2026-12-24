@@ -52,6 +52,7 @@ import { LoyaltyService } from './loyalty/loyalty.service.js';
 import { LoyaltyController } from './loyalty/loyalty.controller.js';
 import { ParticipationController } from './loyalty/participation.controller.js';
 import { ParticipationService } from './loyalty/participation.service.js';
+import { SurveyInvites } from './supply360/survey-invites.js';
 import { Supply360Service } from './supply360/supply360.service.js';
 import { ConsentService } from './consent/consent.service.js';
 import { ConsentController } from './consent/consent.controller.js';
@@ -76,7 +77,7 @@ import { MailersService } from './mailers/mailers.service.js';
 import { ProfileRecoveryDrafts } from './mailers/profile-recovery.js';
 import { MailersController } from './mailers/mailers.controller.js';
 import { ServiceAuthGuard } from './supply360/service-auth.guard.js';
-import { ServiceClientsController, Supply360Controller } from './supply360/supply360.controller.js';
+import { ServiceClientsController, Supply360Controller, Supply360ProjectsController } from './supply360/supply360.controller.js';
 import { AdminsController } from './admins/admins.controller.js';
 import { AdminsService } from './admins/admins.service.js';
 import { BrandsController } from './brands/brands.controller.js';
@@ -186,6 +187,7 @@ export class AppModule {
         ParticipationController,
         Supply360Controller,
         ServiceClientsController,
+        Supply360ProjectsController,
         ConsentController,
         PrivacyController,
         FreshnessController,
@@ -243,6 +245,7 @@ export class AppModule {
         MailWorker,
         LoyaltyService,
         ParticipationService,
+        SurveyInvites,
         Supply360Service,
         ServiceAuthGuard,
         ConsentService,

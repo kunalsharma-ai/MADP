@@ -45,7 +45,7 @@ import { SupportStore } from '../support/support-store.js';
 import { renderSupportMail, type SupportMailKind } from '../support/support-mail-template.js';
 import { EngagementService } from './engagement.service.js';
 import { contactColumns, gate } from './gate.js';
-import { GLOBAL_SCOPE, readMailControl, readUnsubscribeToken, unsubscribeToken } from './mail-control.js';
+import { GLOBAL_SCOPE, SUPPLY360_SCOPE, readMailControl, readUnsubscribeToken, unsubscribeToken } from './mail-control.js';
 import { mailStatusReason, safeMailError, type MailReasonContext } from './mail-reasons.js';
 import { nextSendTime } from './schedule.js';
 
@@ -156,6 +156,11 @@ export class MailSender {
       updatedAt: ctl.global.updatedAt ? ctl.global.updatedAt.toISOString() : null,
       smtpReady: panels.some((p) => p.smtp !== 'none'),
       testAddresses: ctl.global.testAddresses,
+      supply360: {
+        live: ctl.supply360.live,
+        reason: ctl.supply360.reason,
+        updatedAt: ctl.supply360.updatedAt ? ctl.supply360.updatedAt.toISOString() : null,
+      },
       dataMode: mode,
       panels,
       totals,
@@ -188,6 +193,29 @@ export class MailSender {
     await this.log(actor, 'mail.panel_updated', 'mail_control', panel, { ...b, reason }, panel);
     const row = (await this.control()).panel(panel);
     return { panel, live: row.live, dailyLimit: row.dailyLimit };
+  }
+
+  /** The switch for Supply360 survey invitations. Off: MADP takes none and its waiting ones wait. */
+  async setSupply360(live: boolean, reason: string, actor: MailActor) {
+    await this.upsert(SUPPLY360_SCOPE, { live, reason }, actor);
+    await this.log(actor, live ? 'mail.supply360_on' : 'mail.supply360_off', 'mail_control', SUPPLY360_SCOPE, { reason });
+    return { live };
+  }
+
+  /** Whether a brand's mails could go right now (switches and mail server), and how many more fit in its daily limit. */
+  async brandRoom(panel: string): Promise<{ open: boolean; room: number }> {
+    const ctl = await this.control();
+    if (!ctl.isLive(panel) || !(await this.transport(panel))) return { open: false, room: 0 };
+    const [r] = (
+      await this.db.execute<{ n: string }>(sql`
+        select count(*) as n from mail_outbox where panel = ${panel} and source <> 'test'
+          and (status in ('queued', 'sending') or (status = 'sent' and sent_at > ${new Date(this.clock().getTime() - DAY)}))`)
+    ).rows;
+    return { open: true, room: Math.max(0, ctl.panel(panel).dailyLimit - Number(r!.n)) };
+  }
+
+  unsubscribeUrl(membership: string) {
+    return `${this.origin()}/api/v1/mail/unsubscribe?t=${encodeURIComponent(unsubscribeToken(this.env.PII_HASH_KEY, membership))}`;
   }
 
   async setTestAddresses(addresses: string[], reason: string, actor: MailActor) {
@@ -300,6 +328,7 @@ export class MailSender {
       now,
       masterLive: ctl.global.live,
       brandLive: (p) => ctl.isLive(p),
+      supply360Live: ctl.supply360.live,
       dailyLimit: (p) => ctl.panel(p).dailyLimit,
       sentLast24h: (p) => sent.get(p) ?? 0,
       quiet: (p) => quiet.get(p) ?? null,
@@ -311,9 +340,7 @@ export class MailSender {
   /** Values a member's mail is filled with. Links go to the brand's site; unsubscribe goes to MADP. */
   private async memberValues(panel: string, m: MemberContact): Promise<Partial<Record<TemplatePlaceholder, string>> & { unsubscribeUrl: string }> {
     const cfg = (await this.store.config()).panels[panel];
-    const unsubscribeUrl = `${this.origin()}/api/v1/mail/unsubscribe?t=${encodeURIComponent(
-      unsubscribeToken(this.env.PII_HASH_KEY, m.membership),
-    )}`;
+    const unsubscribeUrl = this.unsubscribeUrl(m.membership);
     return {
       firstName: this.crypto.decrypt(m.first_name_enc) ?? '',
       email: this.crypto.decrypt(m.email_enc) ?? '',
@@ -794,12 +821,6 @@ export class MailSender {
       sql`automation_id in (select id from automation where not send_live or status <> 'active')`,
       'Dropped: its automation was switched off',
     );
-    const due = await this.db
-      .select()
-      .from(mailOutbox)
-      .where(and(eq(mailOutbox.status, 'queued'), lte(mailOutbox.notBefore, now)))
-      .orderBy(mailOutbox.notBefore)
-      .limit(BATCH);
     const sentToday = new Map(
       (
         await this.db.execute<{ panel: string; n: string }>(sql`
@@ -807,6 +828,23 @@ export class MailSender {
             and sent_at > ${new Date(now.getTime() - DAY)} group by panel`)
       ).rows.map((r) => [r.panel, Number(r.n)]),
     );
+    // Supply360 invitations come in large batches: ones that can't go now stay out of the run, so they never crowd
+    // out other mails.
+    const full = this.panels
+      .all()
+      .map((p) => p.code)
+      .filter((p) => !ctl.isLive(p) || (sentToday.get(p) ?? 0) >= ctl.panel(p).dailyLimit);
+    const held = ctl.supply360.live
+      ? full.length
+        ? and(eq(mailOutbox.source, 'supply360'), inArray(mailOutbox.panel, full))
+        : sql`false`
+      : eq(mailOutbox.source, 'supply360');
+    const due = await this.db
+      .select()
+      .from(mailOutbox)
+      .where(and(eq(mailOutbox.status, 'queued'), lte(mailOutbox.notBefore, now), sql`not (${held})`))
+      .orderBy(mailOutbox.notBefore)
+      .limit(BATCH);
     const out = { sent: 0, failed: 0, skipped: 0, waiting: 0 };
     // A brand whose mail server is not ready waits; the other brands still send.
     const noServer = new Set<string>();

@@ -1117,6 +1117,8 @@ export const serviceClients = pgTable(
     createdAt: created(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    /** Where MADP posts delivery reports (Supply360's "Delivery reports URL"). Survey links must share its origin. */
+    callbackUrl: text('callback_url'),
   },
   (t) => [uniqueIndex('service_client_client_id_key').on(t.clientId)],
 );
@@ -1201,6 +1203,9 @@ export const reservationMembers = pgTable(
       .notNull()
       .references(() => panelMemberships.id),
     ref: text('ref').notNull(),
+    /** Why the last invitation check left this member out (consent, opt-out, cap, ...); null when they passed. */
+    refusedReason: text('refused_reason'),
+    refusedAt: timestamp('refused_at', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('reservation_member_key').on(t.reservationId, t.panelMembershipId),
@@ -1237,6 +1242,46 @@ export const surveyInvitations = pgTable(
   (t) => [
     uniqueIndex('survey_invitation_member_key').on(t.reservationId, t.panelMembershipId),
     index('survey_invitation_membership_idx').on(t.panelMembershipId),
+  ],
+);
+
+/**
+ * One hand-off of a survey invitation, reminder or reinvite from Supply360 (24 Dec 2026): queued in `mail_outbox`, or
+ * refused with the reason. The status follows the mail and is reported back to the client's callback URL.
+ */
+export const surveyDeliveries = pgTable(
+  'survey_delivery',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => serviceClients.id),
+    invitationId: uuid('invitation_id')
+      .notNull()
+      .references(() => surveyInvitations.id),
+    /** invitation, reminder or reinvite. */
+    kind: text('kind').notNull(),
+    channel: text('channel').notNull().default('email'),
+    /** queued, sent, delivered, opened, bounced, complained, failed, dropped or refused. */
+    status: text('status').notNull(),
+    reason: text('reason'),
+    mailId: uuid('mail_id'),
+    eventId: uuid('event_id'),
+    notBefore: timestamp('not_before', { withTimezone: true }),
+    /** When the status last changed. */
+    statusAt: timestamp('status_at', { withTimezone: true }).notNull().defaultNow(),
+    /** The last status Supply360 acknowledged. */
+    reportedStatus: text('reported_status'),
+    reportAttempts: integer('report_attempts').notNull().default(0),
+    nextReportAt: timestamp('next_report_at', { withTimezone: true }).notNull().defaultNow(),
+    reportError: text('report_error'),
+    createdAt: created(),
+  },
+  (t) => [
+    index('survey_delivery_invitation_idx').on(t.invitationId, t.createdAt),
+    index('survey_delivery_status_idx').on(t.status),
+    uniqueIndex('survey_delivery_mail_key').on(t.mailId),
   ],
 );
 

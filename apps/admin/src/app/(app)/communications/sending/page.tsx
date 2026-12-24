@@ -7,7 +7,7 @@ import { StatusReason } from '@/components/status-reason';
 import { PAGE_SIZES, readPaging } from '@/lib/paging';
 import { StepGuide } from '@/components/step-guide';
 import { FlaskConical, Power, Send, ShieldCheck } from 'lucide-react';
-import { CancelMail, ManualSend, MasterSwitch, PanelSending, StopAll, TestAddresses, TestSend, type VersionOption } from './sending-forms';
+import { CancelMail, ManualSend, MasterSwitch, PanelSending, StopAll, Supply360Switch, TestAddresses, TestSend, type VersionOption } from './sending-forms';
 
 export const metadata: Metadata = { title: 'Sending control' };
 
@@ -132,6 +132,25 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
             </li>
           ))}
         </ul>
+      </Card>
+      <Card className="mt-4" id="supply360">
+        <CardHeader
+          title="Supply360 survey invites"
+          hint="Survey mails for Supply360 projects have their own switch, so turning on birthday or newsletter mails never sends survey invites by itself."
+          action={
+            <Link className="text-[13px] font-semibold text-accent hover:underline" href="/supply360">
+              See who got them
+            </Link>
+          }
+        />
+        <div className="grid gap-2 px-5 py-4">
+          <Supply360Switch live={view.supply360.live} canFlip={view.canFlip} />
+          {view.supply360.reason ? (
+            <p className="text-[12px] text-fg-3">
+              Last change {fmtDate(view.supply360.updatedAt)}: {view.supply360.reason}
+            </p>
+          ) : null}
+        </div>
       </Card>
       <Card className="mt-4">
         <CardHeader

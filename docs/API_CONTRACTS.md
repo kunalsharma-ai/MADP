@@ -131,7 +131,8 @@ reason. Writes take an optional `idempotency-key`: the same key and body return 
 | `POST /supply360/match` | `audience.match` | Eligible members (active adult membership, terms accepted, usable address, no opt-out or bounce, under contact caps, not held for another project) as `{ref, panel, categories, country}`, with exclusion counts. Below the minimum cell, no refs. Health criteria are refused |
 | `POST /supply360/reservations` | `reservations.write` | Holds refs for one project, up to 14 days. Refs held by another active reservation are refused |
 | `GET`, `DELETE /supply360/reservations/{id}` | `reservations.write` | Status, or release |
-| `POST /supply360/invitations/authorize` | `invitations.authorize` | Checks each reserved ref again and records an invitation for those who pass. Nothing is sent and no address is shared; MADP delivers once sending is approved |
+| `POST /supply360/invitations/authorize` | `invitations.authorize` | Checks each reserved ref again and records an invitation for those who pass. Nothing is sent and no address is shared |
+| `POST /supply360/invitations/send` | `invitations.send` | Up to 500 authorised invitations of one project: `{projectRef, survey: {loiMinutes?, closesAt?}, deliveries: [{invitationId, kind: invitation/reminder/reinvite, channel, link}]}`. MADP checks each member again and queues the mail. Answer: `{paused, results: [{invitationId, status: queued/refused, messageId, notBefore, reason?}]}`. See "Survey invitations" below |
 | `POST /supply360/participation/events` | `participation.write` | click, start, partial, complete, terminate, quota_full, quality_fail, duplicate, security_reject, technical_error. Each event id counts once. Updates the invitation's status and first click. Credits no rewards |
 | `POST /supply360/consent/check` | `consent.check` | Consent state and eligibility per ref, for `survey_invitation` (terms) or `email_marketing` |
 | `GET /supply360/integrations/health` | `integrations.health` | Status of the client's panels, no data |
@@ -143,6 +144,30 @@ console.
 `GET /service-clients/setup` (`service_clients.manage`) tells the console which data mode a client created now would
 get (a client keeps it for life) and each panel's data mode, so the Supply360 console can warn before a DEMO client is
 handed over.
+
+**Survey invitations (24 Dec 2026).** MADP sends Supply360's survey mails itself; no address ever leaves MADP.
+
+- *Set-up.* In the Supply360 console, Survey invites set-up → "Set up invites" saves Supply360's Delivery reports URL
+  (`PUT /service-clients/{id}/delivery`) and gives the client `invitations.send`; the client id and secret stay the
+  same. Without the URL the route answers 403.
+- *Switches.* The master switch, the brand's switch and a separate "Supply360 survey invites" switch
+  (`PUT /communications/sending/supply360`, `switches.flip`) must all be on. Master or Supply360 switch off answers
+  `paused: true`; brand off, no mail server or a full daily limit answers `sending_off` for that member. Neither answer
+  is stored under the idempotency key, so Supply360 can repeat the same call later.
+- *Refusals.* `demo_member`, `minor_excluded`, `opted_out`, `no_consent`, `no_email`, `bounced_or_complained`,
+  `membership_not_active`, `frequency_cap_week`, `frequency_cap_month`, `reservation_not_active`, `final_outcome`,
+  `already_opened`, `too_soon` (less than about a day), `reminder_limit` (5 reminders, 3 reinvites), `not_invited_yet`,
+  `survey_closed`, `bad_link` (a link must be https and on the Delivery reports URL's origin), `channel_not_supported`
+  (SMS), `unknown_invitation`, `already_sent` (with the first `messageId`).
+- *Waiting mails* are dropped when the member opens the survey (reminders), reaches a final outcome or unsubscribes,
+  and when Supply360 releases the hold or the client is revoked.
+- *Delivery reports.* MADP posts `{events: [{eventId, invitationId, messageId, kind, channel, status, occurredAt}]}` to
+  the Delivery reports URL, signed like the client's own requests. Statuses: `sent`, `bounced` (the mail server said the
+  mailbox does not exist), `failed`, `dropped`. Failed posts are tried again for a week. MADP has no feed of later
+  bounces or of mail opens, so those are not reported.
+- *Console.* `GET /supply360-projects` (`service_clients.manage`) and `GET /supply360-projects/members` (also
+  `panellists.read`; names need `panellists.pii.read`; every look is audited) show who got each survey.
+- *Rewards.* Nothing here credits or promises points.
 
 **Connecting Supply360 (browser only).** 1) Panel connections: live sync on for T2O, MFR and MHO. 2) Supply360 console:
 create a client with the three panels ticked (no `health.aggregate` unless needed). 3) Copy the MADP address, client id
