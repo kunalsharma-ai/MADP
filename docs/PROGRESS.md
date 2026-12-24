@@ -1,5 +1,24 @@
 # Progress
 
+## Supply360 survey invites and member list (2026-12-24)
+
+Supply360 could hold and authorise members, but MADP had no route to send the survey, so its batches stayed blocked,
+and no screen showed who a survey went to.
+
+### Completed and tested
+- `POST /supply360/invitations/send`: branded survey mail per panel with the member's own link; every contact rule is
+  checked again. Delivery reports go back signed. Clicks and outcomes use the existing participation route.
+- A separate "Supply360 survey invites" switch in Sending control, off by default, next to the master and brand ones.
+- Supply360 console: projects with counts, and per project every member with status and the reason for "Not sent".
+- `test/supply360-invites.test.ts` runs T2O, MFR and MHO with a fake mail server and a fake Supply360;
+  `src/supply360/survey-invites.test.ts` covers the mail, link and bounce rules. Migration `0050`.
+
+### Not done
+- Not deployed, no switch turned on, nothing sent to a real member, and not yet run against the real Supply360.
+- Points for completes: the owner wants them later, with approval.
+- A bounce that arrives after the mail server accepted the mail, and opening the e-mail itself, are not tracked.
+- Supply360 sends only its project id, so the console shows the id, not the project's name.
+
 ## Change a teen's guardian e-mail from MADP (2026-12-16)
 
 A teen wrote in a ticket that they typed their father's e-mail wrong at sign-up. Nobody could fix it: no panel served a

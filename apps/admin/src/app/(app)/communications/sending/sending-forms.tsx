@@ -13,6 +13,7 @@ import {
   setAutomationSendingAction,
   setMasterLiveAction,
   setPanelSendingAction,
+  setSupply360LiveAction,
   setTestAddressesAction,
   stopAllAction,
   testSendAction,
@@ -136,6 +137,39 @@ export function StopAll({ canSend, queued }: { canSend: boolean; queued: number 
           onConfirm={(reason) =>
             run(() => stopAllAction(reason), (d) => `Stopped. ${d.cancelled} waiting mails cancelled.`, () => setAsking(false))
           }
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function Supply360Switch({ live, canFlip }: { live: boolean; canFlip: boolean }) {
+  const [asking, setAsking] = useState(false);
+  const { pending, run } = useRun();
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Toggle
+          on={live}
+          label={`Supply360 survey invites: ${live ? 'on' : 'off'}`}
+          readOnly={!canFlip}
+          pending={pending || asking}
+          onClick={() => setAsking(true)}
+        />
+        <span className="text-[13px] text-fg-2">{live ? 'On' : 'Off'}</span>
+      </div>
+      {asking ? (
+        <ReasonBox
+          prompt={
+            live
+              ? 'Turn Supply360 survey invites off? Waiting ones wait (dropped after 48 hours) and MADP takes no new ones.'
+              : 'Turn Supply360 survey invites on? Members get survey mails while the master switch and their brand are on too.'
+          }
+          confirm="Save"
+          danger={!live}
+          pending={pending}
+          onCancel={() => setAsking(false)}
+          onConfirm={(reason) => run(() => setSupply360LiveAction(!live, reason), () => 'Saved', () => setAsking(false))}
         />
       ) : null}
     </div>

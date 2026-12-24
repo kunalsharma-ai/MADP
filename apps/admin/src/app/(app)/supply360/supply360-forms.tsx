@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { ServiceScope } from '@madp/contracts';
-import { createServiceClientAction, revokeServiceClientAction } from '../../actions';
+import { createServiceClientAction, revokeServiceClientAction, setServiceClientDeliveryAction } from '../../actions';
 import { unwrap } from '@/lib/result';
 import { Badge, Card, CardHeader, btn, input } from '@/components/ui';
 
@@ -206,5 +206,60 @@ export function RevokeClient({ id, name }: { id: string; name: string }) {
         Cancel
       </button>
     </span>
+  );
+}
+
+/** Whether this client may hand over survey invites, and where MADP sends its delivery reports. */
+export function InviteSetup({ id, name, send, callbackUrl }: { id: string; name: string; send: boolean; callbackUrl: string | null }) {
+  const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [on, setOn] = useState(send);
+  const [url, setUrl] = useState(callbackUrl ?? '');
+  if (!open)
+    return (
+      <button className={btn.ghost} onClick={() => setOpen(true)}>
+        {send ? 'Edit invites' : 'Set up invites'}
+      </button>
+    );
+  return (
+    <form
+      className="grid w-[30rem] max-w-full gap-2 rounded-xl border border-border bg-surface-2 p-3 text-left text-[13px]"
+      action={() =>
+        start(async () => {
+          try {
+            toast.success(await unwrap(setServiceClientDeliveryAction(id, { send: on, callbackUrl: url.trim() || null })));
+            setOpen(false);
+          } catch (e) {
+            toast.error((e as Error).message);
+          }
+        })
+      }
+    >
+      <label>
+        Delivery reports URL
+        <input
+          className={input}
+          type="url"
+          value={url}
+          required={on}
+          maxLength={500}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://…/delivery-events"
+          aria-label={`${name}: Delivery reports URL`}
+        />
+      </label>
+      <p className="text-[12px] text-fg-3">Copy it from Supply360 → Integrations → MADP. MADP tells Supply360 there what was sent or bounced.</p>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /> This client may hand over survey invites
+      </label>
+      <span className="flex gap-2">
+        <button className={btn.primary} disabled={pending}>
+          Save
+        </button>
+        <button type="button" className={btn.ghost} onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </span>
+    </form>
   );
 }

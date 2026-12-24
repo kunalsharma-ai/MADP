@@ -1,7 +1,8 @@
 import { panelName, panelShort } from '@/lib/panel-names';
 import { getPanels } from '@/lib/panels';
 import type { Metadata } from 'next';
-import { type PanelCode, type SessionUser } from '@madp/contracts';
+import Link from 'next/link';
+import { type PanelCode, type SessionUser, type Supply360Project } from '@madp/contracts';
 import { api } from '@/lib/api';
 import {
   Badge,
@@ -14,7 +15,8 @@ import {
   fmt,
   fmtDate,
 } from '@/components/ui';
-import { ConnectGuide, CreateClient, RevokeClient, type Supply360Setup } from './supply360-forms';
+import { ConnectGuide, CreateClient, InviteSetup, RevokeClient, type Supply360Setup } from './supply360-forms';
+import { StatusCounts, projectHref, projectLabel } from './status';
 import { DownloadMenu } from '@/components/files';
 
 export const metadata: Metadata = { title: 'Supply360 console' };
@@ -28,6 +30,7 @@ interface ServiceClient {
   panels: PanelCode[];
   status: 'active' | 'revoked';
   rateLimitPerMinute: number;
+  callbackUrl: string | null;
   lastUsedAt: string | null;
   createdAt: string;
   activity: {
@@ -41,12 +44,15 @@ interface ServiceClient {
 
 export default async function Supply360Page() {
   const panelList = await getPanels();
-  const [me, clients, setup] = await Promise.all([
+  const [me, clients, setup, projects] = await Promise.all([
     api<SessionUser>('/auth/me'),
     api<ServiceClient[]>('/service-clients'),
     api<Supply360Setup>('/service-clients/setup'),
+    api<Supply360Project[]>('/supply360-projects'),
   ]);
   const canManage = me.permissions.includes('service_clients.manage');
+  const active = clients.filter((c) => c.status === 'active');
+  const canSend = (c: ServiceClient) => c.scopes.includes('invitations.send') && !!c.callbackUrl;
   const demoClients = clients.filter((c) => c.status === 'active' && c.dataMode === 'demo');
   return (
     <>
@@ -55,12 +61,79 @@ export default async function Supply360Page() {
         title="Supply360 console"
         description="Supply360 calls MADP as a signed service client. It gets counts, eligibility and pseudonymous references only, never names, addresses, answers or health data. MADP alone contacts members."
       />
+      <Card className="mb-4" id="projects">
+        <CardHeader
+          title="Survey projects"
+          hint="Every Supply360 project that held members, newest activity first. Open one to see who got the survey, who opened it, who completed it, and who did not get it and why."
+          action={
+            <Link className="text-[13px] font-semibold text-accent hover:underline" href="/communications/sending#supply360">
+              Invite switch
+            </Link>
+          }
+        />
+        {projects.length === 0 ? (
+          <EmptyState title="No projects yet">A project shows here once Supply360 holds members for it.</EmptyState>
+        ) : (
+          <Table head={['Project', 'Panels', 'Members', 'Where they stand', 'Last activity', '']}>
+            {projects.map((p) => (
+              <tr key={`${p.clientId}|${p.projectRef}`} className="align-top">
+                <td className="px-5 py-3">
+                  <Link className="font-medium text-accent hover:underline" href={projectHref(p)} title={p.projectRef}>
+                    {projectLabel(p.projectRef)}
+                  </Link>
+                  <div className="mt-1 flex items-center gap-1 text-[12px] text-fg-3">
+                    {p.clientName}
+                    {p.dataMode === 'demo' ? <Badge tone="demo">DEMO</Badge> : null}
+                  </div>
+                </td>
+                <td className="px-5 py-3">
+                  <div className="flex flex-wrap gap-1">
+                    {p.panels.map((x) => (
+                      <PanelChip key={x} panel={x} />
+                    ))}
+                  </div>
+                </td>
+                <td className="px-5 py-3">{fmt(p.members)}</td>
+                <td className="px-5 py-3">
+                  <StatusCounts counts={p.counts} />
+                </td>
+                <td className="px-5 py-3 text-[12px] text-fg-3">{fmtDate(p.lastActivityAt)}</td>
+                <td className="px-5 py-3 text-right">
+                  <Link className="text-[13px] font-semibold text-accent hover:underline" href={projectHref(p)}>
+                    Members
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
       {canManage ? <ConnectGuide setup={setup} /> : null}
       {canManage && setup.newClientDataMode === 'live' && demoClients.length ? (
         <p className="mb-4 rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[13px]" role="alert">
           {demoClients.map((c) => c.name).join(', ')} {demoClients.length === 1 ? 'reads' : 'read'} DEMO data. Create a new client for
           Supply360 and revoke the DEMO one once Supply360 uses the new id.
         </p>
+      ) : null}
+      {canManage && active.length ? (
+        <Card className="mb-4" id="invites">
+          <CardHeader
+            title="Survey invites set-up"
+            hint="Lets Supply360 ask MADP to mail the survey. The client id and secret stay the same. Nothing goes out until the switches in Sending control are on."
+          />
+          <ul className="divide-y divide-border">
+            {active.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-[13px]">
+                <span className="font-medium">{c.name}</span>
+                <Badge>{c.dataMode}</Badge>
+                <Badge tone={canSend(c) ? 'teal' : 'warn'}>{canSend(c) ? 'Set up' : 'Not set up'}</Badge>
+                <span className="ml-auto max-w-full">
+                  <InviteSetup id={c.id} name={c.name} send={canSend(c)} callbackUrl={c.callbackUrl} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
       ) : null}
       {canManage ? <CreateClient panels={panelList.map((x) => x.code)} /> : null}
       <Card className="mt-4">

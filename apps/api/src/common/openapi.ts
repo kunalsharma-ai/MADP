@@ -5,11 +5,13 @@ import {
   SavedAudienceCreate,
   CountsResponse,
   InvitationAuthorize,
+  InvitationSend,
   LoginRequest,
   MatchRequest,
   ParticipationEvents,
   ReservationCreate,
   ServiceClientCreate,
+  ServiceClientDelivery,
   ServiceCountsRequest,
   SessionUser,
   ContactPreferenceCreate,
@@ -327,6 +329,24 @@ export function openApiDocument() {
       },
       '/service-clients/{id}/revoke': {
         post: { security: secured, summary: 'Revoke a service client', responses: ok('Client') },
+      },
+      '/service-clients/{id}/delivery': {
+        put: {
+          security: secured,
+          summary: 'Whether a client may send invitations, and its delivery reports address',
+          requestBody: body(ServiceClientDelivery),
+          responses: ok('Client'),
+        },
+      },
+      '/supply360-projects': {
+        get: { security: secured, summary: 'Supply360 projects with member counts by status', responses: ok('Projects') },
+      },
+      '/supply360-projects/members': {
+        get: {
+          security: secured,
+          summary: 'Members of one Supply360 project and where each stands (names need panellists.pii.read)',
+          responses: ok('Supply360MembersPage'),
+        },
       },
       // Screens 2 to 4, 8, 13, 14, 15, 23, 29 and 34 (admin session; brand from x-madp-brand where noted).
       '/audience/geo': {
@@ -707,6 +727,14 @@ export function openApiDocument() {
           'Authorise invitations against consent and contact rules',
           'invitations.authorize',
           InvitationAuthorize,
+          true,
+        ),
+      },
+      '/supply360/invitations/send': {
+        post: service(
+          'E-mail authorised members their survey link, or answer paused while sending is off',
+          'invitations.send',
+          InvitationSend,
           true,
         ),
       },

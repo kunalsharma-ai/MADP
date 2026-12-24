@@ -21,6 +21,15 @@ export async function setMasterLiveAction(live: boolean, reason: string) {
   });
 }
 
+export async function setSupply360LiveAction(live: boolean, reason: string) {
+  return attempt(async () => {
+    const r = await api<{ live: boolean }>('/communications/sending/supply360', json('PUT', { live, reason }));
+    refresh();
+    revalidatePath('/supply360');
+    return r;
+  });
+}
+
 export async function setPanelSendingAction(panel: string, body: { live?: boolean; dailyLimit?: number }, reason: string) {
   return attempt(async () => {
     const r = await api<{ live: boolean; dailyLimit: number }>(

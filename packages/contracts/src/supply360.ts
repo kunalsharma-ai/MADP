@@ -18,6 +18,8 @@ export const ServiceScope = z.enum([
   'audience.match',
   'reservations.write',
   'invitations.authorize',
+  /** Asks MADP to e-mail authorised members their survey link (24 Dec 2026). MADP's sending switches decide. */
+  'invitations.send',
   'participation.write',
   'consent.check',
   'integrations.health',
@@ -69,6 +71,121 @@ export const InvitationAuthorize = z.object({
   refs: z.array(ref).min(1).max(5000),
 });
 export type InvitationAuthorize = z.infer<typeof InvitationAuthorize>;
+
+export const SURVEY_DELIVERY_KINDS = ['invitation', 'reminder', 'reinvite'] as const;
+export type SurveyDeliveryKind = (typeof SURVEY_DELIVERY_KINDS)[number];
+
+/**
+ * Hand-off of up to 500 authorised invitations of one project. `link` is Supply360's own participation link (an opaque
+ * token). MADP checks every member again, writes the mail in the panel's look and sends it. The answer is
+ * `{paused, results}`: `paused` (or a result `sending_off`) means nothing was taken because a sending switch is off.
+ */
+export const InvitationSend = z.object({
+  projectRef,
+  survey: z
+    .object({
+      loiMinutes: z.number().positive().max(600).optional(),
+      closesAt: z.string().datetime({ offset: true }).optional(),
+    })
+    .default({}),
+  deliveries: z
+    .array(
+      z.object({
+        invitationId: z.string().uuid(),
+        kind: z.enum(SURVEY_DELIVERY_KINDS),
+        channel: z.enum(['email', 'sms']).default('email'),
+        link: z.string().min(8).max(2000),
+      }),
+    )
+    .min(1)
+    .max(500)
+    .refine((d) => new Set(d.map((x) => x.invitationId.toLowerCase())).size === d.length, 'One delivery per invitation in a call'),
+});
+export type InvitationSend = z.infer<typeof InvitationSend>;
+
+export interface InvitationSendAnswer {
+  paused: boolean;
+  results: {
+    invitationId: string;
+    status: 'queued' | 'refused';
+    messageId: string | null;
+    notBefore: string | null;
+    reason?: string;
+  }[];
+}
+
+/** Lets a client send invitations, and where MADP posts its delivery reports (Supply360 shows this address). */
+export const ServiceClientDelivery = z
+  .object({
+    send: z.boolean(),
+    callbackUrl: z.string().trim().url().max(500).nullable(),
+  })
+  .strict()
+  .refine((b) => !b.send || !!b.callbackUrl, 'Paste the Delivery reports URL from Supply360 first');
+export type ServiceClientDelivery = z.infer<typeof ServiceClientDelivery>;
+
+/** Where one member of a Supply360 project stands, for the console. */
+export const SURVEY_MEMBER_STATUSES = [
+  'held',
+  'waiting',
+  'invited',
+  'opened',
+  'started',
+  'completed',
+  'ended',
+  'bounced',
+  'not_sent',
+  'released',
+] as const;
+export type SurveyMemberStatus = (typeof SURVEY_MEMBER_STATUSES)[number];
+
+export interface Supply360Project {
+  clientId: string;
+  clientName: string;
+  projectRef: string;
+  dataMode: 'demo' | 'live';
+  panels: string[];
+  members: number;
+  counts: Record<SurveyMemberStatus, number>;
+  lastActivityAt: string;
+}
+
+export const Supply360MembersQuery = z.object({
+  client: z.string().uuid(),
+  project: projectRef,
+  status: z.enum(SURVEY_MEMBER_STATUSES).optional(),
+  panel: PanelCode.optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(25),
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+});
+export type Supply360MembersQuery = z.infer<typeof Supply360MembersQuery>;
+
+export interface Supply360Member {
+  personId: string;
+  panel: string;
+  /** Null without panellists.pii.read. */
+  name: string | null;
+  /** Always masked. */
+  email: string | null;
+  status: SurveyMemberStatus;
+  /** Reason code behind `not_sent`, `bounced` and `ended`, or null. */
+  reason: string | null;
+  heldAt: string;
+  sentAt: string | null;
+  clickedAt: string | null;
+  reminders: number;
+  updatedAt: string;
+}
+
+export interface Supply360MembersPage {
+  project: Supply360Project;
+  items: Supply360Member[];
+  total: number;
+  page: number;
+  size: number;
+  /** Names are shown only to admins who may read personal data. */
+  namesShown: boolean;
+}
 
 export const PARTICIPATION_EVENTS = [
   'click',

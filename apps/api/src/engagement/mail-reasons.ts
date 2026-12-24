@@ -104,6 +104,8 @@ export interface MailReasonContext {
   now: Date;
   masterLive: boolean;
   brandLive: (panel: string) => boolean;
+  /** The Supply360 invites switch; it holds back only mails from Supply360. */
+  supply360Live?: boolean;
   dailyLimit: (panel: string) => number;
   sentLast24h: (panel: string) => number;
   quiet: (panel: string) => { start: number; end: number } | null;
@@ -243,6 +245,13 @@ function queuedReason(
     return {
       title: `Waiting: ${brand(o.panel)} sending is off`,
       detail: `Turn on ${brand(o.panel)} under Brands on this screen to let it go.`,
+      error: null,
+      at: null,
+    };
+  if (o.source === 'supply360' && c.supply360Live === false)
+    return {
+      title: 'Waiting: Supply360 invites are off',
+      detail: 'Turn on Supply360 survey invites on this screen to let it go.',
       error: null,
       at: null,
     };

@@ -120,6 +120,7 @@ export type MailQueueQuery = z.infer<typeof MailQueueQuery>;
 /** `support`: a ticket reply or "solved" mail from the Ticket desk (9 Dec 2026). */
 /** `guardian`: a reminder to a teen's parent or guardian (11 Dec 2026), never to the teen. */
 /** `account`: the member's account is on hold, deactivated, deleted or active again (Data requests, 14 Dec 2026). */
+/** `supply360`: a survey invitation, reminder or reinvite handed over by Supply360 (24 Dec 2026). */
 export const MAIL_SOURCES = [
   'automation',
   'campaign',
@@ -128,6 +129,7 @@ export const MAIL_SOURCES = [
   'support',
   'guardian',
   'account',
+  'supply360',
 ] as const;
 export type MailSource = (typeof MAIL_SOURCES)[number];
 
@@ -156,6 +158,8 @@ export interface MailControlView {
   /** SMTP from Support settings: saved and switched on, shared or for at least one brand. */
   smtpReady: boolean;
   testAddresses: string[];
+  /** Supply360 survey invitations have their own switch next to the master and brand ones. Off by default. */
+  supply360: { live: boolean; reason: string | null; updatedAt: string | null };
   /** The data this MADP holds: DEMO members are never e-mailed, whatever the switches say. */
   dataMode: string;
   panels: MailPanelControl[];

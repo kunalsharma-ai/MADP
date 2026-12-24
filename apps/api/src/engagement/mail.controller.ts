@@ -54,6 +54,12 @@ export class MailController {
   }
 
   @RequirePermissions('switches.flip')
+  @Put('supply360')
+  supply360(@Body(new ZodPipe(MailLiveUpdate)) b: MailLiveUpdate, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+    return this.mail.setSupply360(b.live, b.reason, actor(p, req));
+  }
+
+  @RequirePermissions('switches.flip')
   @Put('panels/:panel')
   panel(
     @Param('panel', new ZodPipe(PanelCode)) panel: PanelCode,

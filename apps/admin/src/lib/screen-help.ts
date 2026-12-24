@@ -539,14 +539,28 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     how: ['Pick a panel.', 'Record client approval of completes that are pending.'],
   },
   '/supply360': {
-    why: 'Manage the Supply360 service clients that ask MADP for counts and eligibility.',
+    why: 'See which Supply360 surveys went to which members, and manage the clients that connect Supply360.',
     where:
       'MADP. Supply360 gets counts and pseudonymous references only, never names, answers or health data.',
     how: [
       'Switch live sync on for T2O, MFR and MHO in Panel connections first: a client keeps the data mode it was created with.',
       'Create a client with the three panels ticked, then copy the MADP address, client id and secret.',
       'In Supply360 open Integrations → MADP, add a LIVE connection, paste the three values and press Check.',
+      'For survey mails press Set up invites under Survey invites set-up and paste the Delivery reports URL from Supply360.',
+      'Then turn on Supply360 survey invites, the master switch and the brand in Sending control.',
+      'Open a project to see its members one by one.',
       'Rotate by creating a new client and revoking the old one.',
+    ],
+  },
+  '/supply360/projects': {
+    why: 'See who a Supply360 survey went to, who opened and completed it, and who did not get it and why.',
+    where:
+      'MADP’s own record of holds, mails and the clicks and results Supply360 reports back. Supply360 never sees names or addresses.',
+    how: [
+      'Click a status to see only those members, or pick a panel.',
+      'Not sent shows the reason next to each member, such as no consent or the weekly limit.',
+      'Click a name to open the member’s 360° profile.',
+      'Opened means the member opened the survey link. Opening only the e-mail is not tracked.',
     ],
   },
   '/consent': {

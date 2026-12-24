@@ -1,13 +1,16 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import {
   ConsentCheck,
   InvitationAuthorize,
+  InvitationSend,
   MatchRequest,
   ParticipationEvents,
   ReservationCreate,
   ServiceClientCreate,
+  ServiceClientDelivery,
   ServiceCountsRequest,
+  Supply360MembersQuery,
 } from '@madp/contracts';
 import { CurrentPrincipal, Public, RequirePermissions } from '../auth/decorators.js';
 import type { Principal } from '../auth/auth.types.js';
@@ -15,6 +18,7 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import { AudienceService } from '../audience/audience.service.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { CurrentService, RequireScope, ServiceAuthGuard, type ServicePrincipal } from './service-auth.guard.js';
+import { SurveyInvites } from './survey-invites.js';
 import { Supply360Service } from './supply360.service.js';
 
 /**
@@ -28,6 +32,7 @@ import { Supply360Service } from './supply360.service.js';
 export class Supply360Controller {
   constructor(
     private readonly s360: Supply360Service,
+    private readonly invites: SurveyInvites,
     private readonly registry: ConnectorRegistry,
   ) {}
 
@@ -82,6 +87,21 @@ export class Supply360Controller {
     @Headers('idempotency-key') key?: string,
   ) {
     return this.s360.idempotent(svc, key, 'invitations.authorize', b, () => this.s360.authorize(svc, b));
+  }
+
+  /** E-mails authorised members their survey link. Takes nothing while a sending switch is off. */
+  @RequireScope('invitations.send')
+  @Post('invitations/send')
+  @HttpCode(200)
+  send(
+    @CurrentService() svc: ServicePrincipal,
+    @Body(new ZodPipe(InvitationSend)) b: InvitationSend,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    // An answer that says "off for now" is not kept: Supply360 repeats the same call once sending is on.
+    return this.s360.idempotent(svc, key, 'invitations.send', b, () => this.invites.send(svc, b), (r) =>
+      !r.paused && !r.results.some((x) => x.reason === 'sending_off'),
+    );
   }
 
   @RequireScope('participation.write')
@@ -152,5 +172,34 @@ export class ServiceClientsController {
   @HttpCode(200)
   revoke(@Param('id', new ParseUUIDPipe()) id: string, @CurrentPrincipal() p: Principal) {
     return this.s360.revokeClient(id, p.id);
+  }
+
+  /** Whether this client may send invitations, and Supply360's Delivery reports URL. */
+  @RequirePermissions('service_clients.manage')
+  @Put(':id/delivery')
+  delivery(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body(new ZodPipe(ServiceClientDelivery)) b: ServiceClientDelivery,
+    @CurrentPrincipal() p: Principal,
+  ) {
+    return this.s360.setDelivery(id, b, p.id);
+  }
+}
+
+/** Who each Supply360 project's survey went to, for MADP admins. Supply360 itself never gets this. */
+@Controller('supply360-projects')
+export class Supply360ProjectsController {
+  constructor(private readonly invites: SurveyInvites) {}
+
+  @RequirePermissions('service_clients.manage')
+  @Get()
+  projects() {
+    return this.invites.projects();
+  }
+
+  @RequirePermissions('service_clients.manage', 'panellists.read')
+  @Get('members')
+  members(@Query(new ZodPipe(Supply360MembersQuery)) q: Supply360MembersQuery, @CurrentPrincipal() p: Principal) {
+    return this.invites.members(q, { id: p.id, pii: p.permissions.includes('panellists.pii.read') });
   }
 }

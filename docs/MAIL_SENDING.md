@@ -10,6 +10,7 @@ out. Screen: **Engagement → Sending control** (`/communications/sending`).
 | --- | --- | --- | --- |
 | Master | Sending control | Super Admin (`switches.flip`) | Off: nothing goes to any member. |
 | Brand (T2O, MFR, MHO, any later panel) | Sending control | Super Admin | Off: nothing goes to that brand's members. Daily limit (default 500 mails in 24 hours). |
+| Supply360 survey invites | Sending control | Super Admin | Off: MADP takes no survey invites from Supply360 and its waiting ones wait. The master and brand switches must be on too. |
 | Automation | Lifecycle automations, on each automation | Super Admin | Off: dry runs only. On: it runs every hour while the brand and master are on. |
 | Steps | the same row (tick boxes) | Super Admin | Untick a step to skip it; its waiting mails are cancelled. |
 | Stop all | Sending control | `communications.approve` | Master off and every waiting mail cancelled, at once. |
@@ -74,6 +75,10 @@ Every change asks for a reason and goes to the audit log (`mail.*`, `automation.
   (`/mailers/...`, `ADMIN_ORIGIN`). A panel added later gets MADP's indigo look without artwork. Mailer library →
   **Support mails** (`/communications/mailers/support`) shows every panel's reply and solved mail with sample words,
   read-only.
+- **Survey invites** (`source = 'supply360'`, 24 Dec 2026): invitation, reminder or reinvite for a Supply360 project,
+  in the panel's look with the member's own survey link (`apps/api/src/supply360/survey-mail.ts`). Terms consent, caps,
+  quiet hours, the daily limit and the unsubscribe link apply; never teens or DEMO members. Invites that can't go now
+  are left out of a sending run, so a large batch never holds up other mails. Contract: `docs/API_CONTRACTS.md`.
 - **Reply-To** (9 Dec 2026): every member mail (Sending control, test, support) carries a Reply-To of the brand's
   support address, so a member's Reply reaches T2O support@turn2opinion.com, MFR support@myfrequentrewards.com or MHO
   support@myhealthopinions.com even though From is the SMTP mailbox. Order: Support settings → Each panel →

@@ -351,6 +351,13 @@
       "when": 1797063298926,
       "tag": "0049_business_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798104390171,
+      "tag": "0050_supply360_invites",
+      "breakpoints": true
     }
   ]
 }
