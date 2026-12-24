@@ -126,10 +126,10 @@ reason. Writes take an optional `idempotency-key`: the same key and body return 
 
 | Route | Scope | Notes |
 |---|---|---|
-| `GET /supply360/attributes` | `attributes.read` | Categories and attribute keys; special-category keys only with `health.aggregate` |
+| `GET /supply360/attributes` | `attributes.read` | Categories and attribute keys; special-category keys only with `health.aggregate`. Each attribute has `approvedMappings` for the client's panels and, from those mappings, `values` and `options` (`{value, label}`); both are left out when there are none or more than 200 |
 | `POST /supply360/counts` | `audience.counts` | Same counts and suppression as the admin explorer. Health filters need `health.aggregate` and `purpose: study_feasibility` |
-| `POST /supply360/match` | `audience.match` | Eligible members (active adult membership, terms accepted, usable address, no opt-out or bounce, under contact caps, not held for another project) as `{ref, panel, categories, country}`, with exclusion counts. Below the minimum cell, no refs. Health criteria are refused |
-| `POST /supply360/reservations` | `reservations.write` | Holds refs for one project, up to 14 days. Refs held by another active reservation are refused |
+| `POST /supply360/match` | `audience.match` | Eligible members (active adult membership, terms accepted, usable address, no opt-out or bounce, under contact caps, not held for another project) as `{ref, panel, categories, country}`, with exclusion counts. Below the minimum cell, no refs. Health criteria are refused. `onePerPerson: true` (optional) returns one membership per person for projects on several panels, leaves the rest out as `same_person`, and is repeated in the answer |
+| `POST /supply360/reservations` | `reservations.write` | Holds refs for one project, up to 14 days. Refs held by another active reservation are refused. With `onePerPerson: true`, so is a second ref of a person already held or invited for the project (`same_person`) |
 | `GET`, `DELETE /supply360/reservations/{id}` | `reservations.write` | Status, or release |
 | `POST /supply360/invitations/authorize` | `invitations.authorize` | Checks each reserved ref again and records an invitation for those who pass. Nothing is sent and no address is shared |
 | `POST /supply360/invitations/send` | `invitations.send` | Up to 500 authorised invitations of one project: `{projectRef, survey: {loiMinutes?, closesAt?}, deliveries: [{invitationId, kind: invitation/reminder/reinvite, channel, link}]}`. MADP checks each member again and queues the mail. Answer: `{paused, results: [{invitationId, status: queued/refused, messageId, notBefore, reason?}]}`. See "Survey invitations" below |
