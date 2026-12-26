@@ -1,0 +1,1 @@
+ALTER TABLE "survey_card" ADD COLUMN "offered_points" integer;

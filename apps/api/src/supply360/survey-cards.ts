@@ -1,22 +1,22 @@
 import { createHash } from 'node:crypto';
-import { ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { sql, type SQL } from 'drizzle-orm';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 import type {
   InvitationSend,
   PanelCode,
+  RewardDecisions,
+  RewardDecisionsAnswer,
   Supply360Card,
-  Supply360Choose,
   Supply360MembersQuery,
-  Supply360PanelSettings,
   Supply360PanelView,
-  Supply360PointsDecision,
+  Supply360Release,
 } from '@madp/contracts';
 import type { Principal } from '../auth/auth.types.js';
 import { AuditService } from '../audit/audit.service.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { Database, type Db } from '../db/database.js';
-import { brandSettings, surveyProjects } from '../db/schema.js';
+import { brandSettings } from '../db/schema.js';
 import { EngagementService } from '../engagement/engagement.service.js';
 import { MailSender } from '../engagement/mail-sender.js';
 import { nextSendTime } from '../engagement/schedule.js';
@@ -29,7 +29,11 @@ export interface SentLink {
   panel: PanelCode;
   invitationId: string;
   link: string;
+  /** What Supply360 offers for a complete; undefined from a Supply360 that does not send points. */
+  points?: number;
 }
+/** What members see when Supply360 sends no survey name. */
+export const DEFAULT_SURVEY_NAME = 'New survey';
 
 /** The actor MADP names on the panel calls that send cards (no admin involved). */
 const CARD_ACTOR = '00000000-0000-0000-0000-000000000003';
@@ -86,9 +90,12 @@ export function wantedState(c: CardFacts, now: Date): string | null {
   return known && c.panelState !== 'withdrawn' ? 'withdrawn' : null;
 }
 
-/** SQL twin of "finished, and the points wait for an admin". Sees `c`, `sp` and the invitation `ci`. */
-const POINTS_WAITING = sql`(ci.status = 'complete' and c.decision is null and coalesce(c.points, sp.points) > 0
-  and (c.panel_state is not null or (sp.live and (sp.audience = 'all' or c.chosen_at is not null))))`;
+/** What a member gets for a complete: as shown, else as offered to them, else the project's. */
+const POINTS = sql`coalesce(c.points, c.offered_points, sp.points)`;
+/** The member's survey is, or should be, on their Surveys page. */
+const REACHED = sql`(c.panel_state is not null or (sp.live and (sp.audience = 'all' or c.chosen_at is not null)))`;
+/** SQL twin of "finished, and the points wait for Supply360". Sees `c`, `sp` and the invitation `ci`. */
+const POINTS_WAITING = sql`(ci.status = 'complete' and c.decision is null and ${POINTS} > 0 and ${REACHED})`;
 
 export type CardColumns = {
   card: string | null;
@@ -104,7 +111,6 @@ export type CardColumns = {
 export const cardView = (r: CardColumns): Supply360Card | null =>
   r.card
     ? {
-        chosen: r.chosen,
         state: r.panel_state,
         syncing: r.next_push_at !== null,
         error: r.push_error,
@@ -125,6 +131,7 @@ type PushRow = {
   loi_minutes: number | null;
   closes_at: string | null;
   chosen: boolean;
+  offered_points: number | null;
   points: number | null;
   decision: string | null;
   panel_state: string | null;
@@ -152,10 +159,10 @@ interface Outcome {
 }
 
 /**
- * Supply360 surveys on the panels' own Surveys page (24 Dec 2026), next to the survey mail. An admin fills in the
- * survey's name and points, turns it on and says who gets it: everyone Supply360 sends to, or chosen members only
- * (then the others' mail is held too). MADP sends each member's own link to their panel, keeps the card in step with
- * what Supply360 reports, and has points added only after an admin approved them. Everything is off by default.
+ * Supply360 surveys on the panels' own Surveys page, next to the survey mail. Supply360 decides who gets a survey, its
+ * name and its points, and approves the points after a complete (26 Dec 2026); admins here only watch. MADP sends each
+ * member's own link to their panel and keeps the card in step with what Supply360 reports. The mail switches in Sending
+ * control still decide whether anything is taken from Supply360 at all.
  */
 @Injectable()
 export class SurveyCards {
@@ -176,7 +183,43 @@ export class SurveyCards {
 
   // --- while Supply360 hands over invitations (SurveyInvites.send) ------------------------------------------------
 
-  /** Says whether a member's mail must wait to be chosen. Locks the settings, so a choice made now is not missed. */
+  /**
+   * Takes over the name and points Supply360 sends, and shows the project on the Surveys page. Members invited earlier
+   * keep the points they were offered.
+   */
+  async fromSupply360(tx: Tx, svc: ServicePrincipal, body: InvitationSend, tooMuch: (panel: PanelCode, points: number) => boolean) {
+    const points = body.deliveries.find((d) => d.points !== undefined && !svc.panels.some((p) => tooMuch(p, d.points!)))?.points;
+    if (points === undefined) return;
+    const client = svc.id;
+    const project = body.projectRef;
+    await tx.execute(sql`
+      insert into survey_project (data_mode, client_id, project_ref, name, points, live, audience)
+      values (${svc.dataMode}, ${client}, ${project}, ${body.survey.name ?? DEFAULT_SURVEY_NAME}, ${points}, true, 'all')
+      on conflict (client_id, project_ref) do nothing`);
+    const [old] = (
+      await tx.execute<{ name: string; minutes: number | null; points: number; live: boolean }>(sql`
+        select name, minutes, points, live from survey_project where client_id = ${client} and project_ref = ${project} for update`)
+    ).rows;
+    const name = body.survey.name ?? old!.name;
+    if (old!.name === name && old!.points === points && old!.live && old!.minutes === null) return;
+    if (old!.points !== points)
+      await tx.execute(sql`
+        update survey_card set offered_points = ${old!.points}
+        where client_id = ${client} and project_ref = ${project} and invitation_id is not null and offered_points is null`);
+    await tx.execute(sql`
+      update survey_project set name = ${name}, points = ${points}, minutes = null, live = true, updated_by = null, updated_at = now()
+      where client_id = ${client} and project_ref = ${project}`);
+    await this.touch(sql`c.client_id = ${client} and c.project_ref = ${project}`, tx);
+  }
+
+  /** The points from which a brand wants a second person: Supply360 may not offer that much. */
+  async limits(db: Db | Tx = this.db): Promise<(panel: PanelCode, points: number) => boolean> {
+    const rows = await db.select({ panel: brandSettings.panel, at: brandSettings.fourEyesPoints }).from(brandSettings);
+    const at = new Map<string, number>(rows.map((r) => [r.panel, r.at]));
+    return (panel, points) => points > 0 && points >= (at.get(panel) ?? FOUR_EYES_DEFAULT);
+  }
+
+  /** Projects limited to chosen members before 26 Dec 2026: says whether a mail without points must keep waiting. */
   async notChosen(tx: Tx, client: string, project: string): Promise<(membership: string) => boolean> {
     const [s] = (
       await tx.execute<{ audience: string }>(sql`
@@ -198,14 +241,17 @@ export class SurveyCards {
       m: l.membership,
       inv: l.invitationId,
       link: this.crypto.encrypt(l.link),
+      points: l.points ?? null,
     }));
     await tx.execute(sql`
-      insert into survey_card (data_mode, client_id, project_ref, panel, panel_membership_id, invitation_id, link_enc, loi_minutes, closes_at, next_push_at, rev)
-      select ${svc.dataMode}, ${svc.id}, ${body.projectRef}, x.panel, x.m, x.inv, x.link, ${body.survey.loiMinutes ? Math.ceil(body.survey.loiMinutes) : null}::int,
+      insert into survey_card (data_mode, client_id, project_ref, panel, panel_membership_id, invitation_id, link_enc, offered_points, chosen_at, loi_minutes, closes_at, next_push_at, rev)
+      select ${svc.dataMode}, ${svc.id}, ${body.projectRef}, x.panel, x.m, x.inv, x.link, x.points,
+        case when x.points is not null then now() end, ${body.survey.loiMinutes ? Math.ceil(body.survey.loiMinutes) : null}::int,
         ${body.survey.closesAt ? new Date(body.survey.closesAt) : null}::timestamptz, ${this.mail.clock()}::timestamptz, 1
-      from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as x(panel text, m uuid, inv uuid, link text)
+      from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as x(panel text, m uuid, inv uuid, link text, points int)
       on conflict (client_id, project_ref, panel_membership_id) do update set
-        invitation_id = excluded.invitation_id, link_enc = excluded.link_enc, loi_minutes = excluded.loi_minutes, closes_at = excluded.closes_at,
+        invitation_id = excluded.invitation_id, link_enc = excluded.link_enc,
+        offered_points = coalesce(excluded.offered_points, survey_card.offered_points), chosen_at = coalesce(survey_card.chosen_at, excluded.chosen_at), loi_minutes = excluded.loi_minutes, closes_at = excluded.closes_at,
         next_push_at = excluded.next_push_at, rev = survey_card.rev + 1, attempts = 0, updated_at = now()`);
   }
 
@@ -216,125 +262,102 @@ export class SurveyCards {
       where c.invitation_id is not null and (${where})`);
   }
 
-  // --- the console ----------------------------------------------------------------------------------------------
-
-  async save(b: Supply360PanelSettings, admin: Principal): Promise<Supply360PanelView> {
-    const mode = await this.projectMode(b.client, b.project);
-    const key = and(eq(surveyProjects.clientId, b.client), eq(surveyProjects.projectRef, b.project));
-    const next = { name: b.name, minutes: b.minutes, points: b.points, live: b.live, audience: b.audience };
-    const moved = await this.db.transaction(async (tx) => {
-      const [before] = await tx.select().from(surveyProjects).where(key).for('update');
-      await tx
-        .insert(surveyProjects)
-        .values({ dataMode: mode, clientId: b.client, projectRef: b.project, ...next, updatedBy: admin.id })
-        .onConflictDoUpdate({
-          target: [surveyProjects.clientId, surveyProjects.projectRef],
-          set: { ...next, updatedBy: admin.id, updatedAt: new Date() },
-        });
-      const mails = await this.applyHolds(tx, b.client, b.project);
-      await this.touch(sql`c.client_id = ${b.client} and c.project_ref = ${b.project}`, tx);
-      const pick = before && { name: before.name, minutes: before.minutes, points: before.points, live: before.live, audience: before.audience };
-      return { before: pick ?? null, mails };
-    });
-    await this.audit.record({
-      actorId: admin.id,
-      actorType: 'admin',
-      action: 'supply360.panel_settings',
-      targetType: 'service_client',
-      targetId: b.client,
-      before: moved.before,
-      after: next,
-      reason: b.reason,
-      metadata: { projectRef: b.project, ...moved.mails },
-    });
-    return (await this.view(b.client, b.project))!;
-  }
-
-  async choose(b: Supply360Choose, admin: Principal) {
-    const changed = await this.db.transaction(async (tx) => {
-      const [s] = await tx
-        .select({ id: surveyProjects.id })
-        .from(surveyProjects)
-        .where(and(eq(surveyProjects.clientId, b.client), eq(surveyProjects.projectRef, b.project)))
-        .for('update');
-      if (!s) throw new ConflictException('Save the survey name and points of this project first, then choose members');
-      let n: number;
-      if (b.chosen) {
-        // Only members Supply360 holds for this project now, and nobody who finished.
-        const { rows } = await tx.execute(sql`
-          insert into survey_card (data_mode, client_id, project_ref, panel, panel_membership_id, chosen_at, chosen_by)
-          select h.data_mode, ${b.client}, ${b.project}, h.panel, h.m, now(), ${admin.id} from (
-            select distinct on (rm.panel_membership_id) rm.panel_membership_id as m, pm.panel, ar.data_mode, ar.created_at
-            from reservation_member rm join audience_reservation ar on ar.id = rm.reservation_id
-            join panel_membership pm on pm.id = rm.panel_membership_id
-            left join survey_card c on c.client_id = ar.client_id and c.project_ref = ar.project_ref and c.panel_membership_id = pm.id
-            left join survey_invitation ci on ci.id = c.invitation_id
-            where ar.client_id = ${b.client} and ar.project_ref = ${b.project} and ar.status = 'active' and ar.expires_at > now()
-              and rm.refused_reason is null and c.chosen_at is null
-              and (ci.status is null or ci.status in ('authorized', 'click', 'start', 'partial', 'technical_error'))
-              and ${b.panel ? sql`pm.panel = ${b.panel}` : sql`true`}
-              and ${b.count ? sql`true` : sql`pm.id = any(${arr(b.members)}::uuid[])`}
-            order by rm.panel_membership_id, ar.created_at
-          ) h order by h.created_at, h.m limit ${b.count ?? b.members.length}
-          on conflict (client_id, project_ref, panel_membership_id) do update set chosen_at = now(), chosen_by = ${admin.id}, updated_at = now()
-          returning id`);
-        n = rows.length;
-      } else {
-        const { rows } = await tx.execute(sql`
-          update survey_card set chosen_at = null, chosen_by = null, updated_at = now()
-          where client_id = ${b.client} and project_ref = ${b.project} and chosen_at is not null
-            and panel_membership_id = any(${arr(b.members)}::uuid[]) returning id`);
-        n = rows.length;
-      }
-      const mails = await this.applyHolds(tx, b.client, b.project);
-      await this.touch(sql`c.client_id = ${b.client} and c.project_ref = ${b.project}`, tx);
-      return { changed: n, ...mails };
-    });
-    await this.audit.record({
-      actorId: admin.id,
-      actorType: 'admin',
-      action: b.chosen ? 'supply360.members_chosen' : 'supply360.members_unchosen',
-      targetType: 'service_client',
-      targetId: b.client,
-      metadata: { projectRef: b.project, count: b.count ?? null, panel: b.panel ?? null, members: b.members.slice(0, 50), ...changed },
-    });
-    return changed;
-  }
+  // --- Supply360's decision on the points -------------------------------------------------------------------------
 
   /** Approves or rejects the points of members who finished. The panel adds them on the next run, once. */
-  async decide(b: Supply360PointsDecision, admin: Principal) {
-    const done = await this.db.transaction(async (tx) => {
-      const { rows } = await tx.execute<{ id: string; m: string; panel: PanelCode; points: number; updated_by: string | null }>(sql`
-        select c.id, c.panel_membership_id as m, c.panel, coalesce(c.points, sp.points) as points, sp.updated_by
-        from survey_card c join survey_project sp on sp.client_id = c.client_id and sp.project_ref = c.project_ref
-        join survey_invitation ci on ci.id = c.invitation_id
-        where c.client_id = ${b.client} and c.project_ref = ${b.project} and c.panel_membership_id = any(${arr(b.members)}::uuid[])
-          and ${POINTS_WAITING} for update of c`);
-      if (!rows.length) throw new ConflictException('None of these members has points waiting');
-      if (b.decision === 'approve') {
-        const limits = new Map((await tx.select({ panel: brandSettings.panel, at: brandSettings.fourEyesPoints }).from(brandSettings)).map((r) => [r.panel, r.at]));
-        const big = rows.some((r) => r.points >= (limits.get(r.panel) ?? FOUR_EYES_DEFAULT));
-        if (big && (!admin.permissions.includes('payouts.approve') || rows[0]!.updated_by === admin.id))
-          throw new ForbiddenException('This many points need a second admin: someone else than the admin who set them, with payout approval rights');
+  async rewards(svc: ServicePrincipal, body: RewardDecisions): Promise<RewardDecisionsAnswer> {
+    const paid: string[] = [];
+    const results = await this.db.transaction(async (tx) => {
+      const tooMuch = await this.limits(tx);
+      const rows = new Map(
+        (
+          await tx.execute<{ inv: string; event: string; panel: PanelCode; card: string; m: string; points: number; decision: string | null; state: string | null; reached: boolean; data_mode: string }>(sql`
+            select ci.id as inv, ci.status as event, c.panel, c.id as card, c.panel_membership_id as m, ${POINTS} as points, c.decision,
+              c.panel_state as state, coalesce(${REACHED}, false) as reached, c.data_mode
+            from survey_card c join survey_invitation ci on ci.id = c.invitation_id
+            left join survey_project sp on sp.client_id = c.client_id and sp.project_ref = c.project_ref
+            where ci.client_id = ${svc.id} and ci.id = any(${arr(body.decisions.map((d) => d.invitationId))}::uuid[])
+            order by c.id for update of c`)
+        ).rows.map((r) => [r.inv, r]),
+      );
+      const known = new Set(
+        (
+          await tx.execute<{ id: string }>(sql`
+            select id from survey_invitation where client_id = ${svc.id} and id = any(${arr(body.decisions.map((d) => d.invitationId))}::uuid[])`)
+        ).rows.map((r) => r.id),
+      );
+      const out: RewardDecisionsAnswer['results'] = [];
+      const set: { id: string; decision: string; points: number }[] = [];
+      for (const d of body.decisions) {
+        const say = (status: 'done' | 'waiting' | 'refused', points = 0, reason?: string) =>
+          out.push({ invitationId: d.invitationId, status, points, ...(reason ? { reason } : {}) });
+        const id = d.invitationId.toLowerCase();
+        const r = rows.get(id);
+        if (!known.has(id)) say('refused', 0, 'unknown_invitation');
+        else if (!r?.reached) say('refused', 0, 'not_on_panel');
+        else if (r.data_mode !== 'live') say('refused', 0, 'demo_member');
+        else if (r.decision) {
+          const same = r.decision === (d.decision === 'approve' ? 'approved' : 'rejected');
+          say(same ? 'done' : 'refused', r.decision === 'approved' ? r.points : 0, same ? undefined : `already_${r.decision}`);
+        } else if (r.event !== 'complete') say('waiting', 0, 'not_complete');
+        else if (d.decision === 'approve' && tooMuch(r.panel, r.points)) say('refused', 0, 'points_over_limit');
+        else {
+          set.push({ id: r.card, decision: d.decision === 'approve' ? 'approved' : 'rejected', points: r.points });
+          if (d.decision === 'approve') paid.push(r.m);
+          say('done', d.decision === 'approve' ? r.points : 0);
+        }
       }
-      await tx.execute(sql`
-        update survey_card c set decision = ${b.decision === 'approve' ? 'approved' : 'rejected'}, decided_by = ${admin.id}, decided_at = now(),
-          decision_reason = ${b.reason}, points = x.points
-        from jsonb_to_recordset(${JSON.stringify(rows.map((r) => ({ id: r.id, points: r.points })))}::jsonb) as x(id uuid, points int) where c.id = x.id`);
-      await this.touch(sql`c.id = any(${arr(rows.map((r) => r.id))}::uuid[])`, tx);
-      return rows;
+      if (set.length) {
+        await tx.execute(sql`
+          update survey_card c set decision = x.decision, decided_by = null, decided_at = now(), decision_reason = 'Decided in Supply360', points = x.points
+          from jsonb_to_recordset(${JSON.stringify(set)}::jsonb) as x(id uuid, decision text, points int) where c.id = x.id`);
+        // A card without points is finished on the panel already; there is nothing to take back.
+        await this.touch(sql`c.id = any(${arr(set.map((x) => x.id))}::uuid[]) and c.panel_state is distinct from 'complete'`, tx);
+      }
+      return out;
     });
-    const points = b.decision === 'approve' ? done.reduce((n, r) => n + r.points, 0) : 0;
+    const n = (s: string) => results.filter((r) => r.status === s).length;
+    await this.audit.record({
+      actorId: svc.id,
+      actorType: 'service',
+      action: 'service.points_decided',
+      targetType: 'service_client',
+      targetId: svc.id,
+      metadata: {
+        asked: results.length,
+        done: n('done'),
+        waiting: n('waiting'),
+        refused: n('refused'),
+        newlyApproved: paid.length,
+        memberships: paid.slice(0, 50),
+      },
+    });
+    return { results };
+  }
+
+  // --- the console ----------------------------------------------------------------------------------------------
+
+  /** Opens an old "only members I choose" project to everyone Supply360 sent it to, and lets its waiting mails go. */
+  async release(b: Supply360Release, admin: Principal) {
+    const mails = await this.db.transaction(async (tx) => {
+      const { rows } = await tx.execute(sql`
+        update survey_project set audience = 'all', updated_by = ${admin.id}, updated_at = now()
+        where client_id = ${b.client} and project_ref = ${b.project} returning id`);
+      if (!rows.length) throw new NotFoundException('No survey of this project is on the panels');
+      const out = await this.releaseMails(tx, b.client, b.project);
+      await this.touch(sql`c.client_id = ${b.client} and c.project_ref = ${b.project}`, tx);
+      return out;
+    });
     await this.audit.record({
       actorId: admin.id,
       actorType: 'admin',
-      action: `supply360.points_${b.decision}`,
+      action: 'supply360.mails_released',
       targetType: 'service_client',
       targetId: b.client,
       reason: b.reason,
-      metadata: { projectRef: b.project, members: done.length, points, memberships: done.map((r) => r.m).slice(0, 50) },
+      metadata: { projectRef: b.project, ...mails },
     });
-    return { decided: done.length, skipped: new Set(b.members).size - done.length, points };
+    return mails;
   }
 
   async view(client: string, project: string): Promise<Supply360PanelView | null> {
@@ -344,16 +367,17 @@ export class SurveyCards {
         minutes: number | null;
         points: number;
         live: boolean;
-        audience: 'all' | 'chosen';
-        chosen: string;
+        held: string;
         on_panel: string;
         waiting: string;
         errors: string;
         panels: PanelCode[];
       }>(sql`
-        select sp.name, sp.minutes, sp.points, sp.live, sp.audience, count(c.chosen_at) as chosen,
+        select sp.name, sp.minutes, sp.points, sp.live,
           count(*) filter (where c.panel_state in ('open', 'started')) as on_panel,
           count(*) filter (where ${POINTS_WAITING}) as waiting, count(c.push_error) as errors,
+          (select count(*) from survey_delivery d join mail_outbox mo on mo.id = d.mail_id join survey_invitation si on si.id = d.invitation_id
+            where si.client_id = sp.client_id and si.project_ref = sp.project_ref and mo.status = 'held') as held,
           array(select distinct pm.panel from reservation_member rm join audience_reservation ar on ar.id = rm.reservation_id
             join panel_membership pm on pm.id = rm.panel_membership_id where ar.client_id = sp.client_id and ar.project_ref = sp.project_ref) as panels
         from survey_project sp left join survey_card c on c.client_id = sp.client_id and c.project_ref = sp.project_ref
@@ -366,11 +390,10 @@ export class SurveyCards {
       minutes: s.minutes,
       points: s.points,
       live: s.live,
-      audience: s.audience,
-      chosen: Number(s.chosen),
       onPanel: Number(s.on_panel),
       pointsWaiting: Number(s.waiting),
       errors: Number(s.errors),
+      heldMails: Number(s.held),
       unsupported: s.panels.filter((p) => !this.panel.offers(p, CAPABILITY)),
     };
   }
@@ -382,41 +405,28 @@ export class SurveyCards {
         left join survey_project sp on sp.client_id = r.client_id and sp.project_ref = r.project_ref
         left join survey_invitation ci on ci.id = c.invitation_id`,
       columns: sql`c.id as card, sp.audience, c.chosen_at is not null as chosen, c.panel_state, c.next_push_at, c.push_error, c.decision,
-        coalesce(c.points, sp.points) as card_points, coalesce(${POINTS_WAITING}, false) as points_waiting`,
+        ${POINTS} as card_points, coalesce(${POINTS_WAITING}, false) as points_waiting`,
       filter:
-        only === 'chosen' ? sql`c.chosen_at is not null` : only === 'points' ? POINTS_WAITING : only === 'errors' ? sql`c.push_error is not null` : sql`true`,
+        only === 'points' ? POINTS_WAITING : only === 'errors' ? sql`c.push_error is not null` : sql`true`,
     };
   }
 
-  private async projectMode(client: string, project: string): Promise<'demo' | 'live'> {
-    const [r] = (
-      await this.db.execute<{ data_mode: 'demo' | 'live' }>(sql`
-        select data_mode from audience_reservation where client_id = ${client} and project_ref = ${project} order by created_at desc limit 1`)
-    ).rows;
-    if (!r) throw new NotFoundException('No members were held for this project');
-    return r.data_mode;
-  }
-
   /**
-   * Holds the waiting survey mails of members who are not chosen, and lets the others go at the member's next allowed
-   * hour. A project for everyone holds nothing.
+   * Lets the held mails of a project go at each member's next allowed hour. A mail whose survey closes first is dropped.
    */
-  private async applyHolds(tx: Tx, client: string, project: string): Promise<{ mailsHeld: number; mailsReleased: number }> {
-    const { rows } = await tx.execute<{ mail: string; status: string; hold: boolean; panel: PanelCode; timezone: string | null; closes_at: string | null }>(sql`
-      select mo.id as mail, mo.status, (sp.audience = 'chosen' and c.chosen_at is null) as hold, mo.panel, id.timezone, c.closes_at
+  private async releaseMails(tx: Tx, client: string, project: string): Promise<{ mailsReleased: number; mailsDropped: number }> {
+    const { rows } = await tx.execute<{ mail: string; panel: PanelCode; timezone: string | null; closes_at: string | null }>(sql`
+      select mo.id as mail, mo.panel, id.timezone, c.closes_at
       from survey_delivery d join mail_outbox mo on mo.id = d.mail_id
       join survey_invitation si on si.id = d.invitation_id
       join panel_membership pm on pm.id = si.panel_membership_id join source_identity id on id.id = pm.source_identity_id
-      join survey_project sp on sp.client_id = si.client_id and sp.project_ref = si.project_ref
       left join survey_card c on c.client_id = si.client_id and c.project_ref = si.project_ref and c.panel_membership_id = si.panel_membership_id
-      where si.client_id = ${client} and si.project_ref = ${project} and mo.status in ('queued', 'held') for update of mo`);
-    const hold = rows.filter((r) => r.hold && r.status === 'queued').map((r) => r.mail);
-    if (hold.length) await tx.execute(sql`update mail_outbox set status = 'held' where id = any(${arr(hold)}::uuid[])`);
+      where si.client_id = ${client} and si.project_ref = ${project} and mo.status = 'held' for update of mo`);
     const now = this.mail.clock();
     const policies = new Map<PanelCode, { quietStartHour: number; quietEndHour: number }>();
     const release: { id: string; at: string }[] = [];
     const late: string[] = [];
-    for (const r of rows.filter((x) => !x.hold && x.status === 'held')) {
+    for (const r of rows) {
       if (!policies.has(r.panel)) policies.set(r.panel, await this.engagement.policy(r.panel));
       const policy = policies.get(r.panel)!;
       const at = nextSendTime(now, r.timezone, policy.quietStartHour, policy.quietEndHour);
@@ -432,7 +442,7 @@ export class SurveyCards {
       await tx.execute(sql`update mail_outbox mo set status = 'queued', not_before = x.at from ${x} where mo.id = x.id`);
       await tx.execute(sql`update survey_delivery d set not_before = x.at from ${x} where d.mail_id = x.id`);
     }
-    return { mailsHeld: hold.length, mailsReleased: release.length };
+    return { mailsReleased: release.length, mailsDropped: late.length };
   }
 
   // --- to the panels ----------------------------------------------------------------------------------------------
@@ -442,7 +452,7 @@ export class SurveyCards {
     const now = this.mail.clock();
     const { rows } = await this.db.execute<PushRow>(sql`
       select c.id, c.rev, c.attempts, c.project_ref, c.panel, id.source_member_id as member, c.link_enc, c.loi_minutes, c.closes_at,
-        c.chosen_at is not null as chosen, c.points, c.decision, c.panel_state, c.pushed_hash, sp.name, sp.minutes, sp.points as project_points,
+        c.chosen_at is not null as chosen, c.offered_points, c.points, c.decision, c.panel_state, c.pushed_hash, sp.name, sp.minutes, sp.points as project_points,
         sp.live, sp.audience, ci.status as event, ar.status = 'active' as holding, ar.expires_at as hold_ends
       from survey_card c
       join survey_project sp on sp.client_id = c.client_id and sp.project_ref = c.project_ref
@@ -462,7 +472,7 @@ export class SurveyCards {
           audience: row.audience,
           chosen: row.chosen,
           event: row.event,
-          points: row.points ?? row.project_points,
+          points: row.points ?? row.offered_points ?? row.project_points,
           decision: row.decision,
           panelState: row.panel_state,
           hasLink: row.link_enc !== null,
@@ -476,7 +486,8 @@ export class SurveyCards {
         continue;
       }
       const going = status === 'open' || status === 'started';
-      const points = going ? row.project_points : (row.points ?? row.project_points);
+      const offer = row.offered_points ?? row.project_points;
+      const points = going ? offer : (row.points ?? offer);
       const link = going ? this.crypto.decrypt(row.link_enc)! : '';
       const item = {
         memberId: row.member,

@@ -7,13 +7,12 @@ import {
   MatchRequest,
   ParticipationEvents,
   ReservationCreate,
+  RewardDecisions,
   ServiceClientCreate,
   ServiceClientDelivery,
   ServiceCountsRequest,
-  Supply360Choose,
   Supply360MembersQuery,
-  Supply360PanelSettings,
-  Supply360PointsDecision,
+  Supply360Release,
 } from '@madp/contracts';
 import { CurrentPrincipal, Public, RequirePermissions } from '../auth/decorators.js';
 import type { Principal } from '../auth/auth.types.js';
@@ -37,6 +36,7 @@ export class Supply360Controller {
   constructor(
     private readonly s360: Supply360Service,
     private readonly invites: SurveyInvites,
+    private readonly cards: SurveyCards,
     private readonly registry: ConnectorRegistry,
   ) {}
 
@@ -117,6 +117,14 @@ export class Supply360Controller {
     @Headers('idempotency-key') key?: string,
   ) {
     return this.s360.idempotent(svc, key, 'participation.events', b, () => this.s360.participation(svc, b));
+  }
+
+  /** Points for completes: added only on Supply360's decision, and never more than the member was shown. */
+  @RequireScope('invitations.send')
+  @Post('rewards')
+  @HttpCode(200)
+  rewards(@CurrentService() svc: ServicePrincipal, @Body(new ZodPipe(RewardDecisions)) b: RewardDecisions) {
+    return this.cards.rewards(svc, b);
   }
 
   @RequireScope('consent.check')
@@ -210,25 +218,11 @@ export class Supply360ProjectsController {
     return this.invites.members(q, { id: p.id, pii: p.permissions.includes('panellists.pii.read') });
   }
 
-  /** Name, minutes and points of the survey card, whether it shows on the panels, and to whom. */
+  /** Lets go of mails an old "only members I choose" setting still holds. Nothing else can be changed here. */
   @RequirePermissions('service_clients.manage')
-  @Put('panel')
-  panel(@Body(new ZodPipe(Supply360PanelSettings)) b: Supply360PanelSettings, @CurrentPrincipal() p: Principal) {
-    return this.cards.save(b, p);
-  }
-
-  @RequirePermissions('service_clients.manage', 'panellists.read')
-  @Post('choose')
+  @Post('release')
   @HttpCode(200)
-  choose(@Body(new ZodPipe(Supply360Choose)) b: Supply360Choose, @CurrentPrincipal() p: Principal) {
-    return this.cards.choose(b, p);
-  }
-
-  /** Approve or reject the points of members who finished. Nothing is added to a balance before this. */
-  @RequirePermissions('service_clients.manage', 'points.adjust')
-  @Post('points')
-  @HttpCode(200)
-  points(@Body(new ZodPipe(Supply360PointsDecision)) b: Supply360PointsDecision, @CurrentPrincipal() p: Principal) {
-    return this.cards.decide(b, p);
+  release(@Body(new ZodPipe(Supply360Release)) b: Supply360Release, @CurrentPrincipal() p: Principal) {
+    return this.cards.release(b, p);
   }
 }

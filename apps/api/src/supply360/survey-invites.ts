@@ -97,7 +97,7 @@ type MemberRow = {
  * Survey invitations Supply360 hands over (24 Dec 2026): MADP checks each member again, writes the mail in their
  * panel's look, queues it in Sending control, reports what became of it to Supply360, and shows admins who got it.
  * Nothing is taken while the master switch, the brand's switch or the Supply360 switch is off, and never for a teen or
- * a DEMO member. No reward is promised or credited here.
+ * a DEMO member. The mail promises no reward; points are SurveyCards' part.
  */
 @Injectable()
 export class SurveyInvites {
@@ -137,7 +137,10 @@ export class SurveyInvites {
     const brands = new Map(await Promise.all(svc.panels.map(async (p) => [p, await this.brandState(p)] as const)));
 
     const results = await this.db.transaction(async (tx) => {
-      // Members an admin has not chosen keep their mail on hold, when this project goes to chosen members only.
+      // Supply360 decides who gets the survey, its name and its points.
+      const tooMuch = await this.cards.limits(tx);
+      await this.cards.fromSupply360(tx, svc, body, tooMuch);
+      // Only for a Supply360 that sends no points yet: a project once limited to chosen members keeps those mails waiting.
       const onHold = await this.cards.notChosen(tx, svc.id, body.projectRef);
       const links: SentLink[] = [];
       const ids = body.deliveries.map((d) => d.invitationId);
@@ -231,7 +234,11 @@ export class SurveyInvites {
           refuse('survey_closed');
           continue;
         }
-        const held = onHold(inv.m);
+        if (d.points !== undefined && tooMuch(person.panel, d.points)) {
+          refuse('points_over_limit');
+          continue;
+        }
+        const held = d.points === undefined && onHold(inv.m);
         if (!brand.open || (!held && brand.room <= 0)) {
           answer('refused', { reason: 'sending_off' });
           continue;
@@ -267,7 +274,7 @@ export class SurveyInvites {
         });
         rows.push({ id, dataMode: 'live', clientId: svc.id, invitationId: inv.id, kind: d.kind, channel: d.channel, status: 'queued', mailId, eventId, notBefore, statusAt: now });
         answer('queued', { messageId: id, notBefore });
-        links.push({ membership: inv.m, panel: person.panel, invitationId: inv.id, link: d.link });
+        links.push({ membership: inv.m, panel: person.panel, invitationId: inv.id, link: d.link, points: d.points });
       }
       for (let i = 0; i < mails.length; i += 100) {
         await tx.insert(communicationEvents).values(events.slice(i, i + 100));
@@ -507,6 +514,7 @@ export class SurveyInvites {
       counts: Record<string, number>;
       members: string;
       last: string;
+      name: string | null;
     }>(sql`
       with g as (
         select client_id, client_name, project_ref, data_mode, panel, status, count(*) as n, max(updated_at) as last
@@ -514,12 +522,14 @@ export class SurveyInvites {
       st as (select client_id, project_ref, status, sum(n) as n from g group by 1, 2, 3)
       select g.client_id, g.client_name, g.project_ref, g.data_mode, array_agg(distinct g.panel) as panels,
         sum(g.n) as members, max(g.last) as last,
-        (select jsonb_object_agg(st.status, st.n) from st where st.client_id = g.client_id and st.project_ref = g.project_ref) as counts
+        (select jsonb_object_agg(st.status, st.n) from st where st.client_id = g.client_id and st.project_ref = g.project_ref) as counts,
+        (select sp.name from survey_project sp where sp.client_id = g.client_id and sp.project_ref = g.project_ref) as name
       from g group by 1, 2, 3, 4 order by max(g.last) desc limit 500`);
     return rows.map((r) => ({
       clientId: r.client_id,
       clientName: r.client_name,
       projectRef: r.project_ref,
+      name: r.name,
       dataMode: r.data_mode,
       panels: r.panels,
       members: Number(r.members),

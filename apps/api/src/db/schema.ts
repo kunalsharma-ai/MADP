@@ -1286,8 +1286,8 @@ export const surveyDeliveries = pgTable(
 );
 
 /**
- * How one Supply360 project shows on the panels' Surveys page (24 Dec 2026). No row, or `live` off: nothing shows and
- * survey mails work as they did before.
+ * How one Supply360 project shows on the panels' Surveys page. Supply360 fills it in with the invitations it hands over
+ * (26 Dec 2026). No row, or `live` off: nothing shows and survey mails work as they did before.
  */
 export const surveyProjects = pgTable(
   'survey_project',
@@ -1303,7 +1303,7 @@ export const surveyProjects = pgTable(
     minutes: integer('minutes'),
     points: integer('points').notNull().default(0),
     live: boolean('live').notNull().default(false),
-    /** all, or chosen: only members an admin chose get the card and the mail. */
+    /** all; `chosen` only on projects an admin limited to chosen members before 26 Dec 2026. */
     audience: text('audience').notNull().default('all'),
     updatedBy: uuid('updated_by'),
     createdAt: created(),
@@ -1336,9 +1336,11 @@ export const surveyCards = pgTable(
     closesAt: timestamp('closes_at', { withTimezone: true }),
     chosenAt: timestamp('chosen_at', { withTimezone: true }),
     chosenBy: uuid('chosen_by'),
+    /** The points Supply360 offered this member; null: the project's. */
+    offeredPoints: integer('offered_points'),
     /** The points the member was shown; kept once they finish. */
     points: integer('points'),
-    /** approved or rejected, by an admin, after a complete. */
+    /** approved or rejected after a complete, by Supply360 (`decided_by` null) or, before 26 Dec 2026, an admin. */
     decision: text('decision'),
     decidedBy: uuid('decided_by'),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
