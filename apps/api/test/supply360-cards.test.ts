@@ -142,7 +142,7 @@ beforeAll(async () => {
   await request(t.server).put(`/api/v1/service-clients/${client.id}/delivery`).set(as('platform_admin')).send({ send: true, callbackUrl: CALLBACK }).expect(200);
   for (const path of ['live', 'supply360', ...PANELS.map((p) => `panels/${p}`)])
     await request(t.server).put(`/api/v1/communications/sending/${path}`).set(as('super_admin')).send({ live: true, ...REASON }).expect(200);
-  await q(sql`update service_client set data_mode = 'live' where id = ${client.id}`);
+  await q(sql`update service_client set data_mode = 'live', rate_limit_per_minute = 1000 where id = ${client.id}`);
   await q(sql`update panel_membership set data_mode = 'live'`);
   for (const p of PANELS) offer(p, true);
 }, 180_000);
@@ -280,6 +280,76 @@ describe('Supply360 surveys on the Surveys page', () => {
     expect(await cardOf(free.ids[0]!)).toMatchObject({ status: 'complete', credited: 0 });
     expect(await rewards(free.ids, 'reject')).toMatchObject([{ status: 'done', points: 0 }]);
     expect(await cards.push()).toEqual({ sent: 0, failed: 0 });
+  });
+
+  it.each(PANELS)('%s: Supply360 renames, holds, resumes and closes a survey; cards and mails follow, points stay', async (panel) => {
+    const ref = `s360:state-${panel}`;
+    const h = await hold(ref, panel, 4);
+    const state = async (body: object, code = 200) => (await call('POST', '/projects/state', { projectRef: ref, ...body }).expect(code)).body;
+    const status = async (i: number) => (await cardOf(h.ids[i]!))?.status;
+    await mail.sendDue(); // earlier tests' mails
+    await send(ref, h.ids.slice(0, 3));
+    expect((await mail.sendDue()).sent).toBe(3);
+    await cards.push();
+    await event(h.ids[0]!, 'complete');
+
+    // A new name reaches open cards with no new send; a late repeat of an older call does nothing.
+    expect(await state({ state: 'open', name: 'Evening tea', version: 2 })).toMatchObject({ applied: true, state: 'open' });
+    expect(await state({ state: 'open', name: 'Too old', version: 1 })).toMatchObject({ applied: false, version: 2 });
+    await cards.push();
+    expect(await cardOf(h.ids[1]!)).toMatchObject({ name: 'Evening tea', status: 'open', points: 150 });
+
+    // On hold: cards go, the waiting mail stays back, and nothing new is taken.
+    await send(ref, [h.ids[3]!], { name: 'Evening tea' });
+    expect(await state({ state: 'hold', version: 3 })).toMatchObject({ applied: true, mailsHeld: 1 });
+    expect((await mail.sendDue()).sent).toBe(0);
+    await cards.push();
+    expect(await status(1)).toBe('withdrawn');
+    expect(await status(0)).toBe('review');
+    expect((await send(ref, [h.ids[1]!], { kind: 'reinvite' })).body).toEqual({ paused: true, results: [] });
+    const p = await page(ref);
+    expect(p.project).toMatchObject({ state: 'hold', name: 'Evening tea' });
+    expect(p.onPanel).toMatchObject({ onPanel: 0, heldMails: 0 });
+    await release(ref).expect(409);
+    const queue = await request(t.server).get('/api/v1/communications/sending/queue?status=held').set(as('super_admin')).expect(200);
+    expect(queue.body.items[0].why.title).toBe('The project is on hold in Supply360');
+
+    // Resumed: both come back.
+    expect(await state({ state: 'open', version: 4 })).toMatchObject({ mailsReleased: 1, mailsDropped: 0 });
+    expect((await mail.sendDue()).sent).toBe(1);
+    await cards.push();
+    expect([await status(1), await status(3)]).toEqual(['open', 'open']);
+
+    // Closed for good. A mail the mail server handed back meanwhile is dropped before the next run.
+    expect(await state({ state: 'closed', version: 5 })).toMatchObject({ applied: true, state: 'closed' });
+    await q(sql`update mail_outbox set status = 'queued' where id in (select d.mail_id from survey_delivery d where d.invitation_id = ${h.ids[3]!})`);
+    await q(sql`update survey_delivery set status = 'queued' where invitation_id = ${h.ids[3]!}`);
+    expect((await cards.stopMails()).dropped).toBe(1);
+    expect(await state({ state: 'open', version: 6 })).toMatchObject({ applied: false, state: 'closed' });
+    await cards.push();
+    expect(await status(1)).toBe('withdrawn');
+    expect((await send(ref, [h.ids[1]!], { kind: 'reinvite' })).body.paused).toBe(true);
+
+    // Members who finished, before or just after the close, still get their points once.
+    await event(h.ids[2]!, 'complete');
+    await cards.push();
+    expect(await status(2)).toBe('review');
+    expect(await rewards([h.ids[0]!, h.ids[2]!])).toMatchObject([{ status: 'done', points: 150 }, { status: 'done', points: 150 }]);
+    await cards.push();
+    expect(await cardOf(h.ids[0]!)).toMatchObject({ status: 'complete', credited: 150 });
+    expect(await cardOf(h.ids[2]!)).toMatchObject({ status: 'complete', credited: 150 });
+  });
+
+  it('project state: only for the client\'s own projects; a mail-only project is held too', async () => {
+    await call('POST', '/projects/state', { projectRef: 's360:nobody', state: 'hold', version: 1 }).expect(404);
+    await call('POST', '/projects/state', { projectRef: 's360:nobody', state: 'gone', version: 1 }).expect(400);
+    const h = await hold('s360:plain-hold', 'mfr', 1);
+    await send('s360:plain-hold', h.ids, { points: null });
+    const set = (state: string, version: number) => call('POST', '/projects/state', { projectRef: 's360:plain-hold', state, version }).expect(200);
+    expect((await set('hold', 1)).body.mailsHeld).toBe(1);
+    // The member's hold ended meanwhile: the mail does not go after the resume.
+    await q(sql`update audience_reservation set expires_at = now() - interval '1 day' where id = ${h.reservationId}`);
+    expect((await set('open', 2)).body).toMatchObject({ mailsReleased: 0, mailsDropped: 1 });
   });
 
   it('admins only watch: no route sets members, names or points', async () => {

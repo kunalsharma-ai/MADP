@@ -9,6 +9,7 @@ import {
   LoginRequest,
   MatchRequest,
   ParticipationEvents,
+  ProjectStateSet,
   ReservationCreate,
   RewardDecisions,
   Supply360Release,
@@ -758,6 +759,9 @@ export function openApiDocument() {
       },
       '/supply360/rewards': {
         post: service('Approve or reject the points of members who finished', 'invitations.send', RewardDecisions),
+      },
+      '/supply360/projects/state': {
+        post: service('Survey name, and whether the project is open, on hold or closed', 'invitations.send', ProjectStateSet),
       },
       '/supply360/consent/check': {
         post: service('Consent state per ref and purpose', 'consent.check', ConsentCheck),

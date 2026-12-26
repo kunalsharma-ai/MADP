@@ -1312,6 +1312,26 @@ export const surveyProjects = pgTable(
   (t) => [uniqueIndex('survey_project_key').on(t.clientId, t.projectRef)],
 );
 
+/** Whether Supply360 has a project open, on hold or closed (26 Dec 2026). No row: open. */
+export const surveyProjectStates = pgTable(
+  'survey_project_state',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => serviceClients.id),
+    projectRef: text('project_ref').notNull(),
+    /** open, hold or closed. */
+    state: text('state').notNull(),
+    /** Supply360's own count of changes; an older one is ignored. */
+    version: integer('version').notNull(),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [uniqueIndex('survey_project_state_key').on(t.clientId, t.projectRef)],
+);
+
 /** One member's card for one Supply360 project: their own link, whether they were chosen, and what the panel shows. */
 export const surveyCards = pgTable(
   'survey_card',

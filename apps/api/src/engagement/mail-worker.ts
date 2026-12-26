@@ -89,7 +89,10 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
         this.lastAutomations = Date.now();
         await this.locked(LOCK_AUTOMATIONS, () => this.runAutomations());
       }
-      await this.locked(LOCK_SEND, () => this.sender.sendDue());
+      await this.locked(LOCK_SEND, async () => {
+        await this.cards.stopMails();
+        await this.sender.sendDue();
+      });
     } catch (e) {
       this.log.error(`Mail worker: ${(e as Error).message}`);
     } finally {

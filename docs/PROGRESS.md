@@ -1,5 +1,19 @@
 # Progress
 
+## Rename, hold and close a Supply360 survey after sending (2026-12-26)
+
+The owner wants Supply360 to rename, hold and delete a survey that was already sent, with MADP only following.
+
+### Completed and tested
+- `POST /supply360/projects/state`: a new name on open cards; `hold` takes cards off and keeps waiting mails back,
+  `open` returns both; `closed` takes cards off and drops the mails for good. Finished members still get their points.
+- The Supply360 console shows "On hold" or "Closed". Migration `0053`. No panel change (contract 1.15.0 has it all).
+- `test/supply360-cards.test.ts` runs it for T2O, MFR and MHO against a stand-in panel.
+
+### Not done
+- Not deployed, not run against live panels. Deploy MADP before Supply360.
+- A member's hold (at most 14 days) keeps running while a project is on hold; once over, the card does not come back.
+
 ## Supply360 runs the survey, MADP only watches (2026-12-26)
 
 The owner wants no survey step in MADP: Supply360 decides who, the name and the points; MADP sends the mail and shows

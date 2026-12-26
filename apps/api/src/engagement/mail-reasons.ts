@@ -88,6 +88,9 @@ export function explainMailError(raw: string | null | undefined): { title: strin
   return { title: 'The mail server returned an error', hint: null };
 }
 
+/** Kept in `last_error` of a mail that is held because Supply360 put its project on hold. */
+export const PROJECT_HOLD = 'project_on_hold';
+
 export interface MailReasonRow {
   panel: string;
   source: string;
@@ -190,6 +193,13 @@ export function mailStatusReason(o: MailReasonRow, c: MailReasonContext): MailSt
         at: null,
       };
     case 'held':
+      if (o.lastError === PROJECT_HOLD)
+        return {
+          title: 'The project is on hold in Supply360',
+          detail: 'It goes by itself once the project is resumed there, and is dropped if the project is closed.',
+          error: null,
+          at: null,
+        };
       return {
         title: 'Held by an old project setting',
         detail:

@@ -166,6 +166,36 @@ export const RewardDecisions = z.object({
 });
 export type RewardDecisions = z.infer<typeof RewardDecisions>;
 
+/**
+ * How a project stands in Supply360 (26 Dec 2026): `hold` takes its cards off the Surveys pages and keeps its mails
+ * back until `open`; `closed` takes the cards off and drops the mails for good. Members who finished keep their points.
+ */
+export const PROJECT_STATES = ['open', 'hold', 'closed'] as const;
+export type ProjectState = (typeof PROJECT_STATES)[number];
+export const ProjectStateSet = z
+  .object({
+    projectRef,
+    state: z.enum(PROJECT_STATES),
+    /** The survey name members see; replaces the one on open cards. */
+    name: z.string().trim().min(2).max(160).optional(),
+    /** Goes up with every change, so a late repeat of an older call changes nothing. */
+    version: z.number().int().min(1).max(2_000_000_000),
+  })
+  .strict();
+export type ProjectStateSet = z.infer<typeof ProjectStateSet>;
+
+export interface ProjectStateAnswer {
+  projectRef: string;
+  /** What holds now. A closed project stays closed. */
+  state: ProjectState;
+  version: number;
+  /** False when MADP already had this version or a newer one, or the project is closed. */
+  applied: boolean;
+  mailsHeld: number;
+  mailsReleased: number;
+  mailsDropped: number;
+}
+
 export interface RewardDecisionsAnswer {
   results: {
     invitationId: string;
@@ -215,6 +245,8 @@ export interface Supply360Project {
   projectRef: string;
   /** The survey name members see, once Supply360 sent one. */
   name: string | null;
+  /** As Supply360 last reported it; `open` until it reports anything. */
+  state: ProjectState;
   dataMode: 'demo' | 'live';
   panels: string[];
   members: number;

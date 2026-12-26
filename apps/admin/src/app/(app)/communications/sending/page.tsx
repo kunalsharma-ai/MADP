@@ -23,8 +23,8 @@ const STATUS_TONE: Record<string, 'teal' | 'warn' | 'danger' | 'neutral'> = {
   panel_failed: 'danger',
 };
 const STATUSES = ['queued', 'held', 'sent', 'failed', 'cancelled', 'skipped', 'panel_sent', 'panel_failed'] as const;
-/** What a status is called on screen: "held" is a Supply360 mail kept back by an old project setting; the two panel ones are mails a panel sends from its own mail server. */
-const STATUS_LABEL: Record<string, string> = { held: 'held by old setting', panel_sent: 'sent by panel', panel_failed: 'panel did not send' };
+/** What a status is called on screen: "held" is a Supply360 mail kept back because its project is on hold or by an old project setting; the two panel ones are mails a panel sends from its own mail server. */
+const STATUS_LABEL: Record<string, string> = { held: 'held', panel_sent: 'sent by panel', panel_failed: 'panel did not send' };
 const statusLabel = (s: string) => STATUS_LABEL[s] ?? s;
 
 export default async function SendingPage({ searchParams }: { searchParams: Promise<{ status?: string; page?: string; size?: string }> }) {
