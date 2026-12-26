@@ -365,6 +365,13 @@
       "when": 1798112441452,
       "tag": "0051_supply360_panel_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798268684815,
+      "tag": "0052_supply360_points",
+      "breakpoints": true
     }
   ]
 }

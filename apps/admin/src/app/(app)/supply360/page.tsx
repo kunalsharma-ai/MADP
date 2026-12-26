@@ -79,7 +79,7 @@ export default async function Supply360Page() {
               <tr key={`${p.clientId}|${p.projectRef}`} className="align-top">
                 <td className="px-5 py-3">
                   <Link className="font-medium text-accent hover:underline" href={projectHref(p)} title={p.projectRef}>
-                    {projectLabel(p.projectRef)}
+                    {p.name ?? projectLabel(p.projectRef)}
                   </Link>
                   <div className="mt-1 flex items-center gap-1 text-[12px] text-fg-3">
                     {p.clientName}
@@ -119,7 +119,7 @@ export default async function Supply360Page() {
         <Card className="mb-4" id="invites">
           <CardHeader
             title="Survey invites set-up"
-            hint="Lets Supply360 ask MADP to mail the survey. The client id and secret stay the same. Nothing goes out until the switches in Sending control are on."
+            hint="Lets Supply360 have MADP mail the survey, show it on the Surveys page and add the points it approves. The client id and secret stay the same. Nothing goes out until the switches in Sending control are on."
           />
           <ul className="divide-y divide-border">
             {active.map((c) => (

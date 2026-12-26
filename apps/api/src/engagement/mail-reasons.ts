@@ -191,9 +191,9 @@ export function mailStatusReason(o: MailReasonRow, c: MailReasonContext): MailSt
       };
     case 'held':
       return {
-        title: 'Waits until you choose the member',
+        title: 'Held by an old project setting',
         detail:
-          'This Supply360 project goes only to members an admin chooses. Open the project on the Supply360 screen and choose the member, or switch the project to everyone; the mail then goes by itself.',
+          'This Supply360 project was once set to chosen members only. Open the project on the Supply360 screen and press Let these mails go.',
         error: null,
         at: null,
       };

@@ -1,5 +1,23 @@
 # Progress
 
+## Supply360 runs the survey, MADP only watches (2026-12-26)
+
+The owner wants no survey step in MADP: Supply360 decides who, the name and the points; MADP sends the mail and shows
+the result. Needs the Supply360 PR of the same date.
+
+### Completed and tested
+- Everyone Supply360 sends to gets the mail and the card on the Surveys page. The name and points come with the hand-off.
+- `POST /supply360/rewards`: the client's approval in Supply360 has the panel add the points shown, once. A rejection
+  adds none. No amount travels, and offers at the brand's four-eyes amount are refused.
+- The project page is read-only: the name, points, choose and approve forms and their routes are gone. One button is
+  left for mails an old "only members I choose" project still holds.
+- A Supply360 without the new version works as before (mail only). Migration `0052` adds one column.
+- `test/supply360-cards.test.ts` runs T2O, MFR and MHO against a stand-in panel. No panel change.
+
+### Not done
+- Not deployed and not run against a live panel or the live Supply360.
+- Points wait for the client's approval that Supply360 reads from SampTrek; there is no "at once" option.
+
 ## Supply360 surveys on the panels' Surveys page (2026-12-24)
 
 A Supply360 survey reached members by e-mail only. A panel survey has one link for everybody, so MADP could not show a

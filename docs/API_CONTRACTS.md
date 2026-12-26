@@ -132,8 +132,9 @@ reason. Writes take an optional `idempotency-key`: the same key and body return 
 | `POST /supply360/reservations` | `reservations.write` | Holds refs for one project, up to 14 days. Refs held by another active reservation are refused. With `onePerPerson: true`, so is a second ref of a person already held or invited for the project (`same_person`) |
 | `GET`, `DELETE /supply360/reservations/{id}` | `reservations.write` | Status, or release |
 | `POST /supply360/invitations/authorize` | `invitations.authorize` | Checks each reserved ref again and records an invitation for those who pass. Nothing is sent and no address is shared |
-| `POST /supply360/invitations/send` | `invitations.send` | Up to 500 authorised invitations of one project: `{projectRef, survey: {loiMinutes?, closesAt?}, deliveries: [{invitationId, kind: invitation/reminder/reinvite, channel, link}]}`. MADP checks each member again and queues the mail. Answer: `{paused, results: [{invitationId, status: queued/refused, messageId, notBefore, reason?}]}`. See "Survey invitations" below |
+| `POST /supply360/invitations/send` | `invitations.send` | Up to 500 authorised invitations of one project: `{projectRef, survey: {name?, loiMinutes?, closesAt?}, deliveries: [{invitationId, kind: invitation/reminder/reinvite, channel, link, points?}]}`. MADP checks each member again and queues the mail. Answer: `{paused, results: [{invitationId, status: queued/refused, messageId, notBefore, reason?}]}`. See "Survey invitations" below |
 | `POST /supply360/participation/events` | `participation.write` | click, start, partial, complete, terminate, quota_full, quality_fail, duplicate, security_reject, technical_error. Each event id counts once. Updates the invitation's status and first click. Credits no rewards |
+| `POST /supply360/rewards` | `invitations.send` | The client's decision on up to 500 completes: `{decisions: [{invitationId, decision: approve/reject}]}`. Answer: `{results: [{invitationId, status: done/waiting/refused, points, reason?}]}`. Safe to repeat. See "Points" below |
 | `POST /supply360/consent/check` | `consent.check` | Consent state and eligibility per ref, for `survey_invitation` (terms) or `email_marketing` |
 | `GET /supply360/integrations/health` | `integrations.health` | Status of the client's panels, no data |
 
@@ -167,17 +168,24 @@ handed over.
   bounces or of mail opens, so those are not reported.
 - *Console.* `GET /supply360-projects` (`service_clients.manage`) and `GET /supply360-projects/members` (also
   `panellists.read`; names need `panellists.pii.read`; every look is audited) show who got each survey.
-- *Rewards.* Nothing here credits or promises points.
+- *Surveys page and points (26 Dec 2026).* Supply360 decides who gets a survey, its name and its points; the console
+  only shows the result. A delivery with `points` puts the member's card on their panel's Surveys page
+  (`admin.partner_surveys`) next to the mail, with `survey.name` ("New survey" without one). Without `points` only the
+  mail goes. Points at or above the brand's four-eyes amount are refused (`points_over_limit`).
+- *Points.* After a complete, `rewards` with `approve` has the panel add the points the member was shown, once; the
+  call carries no amount. `waiting` (`not_complete`): MADP has no complete yet, send it again later. Refusals:
+  `not_on_panel` (no points were offered), `points_over_limit`, `already_approved`, `already_rejected`, `demo_member`,
+  `unknown_invitation`. Audited as `service.points_decided`.
+- *Old projects.* Before 26 Dec 2026 an admin could limit a project to chosen members. Mails held by that setting show
+  on the project page with one button (`POST /supply360-projects/release`); new hand-offs with points are never held.
 
 **Connecting Supply360 (browser only).** 1) Panel connections: live sync on for T2O, MFR and MHO. 2) Supply360 console:
 create a client with the three panels ticked (no `health.aggregate` unless needed). 3) Copy the MADP address, client id
 and secret. 4) In Supply360 (`kunalsharma-ai/Supply360new`), Integrations → MADP → add a LIVE connection, paste them
 and press Check. Supply360 talks only to MADP; it never calls a panel.
 
-Not built: OAuth2 client credentials (HMAC signing covers authentication); an invitation send endpoint
-(`invitations/dispatch`) and delivery callbacks, which Supply360 needs before it can really send (its LIVE delivery
-stops as blocked until then); a reward-event route; full attribute descriptors and nested criteria. Reminders for
-invitations that were not clicked wait for the send endpoint.
+Not built: OAuth2 client credentials (HMAC signing covers authentication); full attribute descriptors and nested
+criteria.
 
 ## 5. Consent and preference center (implemented on DEMO data, 2026-11-24)
 | Route | Permission | Notes |

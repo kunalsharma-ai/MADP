@@ -10,6 +10,8 @@ import {
   MatchRequest,
   ParticipationEvents,
   ReservationCreate,
+  RewardDecisions,
+  Supply360Release,
   ServiceClientCreate,
   ServiceClientDelivery,
   ServiceCountsRequest,
@@ -346,6 +348,14 @@ export function openApiDocument() {
           security: secured,
           summary: 'Members of one Supply360 project and where each stands (names need panellists.pii.read)',
           responses: ok('Supply360MembersPage'),
+        },
+      },
+      '/supply360-projects/release': {
+        post: {
+          security: secured,
+          summary: 'Let go of mails an old "only members I choose" setting still holds',
+          requestBody: body(Supply360Release),
+          responses: ok('Mails released'),
         },
       },
       // Screens 2 to 4, 8, 13, 14, 15, 23, 29 and 34 (admin session; brand from x-madp-brand where noted).
@@ -745,6 +755,9 @@ export function openApiDocument() {
           ParticipationEvents,
           true,
         ),
+      },
+      '/supply360/rewards': {
+        post: service('Approve or reject the points of members who finished', 'invitations.send', RewardDecisions),
       },
       '/supply360/consent/check': {
         post: service('Consent state per ref and purpose', 'consent.check', ConsentCheck),

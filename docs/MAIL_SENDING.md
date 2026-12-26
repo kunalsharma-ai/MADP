@@ -77,7 +77,7 @@ Every change asks for a reason and goes to the audit log (`mail.*`, `automation.
   read-only.
 - **Survey invites** (`source = 'supply360'`, 24 Dec 2026): invitation, reminder or reinvite for a Supply360 project,
   in the panel's look with the member's own survey link (`apps/api/src/supply360/survey-mail.ts`). Terms consent, caps,
-  quiet hours, the daily limit and the unsubscribe link apply; never teens or DEMO members. Invites that can't go now
+  quiet hours, the daily limit and the unsubscribe link apply; never teens or DEMO members. Supply360 decides who gets one; nobody chooses in MADP. Invites that can't go now
   are left out of a sending run, so a large batch never holds up other mails. Contract: `docs/API_CONTRACTS.md`.
 - **Reply-To** (9 Dec 2026): every member mail (Sending control, test, support) carries a Reply-To of the brand's
   support address, so a member's Reply reaches T2O support@turn2opinion.com, MFR support@myfrequentrewards.com or MHO

@@ -5,7 +5,7 @@ type Tone = 'teal' | 'warn' | 'danger' | 'neutral';
 
 export const STATUS: Record<SurveyMemberStatus, { label: string; tone: Tone; hint: string }> = {
   held: { label: 'Held', tone: 'neutral', hint: 'Kept for this project; Supply360 has not asked MADP to mail them yet.' },
-  waiting: { label: 'Waiting to send', tone: 'warn', hint: 'In the mail queue: quiet hours, a switch, the daily limit, or your choice of members.' },
+  waiting: { label: 'Waiting to send', tone: 'warn', hint: 'In the mail queue: quiet hours, a switch or the daily limit.' },
   invited: { label: 'Invited', tone: 'teal', hint: 'The survey mail was sent.' },
   opened: { label: 'Opened survey', tone: 'teal', hint: 'The member opened the survey link.' },
   started: { label: 'Started', tone: 'teal', hint: 'The member started but has not finished.' },
@@ -29,7 +29,8 @@ export const CARD: Record<string, { label: string; tone: Tone }> = {
 };
 
 const REASONS: Record<string, string> = {
-  not_chosen: 'Waits until you choose this member',
+  not_chosen: 'Held by an old project setting',
+  points_over_limit: 'Points at or above the brand’s second-admin limit',
   opted_out: 'Opted out of e-mails',
   no_consent: 'Has not accepted the terms',
   no_email: 'No usable e-mail address',
