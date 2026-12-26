@@ -6,6 +6,7 @@ import {
   InvitationSend,
   MatchRequest,
   ParticipationEvents,
+  ProjectStateSet,
   ReservationCreate,
   RewardDecisions,
   ServiceClientCreate,
@@ -125,6 +126,14 @@ export class Supply360Controller {
   @HttpCode(200)
   rewards(@CurrentService() svc: ServicePrincipal, @Body(new ZodPipe(RewardDecisions)) b: RewardDecisions) {
     return this.cards.rewards(svc, b);
+  }
+
+  /** Supply360 renamed, held, resumed or closed a project: cards and waiting mails follow. */
+  @RequireScope('invitations.send')
+  @Post('projects/state')
+  @HttpCode(200)
+  projectState(@CurrentService() svc: ServicePrincipal, @Body(new ZodPipe(ProjectStateSet)) b: ProjectStateSet) {
+    return this.cards.setState(svc, b);
   }
 
   @RequireScope('consent.check')

@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
-import { HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { sql, type SQL } from 'drizzle-orm';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 import type {
   InvitationSend,
   PanelCode,
+  ProjectState,
+  ProjectStateAnswer,
+  ProjectStateSet,
   RewardDecisions,
   RewardDecisionsAnswer,
   Supply360Card,
@@ -19,6 +22,7 @@ import { Database, type Db } from '../db/database.js';
 import { brandSettings } from '../db/schema.js';
 import { EngagementService } from '../engagement/engagement.service.js';
 import { MailSender } from '../engagement/mail-sender.js';
+import { PROJECT_HOLD } from '../engagement/mail-reasons.js';
 import { nextSendTime } from '../engagement/schedule.js';
 import { PanelAdminService } from '../panel-admin/panel-admin.service.js';
 import type { ServicePrincipal } from './service-auth.guard.js';
@@ -70,6 +74,8 @@ export interface CardFacts {
   decision: string | null;
   panelState: string | null;
   hasLink: boolean;
+  /** Supply360 has the project on hold or closed: nobody can take the survey now. */
+  stopped: boolean;
   /** When the survey or the member's hold ends, whichever is first; null = the hold was released. */
   until: Date | null;
 }
@@ -86,7 +92,7 @@ export function wantedState(c: CardFacts, now: Date): string | null {
     return c.points > 0 ? 'review' : 'complete';
   }
   if (outcome) return reached || known ? outcome : null;
-  if (reached && c.hasLink && c.until && c.until > now) return c.event === 'authorized' ? 'open' : 'started';
+  if (reached && !c.stopped && c.hasLink && c.until && c.until > now) return c.event === 'authorized' ? 'open' : 'started';
   return known && c.panelState !== 'withdrawn' ? 'withdrawn' : null;
 }
 
@@ -141,6 +147,7 @@ type PushRow = {
   project_points: number;
   live: boolean;
   audience: string;
+  stopped: boolean;
   event: string;
   holding: boolean;
   hold_ends: string;
@@ -262,6 +269,88 @@ export class SurveyCards {
       where c.invitation_id is not null and (${where})`);
   }
 
+  // --- open, on hold or closed, and the name ----------------------------------------------------------------------
+
+  async stateOf(db: Db | Tx, client: string, project: string): Promise<ProjectState> {
+    const [r] = (
+      await db.execute<{ state: ProjectState }>(sql`
+        select state from survey_project_state where client_id = ${client} and project_ref = ${project} for share`)
+    ).rows;
+    return r?.state ?? 'open';
+  }
+
+  /** Follows Supply360: a new name on open cards, cards and waiting mails off for a hold, back on again, or gone. */
+  async setState(svc: ServicePrincipal, b: ProjectStateSet): Promise<ProjectStateAnswer> {
+    const { projectRef: project, version } = b;
+    const none = { mailsHeld: 0, mailsReleased: 0, mailsDropped: 0 };
+    const { was, ...answer } = await this.db.transaction(async (tx) => {
+      const [known] = (
+        await tx.execute(sql`select 1 from audience_reservation where client_id = ${svc.id} and project_ref = ${project} limit 1`)
+      ).rows;
+      if (!known) throw new NotFoundException('No members were held for this project');
+      await tx.execute(sql`
+        insert into survey_project_state (data_mode, client_id, project_ref, state, version)
+        values (${svc.dataMode}, ${svc.id}, ${project}, 'open', 0) on conflict (client_id, project_ref) do nothing`);
+      const [old] = (
+        await tx.execute<{ state: ProjectState; version: number }>(sql`
+          select state, version from survey_project_state where client_id = ${svc.id} and project_ref = ${project} for update`)
+      ).rows;
+      const was = old!.state;
+      if (version <= old!.version || was === 'closed')
+        return { was, projectRef: project, state: was, version: old!.version, applied: false, ...none };
+      await tx.execute(sql`
+        update survey_project_state set state = ${b.state}, version = ${version}, updated_at = now()
+        where client_id = ${svc.id} and project_ref = ${project}`);
+      const renamed = b.name
+        ? (
+            await tx.execute(sql`
+              update survey_project set name = ${b.name}, updated_at = now()
+              where client_id = ${svc.id} and project_ref = ${project} and name <> ${b.name} returning id`)
+          ).rows.length > 0
+        : false;
+      const out = { ...none };
+      if (b.state === 'open') {
+        if (was === 'hold') Object.assign(out, await this.releaseMails(tx, svc.id, project, sql`mo.last_error = ${PROJECT_HOLD}`));
+      } else {
+        const r = await this.stopMails(tx, sql`si.client_id = ${svc.id} and si.project_ref = ${project}`);
+        out.mailsHeld = r.held;
+        out.mailsDropped = r.dropped;
+      }
+      if (renamed || was !== b.state) await this.touch(sql`c.client_id = ${svc.id} and c.project_ref = ${project}`, tx);
+      return { was, projectRef: project, state: b.state, version, applied: true, ...out };
+    });
+    if (answer.applied)
+      await this.audit.record({
+        actorId: svc.id,
+        actorType: 'service',
+        action: 'service.project_state',
+        targetType: 'service_client',
+        targetId: svc.id,
+        metadata: { ...answer, from: was, name: b.name ?? null },
+      });
+    return answer;
+  }
+
+  /**
+   * Keeps back (project on hold) or drops (closed) waiting survey mails. Also run before every send, for a mail that was
+   * at the mail server when the project was stopped and came back to be tried again. `where` sees `si`.
+   */
+  async stopMails(db: Db | Tx = this.db, where: SQL = sql`true`): Promise<{ held: number; dropped: number }> {
+    const mails = (state: ProjectState) => sql`
+      select d.mail_id from survey_delivery d join survey_invitation si on si.id = d.invitation_id
+      join survey_project_state st on st.client_id = si.client_id and st.project_ref = si.project_ref
+      where st.state = ${state} and d.status = 'queued' and d.mail_id is not null and (${where})`;
+    const held = await db.execute(sql`
+      update mail_outbox set status = 'held', last_error = ${PROJECT_HOLD}
+      where source = 'supply360' and status = 'queued' and id in (${mails('hold')})`);
+    const dropped = await db.execute(sql`
+      with gone as (update mail_outbox set status = 'cancelled', last_error = 'Dropped: Supply360 closed the project'
+        where source = 'supply360' and status in ('queued', 'held') and id in (${mails('closed')}) returning id, event_id),
+      line as (update communication_event set state = 'cancelled', reason = 'stopped' where id in (select event_id from gone))
+      select id from gone`);
+    return { held: held.rowCount ?? 0, dropped: dropped.rows.length };
+  }
+
   // --- Supply360's decision on the points -------------------------------------------------------------------------
 
   /** Approves or rejects the points of members who finished. The panel adds them on the next run, once. */
@@ -344,7 +433,9 @@ export class SurveyCards {
         update survey_project set audience = 'all', updated_by = ${admin.id}, updated_at = now()
         where client_id = ${b.client} and project_ref = ${b.project} returning id`);
       if (!rows.length) throw new NotFoundException('No survey of this project is on the panels');
-      const out = await this.releaseMails(tx, b.client, b.project);
+      const state = await this.stateOf(tx, b.client, b.project);
+      if (state !== 'open') throw new ConflictException(`Supply360 has this project ${state === 'hold' ? 'on hold' : 'closed'}; change it there first`);
+      const out = await this.releaseMails(tx, b.client, b.project, sql`mo.last_error is distinct from ${PROJECT_HOLD}`);
       await this.touch(sql`c.client_id = ${b.client} and c.project_ref = ${b.project}`, tx);
       return out;
     });
@@ -377,7 +468,7 @@ export class SurveyCards {
           count(*) filter (where c.panel_state in ('open', 'started')) as on_panel,
           count(*) filter (where ${POINTS_WAITING}) as waiting, count(c.push_error) as errors,
           (select count(*) from survey_delivery d join mail_outbox mo on mo.id = d.mail_id join survey_invitation si on si.id = d.invitation_id
-            where si.client_id = sp.client_id and si.project_ref = sp.project_ref and mo.status = 'held') as held,
+            where si.client_id = sp.client_id and si.project_ref = sp.project_ref and mo.status = 'held' and mo.last_error is distinct from ${PROJECT_HOLD}) as held,
           array(select distinct pm.panel from reservation_member rm join audience_reservation ar on ar.id = rm.reservation_id
             join panel_membership pm on pm.id = rm.panel_membership_id where ar.client_id = sp.client_id and ar.project_ref = sp.project_ref) as panels
         from survey_project sp left join survey_card c on c.client_id = sp.client_id and c.project_ref = sp.project_ref
@@ -412,37 +503,41 @@ export class SurveyCards {
   }
 
   /**
-   * Lets the held mails of a project go at each member's next allowed hour. A mail whose survey closes first is dropped.
+   * Lets held mails of a project go at each member's next allowed hour. `which` sees `mo` (mail_outbox). A mail whose
+   * survey closes first, or whose member is no longer held for the project, is dropped.
    */
-  private async releaseMails(tx: Tx, client: string, project: string): Promise<{ mailsReleased: number; mailsDropped: number }> {
-    const { rows } = await tx.execute<{ mail: string; panel: PanelCode; timezone: string | null; closes_at: string | null }>(sql`
-      select mo.id as mail, mo.panel, id.timezone, c.closes_at
+  private async releaseMails(tx: Tx, client: string, project: string, which: SQL): Promise<{ mailsReleased: number; mailsDropped: number }> {
+    const { rows } = await tx.execute<{ mail: string; panel: PanelCode; timezone: string | null; closes_at: string | null; holding: boolean }>(sql`
+      select mo.id as mail, mo.panel, id.timezone, c.closes_at, (ar.status = 'active' and ar.expires_at > ${this.mail.clock()}) as holding
       from survey_delivery d join mail_outbox mo on mo.id = d.mail_id
-      join survey_invitation si on si.id = d.invitation_id
+      join survey_invitation si on si.id = d.invitation_id join audience_reservation ar on ar.id = si.reservation_id
       join panel_membership pm on pm.id = si.panel_membership_id join source_identity id on id.id = pm.source_identity_id
       left join survey_card c on c.client_id = si.client_id and c.project_ref = si.project_ref and c.panel_membership_id = si.panel_membership_id
-      where si.client_id = ${client} and si.project_ref = ${project} and mo.status = 'held' for update of mo`);
+      where si.client_id = ${client} and si.project_ref = ${project} and mo.status = 'held' and (${which}) for update of mo`);
     const now = this.mail.clock();
     const policies = new Map<PanelCode, { quietStartHour: number; quietEndHour: number }>();
     const release: { id: string; at: string }[] = [];
     const late: string[] = [];
+    const unheld: string[] = [];
     for (const r of rows) {
       if (!policies.has(r.panel)) policies.set(r.panel, await this.engagement.policy(r.panel));
       const policy = policies.get(r.panel)!;
       const at = nextSendTime(now, r.timezone, policy.quietStartHour, policy.quietEndHour);
-      if (r.closes_at && at >= new Date(r.closes_at)) late.push(r.mail);
+      if (!r.holding) unheld.push(r.mail);
+      else if (r.closes_at && at >= new Date(r.closes_at)) late.push(r.mail);
       else release.push({ id: r.mail, at: at.toISOString() });
     }
-    if (late.length)
+    if (late.length + unheld.length)
       await tx.execute(sql`
-        with gone as (update mail_outbox set status = 'cancelled', last_error = 'survey_closed' where id = any(${arr(late)}::uuid[]) returning event_id)
+        with gone as (update mail_outbox set status = 'cancelled', last_error = case when id = any(${arr(unheld)}::uuid[]) then 'reservation_not_active' else 'survey_closed' end
+          where id = any(${arr([...late, ...unheld])}::uuid[]) returning event_id)
         update communication_event set state = 'cancelled', reason = 'stopped' where id in (select event_id from gone)`);
     if (release.length) {
       const x = sql`jsonb_to_recordset(${JSON.stringify(release)}::jsonb) as x(id uuid, at timestamptz)`;
-      await tx.execute(sql`update mail_outbox mo set status = 'queued', not_before = x.at from ${x} where mo.id = x.id`);
+      await tx.execute(sql`update mail_outbox mo set status = 'queued', last_error = null, not_before = x.at from ${x} where mo.id = x.id`);
       await tx.execute(sql`update survey_delivery d set not_before = x.at from ${x} where d.mail_id = x.id`);
     }
-    return { mailsReleased: release.length, mailsDropped: late.length };
+    return { mailsReleased: release.length, mailsDropped: late.length + unheld.length };
   }
 
   // --- to the panels ----------------------------------------------------------------------------------------------
@@ -453,9 +548,10 @@ export class SurveyCards {
     const { rows } = await this.db.execute<PushRow>(sql`
       select c.id, c.rev, c.attempts, c.project_ref, c.panel, id.source_member_id as member, c.link_enc, c.loi_minutes, c.closes_at,
         c.chosen_at is not null as chosen, c.offered_points, c.points, c.decision, c.panel_state, c.pushed_hash, sp.name, sp.minutes, sp.points as project_points,
-        sp.live, sp.audience, ci.status as event, ar.status = 'active' as holding, ar.expires_at as hold_ends
+        sp.live, sp.audience, coalesce(st.state, 'open') <> 'open' as stopped, ci.status as event, ar.status = 'active' as holding, ar.expires_at as hold_ends
       from survey_card c
       join survey_project sp on sp.client_id = c.client_id and sp.project_ref = c.project_ref
+      left join survey_project_state st on st.client_id = c.client_id and st.project_ref = c.project_ref
       join survey_invitation ci on ci.id = c.invitation_id join audience_reservation ar on ar.id = ci.reservation_id
       join panel_membership pm on pm.id = c.panel_membership_id join source_identity id on id.id = pm.source_identity_id
       where c.next_push_at <= ${now} and c.data_mode = 'live' and pm.data_mode = 'live'
@@ -476,6 +572,7 @@ export class SurveyCards {
           decision: row.decision,
           panelState: row.panel_state,
           hasLink: row.link_enc !== null,
+          stopped: row.stopped,
           until,
         },
         now,

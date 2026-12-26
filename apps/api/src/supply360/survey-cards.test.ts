@@ -11,6 +11,7 @@ const base: CardFacts = {
   decision: null,
   panelState: null,
   hasLink: true,
+  stopped: false,
   until: new Date('2026-12-30T12:00:00Z'),
 };
 const want = (x: Partial<CardFacts>) => wantedState({ ...base, ...x }, now);
@@ -22,6 +23,14 @@ describe('what the panel shows for a Supply360 survey', () => {
     expect(want({ audience: 'chosen', chosen: true })).toBe('open');
     expect(want({ hasLink: false })).toBeNull();
     expect(want({ live: false, event: 'complete' })).toBeNull();
+  });
+  it('on hold or closed: open cards go, finished members keep theirs and their points', () => {
+    expect(want({ stopped: true })).toBeNull();
+    expect(want({ stopped: true, panelState: 'open' })).toBe('withdrawn');
+    expect(want({ stopped: true, panelState: 'withdrawn' })).toBeNull();
+    expect(want({ panelState: 'withdrawn', event: 'click' })).toBe('started');
+    expect(want({ stopped: true, event: 'complete', panelState: 'withdrawn' })).toBe('review');
+    expect(want({ stopped: true, event: 'complete', decision: 'approved', panelState: 'review' })).toBe('complete');
   });
   it('follows the member: open, started, and gone once closed, released or switched off', () => {
     expect(want({})).toBe('open');

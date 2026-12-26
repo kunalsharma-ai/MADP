@@ -7,6 +7,7 @@ import {
   type InvitationSend,
   type InvitationSendAnswer,
   type PanelCode,
+  type ProjectState,
   type Supply360Member,
   type Supply360MembersPage,
   type Supply360MembersQuery,
@@ -137,6 +138,8 @@ export class SurveyInvites {
     const brands = new Map(await Promise.all(svc.panels.map(async (p) => [p, await this.brandState(p)] as const)));
 
     const results = await this.db.transaction(async (tx) => {
+      // On hold or closed by Supply360's own word: it asks again once it has told MADP that the project is open.
+      if ((await this.cards.stateOf(tx, svc.id, body.projectRef)) !== 'open') return null;
       // Supply360 decides who gets the survey, its name and its points.
       const tooMuch = await this.cards.limits(tx);
       await this.cards.fromSupply360(tx, svc, body, tooMuch);
@@ -284,6 +287,8 @@ export class SurveyInvites {
       await this.cards.keepLinks(tx, svc, body, links);
       return out;
     });
+
+    if (!results) return { paused: true, results: [] };
 
     const reasons: Record<string, number> = {};
     for (const r of results) if (r.reason) reasons[r.reason] = (reasons[r.reason] ?? 0) + 1;
@@ -515,6 +520,7 @@ export class SurveyInvites {
       members: string;
       last: string;
       name: string | null;
+      state: ProjectState;
     }>(sql`
       with g as (
         select client_id, client_name, project_ref, data_mode, panel, status, count(*) as n, max(updated_at) as last
@@ -523,13 +529,15 @@ export class SurveyInvites {
       select g.client_id, g.client_name, g.project_ref, g.data_mode, array_agg(distinct g.panel) as panels,
         sum(g.n) as members, max(g.last) as last,
         (select jsonb_object_agg(st.status, st.n) from st where st.client_id = g.client_id and st.project_ref = g.project_ref) as counts,
-        (select sp.name from survey_project sp where sp.client_id = g.client_id and sp.project_ref = g.project_ref) as name
+        (select sp.name from survey_project sp where sp.client_id = g.client_id and sp.project_ref = g.project_ref) as name,
+        coalesce((select t.state from survey_project_state t where t.client_id = g.client_id and t.project_ref = g.project_ref), 'open') as state
       from g group by 1, 2, 3, 4 order by max(g.last) desc limit 500`);
     return rows.map((r) => ({
       clientId: r.client_id,
       clientName: r.client_name,
       projectRef: r.project_ref,
       name: r.name,
+      state: r.state,
       dataMode: r.data_mode,
       panels: r.panels,
       members: Number(r.members),

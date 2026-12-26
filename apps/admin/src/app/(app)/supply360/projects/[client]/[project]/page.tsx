@@ -5,7 +5,7 @@ import { SURVEY_MEMBER_STATUSES, type Supply360Card, type Supply360MembersPage, 
 import { ApiError, api } from '@/lib/api';
 import { PAGE_SIZES, readPaging } from '@/lib/paging';
 import { Badge, Card, CardHeader, DataModeBadge, DemoBanner, EmptyState, PageHeader, PanelChip, Pager, Stat, Table, fmt, fmtDate, pill } from '@/components/ui';
-import { CARD, STATUS, projectHref, projectLabel, reasonText } from '../../../status';
+import { CARD, STATUS, StateBadge, projectHref, projectLabel, reasonText } from '../../../status';
 import { HeldMails } from './survey-card';
 
 export const metadata: Metadata = { title: 'Survey members' };
@@ -59,6 +59,7 @@ export default async function ProjectMembersPage({
         description="Who got this survey and where each member stands. Supply360 decides who gets it and the points; MADP sends the mail and shows the result here."
         actions={
           <>
+            <StateBadge state={data.project.state} />
             <DataModeBadge mode={data.project.dataMode} />
             <Link className="text-[13px] font-semibold text-accent hover:underline" href="/supply360#projects">
               All projects
@@ -103,6 +104,13 @@ export default async function ProjectMembersPage({
             and points; the next send shows the survey on their Surveys page.
           </p>
         )}
+        {data.project.state !== 'open' ? (
+          <p className="px-5 pb-4 text-[13px] text-fg-2">
+            {data.project.state === 'hold'
+              ? 'On hold in Supply360: the survey is off the members’ Surveys page and waiting mails are kept back. Both return by themselves once it is resumed there.'
+              : 'Closed in Supply360: the survey is off the members’ Surveys page and waiting mails were dropped. Members who finished still get their points.'}
+          </p>
+        ) : null}
         {view?.pointsWaiting ? (
           <p className="px-5 pb-4 text-[13px] text-fg-2">Points are added by themselves once Supply360 reports that the client approved the complete.</p>
         ) : null}

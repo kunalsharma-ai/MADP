@@ -1,4 +1,4 @@
-import { SURVEY_MEMBER_STATUSES, type SurveyMemberStatus } from '@madp/contracts';
+import { SURVEY_MEMBER_STATUSES, type ProjectState, type SurveyMemberStatus } from '@madp/contracts';
 import { Badge, fmt } from '@/components/ui';
 
 type Tone = 'teal' | 'warn' | 'danger' | 'neutral';
@@ -70,6 +70,12 @@ export const projectLabel = (ref: string) => {
 };
 export const projectHref = (p: { clientId: string; projectRef: string }) =>
   `/supply360/projects/${p.clientId}/${encodeURIComponent(p.projectRef)}`;
+
+/** Shown only when Supply360 stopped the project; an open one needs no badge. */
+export function StateBadge({ state }: { state: ProjectState }) {
+  if (state === 'open') return null;
+  return <Badge tone={state === 'hold' ? 'warn' : 'neutral'}>{state === 'hold' ? 'On hold' : 'Closed'}</Badge>;
+}
 
 export function StatusCounts({ counts }: { counts: Record<SurveyMemberStatus, number> }) {
   return (
