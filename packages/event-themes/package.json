@@ -1,0 +1,22 @@
+{
+  "name": "@madp/event-themes",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Special-event engine: the event calendar and its date rules, the choice of the event a dashboard shows, and the animated themes. The browser part is copied into the panel sites with bin/export-runtime.mjs.",
+  "type": "module",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./runtime": { "types": "./dist/runtime/index.d.ts", "default": "./dist/runtime/index.js" }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "export-runtime": "node bin/export-runtime.mjs"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "@types/node": "26.6.11"
+  }
+}
