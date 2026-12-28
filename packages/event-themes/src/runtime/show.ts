@@ -23,7 +23,7 @@ export interface ShowOptions {
   onPrefs?: (prefs: EventPrefs) => void;
   /** Show this day instead of today: the console's preview and the tests. */
   day?: Day;
-  /** Play the opening every time and never remember it. */
+  /** For the console's preview: remembers nothing, and leaves the opening to the page (`playOpening`). */
   preview?: boolean;
 }
 export interface Show {
@@ -219,8 +219,8 @@ export function startShow(first: ShowOptions): Show {
     }
     if (host) card(choice);
     const once = `${main.id}@${day}`;
-    if (changed && !still() && (o.preview || keep.get(OPENED) !== once)) {
-      if (!o.preview) keep.set(OPENED, once);
+    if (changed && !still() && !o.preview && keep.get(OPENED) !== once) {
+      keep.set(OPENED, once);
       stopOpening();
       stopOpening = playOpening({ theme: main.theme, tone: main.tone, audience: o.audience });
     }

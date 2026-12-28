@@ -1,6 +1,7 @@
 /** The browser part: give it the schedule and a box, and it shows the right event. */
 export { startShow, localDay, headline, when, type Show, type ShowOptions } from './show.js';
 export { eventTokens, contrast, type EventTokens } from './tokens.js';
+export { playOpening } from './scene.js';
 export { motifSvg, MOTIFS } from './motifs.js';
 export { FLAG_CODES } from './flags.js';
 export { LAYERS } from './layers.js';

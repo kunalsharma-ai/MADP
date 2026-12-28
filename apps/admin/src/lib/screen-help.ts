@@ -178,6 +178,18 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Save with a reason, then watch how many members saw it, opened it and finished.',
     ],
   },
+  '/special-events': {
+    why: 'Every dashboard dresses itself for festivals, national days and awareness days, each with its own animated design, and goes back to normal by itself.',
+    where:
+      'All member dashboards of the three panels and this console. MADP holds the calendar and sends it to the panels; no personal data is used, only the country and type of dashboard.',
+    how: [
+      'Nothing needs switching on by hand. Major festivals start 7 days early, other days on the day itself.',
+      'Pick any date in the preview to see what a dashboard will show then.',
+      'Click an event to see its design, switch it off, change its priority or correct its date.',
+      'Use the manual override only for exceptions: one event everywhere, or a pause, until a day you choose.',
+      'An event you add gets its own design and appears on every dashboard by itself.',
+    ],
+  },
   '/questionnaires': {
     why: 'Change a profile’s pages, questions and show-if logic safely.',
     where: 'Drafts stay in MADP; after a second admin approves, the change is written to the panel.',

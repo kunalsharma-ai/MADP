@@ -82,7 +82,9 @@ export class SpecialEvents implements OnApplicationBootstrap, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   /** Replaced in tests. */
   fetchText = async (url: string): Promise<string> => {
-    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'error' });
+    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'error' }).catch(() => {
+      throw new Error('The calendar site could not be reached');
+    });
     if (!res.ok) throw new Error(`The calendar answered ${res.status}`);
     const text = await res.text();
     if (text.length > MAX_BYTES) throw new Error('The calendar file is too large');

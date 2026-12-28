@@ -20,6 +20,7 @@ import { RuleAlert } from './rule-alert';
 import { SupportAlert } from './support-alert';
 import { SyncAlert } from './sync-alert';
 import { CopyGuard } from './copy-guard';
+import { EventBanner, EventThemeProvider } from './event-theme';
 
 const BRAND_LABEL: Record<string, string> = {
   all: 'All brands',
@@ -87,7 +88,7 @@ export function Shell({
     <PanelsProvider panels={panels}>
       <CopyGuard />
       <NewMembersProvider>
-        <div className="relative isolate flex min-h-dvh">
+        <EventThemeProvider name={user.displayName.split(' ')[0]!}>
           <div className="aurora" aria-hidden />
           <aside className="hidden w-[17rem] shrink-0 border-r border-side-border bg-side backdrop-blur-xl lg:block">
             <div className="sticky top-0 flex h-dvh flex-col">
@@ -279,7 +280,10 @@ export function Shell({
                 </button>
               </form>
             </header>
-            <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-7 sm:px-8">{children}</main>
+            <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-7 sm:px-8">
+              {path === '/' ? <EventBanner /> : null}
+              {children}
+            </main>
           </div>
 
           <Command.Dialog
@@ -328,7 +332,7 @@ export function Shell({
               </Command.List>
             </div>
           </Command.Dialog>
-        </div>
+        </EventThemeProvider>
       </NewMembersProvider>
     </PanelsProvider>
   );

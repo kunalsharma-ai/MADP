@@ -60,6 +60,7 @@ import {
   Share2,
   Star,
   MessagesSquare,
+  PartyPopper,
 } from 'lucide-react';
 import { NAV } from './nav';
 
@@ -70,6 +71,7 @@ export const ICONS = {
   Share2,
   Star,
   MessagesSquare,
+  PartyPopper,
   Activity,
   CalendarDays,
   Siren,

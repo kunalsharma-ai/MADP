@@ -4,8 +4,10 @@
   "private": true,
   "description": "Special-event engine: the event calendar and its date rules, the choice of the event a dashboard shows, and the animated themes. The browser part is copied into the panel sites with bin/export-runtime.mjs.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./pick": { "types": "./dist/pick.d.ts", "default": "./dist/pick.js" },
     "./runtime": { "types": "./dist/runtime/index.d.ts", "default": "./dist/runtime/index.js" }
   },
   "scripts": {
