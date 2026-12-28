@@ -5,7 +5,7 @@ import { api, ApiError } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Stat, btn, fmt, fmtDate, input, pill } from '@/components/ui';
 import { MarkChatRead, TeamChatReply } from '@/components/team-chat-actions';
-import { assigneeLabel, type Assignee } from '@/app/(app)/tickets/assign-picker';
+import { assigneeLabel, type Assignee } from '@/app/(app)/tickets/assignee';
 
 export const metadata: Metadata = { title: 'Team chat' };
 

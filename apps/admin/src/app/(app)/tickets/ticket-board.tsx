@@ -28,7 +28,8 @@ import {
 import { Badge, btn, fmtDate, input } from '@/components/ui';
 import { PlaceholderWarning, unfilled } from '@/components/placeholder-warning';
 import { DeleteMember } from '../members/delete-tools';
-import { AssignSelect, assigneeLabel, type Assignee } from './assign-picker';
+import { AssignSelect } from './assign-picker';
+import { assigneeLabel, type Assignee } from './assignee';
 import { MaskedValue } from '@/components/masked-value';
 
 export interface TicketRow {
