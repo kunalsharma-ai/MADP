@@ -1571,3 +1571,9 @@ reactivate on the member page, a delete in the Members bulk bar or on Duplicates
 delete now queue the same branded mail on T2O, MFR and MHO (`AccountActions.notifyStep`). It waits for Sending control
 like the others, a mail that can't be queued never undoes the step, and the console says whether it was queued. Ban,
 archive and un-archive send nothing: no text was approved for them. MADP only. Not deployed.
+
+## Opening a team chat (2026-12-28)
+
+Opening any chat on Support, Team chat showed "This screen could not load": the server page called `assigneeLabel()` from
+a client file. The helper now sits in `tickets/assignee.ts`, and `client-boundary.test.ts` fails if a server file imports
+a plain function from a client file again. MADP only; T2O and MHO still have no team chat. Not deployed.
