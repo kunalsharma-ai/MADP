@@ -12,7 +12,7 @@ import {
 } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import type { CustomSeriesRenderItemAPI } from 'echarts';
-import { useTheme } from 'next-themes';
+import { useDarkLook } from '@/components/event-theme';
 import { BarChart3, Box, PieChart as PieIcon, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { PANEL_TONES } from '@/lib/panel-tones';
@@ -41,11 +41,11 @@ const reducedMotion = () =>
 
 export function useChart(option: (dark: boolean) => echarts.EChartsCoreOption, deps: unknown[]) {
   const ref = useRef<HTMLDivElement>(null);
-  const { resolvedTheme } = useTheme();
+  const dark = useDarkLook();
   useEffect(() => {
     if (!ref.current) return;
     const chart = echarts.init(ref.current, undefined, { renderer: 'svg' });
-    const opt = option(resolvedTheme === 'dark');
+    const opt = option(dark);
     chart.setOption(reducedMotion() ? { ...opt, animation: false } : opt);
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(ref.current);
@@ -54,7 +54,7 @@ export function useChart(option: (dark: boolean) => echarts.EChartsCoreOption, d
       chart.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the option builder is rebuilt from deps
-  }, [resolvedTheme, ...deps]);
+  }, [dark, ...deps]);
   return ref;
 }
 

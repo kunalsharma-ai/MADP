@@ -10,10 +10,14 @@ import {
   type ReactNode,
 } from 'react';
 import { useTheme } from 'next-themes';
+import { usePathname } from 'next/navigation';
 import { DEFAULT_PREFS, type EventPrefs } from '@madp/event-themes/pick';
 import type { Show } from '@madp/event-themes/runtime';
 import type { ConsoleEvents } from '@madp/contracts';
+import { deviceChoice, onDeviceChoice, setDeviceChoice } from '@madp/event-themes/device';
 import { consoleEventsAction } from '@/app/special-event-actions';
+import { cn } from '@/lib/cn';
+import { PARTS } from './event-parts';
 
 const PREFS = 'madp-event-prefs';
 const EVERY_MS = 10 * 60_000;
@@ -29,9 +33,17 @@ interface Ctx {
   host: (el: HTMLElement | null) => void;
   prefs: EventPrefs;
   setPrefs: (p: EventPrefs) => void;
+  /** The dark look: the person's own choice, or the evening colours of a night festival. */
+  dark: boolean;
 }
-const EventTheme = createContext<Ctx>({ host: () => {}, prefs: DEFAULT_PREFS, setPrefs: () => {} });
+const EventTheme = createContext<Ctx>({
+  host: () => {},
+  prefs: DEFAULT_PREFS,
+  setPrefs: () => {},
+  dark: false,
+});
 export const useEventTheme = () => useContext(EventTheme);
+export const useDarkLook = () => useContext(EventTheme).dark;
 
 /**
  * Dresses the console for the special day of today. The animation code is only loaded when there is something to
@@ -40,14 +52,17 @@ export const useEventTheme = () => useContext(EventTheme);
 export function EventThemeProvider({ name, children }: { name: string; children: ReactNode }) {
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === 'dark';
+  const section = usePathname().split('/')[1] ?? '';
+  const root = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const show = useRef<Show | null>(null);
   const host = useRef<HTMLElement | null>(null);
   const [data, setData] = useState<ConsoleEvents | null>(null);
   const [prefs, setPrefsState] = useState<EventPrefs>(DEFAULT_PREFS);
   const [colours, setColours] = useState<CSSProperties>({});
-  const latest = useRef({ prefs, dark });
-  latest.current = { prefs, dark };
+  const [night, setNight] = useState(false);
+  const latest = useRef({ prefs, dark, section });
+  latest.current = { prefs, dark, section };
 
   const setPrefs = (p: EventPrefs) => {
     setPrefsState(p);
@@ -95,13 +110,17 @@ export function EventThemeProvider({ name, children }: { name: string; children:
         name,
         dark: latest.current.dark,
         page: page.current,
+        skin: { target: root.current!, parts: PARTS },
+        section: latest.current.section,
         onPrefs: setPrefs,
-        colours: (t) =>
+        colours: (t) => {
+          setNight(!!t?.dark);
           setColours(
             t
               ? ({ '--accent': t.accent, '--accent-soft': t.soft, '--event-line': t.line } as CSSProperties)
               : {},
-          ),
+          );
+        },
       });
       if (host.current) show.current.banner(host.current);
     });
@@ -110,7 +129,7 @@ export function EventThemeProvider({ name, children }: { name: string; children:
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
-  useEffect(() => show.current?.update({ dark }), [dark]);
+  useEffect(() => show.current?.update({ dark, section }), [dark, section]);
   useEffect(
     () => () => {
       show.current?.destroy();
@@ -126,18 +145,33 @@ export function EventThemeProvider({ name, children }: { name: string; children:
     },
     prefs,
     setPrefs,
+    dark: dark || night,
   };
   return (
     <EventTheme.Provider value={ctx}>
-      <div className="relative isolate flex min-h-dvh" style={colours}>
-        <div ref={page} className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden />
+      <div
+        ref={root}
+        className={cn('relative isolate flex min-h-dvh text-fg', night && 'dark')}
+        style={colours}
+      >
+        <div ref={page} className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden />
         {children}
       </div>
     </EventTheme.Provider>
   );
 }
 
-/** Where the event card goes. Empty, and without height, on an ordinary day. */
+/** Backgrounds, colours and icons stay; snow, lights and other decorations stop. Kept on this device. */
+export function useStillDecorations(): [boolean, (on: boolean) => void] {
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    setStill(deviceChoice('still'));
+    return onDeviceChoice(() => setStill(deviceChoice('still')));
+  }, []);
+  return [still, (on) => setDeviceChoice('still', on)];
+}
+
+/** Where the greeting of the day goes. Empty, and without height, on an ordinary day. */
 export function EventBanner() {
   const { host } = useEventTheme();
   const box = useRef<HTMLDivElement>(null);

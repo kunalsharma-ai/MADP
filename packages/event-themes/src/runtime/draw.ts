@@ -136,7 +136,8 @@ export function put(
   if (!pic) return;
   const { c } = s;
   c.save();
-  c.globalAlpha *= clamp(alpha);
+  // Behind the page a large drawing is pale, so a heading it passes stays easy to read.
+  c.globalAlpha *= clamp(alpha) * (s.front || size <= 32 ? 1 : Math.max(0.36, (32 / size) ** 1.4));
   c.translate(x, y);
   if (turn) c.rotate(turn);
   if (sx !== 1 || sy !== 1) c.scale(sx, sy);

@@ -14,6 +14,10 @@
       "types": "./dist/pick.d.ts",
       "default": "./dist/pick.js"
     },
+    "./device": {
+      "types": "./dist/device.d.ts",
+      "default": "./dist/device.js"
+    },
     "./runtime": {
       "types": "./dist/runtime/index.d.ts",
       "default": "./dist/runtime/index.js"

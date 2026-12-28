@@ -90,7 +90,7 @@ export function Shell({
       <NewMembersProvider>
         <EventThemeProvider name={user.displayName.split(' ')[0]!}>
           <div className="aurora" aria-hidden />
-          <aside className="hidden w-[17rem] shrink-0 border-r border-side-border bg-side backdrop-blur-xl lg:block">
+          <aside className="ev-side hidden w-[17rem] shrink-0 border-r border-side-border bg-side backdrop-blur-xl lg:block">
             <div className="sticky top-0 flex h-dvh flex-col">
               <Link href="/" className="flex items-center gap-3 px-5 pt-5 pb-6">
                 <div className="relative grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-[#6366f1] via-[#a855f7] to-[#ec4899] text-[15px] font-bold text-white shadow-[0_8px_20px_-6px_rgba(168,85,247,0.6)]">
@@ -130,7 +130,7 @@ export function Shell({
                             >
                               <span
                                 className={cn(
-                                  'grid size-7 shrink-0 place-items-center rounded-lg transition duration-200 group-hover:scale-110 group-hover:-rotate-6',
+                                  'ev-tile grid size-7 shrink-0 place-items-center rounded-lg transition duration-200 group-hover:scale-110 group-hover:-rotate-6',
                                   active ? 'text-white shadow-md' : '',
                                 )}
                                 style={
@@ -179,7 +179,7 @@ export function Shell({
                   </div>
                 ) : null}
               </nav>
-              <div className="m-3 flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 shadow-soft">
+              <div className="ev-user m-3 flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 shadow-soft">
                 <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#f97316] to-[#ec4899] text-[13px] font-bold text-white">
                   {user.displayName.slice(0, 1).toUpperCase()}
                 </div>
@@ -205,7 +205,7 @@ export function Shell({
           </aside>
 
           <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
-            <header className="sticky top-0 z-30 flex h-16 items-center gap-1.5 sm:gap-3 border-b border-border/70 bg-bg/70 px-4 backdrop-blur-xl sm:px-8">
+            <header className="ev-top sticky top-0 z-30 flex h-16 items-center gap-1.5 sm:gap-3 border-b border-border/70 bg-bg/70 px-4 backdrop-blur-xl sm:px-8">
               <nav aria-label="Breadcrumb" className="min-w-0 flex-1 truncate text-[13px] text-fg-3">
                 <Link href="/" className="hover:text-fg">
                   MADP

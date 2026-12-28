@@ -20,6 +20,8 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const names = [
   'day.js',
   'pick.js',
+  'device.js',
+  'worlds.js',
   ...readdirSync(join(dist, 'runtime'))
     .filter((f) => f.endsWith('.js'))
     .map((f) => `runtime/${f}`),

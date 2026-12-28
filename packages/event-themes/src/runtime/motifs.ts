@@ -139,6 +139,7 @@ export function sheet(text: string) {
   const parsed = new Map<string, Shape[]>();
   return {
     names: [...raw.keys()],
+    has: (name: string) => raw.has(name),
     get(name: string): Shape[] | undefined {
       const known = parsed.get(name);
       if (known) return known;

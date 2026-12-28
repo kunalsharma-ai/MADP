@@ -7,7 +7,7 @@ import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import countries from 'i18n-iso-countries';
 import world from 'world-atlas/countries-110m.json';
-import { useTheme } from 'next-themes';
+import { useDarkLook } from '@/components/event-theme';
 
 const topo = world as unknown as Topology<{ countries: GeometryCollection<{ name: string }> }>;
 const shapes = feature(topo, topo.objects.countries) as FeatureCollection<Geometry, { name: string }>;
@@ -19,13 +19,12 @@ const graticule = geoGraticule10();
  */
 export function SpinningGlobe({ values, size = 300 }: { values: { key: string; value: number | null }[]; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { resolvedTheme } = useTheme();
+  const dark = useDarkLook();
   const valueKey = values.map((v) => `${v.key}:${v.value}`).join();
 
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const dark = resolvedTheme === 'dark';
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = size * dpr;
     canvas.height = size * dpr;
@@ -158,7 +157,7 @@ export function SpinningGlobe({ values, size = 300 }: { values: { key: string; v
       canvas.removeEventListener('pointercancel', up);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- values are captured through valueKey
-  }, [valueKey, resolvedTheme, size]);
+  }, [valueKey, dark, size]);
 
   return (
     <div className="relative mx-auto" style={{ width: size, height: size }}>

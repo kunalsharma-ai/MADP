@@ -20,7 +20,7 @@ import { appliesTo } from '@madp/event-themes/pick';
 import { eventSettingsAction, eventSyncAction } from '@/app/special-event-actions';
 import { BrandLogo } from '@/components/brand-logo';
 import { countryName } from '@/components/country';
-import { useEventTheme } from '@/components/event-theme';
+import { useEventTheme, useStillDecorations } from '@/components/event-theme';
 import { TopicInfo } from '@/components/screen-info';
 import { Toggle, ToggleLabel } from '@/components/toggle';
 import { Badge, Card, CardHeader, EmptyState, Stat, btn, fmt, fmtDate, input, pill } from '@/components/ui';
@@ -296,6 +296,7 @@ function Places({ view }: { view: SpecialEventsView }) {
   const { pending, save } = useSave(view);
   const [syncing, start] = useTransition();
   const { prefs, setPrefs } = useEventTheme();
+  const [still, setStill] = useStillDecorations();
   const sync = () =>
     start(async () => {
       const r = await eventSyncAction();
@@ -434,6 +435,10 @@ function Places({ view }: { view: SpecialEventsView }) {
             <option value="essential">Without religious and cultural days</option>
             <option value="off">None</option>
           </select>
+        </label>
+        <label className="flex items-center gap-2" title="Background, colours and icons stay. Nothing moves.">
+          <input type="checkbox" checked={still} onChange={(e) => setStill(e.target.checked)} />
+          Keep decorations still on my screen
         </label>
       </div>
     </Card>

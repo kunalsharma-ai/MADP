@@ -1,9 +1,21 @@
 import type { Day } from '../day.js';
 import { DEFAULT_PREFS, pick, type Choice, type EventPrefs } from '../pick.js';
 import type { Audience, Occurrence } from '../types.js';
+import { deviceChoice, kept, onDeviceChoice, setDeviceChoice } from '../device.js';
+import { worldOf } from '../worlds.js';
 import { blend, rgba } from './draw.js';
 import { motifSvg } from './motifs.js';
-import { mountScene, playOpening, type Scene } from './scene.js';
+import {
+  barPictures,
+  motifsOf,
+  mountHero,
+  mountWorld,
+  playOpening,
+  type Scene,
+  type WorldLayers,
+  type WorldOptions,
+} from './scene.js';
+import { mountSkin, type Parts } from './skin.js';
 import { addStyles } from './style.js';
 import { eventTokens, type EventTokens } from './tokens.js';
 
@@ -14,13 +26,20 @@ export interface ShowOptions {
   country?: string;
   /** First name for the greeting. */
   name?: string;
+  /** The person's own choice of dark mode. On a night festival the dashboard goes dark whatever this says. */
   dark?: boolean;
   /** The site's own "reduce motion" setting: a still picture, as with the device's setting. */
   still?: boolean;
-  /** Box the page picture is put into, behind everything else. Leave out for a banner alone. */
+  /** Box the background is put into, behind everything else. Leave out for a greeting line alone. */
   page?: HTMLElement | null;
-  /** The site puts the event's colours on, or takes them off (null). */
-  colours?: (tokens: EventTokens | null, choice: Choice | null) => void;
+  /** Layers of the background to leave out. */
+  layers?: Partial<WorldLayers>;
+  /** The element that is dressed (bars, cards, icons, buttons), and where its parts are. */
+  skin?: { target: HTMLElement; parts: Parts };
+  /** The part of the dashboard that is open, such as its path: each has its own drawings. */
+  section?: string;
+  /** The site puts the event's colours on, or takes them off (null). `dark` in them: show the dark look. */
+  colours?: (tokens: (EventTokens & { dark: boolean }) | null, choice: Choice | null) => void;
   /** The person changed what they want to see. Without it the menu is not shown. */
   onPrefs?: (prefs: EventPrefs) => void;
   /** Show this day instead of today: the console's preview and the tests. */
@@ -29,7 +48,7 @@ export interface ShowOptions {
   preview?: boolean;
 }
 export interface Show {
-  /** The box the event card goes into; null when the current screen has none. */
+  /** The box the greeting line goes into; null when the current screen has none. */
   banner(host: HTMLElement | null): void;
   update(next: Partial<ShowOptions>): void;
   current(): Choice | null;
@@ -41,24 +60,8 @@ const two = (n: number) => String(n).padStart(2, '0');
 export const localDay = (d = new Date()): Day =>
   `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 
-const keep = {
-  get(key: string) {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  },
-  set(key: string, value: string) {
-    try {
-      localStorage.setItem(key, value);
-    } catch {
-      /* Private window: the choice lasts until the page closes. */
-    }
-  },
-};
-const PAUSED = 'evt-paused';
 const OPENED = 'evt-opened';
+const indexOf = (section = '') => [...section].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 0) % 8;
 
 export const greet = (text: string, name?: string) =>
   name ? text.replaceAll('{name}', name) : text.replace(/,?\s*\{name\}/g, '');
@@ -102,33 +105,40 @@ export function startShow(first: ShowOptions): Show {
   let host: HTMLElement | null = null;
   let choice: Choice | null = null;
   let shown = '';
-  let scenes: Scene[] = [];
+  let stops: (() => void)[] = [];
+  let place: Scene | null = null;
   let clock: HTMLElement | null = null;
-  let backdrop: HTMLCanvasElement | null = null;
   let stopOpening = () => {};
+  /** Ends the greeting line's own small animation. */
+  let drop: (() => void) | null = null;
+  let isDark = false;
+  const skin = o.skin && mountSkin(o.skin.target, o.skin.parts);
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const still = () => motion.matches || !!o.still || (!o.preview && keep.get(PAUSED) === '1');
+  const saver = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  const still = () => motion.matches || !!saver || !!o.still || (!o.preview && deviceChoice('still'));
 
   const clear = () => {
-    scenes.forEach((s) => s.destroy());
-    scenes = [];
+    stops.forEach((stop) => stop());
+    stops = [];
+    drop?.();
+    drop = null;
+    place = null;
     clock = null;
     host?.replaceChildren();
-    backdrop?.remove();
-    backdrop = null;
   };
 
-  const card = (c: Choice) => {
+  const line = (c: Choice, dark: boolean) => {
     const { main } = c;
     const box = h('section', 'evt');
     box.setAttribute('aria-label', main.name);
     box.dataset.event = main.id;
-    if (o.audience === 'professional' || o.audience === 'hcp' || o.audience === 'admin')
-      box.dataset.size = 'small';
-    const deep = blend(main.theme.pal[1], '#0b1020', 0.62);
-    box.style.setProperty('--evt-scrim', rgba(deep, 0.74));
-    box.style.setProperty('--evt-shade', rgba(deep, 0.7));
-    box.style.setProperty('--evt-glow', blend(main.theme.pal[3], '#ffffff', 0.35));
+    box.toggleAttribute('data-still', still());
+    const t = eventTokens(main.theme, dark, worldOf(main).sky);
+    box.style.setProperty('--evt-ink', t.ink);
+    box.style.setProperty('--evt-mute', t.mute);
+    box.style.setProperty('--evt-halo', rgba(t.ground, 0.92));
+    box.style.setProperty('--evt-chip', t.fill);
+    box.style.setProperty('--evt-glow', blend(main.theme.pal[2], '#ffffff', 0.35));
     const canvas = h('canvas');
     canvas.setAttribute('aria-hidden', 'true');
     const text = h('div', 'evt-text');
@@ -140,13 +150,8 @@ export function startShow(first: ShowOptions): Show {
       const also = h('div', 'evt-also');
       for (const other of c.also) {
         const one = h('i');
-        one.innerHTML = motifSvg(
-          other.theme.hero.startsWith('flag')
-            ? (other.theme.with[0] ?? 'star5')
-            : other.theme.hero.split(':')[0]!,
-          other.theme.pal,
-          17,
-        );
+        const name = motifsOf(other.theme).find((m) => !m.startsWith('flag/')) ?? 'star5';
+        one.innerHTML = motifSvg(name, other.theme.pal, 17);
         one.append(` ${other.name}`);
         also.append(one);
       }
@@ -154,19 +159,17 @@ export function startShow(first: ShowOptions): Show {
     }
     box.append(canvas, text, tools(c, box));
     host!.replaceChildren(box);
-    const scene = mountScene(canvas, {
+    const scene = mountHero(canvas, {
       theme: main.theme,
       tone: main.tone,
       audience: o.audience,
-      place: 'banner',
-      dark: true,
+      dark,
       still: still(),
       day: Math.max(1, c.dayOf),
     });
-    scenes.push(scene);
-    box.addEventListener('pointerdown', (e) => {
-      if ((e.target as Element).closest('button')) return;
-      const r = box.getBoundingClientRect();
+    drop = scene.destroy;
+    canvas.addEventListener('pointerdown', (e) => {
+      const r = canvas.getBoundingClientRect();
       scene.tap(e.clientX - r.left, e.clientY - r.top);
     });
   };
@@ -178,13 +181,12 @@ export function startShow(first: ShowOptions): Show {
       const paint = () => {
         const off = still();
         pause.innerHTML = off ? PLAY : PAUSE;
-        pause.setAttribute('aria-label', off ? 'Play the animation' : 'Pause the animation');
+        pause.setAttribute('aria-label', off ? 'Play the animations' : 'Stop the animations');
       };
       paint();
       pause.type = 'button';
       pause.onclick = () => {
-        keep.set(PAUSED, keep.get(PAUSED) === '1' ? '0' : '1');
-        render(true);
+        setDeviceChoice('still', !deviceChoice('still'));
         host?.querySelector<HTMLElement>('.evt-tools button')?.focus();
       };
       if (!o.preview) bar.append(pause);
@@ -208,17 +210,23 @@ export function startShow(first: ShowOptions): Show {
         open(false);
         more.focus();
       });
-      const item = (label: string, next: (p: EventPrefs) => EventPrefs) => {
+      const button = (label: string, act: () => void) => {
         const b = h('button', '', label);
         b.type = 'button';
-        b.onclick = () => {
+        b.onclick = act;
+        menu.append(b);
+      };
+      const item = (label: string, next: (p: EventPrefs) => EventPrefs) =>
+        button(label, () => {
           const prefs = next(o.prefs ?? DEFAULT_PREFS);
           o.onPrefs?.(prefs);
           o = { ...o, prefs };
           render();
-        };
-        menu.append(b);
-      };
+        });
+      if (!o.dark && worldOf(c.main).night)
+        button(deviceChoice('light') ? 'Show the evening colours' : 'Keep my light colours', () =>
+          setDeviceChoice('light', !deviceChoice('light')),
+        );
       item(`Hide ${c.main.name}`, (p) => ({
         ...p,
         hidden: [...new Set([...p.hidden, c.main.id])].slice(-200),
@@ -231,9 +239,27 @@ export function startShow(first: ShowOptions): Show {
     return bar;
   };
 
+  /** Where the dashboard's bars end, so ornaments hang under the top bar and not behind it. */
+  const frame = () => {
+    const at = (sel?: string) => {
+      const el = sel ? o.skin!.target.querySelector(sel) : null;
+      const r = el?.getBoundingClientRect();
+      return r && r.width && r.height ? r : null;
+    };
+    const [top, side] = [at(o.skin?.parts.header), at(o.skin?.parts.side)];
+    return {
+      top: top?.bottom ?? 0,
+      left: side && side.left >= 0 && side.width < innerWidth / 2 ? side.right : 0,
+    };
+  };
+
   const render = (force = false) => {
     const day = o.day ?? localDay();
     choice = pick(o.events, day, { audience: o.audience, country: o.country, prefs: o.prefs });
+    const world = choice && worldOf(choice.main);
+    // A night festival brings the evening with it, unless the person wants to keep the light look.
+    const evening = !!world?.night && (o.preview || !deviceChoice('light'));
+    const dark = !!o.dark || evening;
     const key = choice
       ? [
           choice.main.id,
@@ -241,44 +267,59 @@ export function startShow(first: ShowOptions): Show {
           choice.daysLeft,
           choice.dayOf,
           choice.also.map((a) => a.id),
-          o.dark,
+          dark,
           o.audience,
           o.name,
           day,
-          !!host,
-          !!o.still,
+          still(),
         ].join()
       : '';
-    if (key === shown && !force) return;
+    if (key === shown && !force) {
+      place?.section(indexOf(o.section));
+      if (choice) skin?.section(indexOf(o.section), choice.main.theme);
+      return;
+    }
     const changed = !choice || !shown.startsWith(`${choice.main.id},`);
     shown = key;
     clear();
-    if (!choice) {
+    if (!choice || !world) {
+      skin?.off();
       o.colours?.(null, null);
       return;
     }
     const { main } = choice;
-    o.colours?.(eventTokens(main.theme, !!o.dark), choice);
-    if (o.page) {
-      backdrop = h('canvas', 'evt-page');
-      backdrop.setAttribute('aria-hidden', 'true');
-      o.page.prepend(backdrop);
-      scenes.push(
-        mountScene(backdrop, {
-          theme: main.theme,
-          tone: main.tone,
-          audience: o.audience,
-          place: 'page',
-          dark: !!o.dark,
-          still: still(),
-        }),
-      );
-      requestAnimationFrame(() => backdrop?.classList.add('on'));
+    o.colours?.({ ...eventTokens(main.theme, dark, worldOf(main).sky), dark: evening }, choice);
+    const scene: WorldOptions = {
+      theme: main.theme,
+      tone: main.tone,
+      audience: o.audience,
+      dark,
+      still: still(),
+      day: Math.max(1, choice.dayOf),
+      world,
+      layers: o.layers,
+      frame,
+    };
+    if (skin) {
+      skin.put(main.theme, world, dark, still());
+      const mine = shown;
+      void barPictures(scene).then((p) => {
+        // The day may have changed while the pictures were made.
+        if (mine === shown) skin.pictures(p);
+        else if (p) [p.side, p.top].forEach((url) => URL.revokeObjectURL(url));
+      });
     }
-    if (host) card(choice);
+    if (o.page) {
+      place = mountWorld(o.page, scene);
+      stops.push(place.destroy);
+      place.section(indexOf(o.section));
+      skin?.section(indexOf(o.section), main.theme);
+    }
+    isDark = dark;
+    if (host) line(choice, dark);
     const once = `${main.id}@${day}`;
-    if (changed && !still() && !o.preview && keep.get(OPENED) !== once) {
-      keep.set(OPENED, once);
+    if (changed && !still() && !o.preview && kept.get(OPENED) !== once) {
+      kept.set(OPENED, once);
       stopOpening();
       stopOpening = playOpening({ theme: main.theme, tone: main.tone, audience: o.audience });
     }
@@ -298,6 +339,7 @@ export function startShow(first: ShowOptions): Show {
   const again = () => render(true);
   document.addEventListener('visibilitychange', back);
   motion.addEventListener('change', again);
+  const offDevice = onDeviceChoice(again);
   render();
 
   return {
@@ -305,7 +347,10 @@ export function startShow(first: ShowOptions): Show {
       if (host === next) return;
       host?.replaceChildren();
       host = next;
-      render(true);
+      // Only the line changes: the background and the look stay as they are from page to page.
+      drop?.();
+      drop = null;
+      if (host && choice) line(choice, isDark);
     },
     update(next) {
       o = { ...o, ...next };
@@ -317,8 +362,10 @@ export function startShow(first: ShowOptions): Show {
       clearInterval(second);
       document.removeEventListener('visibilitychange', back);
       motion.removeEventListener('change', again);
+      offDevice();
       stopOpening();
       clear();
+      skin?.off();
       o.colours?.(null, null);
     },
   };

@@ -213,7 +213,7 @@ export const LANDS: Record<string, { base: Base; places: Place[]; extra?: string
 };
 
 const kept = new Map<string, HTMLCanvasElement>();
-/** Paints the ground and everything standing on it. The still part is drawn once per size; only water and sails move. */
+/** Paints the ground and everything standing on it, once per size. Water and sails are left to moveLand. */
 export function drawLand(s: Stage, name: string) {
   const land = LANDS[name];
   if (!land || land.base === 'none') return;
@@ -229,15 +229,19 @@ export function drawLand(s: Stage, name: string) {
     kept.set(key, pic);
   }
   s.c.drawImage(pic, 0, 0, s.w, s.h);
-  moving(s, land);
+}
+/** The part of a landscape that moves, for the canvas that is drawn again and again. */
+export function moveLand(s: Stage, name: string) {
+  const land = LANDS[name];
+  if (land) moving(s, land);
 }
 
 function still(s: Stage, name: string, land: (typeof LANDS)[string]) {
   const { c, w, h, pal } = s;
   // On the dark banner the land is a deep silhouette; behind a light page it is a pale one.
-  const deep = s.dark ? blend(pal[1], '#0b1020', 0.55) : blend(pal[1], '#ffffff', 0.78);
-  const mid = s.dark ? blend(pal[1], '#0b1020', 0.32) : blend(pal[1], '#ffffff', 0.7);
-  const far = blend(s.dark ? pal[1] : blend(pal[1], '#ffffff', 0.86), s.dark ? pal[0] : pal[3], 0.3);
+  const deep = s.dark ? blend(pal[1], '#0b1020', 0.55) : blend(pal[1], '#ffffff', 0.56);
+  const mid = s.dark ? blend(pal[1], '#0b1020', 0.32) : blend(pal[1], '#ffffff', 0.46);
+  const far = blend(s.dark ? pal[1] : blend(pal[1], '#ffffff', 0.72), s.dark ? pal[0] : pal[3], 0.3);
   const tones: Palette = [
     mid,
     deep,

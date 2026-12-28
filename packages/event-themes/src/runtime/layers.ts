@@ -377,8 +377,7 @@ export const LAYERS: Record<string, Layer> = {
     }
   },
   countdown(s) {
-    // Sixty ticks round the centrepiece, one lit each second.
-    if (!s.front) return;
+    // Sixty ticks round a great clock in the sky, one lit each second.
     const [x, y, r] = [s.w * 0.77, s.h * 0.53, Math.min(s.h * 0.44, s.w * 0.2)];
     for (let i = 0; i < 60; i++) {
       const a = (i / 60) * TAU - Math.PI / 2;
