@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { btn, fmt, fmtDate, input, pill } from '@/components/ui';
+import { RequestDownloadButton } from '@/components/download-request';
 import { CountUp, Ring } from '@/components/dashboard/fx';
 import { TopicInfo } from '@/components/screen-info';
 import { DownloadMenu } from '@/components/files';
@@ -220,9 +221,19 @@ export function NetworksBoard({
         <section className="rise rounded-3xl border border-border bg-surface p-4 shadow-soft">
           <header className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="flex-1 text-[17px] font-bold text-fg">{n.name}</h2>
-            <button className={btn.ghost} onClick={() => origin && partnerGuide(n, origin)}>
+            <RequestDownloadButton
+              className={btn.ghost}
+              title={`Partner guide for ${n.name}`}
+              payload={() => ({
+                target: 'text',
+                screen: 'networks',
+                title: `Partner guide, ${n.name}`,
+                name: `madp-partner-guide-${n.panel}.md`,
+                content: partnerGuide(n, origin || window.location.origin),
+              })}
+            >
               <BookOpen className="size-4" aria-hidden /> Partner guide
-            </button>
+            </RequestDownloadButton>
           </header>
           <div className="mb-4 flex flex-wrap gap-1.5">
             {TABS.map((t) => (

@@ -28,13 +28,23 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Accept or dismiss it with a reason; the decision is audited.',
     ],
   },
+  '/downloads': {
+    why: 'No file leaves MADP on one person’s word. A second admin approves every download first.',
+    where:
+      'Every Download button in the console sends its file here. MADP keeps it encrypted until it is downloaded, rejected or closed, then erases it.',
+    how: [
+      'Press Download on any screen and say why you need the file.',
+      'A different admin who may approve downloads (Super Admin, or a role with export.approve) approves or rejects it here. Nobody can approve their own.',
+      'After approval, download the file once, within 24 hours. A request nobody decides closes after 7 days.',
+    ],
+  },
   '/reports': {
     why: 'Download the standard reports for meetings, clients or checks.',
     where:
-      'MADP’s database. One table per panel, never summed across panels. Every download is recorded in the security audit.',
+      'MADP’s database. One table per panel, never summed across panels. A second admin approves each download, and it is recorded in the security audit.',
     how: [
       'Pick a report and the panels.',
-      'Choose CSV or Excel and download. Every row carries its data mode (DEMO or live).',
+      'Choose a format and say why you need it; the file is on Download approvals once approved. Every row carries its data mode (DEMO or live).',
     ],
   },
   '/audience': {

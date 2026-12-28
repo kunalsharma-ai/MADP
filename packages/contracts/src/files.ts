@@ -4,8 +4,8 @@ import type { Permission } from './auth.js';
 /**
  * Downloads and uploads across the console. A download turns the table an admin is looking at into Excel, CSV, PDF or
  * Word. It holds only what the screen already shows (masking, teen hiding and MHO health rules were applied when the
- * page loaded), carries the data mode, needs `export.read` (plus `export.pii` on screens with personal data) and is
- * audited. An upload is parsed into rows or document blocks first; nothing is written until the admin applies the
+ * page loaded), carries the data mode, needs `export.read` (plus `export.pii` on screens with personal data), waits for
+ * a second admin's approval (downloads.ts) and is audited. An upload is parsed into rows or document blocks first; nothing is written until the admin applies the
  * preview through the screen's own audited route.
  */
 export const FILE_FORMATS = ['xlsx', 'csv', 'pdf', 'docx'] as const;
@@ -49,6 +49,7 @@ export const EXPORT_SCREENS = {
   members: { title: 'Members', pii: true, needs: 'members.read' },
   messages: { title: 'Portal messages', pii: false, needs: 'support.read' },
   networks: { title: 'Panel networks', pii: false, needs: null },
+  network_rows: { title: 'Network upload rows', pii: true, needs: 'connectors.read' },
   panellist: { title: 'Panellist', pii: true, needs: null },
   panellists: { title: 'Panellists', pii: true, needs: null },
   participation: { title: 'Survey participation', pii: true, needs: null },

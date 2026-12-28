@@ -27,6 +27,7 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CONTENT_TYPE } from '../exports/writers.js';
 import { writeReport } from '../reports/export-writer.js';
+import { DownloadApprovals } from '../exports/download-approvals.js';
 import { AccountActions } from './account-actions.js';
 import { PanelAdminService } from './panel-admin.service.js';
 import { MemberTagStore } from './member-tags.js';
@@ -48,6 +49,7 @@ export class MemberBulkController {
     private readonly audit: AuditService,
     private readonly tags: MemberTagStore,
     private readonly accounts: AccountActions,
+    private readonly downloads: DownloadApprovals,
   ) {}
 
   private async listRow(p: Principal, brand: PanelCode, id: string): Promise<Row | null> {
@@ -162,15 +164,14 @@ export class MemberBulkController {
     return { done, skipped, ...(body.action === 'delete' ? { mailsNotQueued } : {}) };
   }
 
-  @RequirePermissions('members.read', 'export.read')
+  @RequirePermissions('members.read', 'export.read', 'export.pii')
   @Post('export')
-  @HttpCode(200)
+  @HttpCode(202)
   async export(
     @Body(new ZodPipe(MemberExport)) body: MemberExport,
     @CurrentBrand() b: BrandSelection,
     @CurrentPrincipal() p: Principal,
     @Req() req: Request,
-    @Res() res: Response,
   ) {
     const brand = b as PanelCode;
     const teens = hasOn(p, brand, ['teen.read']);
@@ -272,25 +273,35 @@ export class MemberBulkController {
         ...(!teens ? ['Teens are left out: your role has no teen access on this brand.'] : []),
       ],
     };
-    await this.audit.record({
-      ...AuditService.fromRequest(req),
-      action: 'members.export',
-      panel: brand,
-      targetType: 'member',
-      reason: body.reason,
-      metadata: {
-        format: body.format,
-        rows: report.rows.length,
-        selected: body.ids ? body.ids.length : null,
-        filters: body.filters ? Object.keys(body.filters) : [],
-        truncated,
-        dataMode: mode,
+    return this.downloads.submit(p, req, body.reason, {
+      brand,
+      dataMode: mode,
+      title: 'Members',
+      name: `madp-members-${brand}${mode === 'demo' ? '-DEMO' : ''}-${report.generatedAt.slice(0, 10)}.${body.format}`,
+      contentType: CONTENT_TYPE[body.format],
+      format: body.format,
+      body: await writeReport(report, brand, body.format),
+      rows: report.rows.length,
+      columns: report.columns.map((c) => c.label),
+      scope: body.filters
+        ? Object.entries(body.filters)
+            .map(([k, v]) => `${k}: ${String(v)}`)
+            .join(', ') || null
+        : `${body.ids?.length ?? 0} ticked`,
+      pii: true,
+      needs: ['members.read', 'export.read', 'export.pii'],
+      audit: {
+        action: 'members.export',
+        targetType: 'member',
+        metadata: {
+          format: body.format,
+          rows: report.rows.length,
+          selected: body.ids ? body.ids.length : null,
+          filters: body.filters ? Object.keys(body.filters) : [],
+          truncated,
+          dataMode: mode,
+        },
       },
     });
-    const name = `madp-members-${brand}${mode === 'demo' ? '-DEMO' : ''}-${report.generatedAt.slice(0, 10)}.${body.format}`;
-    res.setHeader('content-disposition', `attachment; filename="${name}"`);
-    res.setHeader('cache-control', 'no-store');
-    res.setHeader('content-type', CONTENT_TYPE[body.format]);
-    res.send(await writeReport(report, brand, body.format));
   }
 }

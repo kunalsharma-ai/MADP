@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import request from 'supertest';
 import { DEFAULT_ROLES } from '../src/auth/permissions.js';
-import { startTestApp } from './helpers.js';
+import { REASON, startTestApp } from './helpers.js';
 
 type T = Awaited<ReturnType<typeof startTestApp>>;
 const bearer = (t: string, brand?: string) => ({
@@ -242,10 +242,14 @@ describe('super admin foundation: roles per brand, sessions, hash-chained audit,
   });
 
   it('exports the audit log as CSV and logs the export', async () => {
-    const res = await request(t.server)
-      .get('/api/v1/audit/export')
-      .set(bearer(superToken, 'mfr'))
-      .expect(200);
+    const res = await t.release(
+      superToken,
+      await request(t.server)
+        .get('/api/v1/audit/export')
+        .set(bearer(superToken, 'mfr'))
+        .set(REASON)
+        .expect(202),
+    );
     expect(res.headers['content-type']).toMatch(/text\/csv/);
     const lines = res.text.trim().split('\r\n');
     expect(lines[0]).toMatch(/^id,at,actorId/);

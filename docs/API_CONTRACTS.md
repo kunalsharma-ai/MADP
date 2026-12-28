@@ -208,7 +208,7 @@ criteria.
 | `POST /privacy/requests` | `privacy.request` | `{personId, kind: access|correction|deletion|restriction, panels?, reference, jurisdiction?, dueInDays}`. 409 if an open request of that kind covers the panels |
 | `GET /privacy/requests/{id}` | `privacy.read` | With its trail and erasure holds |
 | `POST /privacy/requests/{id}/verify` · `/execute` · `/reject` · `/complete` | `privacy.execute` | `{note}`. Never by the person who logged it. `complete` only for a correction waiting on the panel |
-| `GET /privacy/requests/{id}/export` | `privacy.execute` + `panellists.pii.read` + `health.sensitive.read` | Decrypted export for a verified access request. Audited |
+| `GET /privacy/requests/{id}/export` | `privacy.execute` + `panellists.pii.read` + `health.sensitive.read` | Decrypted export for a verified access request. Answers 202 and waits for a second admin (section 9). Audited |
 | `GET /privacy/retention` · `POST /privacy/retention/{key}/purge` | `privacy.read` · `privacy.execute` | Schedule with rows due; evidence rules refuse a purge |
 
 `privacy.read`: super admin, privacy officer, support. `privacy.request`: the same. `privacy.execute`: super admin, privacy officer.
@@ -226,6 +226,19 @@ All routes are `@BrandScoped({ allowAll: true })`: the `x-madp-brand` header lim
 - `POST /verification/evidence/:id/revoke` `EvidenceRevoke` (`verification.review`): verified evidence only.
 
 ## 9. Reports and exports (implemented on DEMO data, 2026-11-24)
+
+**Every download waits for a second admin (2026-12-28).** An export route never answers with the file. It needs the
+header `x-madp-download-reason` (URI-encoded, 5 to 500 characters), keeps the file encrypted and answers `202
+{ requested, id, title }`. Then:
+
+- `GET /downloads`: requests waiting for me, my own, and decided ones (the last two lists only what the caller may see).
+- `GET /downloads/alerts`: `{ waiting, ready }` for the header.
+- `POST /downloads/:id/decision` `{ decision: approve | reject, note }` (`export.approve`, never one's own request; a
+  rejection needs a note and erases the file).
+- `POST /downloads/:id/file`: the file, to the admin who asked, once, within 24 hours of approval. Then it is erased.
+
+A request nobody decides closes after 7 days. Requests, decisions and the download itself are audited.
+
 `@BrandScoped({ allowAll: true })`. Keys: `REPORT_KEYS` in `packages/contracts/src/reports.ts`.
 - `GET /reports` (`reports.read`): the catalogue with `canView` and `canExport` for this admin and brand.
 - `GET /reports/:key?panel=&from=&to=` (`reports.read` + the report's own permission): `ReportResult` with `columns`, `rows`, `period`, `notes`, `dataMode`. 404 for an unknown key; 400 when `from` is after `to`.

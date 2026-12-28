@@ -1,15 +1,15 @@
-import { Controller, Get, NotFoundException, Param, Query, Req, Res } from '@nestjs/common';
+import { Controller, Get, HttpCode, NotFoundException, Param, Query, Req } from '@nestjs/common';
 import { ForbiddenException } from '@nestjs/common';
 import { ReportExportQuery, ReportKey, ReportParams, type BrandSelection } from '@madp/contracts';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import { BrandScoped, CurrentBrand, CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
 import type { Principal } from '../auth/auth.types.js';
 import { ZodPipe } from '../common/zod.pipe.js';
-import { AuditService } from '../audit/audit.service.js';
 import { AudienceService } from '../audience/audience.service.js';
 import { ReportsService } from './reports.service.js';
 import { writeReport } from './export-writer.js';
 import { CONTENT_TYPE } from '../exports/writers.js';
+import { DownloadApprovals, downloadReason } from '../exports/download-approvals.js';
 import { PanelDirectory } from '../panels/panel-directory.js';
 
 const key = (k: string) => {
@@ -20,7 +20,7 @@ const key = (k: string) => {
 
 /**
  * Reports, analytics and exports (screens 23 and 29). Works in the brand picked in the brand switcher, or every
- * brand side by side. Each report also needs its own permission; downloads need export.read and are audited.
+ * brand side by side. Each report also needs its own permission; downloads need export.read, wait for a second admin and are audited.
  */
 @Controller('reports')
 export class ReportsController {
@@ -28,7 +28,7 @@ export class ReportsController {
     private readonly panelDirectory: PanelDirectory,
     private readonly reports: ReportsService,
     private readonly audience: AudienceService,
-    private readonly audit: AuditService,
+    private readonly downloads: DownloadApprovals,
   ) {}
 
   @RequirePermissions('reports.read')
@@ -60,6 +60,7 @@ export class ReportsController {
   @RequirePermissions('reports.read', 'export.read')
   @BrandScoped({ allowAll: true })
   @Get(':key/export')
+  @HttpCode(202)
   async export(
     @Param('key') k: string,
     @Query(new ZodPipe(ReportParams)) q: ReportParams,
@@ -67,12 +68,12 @@ export class ReportsController {
     @CurrentPrincipal() p: Principal,
     @CurrentBrand() brand: BrandSelection,
     @Req() req: Request,
-    @Res() res: Response,
   ) {
     const rk = key(k);
     const held = this.held(p, brand);
     if (this.reports.def(rk).pii && !held.includes('export.pii'))
       throw new ForbiddenException('This export holds personal data and needs export.pii');
+    const reason = downloadReason(req);
     const r = await this.reports.run(
       this.audience.defaultMode(),
       rk,
@@ -81,26 +82,33 @@ export class ReportsController {
       held,
       p.id,
     );
-    await this.audit.record({
-      ...AuditService.fromRequest(req),
-      panel: brand === 'all' ? null : brand,
-      action: 'report.exported',
-      targetType: 'report',
-      targetId: rk,
-      metadata: {
-        format: e.format,
-        rows: r.rows.length,
-        panel: q.panel ?? null,
-        brand,
-        period: r.period,
-        dataMode: r.dataMode,
+    const { pii } = this.reports.def(rk);
+    return this.downloads.submit(p, req, reason, {
+      brand,
+      dataMode: r.dataMode,
+      title: r.title,
+      name: `madp-${rk}-${brand}${r.dataMode === 'demo' ? '-DEMO' : ''}-${r.generatedAt.slice(0, 10)}.${e.format}`,
+      contentType: CONTENT_TYPE[e.format],
+      format: e.format,
+      body: await writeReport(r, brand, e.format),
+      rows: r.rows.length,
+      columns: r.columns.map((c) => c.label),
+      pii: !!pii,
+      needs: ['reports.read', 'export.read', ...(pii ? (['export.pii'] as const) : [])],
+      audit: {
+        action: 'report.exported',
+        targetType: 'report',
+        targetId: rk,
+        metadata: {
+          format: e.format,
+          rows: r.rows.length,
+          panel: q.panel ?? null,
+          brand,
+          period: r.period,
+          dataMode: r.dataMode,
+        },
       },
     });
-    const name = `madp-${rk}-${brand}${r.dataMode === 'demo' ? '-DEMO' : ''}-${r.generatedAt.slice(0, 10)}.${e.format}`;
-    res.setHeader('content-disposition', `attachment; filename="${name}"`);
-    res.setHeader('cache-control', 'no-store');
-    res.setHeader('content-type', CONTENT_TYPE[e.format]);
-    res.send(await writeReport(r, brand, e.format));
   }
 
   /** Permissions held in the selected brand (every brand for `all`). */

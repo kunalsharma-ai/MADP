@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import request from 'supertest';
 import { signPanelAdmin } from '@madp/connectors';
-import { startTestApp } from './helpers.js';
+import { REASON, startTestApp } from './helpers.js';
 
 /**
  * Super admin step 4 (feature switches, rewards, engagement, teens, data requests) through MADP. A stand-in for the
@@ -665,10 +665,14 @@ describe('super admin step 4 through the panel admin API', () => {
       .expect(200);
     expect(pts.body.rows[0].unspentValue).toBe(4);
     await request(t.server).get('/api/v1/reports/teen_pipeline').set(bearer(finance, 'mfr')).expect(403);
-    const csv = await request(t.server)
-      .get('/api/v1/reports/panel_health/export?format=csv')
-      .set(bearer(superToken, 'mfr'))
-      .expect(200);
+    const csv = await t.release(
+      superToken,
+      await request(t.server)
+        .get('/api/v1/reports/panel_health/export?format=csv')
+        .set(bearer(superToken, 'mfr'))
+        .set(REASON)
+        .expect(202),
+    );
     expect(csv.text).toContain('Consumer');
   });
   it('expert verification: reads are audited, a decline needs a note for the member, the reason is the admin note', async () => {

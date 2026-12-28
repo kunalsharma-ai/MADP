@@ -6,7 +6,6 @@ import {
   Delete,
   ForbiddenException,
   Get,
-  Header,
   HttpCode,
   Inject,
   NotFoundException,
@@ -43,6 +42,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { PanelDirectory } from '../panels/panel-directory.js';
 import { verifyWebhook } from '../webhooks/signature.js';
+import { DownloadApprovals, downloadReason } from '../exports/download-approvals.js';
 import { InboxService } from './inbox.service.js';
 import { AudienceService } from '../audience/audience.service.js';
 import { parseCsv, parseXlsx, readRows } from './file-parse.js';
@@ -74,6 +74,7 @@ export class NetworksController {
     private readonly auth: AuthService,
     private readonly abuse: AbuseService,
     private readonly audience: AudienceService,
+    private readonly downloads: DownloadApprovals,
   ) {}
 
   @RequirePermissions('connectors.read')
@@ -146,8 +147,13 @@ export class NetworksController {
   /** An empty file with the right column names, plus one DEMO example row. */
   @RequirePermissions('connectors.read')
   @Get('template/:kind')
-  @Header('content-type', 'text/csv; charset=utf-8')
-  template(@Param('kind', new ZodPipe(NetworkFileKind)) kind: NetworkFileKind) {
+  @HttpCode(202)
+  template(
+    @Param('kind', new ZodPipe(NetworkFileKind)) kind: NetworkFileKind,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const reason = downloadReason(req);
     const cols = NETWORK_FILE_COLUMNS[kind];
     const example: Record<string, string> = {
       memberId: 'demo-1001',
@@ -169,7 +175,21 @@ export class NetworksController {
       options: '1=One|2=Two|3=Three|4=Four or more',
     };
     const q = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-    return `${cols.map((c) => c.aliases[0] ?? c.field).join(',')}\n${cols.map((c) => q(example[c.field] ?? '')).join(',')}\n`;
+    const body = `${cols.map((c) => c.aliases[0] ?? c.field).join(',')}\n${cols.map((c) => q(example[c.field] ?? '')).join(',')}\n`;
+    return this.downloads.submit(p, req, reason, {
+      brand: 'all',
+      dataMode: 'demo',
+      title: `Sample ${kind} file for a network`,
+      name: `madp-network-${kind}-template.csv`,
+      contentType: 'text/csv; charset=utf-8',
+      format: 'csv',
+      body,
+      rows: 1,
+      columns: cols.map((c) => c.aliases[0] ?? c.field),
+      pii: false,
+      needs: ['connectors.read'],
+      audit: { action: 'networks.template', targetType: 'network_template', targetId: kind, metadata: {} },
+    });
   }
 
   @RequirePermissions('connectors.read')

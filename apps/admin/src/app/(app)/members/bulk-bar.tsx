@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import Link from 'next/link';
 import { Download, FileSpreadsheet, FileText, Layers, ListChecks, Tag, Tags, Trash2, X } from 'lucide-react';
 import { memberBulkAction } from '@/app/member-views-actions';
+import { requestDownload } from '@/components/download-request';
 import { TopicInfo } from '@/components/screen-info';
 import type { PanelCategory } from './shared';
 
@@ -73,15 +74,8 @@ export function BulkBar({
     start(async () => {
       if (mode === 'export') {
         const format = value === 'csv' ? 'csv' : 'xlsx';
-        const body = scope === 'ticked' ? { format, reason: reason.trim(), ids: picked() } : { format, reason: reason.trim(), filters };
-        const res = await fetch('/members/export', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-        if (!res.ok) return void toast.error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? 'Export failed');
-        const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? `members.${format}`;
-        const url = URL.createObjectURL(await res.blob());
-        const a = Object.assign(document.createElement('a'), { href: url, download: name });
-        a.click();
-        URL.revokeObjectURL(url);
-        toast.success(`Downloaded ${name}`);
+        const which = scope === 'ticked' ? { ids: picked() } : { filters };
+        if (!(await requestDownload({ target: 'members', format, ...which }, reason.trim()))) return;
       } else if (mode) {
         const ids = picked();
         const input =
@@ -126,7 +120,7 @@ export function BulkBar({
             how: [
               'Tick members in the table (the top box ticks the whole page), then pick an action.',
               'Give a reason: it goes to the audit log with who did it.',
-              'Download: pick Excel or CSV, and either the ticked members or the whole filtered list (up to 2,000).',
+              'Download: pick Excel or CSV, and either the ticked members or the whole filtered list (up to 2,000). A second admin approves it, then you download it once from the Downloads screen.',
             ],
           }}
         />
@@ -240,7 +234,7 @@ export function BulkBar({
               className="inline-flex items-center gap-1 rounded-xl bg-accent px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-50"
             >
               {mode === 'export' ? <Download className="size-3.5" aria-hidden /> : null}
-              {pending ? 'Working…' : mode === 'export' ? 'Download' : mode === 'delete' ? `Delete ${count}` : `Apply to ${count}`}
+              {pending ? 'Working…' : mode === 'export' ? 'Send for approval' : mode === 'delete' ? `Delete ${count}` : `Apply to ${count}`}
             </button>
             <button type="button" onClick={() => setMode(null)} className="rounded-xl px-2 py-1.5 text-fg-3 hover:bg-surface-2" aria-label="Cancel">
               <X className="size-4" aria-hidden />

@@ -12,6 +12,7 @@ export const ENCRYPTED_COLUMNS: Record<string, string[]> = {
   panel_connection: ['sync_token_enc', 'admin_secret_enc', 'pending_enc'],
   network_record: ['payload_enc'],
   network_push_key: ['secret_enc'],
+  download_request: ['file_enc'],
 };
 
 /** Primary key column of each table above, when it isn't `id`. */

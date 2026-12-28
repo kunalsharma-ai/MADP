@@ -8,6 +8,9 @@ import { createApp } from '../src/bootstrap.js';
 import { runMigrations } from '../src/scripts/migrate.js';
 import { AuthService } from '../src/auth/auth.service.js';
 
+/** Sent with every export call in tests: why the file is needed. */
+export const REASON = { 'x-madp-download-reason': encodeURIComponent('Weekly check for the team') };
+
 /**
  * Integration tests run against real PostgreSQL and MongoDB (docker compose locally, service containers in CI).
  * Each run creates and drops its own throw-away database.
@@ -75,5 +78,33 @@ export async function startTestApp(overrides: Partial<Record<string, string>> = 
     return { token: confirm.body.token as string, totp };
   }
 
-  return { app, server, env, stop, adminToken, dbUrl: dbUrl.toString() };
+  let approver: Promise<{ token: string }> | null = null;
+  /**
+   * Takes an export route's answer ("requested") through the second admin and downloads the file, as the console does.
+   * Nothing is downloadable before the approval.
+   */
+  async function release(token: string, asked: request.Response) {
+    if (asked.status !== 202) throw new Error(`Not requested: ${asked.status} ${JSON.stringify(asked.body)}`);
+    approver ??= adminToken('super_admin', 'download.approver@example.invalid');
+    const id = asked.body.id as string;
+    await request(server)
+      .post(`/api/v1/downloads/${id}/decision`)
+      .set('authorization', `Bearer ${(await approver).token}`)
+      .send({ decision: 'approve' })
+      .expect(200);
+    const r = await request(server)
+      .post(`/api/v1/downloads/${id}/file`)
+      .set('authorization', `Bearer ${token}`)
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    const file = r.body as Buffer;
+    return { headers: r.headers, file, text: file.toString('utf8') };
+  }
+
+  return { app, server, env, stop, adminToken, release, dbUrl: dbUrl.toString() };
 }

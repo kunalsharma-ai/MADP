@@ -474,7 +474,7 @@ export function openApiDocument() {
       '/privacy/requests/{id}/export': {
         get: {
           security: secured,
-          summary: 'Access export, audited (privacy.execute + PII + health)',
+          summary: 'Ask for the access export; a second admin approves it (privacy.execute + PII + health)',
           responses: ok('Export'),
         },
       },
@@ -682,8 +682,8 @@ export function openApiDocument() {
       '/reports/{key}/export': {
         get: {
           security: secured,
-          summary: 'CSV or XLSX download, audited (export.read)',
-          responses: ok('File'),
+          summary: 'Ask for a report file; a second admin approves it (export.read)',
+          responses: ok('Request'),
         },
       },
       '/insights': {

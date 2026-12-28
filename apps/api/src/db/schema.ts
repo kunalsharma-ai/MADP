@@ -2668,3 +2668,46 @@ export const businessChecks = pgTable(
     index('business_check_status_idx').on(t.dataMode, t.panel, t.autoStatus, t.decision),
   ],
 );
+
+/**
+ * Four-eyes downloads (28 Dec 2026): one row per file an admin asked for. `file_enc` holds the finished file, field
+ * encrypted, only until it is downloaded once, rejected or expired.
+ */
+export const downloadRequests = pgTable(
+  'download_request',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    /** A panel code, or `all` for every brand side by side. */
+    brand: text('brand').notNull(),
+    title: text('title').notNull(),
+    fileName: text('file_name').notNull(),
+    contentType: text('content_type').notNull(),
+    format: text('format').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    rows: integer('rows'),
+    columns: text('columns').array().notNull(),
+    scope: text('scope'),
+    pii: boolean('pii').notNull(),
+    /** Permissions the requester must still hold when downloading. */
+    needs: text('needs').array().notNull(),
+    /** The export's own audit entry, written when the file is handed over. */
+    audit: jsonb('audit').notNull(),
+    fileEnc: text('file_enc'),
+    reason: text('reason').notNull(),
+    /** pending, approved, rejected, downloaded, expired. */
+    state: text('state').notNull().default('pending'),
+    requestedBy: uuid('requested_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedBy: uuid('decided_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decisionNote: text('decision_note'),
+    /** Approved: the download closes then. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    downloadedAt: timestamp('downloaded_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('download_request_state_idx').on(t.state, t.requestedAt),
+    index('download_request_requester_idx').on(t.requestedBy, t.requestedAt),
+  ],
+);

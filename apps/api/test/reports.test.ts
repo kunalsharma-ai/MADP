@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import ExcelJS from 'exceljs';
 import { REPORT_KEYS } from '@madp/contracts';
 import { Database } from '../src/db/database.js';
-import { startTestApp } from './helpers.js';
+import { REASON, startTestApp } from './helpers.js';
 
 /**
  * Reports and exports (screens 23 and 29) on DEMO data for all three panels: the catalogue follows permissions and
@@ -21,6 +21,8 @@ const as = (who: string, brand?: string) => ({
 const q = async <R extends Record<string, unknown>>(query: ReturnType<typeof sql>) =>
   (await t.app.get(Database).db.execute<R>(query)).rows;
 const get = (who: string, path: string, brand?: string) => request(t.server).get(`/api/v1/reports${path}`).set(as(who, brand));
+const release = async (who: string, path: string) =>
+  t.release(tok[who]!, await get(who, path).set(REASON).expect(202));
 const binary = (res: request.Response, cb: (e: Error | null, b: Buffer) => void) => {
   const chunks: Buffer[] = [];
   res.on('data', (c: Buffer) => chunks.push(c));
@@ -126,7 +128,7 @@ describe('reports and exports', () => {
       where pm.panel = 't2o' and pm.status = 'active' limit 1`);
     await q(sql`update source_identity set state = '=HYPERLINK("http://x")' where id = ${m!.id}`);
     await t.app.get(Database).db.execute(sql`select 1`);
-    const r = await get('analyst', '/audience_by_country/export?format=csv').expect(200);
+    const r = await release('analyst', '/audience_by_country/export?format=csv');
     expect(r.headers['content-type']).toMatch(/text\/csv/);
     expect(r.headers['content-disposition']).toMatch(/madp-audience_by_country-all-DEMO-\d{4}-\d{2}-\d{2}\.csv/);
     const lines = r.text.replace(/^﻿/, '').trim().split('\r\n');
@@ -142,10 +144,10 @@ describe('reports and exports', () => {
   });
 
   it('downloads XLSX with a DEMO sheet and an About sheet', async () => {
-    const r = await get('super_admin', '/loyalty_liability/export?format=xlsx').buffer(true).parse(binary).expect(200);
+    const r = await release('super_admin', '/loyalty_liability/export?format=xlsx');
     expect(r.headers['content-type']).toMatch(/spreadsheetml/);
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(r.body as never); // exceljs types Buffer more narrowly than Node 22 does
+    await wb.xlsx.load(r.file as never); // exceljs types Buffer more narrowly than Node 22 does
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Report (DEMO)', 'About']);
     const sheet = wb.getWorksheet('Report (DEMO)')!;
     expect(sheet.getRow(1).getCell(1).value).toBe('Data mode');

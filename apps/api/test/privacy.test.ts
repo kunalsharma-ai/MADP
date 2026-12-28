@@ -5,7 +5,7 @@ import type { DemoConnector } from '@madp/connectors';
 import { ConnectorRegistry } from '../src/connectors/connector-registry.js';
 import { Database } from '../src/db/database.js';
 import { Mongo } from '../src/mongo/mongo.js';
-import { startTestApp } from './helpers.js';
+import { REASON, startTestApp } from './helpers.js';
 
 /**
  * Privacy requests on DEMO data for all three panels: logging, a second person verifying and carrying out,
@@ -102,10 +102,12 @@ describe('access, restriction and correction', () => {
   it('exports the person’s own data, decrypted, only for a verified access request, and audits it', async () => {
     const p = await person('mho');
     const r = await api('support', 'post', '/requests', { personId: p.person, kind: 'access', reference: 'Ticket 950' }).expect(201);
-    await api('privacy_officer', 'get', `/requests/${r.body.id}/export`).expect(400);
+    await api('privacy_officer', 'get', `/requests/${r.body.id}/export`).set(REASON).expect(400);
     await api('privacy_officer', 'post', `/requests/${r.body.id}/verify`, note).expect(200);
     await api('support', 'get', `/requests/${r.body.id}/export`).expect(403);
-    const x = await api('privacy_officer', 'get', `/requests/${r.body.id}/export`).expect(200);
+    const asked = await api('privacy_officer', 'get', `/requests/${r.body.id}/export`).set(REASON).expect(202);
+    expect(JSON.stringify(asked.body)).not.toContain('example.invalid');
+    const x = { body: JSON.parse((await t.release(tok.privacy_officer!, asked)).text) };
     expect(x.body.dataMode).toBe('demo');
     expect(x.body.identities.length).toBeGreaterThan(0);
     expect(x.body.identities[0].email).toMatch(/@example\.invalid$/);

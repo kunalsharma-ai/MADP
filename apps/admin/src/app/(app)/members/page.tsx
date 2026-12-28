@@ -183,7 +183,7 @@ export default async function MembersPage({
               tags={tagList.tags.map((t) => t.tag)}
               canEdit={!!me?.permissions.includes('members.edit')}
               canSegment={!!me?.permissions.includes('members.edit') && !!me?.permissions.includes('segments.manage')}
-              canExport={!!me?.permissions.includes('export.read')}
+              canExport={!!me?.permissions.includes('export.read') && me.permissions.includes('export.pii')}
               canDelete={!!me?.permissions.includes('members.edit') && !!me?.permissions.includes('members.status')}
               total={data.total}
             />

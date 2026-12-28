@@ -5,7 +5,7 @@ import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { signPanelAdmin } from '@madp/connectors';
-import { startTestApp } from './helpers.js';
+import { REASON, startTestApp } from './helpers.js';
 
 /**
  * Question bank Excel export and import, for T2O, MFR and MHO (one panel backend serves all three). The workbook is
@@ -101,18 +101,18 @@ describe('question bank Excel export and import', () => {
 
   for (const brand of ['t2o', 'mfr', 'mho'] as const)
     it(`${brand}: exports a labelled workbook that imports back as the same bank`, async () => {
-      const x = await request(t.server).get('/api/v1/panel/qb/export/xlsx').set(bearer(editor, brand)).buffer(true).parse(binary).expect(200);
+      const x = await t.release(editor, await request(t.server).get('/api/v1/panel/qb/export/xlsx').set(bearer(editor, brand)).set(REASON).expect(202));
       expect(x.headers['content-type']).toContain('spreadsheetml');
       expect(x.headers['content-disposition']).toMatch(new RegExp(`question-bank-${brand}-DEMO-\\d{4}-\\d{2}-\\d{2}\\.xlsx`));
       const wb = new ExcelJS.Workbook();
-      await wb.xlsx.load(x.body as ArrayBuffer);
+      await wb.xlsx.load(x.file as never);
       expect(wb.worksheets.map((w) => w.name)).toEqual(['_columns', 'Profile', 'Question', 'Option', 'About']);
 
       const before = panel.imports.length;
       const d = await request(t.server)
         .post('/api/v1/panel/qb/import/xlsx')
         .set(bearer(editor, brand))
-        .send({ file: (x.body as Buffer).toString('base64') })
+        .send({ file: x.file.toString('base64') })
         .expect(201);
       expect(d.body.dryRun).toBe(true);
       const sent = panel.imports[before]!;
@@ -125,8 +125,8 @@ describe('question bank Excel export and import', () => {
     });
 
   it('only bank editors import, writing is audited, and a workbook with problems never reaches the panel', async () => {
-    const x = await request(t.server).get('/api/v1/panel/qb/export/xlsx').set(bearer(editor, 'mfr')).buffer(true).parse(binary).expect(200);
-    const file = (x.body as Buffer).toString('base64');
+    const x = await t.release(editor, await request(t.server).get('/api/v1/panel/qb/export/xlsx').set(bearer(editor, 'mfr')).set(REASON).expect(202));
+    const file = x.file.toString('base64');
     // A panel manager reads the bank but may not import it, not even as a dry run.
     await request(t.server).post('/api/v1/panel/qb/import/xlsx').set(bearer(manager, 'mfr')).send({ file }).expect(403);
     const w = await request(t.server).post('/api/v1/panel/qb/import/xlsx?dryRun=0').set(bearer(editor, 'mfr')).send({ file }).expect(201);
@@ -135,7 +135,7 @@ describe('question bank Excel export and import', () => {
     expect((await sql.query("select count(*)::int as n from audit_event where action = 'qb.import' and panel = 'mfr'")).rows[0].n).toBe(1);
 
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(x.body as ArrayBuffer);
+    await wb.xlsx.load(x.file as never);
     wb.getWorksheet('Question')!.getRow(2).getCell(2).value = { formula: '1+1', result: 2 };
     const bad = Buffer.from(await wb.xlsx.writeBuffer()).toString('base64');
     const before = panel.imports.length;

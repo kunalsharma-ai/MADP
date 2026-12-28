@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { importAction, importXlsxAction } from '@/app/panel-actions';
 import { Badge, Card, CardHeader, btn, fmt } from '@/components/ui';
+import { RequestDownloadButton } from '@/components/download-request';
 
 type Part = { adds: number; changes: number; unchanged: number; duplicates: number };
 interface Report {
@@ -67,12 +68,12 @@ export function BankImport() {
           hint="The whole bank of this brand, in today's Profile / Question / Option shape. The Excel workbook has one sheet per part and imports back unchanged."
         />
         <div className="flex flex-wrap gap-2 px-5 py-4">
-          <a className={btn.secondary} href="/question-bank/export?format=xlsx">
+          <RequestDownloadButton payload={{ target: 'question-bank', format: 'xlsx' }} title="Whole question bank (Excel)">
             Download bank (Excel)
-          </a>
-          <a className={btn.secondary} href="/question-bank/export">
+          </RequestDownloadButton>
+          <RequestDownloadButton payload={{ target: 'question-bank', format: 'json' }} title="Whole question bank (JSON)">
             Download bank (JSON)
-          </a>
+          </RequestDownloadButton>
         </div>
       </Card>
       <Card className="xl:col-span-2">

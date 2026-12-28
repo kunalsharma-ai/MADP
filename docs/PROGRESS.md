@@ -1,5 +1,25 @@
 # Progress
 
+## A second admin approves every download (2026-12-28)
+
+The owner wants no file to leave MADP on one person's word, whatever is in it.
+
+### Completed and tested
+- Every Download button in the console asks for a reason and sends a request. A different admin with `export.approve`
+  (Super Admin; other roles can be given it) approves or rejects it on **Overview → Download approvals**. The admin who
+  asked then downloads the file once, within 24 hours. A request nobody decides closes after 7 days.
+- Covers screen tables and documents, reports, members, audit log, question bank, privacy access exports, and the files
+  the browser used to make alone: ticked members on Quality, failed network rows, sample files and the partner guide.
+- The file is kept encrypted (`download_requests`, migration 0054) and erased after download, rejection or closing. The
+  request, the decision and the download are in the audit log.
+- Members and Audit log downloads now also need `export.pii`.
+- `test/downloads.test.ts` covers approval, own-request refusal, one-time use, expiry and rejection.
+
+### Not done
+- Not deployed. An install with one admin can't download anything until a second admin may approve.
+- Pictures shown on a screen (support attachments, social-follow screenshots) are viewing, not a download, and are not
+  covered.
+
 ## Login pop-up for unfinished profiles (2026-12-28)
 
 The owner wants a member with even one profile question left to see a friendly pop-up at login that opens the profile at
