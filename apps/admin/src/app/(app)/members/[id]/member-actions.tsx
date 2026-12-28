@@ -11,6 +11,7 @@ import {
   memberUnmaskAction,
 } from '@/app/panel-actions';
 import { Card, CardHeader, btn, input } from '@/components/ui';
+import { memberMailNote, type MemberMail } from '@/lib/member-mail';
 
 const MOVES: Record<string, string[]> = {
   active: ['suspend', 'ban', 'archive'],
@@ -47,11 +48,12 @@ export function MemberActions({
   const [fields, setFields] = useState<string[]>(['email']);
   const [armed, setArmed] = useState(false);
   const ok = reason.trim().length >= 5;
-  const act = (fn: () => Promise<{ ok: boolean; error?: string }>, msg: string) =>
+  const act = (fn: () => Promise<{ ok: true; data: unknown } | { ok: false; error: string }>, msg: string) =>
     start(async () => {
       const r = await fn();
       if (!r.ok) return void toast.error(r.error);
-      toast.success(msg);
+      const mail = (r.data as { memberMail?: MemberMail } | null)?.memberMail;
+      toast.success(msg, { description: memberMailNote(mail) });
     });
   return (
     <Card>

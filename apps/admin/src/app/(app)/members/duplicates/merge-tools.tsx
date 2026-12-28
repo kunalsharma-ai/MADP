@@ -14,15 +14,7 @@ import type { MemberRow } from '../shared';
 import { DeleteMember } from '../delete-tools';
 import { MaskedValue } from '@/components/masked-value';
 import { MemberLink } from '@/components/member-link';
-
-/** What happened to the member's mail after a merge. */
-function mailNote(r: MergeReport): string {
-  const m = r.memberMail;
-  if (!m) return '';
-  if (m.queued) return `The mail to ${m.to} is queued; it goes out through Sending control.`;
-  if (m.skipped === 'no_email') return 'No mail: the kept account has no e-mail address.';
-  return 'The mail to the member could not be queued.';
-}
+import { memberMailNote } from '@/lib/member-mail';
 
 const day = (d: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : '—');
 
@@ -135,7 +127,7 @@ export function MergeGroup({
       <div className="grid gap-3 px-5 py-4 text-[13px]">
         {done ? (
           <p className="font-medium">
-            Merged. The duplicate is closed; undo it from the Merges list if needed. {mailNote(done)}
+            Merged. The duplicate is closed; undo it from the Merges list if needed. {memberMailNote(done.memberMail)}
           </p>
         ) : (
           <>
@@ -302,7 +294,7 @@ export function BulkMerge({ groups, brand }: { groups: MemberRow[][]; brand: str
       const r = await mergeAction(pairs[i]!.keep.id, pairs[i]!.dup.id, true, reason.trim(), brand);
       if (r.ok) {
         merged++;
-        update(i, { state: 'merged', note: mailNote(r.data) || undefined });
+        update(i, { state: 'merged', note: memberMailNote(r.data.memberMail) });
       } else {
         failed++;
         update(i, { state: 'failed', note: r.error });

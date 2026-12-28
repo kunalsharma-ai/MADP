@@ -1780,6 +1780,8 @@ export type MemberBulkAction = z.infer<typeof MemberBulkAction>;
 export interface MemberBulkResult {
   done: number;
   skipped: { id: string; why: string }[];
+  /** delete: members whose mail about it could not be queued (no address, or an error). */
+  mailsNotQueued?: number;
 }
 
 /** Export of the Members list: the members ticked, or the whole filtered list (up to 2,000). Masked values only. */
