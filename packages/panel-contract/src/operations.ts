@@ -984,7 +984,39 @@ const ADMIN: Record<string, ResourceSpec> = {
       PUT: 'Save all settings: body {on [categories], title (80), message (300), button (30), gapDays (1-30), laterDays (1-60), reason}. Plain text; {name} and {left} are filled in for the member. Answers the same shape as GET',
     },
   },
-  // special-event themes of the member dashboards (since 1.18.0)
+  // Social Media Rewards (since 1.18.0)
+  socialRewardSettings: {
+    path: `${A}/social-rewards/settings`,
+    capability: 'admin.social_rewards',
+    methods: {
+      GET: 'The settings and totals: {live, activities [{key (video|post|story|subscribe|follow|share), on [categories], points, keepHours, perMonth}], accounts [{platform, url}], tag, waitDays, teensConfirmed, popup {on [categories], title, message, button, laterDays, maxShown}, segments [{category, teen, saw, opened, later (members)}], counts (submissions per status), points {waiting, credited}, platforms, updatedBy, updatedAt, reason}. Not live until MADP switches it on',
+      PUT: 'Save everything: body {live, activities (all six), accounts, tag, waitDays (1-30), teensConfirmed, popup, reason}. Teen segments answer 400 `teens_not_confirmed` unless teensConfirmed is true. Answers the same shape as GET',
+    },
+  },
+  socialRewards: {
+    path: `${A}/social-rewards`,
+    capability: 'admin.social_rewards',
+    methods: {
+      GET: 'Submissions, newest first, one page at a time: {total, page, pageSize, counts (per status), items [{id, member {id, name, email (masked), segment}, activity, platform, url, linkKey, handle, handleKey, comment, hasScreenshot, shotHash, status (submitted|under_verification|approved|reward_processing|credited|rejected|resubmit), points, finalPoints, transactionId, submittedAt, keepUntil, dueAt, decidedAt, decidedBy, reason, creditedAt, log}]}. status is all, waiting (submitted and under_verification) or a comma-separated list; due=1 gives those whose waiting days are over, oldest first',
+    },
+    query: ['status', 'activity', 'platform', 'member', 'due', 'page', 'limit'],
+    answer: 'adminList',
+  },
+  socialReward: {
+    path: `${A}/social-rewards/{id}`,
+    capability: 'admin.social_rewards',
+    methods: {
+      GET: "One submission: the list item plus {memberCounts (the member's other submissions per status), screenshot: {contentType, data (base64)} or null}",
+    },
+  },
+  socialRewardStatus: {
+    path: `${A}/social-rewards/{id}/status`,
+    capability: 'admin.social_rewards',
+    methods: {
+      POST: 'Move one submission: body {action, reason, points?, transactionId?}. check (submitted to under_verification, no reason needed), approve (needs points and transactionId), reject, resubmit (the member corrects it; both reasons are shown to the member), recheck (approved back to under_verification) and credit (points and transactionId as approved; only once dueAt has passed; adds the points once per transactionId, and is safe to send again). Answers {id, member, before {status}, after {status}, points, transactionId, credited}',
+    },
+  },
+  // special-event themes of the member dashboards (since 1.19.0)
   eventThemes: {
     path: `${A}/event-themes`,
     capability: 'admin.event_themes',

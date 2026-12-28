@@ -11,7 +11,7 @@ import { SpecialEvents } from '../src/special-events/special-events.service.js';
 import { startTestApp } from './helpers.js';
 
 /**
- * Special events (contract 1.18.0, admin.event_themes) for T2O, MFR and MHO, against a stand-in for the panels' own
+ * Special events (contract 1.19.0, admin.event_themes) for T2O, MFR and MHO, against a stand-in for the panels' own
  * /api/v1/admin/event-themes, and a made-up holiday calendar file. The clock is simulated: nothing waits for a date.
  */
 const TOKEN = 'demo-panel-admin-token-0123456789';
@@ -72,7 +72,7 @@ describe('special events: the automatic calendar behind the dashboard themes', (
   const offer = (brand: string, on: boolean) =>
     (t.app.get(ConnectorRegistry) as unknown as { contracts: Map<string, unknown> }).contracts.set(brand, {
       source: 'discovered',
-      version: on ? '1.18.0' : '1.17.0',
+      version: on ? '1.19.0' : '1.17.0',
       capabilities: [...SHARED_BACKEND_CAPABILITIES, ...(on ? ['admin.event_themes'] : [])],
     });
   const row = (v: SpecialEventsView, id: string) => v.events.find((e) => e.id === id) as SpecialEventRow;

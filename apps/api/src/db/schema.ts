@@ -1976,6 +1976,58 @@ export const socialFollows = pgTable(
 );
 
 /**
+ * MADP's side of Social Media Rewards (Panel API Contract 1.18.0): one row per submission of a panel's member. Holds the
+ * decision, the transaction id the points are released with, and MADP's own checks. The link, account name and
+ * screenshot stay on the panel; here are only keyed hashes, to find the same post on another account or panel.
+ */
+export const socialRewards = pgTable(
+  'social_reward',
+  {
+    /** Also the transaction id the panel credits the points with, once. */
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    sourceId: text('source_id').notNull(),
+    sourceMemberId: text('source_member_id').notNull(),
+    activity: text('activity').notNull(),
+    platform: text('platform').notNull(),
+    /** As the panel last said. */
+    status: text('status').notNull(),
+    points: integer('points').notNull(),
+    /** Set by the approval in MADP; the only amount MADP ever releases. */
+    approvedPoints: integer('approved_points'),
+    approvedBy: uuid('approved_by'),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    linkHash: text('link_hash'),
+    accountHash: text('account_hash'),
+    shotHash: text('shot_hash'),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull(),
+    keepUntil: timestamp('keep_until', { withTimezone: true }).notNull(),
+    dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+    creditedAt: timestamp('credited_at', { withTimezone: true }),
+    /** live, gone or unknown: the platform's own public endpoint, when last asked. */
+    linkState: text('link_state'),
+    linkCheckedAt: timestamp('link_checked_at', { withTimezone: true }),
+    /** Sent back on the day of the points, because nobody could confirm the post stayed public. */
+    finalCheck: boolean('final_check').notNull().default(false),
+    /** Why the last release failed, and when to try again. */
+    problem: text('problem'),
+    nextTryAt: timestamp('next_try_at', { withTimezone: true }),
+    awaitingBy: uuid('awaiting_by'),
+    awaitingPoints: integer('awaiting_points'),
+    awaitingReason: text('awaiting_reason'),
+    awaitingAt: timestamp('awaiting_at', { withTimezone: true }),
+    syncedAt: timestamp('synced_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('social_reward_source_idx').on(t.dataMode, t.panel, t.sourceId),
+    index('social_reward_link_idx').on(t.dataMode, t.linkHash),
+    index('social_reward_account_idx').on(t.dataMode, t.accountHash),
+    index('social_reward_shot_idx').on(t.dataMode, t.shotHash),
+  ],
+);
+
+/**
  * A rule-based fix to MADP's copy of member records (e.g. time zone from a single-zone country). Previewed by one
  * admin, applied only when a second approves. Changes MADP's copy only, never the panel.
  */

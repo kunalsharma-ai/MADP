@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PanelCode } from './panels.js';
 
 /**
  * Super admin console, modules 1 to 4 (members, question bank, profiles). MADP checks the admin's permission and
@@ -920,6 +921,150 @@ export type SocialFollowShotState = 'ok' | 'none' | 'missing' | 'too_large' | 'n
 export interface SocialFollowDetail extends SocialFollowItem {
   screenshot: { contentType: string | null; bytes: number; note: string | null };
   shotState: SocialFollowShotState;
+  fourEyesAt: number;
+}
+
+// ---- Social Media Rewards (Panel API Contract 1.18.0, admin.social_rewards) ----------------------------------------
+export const SocialRewardActivity = z.enum(['video', 'post', 'story', 'subscribe', 'follow', 'share']);
+export type SocialRewardActivity = z.infer<typeof SocialRewardActivity>;
+export const SocialRewardPlatform = z.enum(['instagram', 'facebook', 'youtube', 'linkedin', 'x']);
+export type SocialRewardPlatform = z.infer<typeof SocialRewardPlatform>;
+export const SocialRewardStatus = z.enum([
+  'submitted',
+  'under_verification',
+  'approved',
+  'reward_processing',
+  'credited',
+  'rejected',
+  'resubmit',
+]);
+export type SocialRewardStatus = z.infer<typeof SocialRewardStatus>;
+const RewardPoints = z.number().int().min(1).max(100_000);
+const Segments = z.array(z.string().trim().toLowerCase().min(1).max(60)).max(30);
+export const SocialRewardSettingsSave = z
+  .object({
+    /** The master switch: off, no member sees the section or the pop-up. */
+    live: z.boolean(),
+    activities: z
+      .array(
+        z
+          .object({
+            key: SocialRewardActivity,
+            on: Segments,
+            points: RewardPoints,
+            /** How long the post must stay public, counted from the submission. */
+            keepHours: z.number().int().min(1).max(720),
+            perMonth: z.number().int().min(1).max(31),
+          })
+          .strict(),
+      )
+      .length(SocialRewardActivity.options.length),
+    accounts: z
+      .array(
+        z
+          .object({
+            platform: SocialRewardPlatform,
+            url: z
+              .string()
+              .trim()
+              .max(300)
+              .regex(/^https:\/\/\S+$/, 'a link that starts with https://'),
+          })
+          .strict(),
+      )
+      .max(SocialRewardPlatform.options.length),
+    /** What a post must carry, e.g. "@turn2opinion #ad". May be empty. */
+    tag: z.string().trim().max(120),
+    /** Days from the submission to the points. */
+    waitDays: z.number().int().min(1).max(30),
+    /** The guardian wording for teens is approved; without it no teen segment can be switched on. */
+    teensConfirmed: z.boolean(),
+    popup: z
+      .object({
+        on: Segments,
+        title: promptText(80),
+        message: promptText(300),
+        button: promptText(30),
+        laterDays: z.number().int().min(1).max(60),
+        maxShown: z.number().int().min(1).max(10),
+      })
+      .strict(),
+    reason: Reason,
+  })
+  .strict();
+export type SocialRewardSettingsSave = z.infer<typeof SocialRewardSettingsSave>;
+export interface SocialRewardSettings extends Omit<SocialRewardSettingsSave, 'reason'> {
+  segments: { category: string; teen: boolean; saw: number; opened: number; later: number }[];
+  counts: Record<SocialRewardStatus, number>;
+  points: { waiting: number; credited: number };
+  updatedBy: string | null;
+  updatedAt: string | null;
+  reason: string | null;
+}
+export const SocialRewardList = z.object({
+  status: z.enum(['waiting', 'all', ...SocialRewardStatus.options]).default('waiting'),
+  activity: SocialRewardActivity.optional(),
+  platform: SocialRewardPlatform.optional(),
+  /** The panel's member id: one member's submissions. */
+  member: z
+    .string()
+    .regex(/^[a-f0-9]{24}$/i, 'a member id')
+    .optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type SocialRewardList = z.infer<typeof SocialRewardList>;
+/** Reject and resubmit reasons are shown to the member. */
+export const SocialRewardDecision = z.discriminatedUnion('decision', [
+  z.object({ decision: z.literal('approve'), points: RewardPoints, reason: Reason }).strict(),
+  z.object({ decision: z.literal('reject'), reason: Reason }).strict(),
+  z.object({ decision: z.literal('resubmit'), reason: Reason }).strict(),
+]);
+export type SocialRewardDecision = z.infer<typeof SocialRewardDecision>;
+/** What the platform's own public endpoint said about a post: live, gone, or unknown (an admin opens the link). */
+export type SocialLinkState = 'live' | 'gone' | 'unknown';
+/** One submission as MADP shows it: the panel's answer plus MADP's own checks. */
+export interface SocialRewardItem {
+  id: string;
+  member: { id: string; name: string; email: string; segment: string };
+  activity: SocialRewardActivity;
+  platform: SocialRewardPlatform;
+  url: string;
+  handle: string;
+  comment: string;
+  hasScreenshot: boolean;
+  status: SocialRewardStatus;
+  points: number;
+  finalPoints: number | null;
+  transactionId: string | null;
+  submittedAt: string;
+  keepUntil: string;
+  dueAt: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  reason: string;
+  creditedAt: string | null;
+  link: { state: SocialLinkState; checkedAt: string } | null;
+  /** The waiting days are over but nobody has confirmed the post stayed public: an admin looks once more. */
+  finalCheck: boolean;
+  /** Why the points of an approved submission have not been released yet. */
+  problem: string | null;
+  awaiting: { by: string; points: number; reason: string; at: string } | null;
+}
+export interface SocialRewardMatch {
+  kind: 'link' | 'screenshot' | 'account';
+  panel: PanelCode;
+  id: string;
+  sameMember: boolean;
+  status: string;
+  submittedAt: string | null;
+}
+export interface SocialRewardDetail extends SocialRewardItem {
+  log: { status: SocialRewardStatus; at: string }[];
+  memberCounts: Record<SocialRewardStatus, number>;
+  matches: SocialRewardMatch[];
+  shotState: SocialFollowShotState;
+  shotNote: string | null;
   fourEyesAt: number;
 }
 

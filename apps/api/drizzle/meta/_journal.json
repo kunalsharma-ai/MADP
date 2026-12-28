@@ -390,8 +390,15 @@
     {
       "idx": 55,
       "version": "7",
-      "when": 1798481035313,
-      "tag": "0055_special_events",
+      "when": 1798481610948,
+      "tag": "0055_social_rewards",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798484020094,
+      "tag": "0056_special_events",
       "breakpoints": true
     }
   ]

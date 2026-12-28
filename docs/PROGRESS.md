@@ -3,7 +3,7 @@
 ## Special-day themes on every dashboard (2026-12-28)
 
 The owner wants every dashboard to dress itself for festivals, national days, UN days, professional and health days, run
-from MADP, on and off by itself. How it works: `docs/SPECIAL_EVENTS.md`. Contract 1.18.0 adds `admin.event_themes`.
+from MADP, on and off by itself. How it works: `docs/SPECIAL_EVENTS.md`. Contract 1.19.0 adds `admin.event_themes`.
 
 ### Completed and tested
 - `packages/event-themes`: 266 days with rules for every year, a design each, the choice between days that fall together,
@@ -22,6 +22,34 @@ from MADP, on and off by itself. How it works: `docs/SPECIAL_EVENTS.md`. Contrac
 - The daily read of the holiday calendars is tested with sample files only; the build machine could not reach
   `calendar.google.com`. Until it can be read, the computed dates are used and the screen says so.
 - The words of the events are in English only.
+
+## Social Media Rewards (2026-12-28)
+
+Members of T2O, MFR and MHO post about the panel, send the link, and earn points. The owner approved building it in MADP
+and all three panels with a safe start: posts, videos and stories on; follow, subscribe, like or share, and teens off.
+Contract 1.18.0 adds `admin.social_rewards`.
+
+### Completed and tested
+- Panel → Social rewards (`/social-rewards`): switch the section on per panel, points, hours a post stays public and the
+  monthly limit per activity, segments, official accounts, tag, days to the points, the launch pop-up's words and
+  frequency; review with link and screenshot; approve, reject or ask to correct; duplicates across panels; totals and
+  history.
+- Every 5 minutes MADP looks at new links (YouTube, X and Meta's public endpoints; anything else goes to an admin) and
+  pays approved posts whose waiting days are over. The days count from the submission. How long the content stays public
+  is kept apart from the review status. Each credit carries one transaction id and is added once.
+- An approval at or above the brand's four-eyes amount needs a second admin. A post that can't be confirmed on the day
+  comes back for a last look instead of being paid.
+- T2O, MFR and MHO PRs: the section, tracker, earned history, rules, dashboard banner and pop-up. The old follow card
+  gives way to a link once the section is on for the member.
+- `test/social-rewards.test.ts` here and 18 tests in each panel. Also run with the three real panel backends and sites
+  on local demo data: pop-up, submit, duplicate refused, screenshot, approve, correct, reject, 300 points added once.
+
+### Not done
+- Not deployed and not run against a live panel: new panel images, then MADP (migration 0055), then Check contract on
+  Panel connections, then Settings → live.
+- The platform checks have not answered from a real server yet; the cloud workspace can't reach them. Until they do,
+  every post is checked by an admin.
+- Teens stay off until the guardian wording is approved.
 
 ## Celebration messages and the Withdraw error (2026-12-28)
 

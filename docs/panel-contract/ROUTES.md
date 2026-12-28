@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.18.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.19.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -397,6 +397,18 @@ Members send their handle and a screenshot to show they follow the panel on soci
 | GET | `/api/v1/admin/social-follows` | either |  | yes | Social follow requests, one page at a time (pending oldest first, others newest first): {total, page, pageSize, counts {pending, approved, rejected}, platforms, items [{id, member {id, name, email (masked)}, platform, handle, status, points, hasScreenshot, createdAt, decidedAt, decidedBy, reason}]} |
 | GET | `/api/v1/admin/social-follows/{id}` | either |  | yes | One request with its screenshot: the list item plus {screenshot: {contentType, data (base64)} or null} |
 | POST | `/api/v1/admin/social-follows/{id}/decision` | either | yes | yes | Approve or reject: body {decision: approve|reject, reason}. Approving credits the points once; an approved request is final. Answers {id, member, before {status}, after {status}, points, credited} |
+
+## `admin.social_rewards` Social Media Rewards
+
+Members send the link or a screenshot of a post, reel, video, story, follow or share about the panel. MADP switches each activity on per segment and sets its points, reviews every submission, and releases the points after the waiting days with its own transaction id. The panel credits its points ledger once per transaction id.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/social-rewards/settings` | either |  | yes | The settings and totals: {live, activities [{key (video|post|story|subscribe|follow|share), on [categories], points, keepHours, perMonth}], accounts [{platform, url}], tag, waitDays, teensConfirmed, popup {on [categories], title, message, button, laterDays, maxShown}, segments [{category, teen, saw, opened, later (members)}], counts (submissions per status), points {waiting, credited}, platforms, updatedBy, updatedAt, reason}. Not live until MADP switches it on |
+| PUT | `/api/v1/admin/social-rewards/settings` | either | yes | yes | Save everything: body {live, activities (all six), accounts, tag, waitDays (1-30), teensConfirmed, popup, reason}. Teen segments answer 400 `teens_not_confirmed` unless teensConfirmed is true. Answers the same shape as GET |
+| GET | `/api/v1/admin/social-rewards` | either |  | yes | Submissions, newest first, one page at a time: {total, page, pageSize, counts (per status), items [{id, member {id, name, email (masked), segment}, activity, platform, url, linkKey, handle, handleKey, comment, hasScreenshot, shotHash, status (submitted|under_verification|approved|reward_processing|credited|rejected|resubmit), points, finalPoints, transactionId, submittedAt, keepUntil, dueAt, decidedAt, decidedBy, reason, creditedAt, log}]}. status is all, waiting (submitted and under_verification) or a comma-separated list; due=1 gives those whose waiting days are over, oldest first |
+| GET | `/api/v1/admin/social-rewards/{id}` | either |  | yes | One submission: the list item plus {memberCounts (the member's other submissions per status), screenshot: {contentType, data (base64)} or null} |
+| POST | `/api/v1/admin/social-rewards/{id}/status` | either | yes | yes | Move one submission: body {action, reason, points?, transactionId?}. check (submitted to under_verification, no reason needed), approve (needs points and transactionId), reject, resubmit (the member corrects it; both reasons are shown to the member), recheck (approved back to under_verification) and credit (points and transactionId as approved; only once dueAt has passed; adds the points once per transactionId, and is safe to send again). Answers {id, member, before {status}, after {status}, points, transactionId, credited} |
 
 ## `admin.support.actions` Support auto-fixes
 

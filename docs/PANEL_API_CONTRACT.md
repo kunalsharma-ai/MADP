@@ -209,7 +209,7 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
-- **1.18.0** (2026-12-28): one optional capability for the special-day themes of the member dashboards. Not assumed for
+- **1.19.0** (2026-12-28): one optional capability for the special-day themes of the member dashboards. Not assumed for
   the shared backend; a panel without it is skipped, and MADP says so on the Special events screen.
   - `admin.event_themes`: `PUT /api/v1/admin/event-themes` replaces the panel's whole calendar: `on`, a `version`, and the
     `events` of the coming months, each with its days, countries, audiences, words and theme. `GET` gives back what the
@@ -217,6 +217,11 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
   - The calendar holds no member data. The panel gives each member the days of their own country and keeps the member's
     choice (all days, no religious days, off). The member site's own route (`/api/v1/me/event-themes`) is not part of
     this contract.
+- **1.18.0** (2026-12-28): one optional capability, `admin.social_rewards`: Social Media Rewards. MADP reads and saves
+  the settings (`GET`/`PUT /api/v1/admin/social-rewards/settings`), lists submissions (`GET /social-rewards`), reads one
+  (`GET /social-rewards/{id}`) and its screenshot, and moves it on (`POST /social-rewards/{id}/status`). The panel keeps
+  the rules that protect the balance: one post earns once, no credit before `dueAt`, and one credit per
+  `transactionId`. The member side is the panel's own (`/api/v1/me/social-rewards`).
 - **1.17.0** (2026-12-28): one optional capability, `admin.messages.styles`, with no new route. A portal message can carry
   `style`: `normal` (the default), `new_year`, `festival` or `thank_you`. The member site shows a festive card when the
   member opens it. A panel that does not declare the capability is never sent a style.
