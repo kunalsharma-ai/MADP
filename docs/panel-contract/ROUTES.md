@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.15.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.16.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -245,6 +245,15 @@ One prize machine per segment.
 | GET | `/api/v1/admin/prize-machines` | either |  |  | Prize machines per segment |
 | PUT | `/api/v1/admin/prize-machines/{segment}` | either | yes |  | Set the machine of a segment |
 | GET | `/api/v1/admin/prize-machines/{segment}/plays` | either |  |  | Plays of a machine |
+
+## `admin.profile_prompt` "Please complete your profile" pop-up at login
+
+A member with a required profile question still open sees a pop-up in the member area; its button opens the profile at that question. MADP switches it on per segment, sets the words and how often it comes, and reads how many members saw it, opened it and finished. The panel works out who sees it from the live answers. Only counts travel, never who or which question.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/profile-prompt` | either |  |  | The settings and the counts per segment: {title, message, button, gapDays, laterDays, segments [{category, on, members (saw it), shown (times), opened, later, completed (members)}], defaults, limits, updatedBy, updatedAt, reason}. Every segment is off until MADP switches it on |
+| PUT | `/api/v1/admin/profile-prompt` | either | yes |  | Save all settings: body {on [categories], title (80), message (300), button (30), gapDays (1-30), laterDays (1-60), reason}. Plain text; {name} and {left} are filled in for the member. Answers the same shape as GET |
 
 ## `admin.profiles` Profiles
 

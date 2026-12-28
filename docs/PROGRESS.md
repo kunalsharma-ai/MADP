@@ -1,5 +1,24 @@
 # Progress
 
+## Login pop-up for unfinished profiles (2026-12-28)
+
+The owner wants a member with even one profile question left to see a friendly pop-up at login that opens the profile at
+that question. The panel works out who; MADP controls it. Contract 1.16.0 adds `admin.profile_prompt`. Rules only, no AI.
+
+### Completed and tested
+- Panel → Profile pop-up (`/profile-prompt`): on/off per segment, title, message, button, days between two pop-ups, quiet
+  days after "Later", a preview, and how many members saw it, clicked, chose Later and finished. A reason is needed and
+  the old and new settings are audited. `GET`/`PUT /panel/profile-prompt` (`qb.read` / `profiles.manage`).
+- T2O, MFR and MHO PRs: the pop-up, the rules and the routes, each tested against MongoDB and in a browser with DEMO
+  members. Every segment is off at first.
+- `test/profile-prompt.test.ts` runs T2O, MFR and MHO against a stand-in panel.
+
+### Not done
+- Not deployed and not run against a live panel: new panel images first, then MADP, then Check contract on Panel
+  connections, then switch segments on.
+- On T2O and MHO an admin who opens a member's account looks like the member, so such a visit can show and count the
+  pop-up. MFR marks admin sessions and leaves them out.
+
 ## Copying back on for tickets and connections (2026-12-28)
 
 The copy block stopped the owner from solving tickets and working on panel connections, so he asked for it to go there.

@@ -25,6 +25,7 @@ import {
   OptionChange,
   OptionRetire,
   ProfileCreate,
+  ProfilePromptSave,
   TranslationSet,
   VersionAction,
   VersionCreate,
@@ -36,6 +37,7 @@ import {
   type BankOverview,
   type BrandSelection,
   type PanelCode,
+  type ProfilePromptView,
 } from '@madp/contracts';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 import type { Request, Response } from 'express';
@@ -770,5 +772,51 @@ export class QuestionBankController {
       },
     });
     return after;
+  }
+
+  /**
+   * The "please complete your profile" pop-up members see at login (contract 1.16.0): switches per segment, words, days
+   * and counts. The panel decides who sees it; a panel without it answers 501.
+   */
+  @RequirePermissions('qb.read')
+  @Get('profile-prompt')
+  async profilePrompt(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal) {
+    const brand = b as PanelCode;
+    const r = await this.panel.call<ProfilePromptView>(brand, p.id, 'GET', R.profilePrompt);
+    return { ...r, canEdit: hasOn(p, brand, ['profiles.manage']) };
+  }
+
+  @RequirePermissions('profiles.manage')
+  @Put('profile-prompt')
+  async saveProfilePrompt(
+    @Body(new ZodPipe(ProfilePromptSave)) body: ProfilePromptSave,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const brand = b as PanelCode;
+    const settings = (v: ProfilePromptView) => ({
+      on: v.segments.filter((s) => s.on).map((s) => s.category),
+      title: v.title,
+      message: v.message,
+      button: v.button,
+      gapDays: v.gapDays,
+      laterDays: v.laterDays,
+    });
+    const before = await this.panel.call<ProfilePromptView>(brand, p.id, 'GET', R.profilePrompt);
+    const after = await this.panel.call<ProfilePromptView>(
+      brand,
+      p.id,
+      'PUT',
+      R.profilePrompt,
+      undefined,
+      body,
+    );
+    await this.log(req, brand, 'qb.profile_prompt.update', 'profile_prompt', brand, {
+      reason: body.reason,
+      before: settings(before),
+      after: settings(after),
+    });
+    return { ...after, canEdit: true };
   }
 }

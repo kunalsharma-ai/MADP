@@ -157,6 +157,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'About You lock: list the profiles a member must finish before surveys and the other profiles open. The panel enforces it, also on survey links.',
     ],
   },
+  '/profile-prompt': {
+    why: 'Politely asks members at login to finish their profile, and takes them straight to the question that is left.',
+    where:
+      'The panel’s member area. The panel checks each member’s live answers and decides who sees it; MADP only holds the switches, the words and the days, and reads the counts.',
+    how: [
+      'Switch on the segments that should get it. Every segment is off at first.',
+      'Change the words and check the preview. {name} becomes the first name, {left} the number of questions left.',
+      'Set how often it may come back, and how long it stays quiet after “Later”.',
+      'Save with a reason, then watch how many members saw it, opened it and finished.',
+    ],
+  },
   '/questionnaires': {
     why: 'Change a profile’s pages, questions and show-if logic safely.',
     where: 'Drafts stay in MADP; after a second admin approves, the change is written to the panel.',

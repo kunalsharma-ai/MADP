@@ -342,6 +342,13 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  // ---- "please complete your profile" pop-up (since 1.16.0) ------------------------------------------------------
+  'admin.profile_prompt': {
+    title: '"Please complete your profile" pop-up at login',
+    purpose:
+      'A member with a required profile question still open sees a pop-up in the member area; its button opens the profile at that question. MADP switches it on per segment, sets the words and how often it comes, and reads how many members saw it, opened it and finished. The panel works out who sees it from the live answers. Only counts travel, never who or which question.',
+    surface: 'admin',
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -379,6 +386,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.chat',
   'admin.teens.guardian_address',
   'admin.partner_surveys',
+  'admin.profile_prompt',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(

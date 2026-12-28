@@ -969,6 +969,15 @@ const ADMIN: Record<string, ResourceSpec> = {
       POST: "Create, change, withdraw or end up to 200 cards of one project: body {project, items [{key, memberId, name, link (https), minutes, points, closesAt (or null), status (open|started|review|complete|terminate|overquota|rejected|withdrawn)}]}. `key` is MADP's id of the card; the same list can be sent again safely. Answers {results [{key, ok, status?, reason?}]}",
     },
   },
+  // "please complete your profile" pop-up in the member area (since 1.16.0)
+  profilePrompt: {
+    path: `${A}/profile-prompt`,
+    capability: 'admin.profile_prompt',
+    methods: {
+      GET: 'The settings and the counts per segment: {title, message, button, gapDays, laterDays, segments [{category, on, members (saw it), shown (times), opened, later, completed (members)}], defaults, limits, updatedBy, updatedAt, reason}. Every segment is off until MADP switches it on',
+      PUT: 'Save all settings: body {on [categories], title (80), message (300), button (30), gapDays (1-30), laterDays (1-60), reason}. Plain text; {name} and {left} are filled in for the member. Answers the same shape as GET',
+    },
+  },
   // members' team chat from the panel's Messages page (since 1.13.0)
   chatSummary: {
     path: `${A}/chat/summary`,

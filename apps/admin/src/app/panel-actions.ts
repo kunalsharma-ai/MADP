@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import type { ProfilePromptSave } from '@madp/contracts';
 import { api, ApiError } from '@/lib/api';
 
 /** Server actions for the members, question bank and profiles screens. Errors come back as text for a toast. */
@@ -366,6 +367,11 @@ export async function aboutYouSaveAction(body: {
 /** Sets which live profiles of one segment members finish first (their primary flag); the others are cleared. */
 export async function aboutYouPrimaryAction(body: { category: string; ids: string[]; reason: string }) {
   return run(() => api(`/panel/about-you/primary`, { method: 'PUT', json: body }), '/profiles');
+}
+
+/** The "please complete your profile" pop-up members see at login: segments, words and days. */
+export async function profilePromptSaveAction(body: ProfilePromptSave) {
+  return run(() => api(`/panel/profile-prompt`, { method: 'PUT', json: body }), '/profile-prompt');
 }
 
 // ---- step 3a: segments, audiences, surveys, points, quality; question bank versions -----------------------------
