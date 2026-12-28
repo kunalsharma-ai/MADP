@@ -40,6 +40,7 @@ panel admin API (`/api/v1/admin`) is one API on the shared backend (MFR `main`) 
 | Team chat: members' Messages-page chat, list/read/answer/close/assign (`admin.chat`, contract 1.13.0) | ➖ no member chat (help desk → Ticket desk); 501 tested | 🟡 DEMO, `test/team-chat.test.ts` | ➖ no member chat (help desk → Ticket desk); 501 tested |
 | Change a teen's guardian e-mail while waiting for the guardian (`admin.teens.guardian_address`, contract 1.14.0) | 🟡 DEMO, `test/teen-guardian-email.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Supply360 surveys on the member's Surveys page: switch, chosen members, outcome, points after approval (`admin.partner_surveys`, contract 1.15.0) | 🟡 DEMO, `test/supply360-cards.test.ts` | 🟡 DEMO | 🟡 DEMO |
+| Login pop-up for unfinished profiles: per segment, words, days, counts (`admin.profile_prompt`, contract 1.16.0) | 🟡 DEMO, `test/profile-prompt.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Reports and CSV/XLSX exports (9 reports, audited) | 🟡 DEMO, `test/reports.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | AI insights (rule-based, reviewed by a person) | 🟡 DEMO, `test/insights.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Geography explorer, world map, panel and category overlap | 🟡 DEMO, `test/geo.test.ts` | 🟡 DEMO | 🟡 DEMO |

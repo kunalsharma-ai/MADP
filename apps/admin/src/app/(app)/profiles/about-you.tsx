@@ -6,17 +6,8 @@ import { AlertTriangle, ArrowRight, Lock, LockOpen } from 'lucide-react';
 import type { AboutYouLock as LockView, AboutYouLockSegment } from '@madp/contracts';
 import { aboutYouPrimaryAction } from '@/app/panel-actions';
 import { Badge, btn, input } from '@/components/ui';
+import { segmentName } from '@/lib/segment-names';
 
-const SEGMENTS: Record<string, string> = {
-  b2c: 'Consumer',
-  b2b: 'Business Professional',
-  b2cminor: 'Teen',
-  minor: 'Teen',
-  healthcareprofessional: 'Healthcare Professional',
-  patient: 'Patient',
-  caregiver: 'Caregiver',
-  minorpatient: 'Teen patient',
-};
 const SOURCE: Record<
   AboutYouLockSegment['source'],
   { label: string; tone: 'teal' | 'neutral' | 'warn'; hint: string }
@@ -43,7 +34,7 @@ const SOURCE: Record<
   },
 };
 
-const segName = (s: AboutYouLockSegment) => (s.key ? (SEGMENTS[s.key] ?? s.category) : 'No segment');
+const segName = (s: AboutYouLockSegment) => (s.key ? segmentName(s.category) : 'No segment');
 
 function SegmentCard({ s, focus, canEdit }: { s: AboutYouLockSegment; focus: boolean; canEdit: boolean }) {
   const [pending, start] = useTransition();

@@ -611,6 +611,8 @@ export const PANEL_ADMIN_ROUTES = {
   teenGuardianEmail: (id: string) => adm('teenGuardianEmail', { id }),
   // partner surveys with a personal link per member (contract 1.15.0, admin.partner_surveys)
   partnerSurveys: adm('partnerSurveys'),
+  // "please complete your profile" pop-up (contract 1.16.0, admin.profile_prompt)
+  profilePrompt: adm('profilePrompt'),
   dataRequests: adm('dataRequests'),
   dataRequest: (id: string) => adm('dataRequest', { id }),
   dataRequestDecision: (id: string) => adm('dataRequestDecision', { id }),

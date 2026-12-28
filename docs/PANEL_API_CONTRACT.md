@@ -209,6 +209,14 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.16.0** (2026-12-28): one optional capability for the "please complete your profile" pop-up members see at login.
+  Not assumed for the shared backend; a panel without it answers 501 in MADP before anything is sent.
+  - `admin.profile_prompt`: `GET /api/v1/admin/profile-prompt` gives the settings and, per segment, `on` and the counts
+    `members` (saw it), `shown` (times), `opened`, `later` and `completed`. `PUT` saves `{on: [categories], title,
+    message, button, gapDays, laterDays, reason}`. Every segment is off until MADP switches it on.
+  - The panel decides who sees it from the member's live answers: only required questions that apply to the member, in
+    profiles open to them, and never a teen without the guardian's consent. Only counts travel, never who or which
+    question. The member site's own route (`/api/v1/me/profile-prompt`) is not part of this contract.
 - **1.15.0** (2026-12-24): one optional capability so a partner's survey (Supply360) shows on the member's own Surveys
   page. A panel survey has one link for everybody; here every member has their own. Not assumed for the shared
   backend; MADP sends nothing to a panel without it and says so on the project page.

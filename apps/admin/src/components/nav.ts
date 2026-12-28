@@ -111,6 +111,13 @@ export const NAV: NavGroup[] = [
       },
       { href: '/profiles', label: 'Profiles', icon: 'LayoutList', permission: 'qb.read', brandScoped: true },
       {
+        href: '/profile-prompt',
+        label: 'Profile pop-up',
+        icon: 'BellRing',
+        permission: 'qb.read',
+        brandScoped: true,
+      },
+      {
         href: '/questionnaires',
         label: 'Questionnaire builder',
         icon: 'ListTree',

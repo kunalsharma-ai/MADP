@@ -514,6 +514,55 @@ export interface AboutYouLock {
   serverLock: boolean;
   canEdit: boolean;
 }
+/**
+ * The "please complete your profile" pop-up a member sees at login (contract 1.16.0). The panel decides who sees it from
+ * the live answers; MADP holds the switches, the words and the days. {name} and {left} are filled in by the panel.
+ */
+const promptText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1, 'Write something here')
+    .max(max)
+    .regex(/^[^<>]*$/, 'plain text, without < or >');
+export const ProfilePromptSave = z
+  .object({
+    /** Segments (as the panel spells them) that get the pop-up; all others are off. */
+    on: z.array(z.string().trim().toLowerCase().min(1).max(60)).max(30),
+    title: promptText(80),
+    message: promptText(300),
+    button: promptText(30),
+    gapDays: z.number().int().min(1).max(30),
+    laterDays: z.number().int().min(1).max(60),
+    reason: Reason,
+  })
+  .strict();
+export type ProfilePromptSave = z.infer<typeof ProfilePromptSave>;
+export interface ProfilePromptTexts {
+  title: string;
+  message: string;
+  button: string;
+  gapDays: number;
+  laterDays: number;
+}
+export interface ProfilePromptSegment {
+  category: string;
+  on: boolean;
+  /** Members who saw it at least once; opened, later and completed count members too. */
+  members: number;
+  /** Times it was shown. */
+  shown: number;
+  opened: number;
+  later: number;
+  completed: number;
+}
+export interface ProfilePromptView extends ProfilePromptTexts {
+  segments: ProfilePromptSegment[];
+  defaults: ProfilePromptTexts;
+  updatedBy: string | null;
+  updatedAt: string | null;
+  reason: string | null;
+}
 export interface AboutYouView {
   saved: boolean;
   groups: string[][];
