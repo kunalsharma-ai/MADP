@@ -54,7 +54,7 @@ export default async function ExpertsPage({
   return (
     <>
       <PageHeader
-        eyebrow="Panel"
+        eyebrow="Quality & trust"
         title="Expert verification"
         description="Professionals who asked to be shown as verified experts. Check the LinkedIn profile and the work e-mail domain by hand, then verify or decline. A decline needs a short note the member sees. Nothing is e-mailed, and every look and decision is in the audit log."
       />

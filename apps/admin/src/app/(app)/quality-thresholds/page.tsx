@@ -12,7 +12,7 @@ export default async function QualityThresholdsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Panel"
+        eyebrow="Quality & trust"
         title="Quality thresholds"
         description="Every number behind this brand's quality score in one place. Change them with a reason; a second admin approves. MADP's own numbers apply at once. The panel's numbers go to the panel when it supports it, otherwise they wait here."
       />

@@ -45,7 +45,7 @@ export default async function PointsPage({
   return (
     <>
       <PageHeader
-        eyebrow="Panel"
+        eyebrow="Quality & trust"
         title="Points approvals & holds"
         description="Adjustments at or above the brand's four-eyes amount (Brands & settings, 50,000 points by default) wait here until a different admin decides them. Smaller ones apply at once. Balances are always worked out from the ledger and can't go below zero."
       />

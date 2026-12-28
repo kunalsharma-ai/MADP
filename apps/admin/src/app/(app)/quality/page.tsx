@@ -57,7 +57,7 @@ export default async function QualityPage({
   return (
     <>
       <PageHeader
-        eyebrow="Panel"
+        eyebrow="Quality & trust"
         title="Quality & referral checks"
         description="Members with a low quality score, lowest first. Score changes are made on the member page with a rule and a note, and each one is logged with the old and new score. The referral view only flags patterns; nothing here changes data."
       />
