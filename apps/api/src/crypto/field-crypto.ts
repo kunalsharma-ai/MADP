@@ -61,6 +61,11 @@ export class FieldCrypto {
     return Buffer.concat([d.update(Buffer.from(data, 'base64url')), d.final()]).toString('utf8');
   }
 
+  /** Keyed hash of any other value, to find the same one again without keeping it. `kind` keeps the uses apart. */
+  valueHash(kind: string, value: string | null | undefined): string | null {
+    return value ? createHmac('sha256', this.hashKey).update(`${kind}:${value}`).digest('hex') : null;
+  }
+
   /** Keyed hash of a normalised e-mail, used for exact-match identity candidates. */
   emailHash(email: string | null | undefined): string | null {
     const n = normaliseEmail(email);

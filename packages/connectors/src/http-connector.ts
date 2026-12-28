@@ -613,6 +613,10 @@ export const PANEL_ADMIN_ROUTES = {
   partnerSurveys: adm('partnerSurveys'),
   // "please complete your profile" pop-up (contract 1.16.0, admin.profile_prompt)
   profilePrompt: adm('profilePrompt'),
+  socialRewardSettings: adm('socialRewardSettings'),
+  socialRewards: adm('socialRewards'),
+  socialReward: (id: string) => adm('socialReward', { id }),
+  socialRewardStatus: (id: string) => adm('socialRewardStatus', { id }),
   dataRequests: adm('dataRequests'),
   dataRequest: (id: string) => adm('dataRequest', { id }),
   dataRequestDecision: (id: string) => adm('dataRequestDecision', { id }),

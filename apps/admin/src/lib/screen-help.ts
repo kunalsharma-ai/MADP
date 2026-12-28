@@ -257,6 +257,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'An old panel build says it needs the update; nothing is changed then.',
     ],
   },
+  '/social-rewards': {
+    why: 'Members post, share a story or make a reel or video about the panel and earn points. Here you set what they can do and what it pays, check what they sent, and see every credit.',
+    where:
+      'The panel’s Social Media Rewards section (Panel API Contract 1.18.0). The panel takes the submissions; only MADP approves them and releases the points, each with its own transaction id. Every look, decision and credit is in the audit log.',
+    how: [
+      'Settings: choose the activities per segment, the points, the official accounts and the pop-up, then switch the section on.',
+      'Waiting: open the link or the screenshot, read the warnings, then approve with the final points, reject, or ask the member to correct it. Both of those reasons are shown to the member.',
+      'The points go out by themselves once the days since the submission are over. If nobody can say the post stayed public, it comes back as “Final check”.',
+      'Credited: every payment with its transaction id.',
+    ],
+  },
   '/social-follows': {
     why: 'Members follow the panel on Instagram, Facebook, LinkedIn, YouTube or X and send their username with a screenshot to earn bonus points. This is where those requests are checked, so they no longer sit unseen on the panel.',
     where:

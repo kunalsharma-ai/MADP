@@ -57,6 +57,7 @@ import {
   Siren,
   Archive,
   SlidersHorizontal,
+  Megaphone,
   Share2,
   Star,
   MessagesSquare,
@@ -67,6 +68,7 @@ import { NAV } from './nav';
 export const ICONS = {
   Archive,
   SlidersHorizontal,
+  Megaphone,
   Share2,
   Star,
   MessagesSquare,

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 /**
- * A member's social follow screenshot, loaded lazily through MADP's own server (never straight from the panel).
+ * A member's social follow or social reward screenshot, loaded lazily through MADP's own server (never straight from the panel).
  * `thumb` is the small preview in the queue; the full one is on the request. Either opens the full image in a new tab.
  */
 export function SocialFollowShot({
@@ -11,14 +11,16 @@ export function SocialFollowShot({
   brand,
   alt,
   thumb,
+  screen = 'social-follows',
 }: {
   id: string;
   brand: string;
   alt: string;
   thumb?: boolean;
+  screen?: 'social-follows' | 'social-rewards';
 }) {
   const [failed, setFailed] = useState(false);
-  const src = `/social-follows/${id}/screenshot?brand=${encodeURIComponent(brand)}`;
+  const src = `/${screen}/${id}/screenshot?brand=${encodeURIComponent(brand)}`;
   if (failed)
     return (
       <p className="text-[11.5px] text-fg-3">
