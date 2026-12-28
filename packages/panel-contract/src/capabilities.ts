@@ -356,6 +356,14 @@ export const CAPABILITIES = {
       'A portal message carries a style: normal, New Year, Festival or Thank you. The member site shows a styled message as a festive card in the panel’s own colours when the member opens it. The words stay the admin’s own.',
     surface: 'admin',
   },
+  // ---- Social Media Rewards (since 1.18.0) -----------------------------------------------------------------------
+  'admin.social_rewards': {
+    title: 'Social Media Rewards',
+    purpose:
+      'Members send the link or a screenshot of a post, reel, video, story, follow or share about the panel. MADP switches each activity on per segment and sets its points, reviews every submission, and releases the points after the waiting days with its own transaction id. The panel credits its points ledger once per transaction id.',
+    surface: 'admin',
+    personal: true,
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -395,6 +403,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.partner_surveys',
   'admin.profile_prompt',
   'admin.messages.styles',
+  'admin.social_rewards',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(

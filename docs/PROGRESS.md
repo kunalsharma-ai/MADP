@@ -1,5 +1,33 @@
 # Progress
 
+## Social Media Rewards (2026-12-28)
+
+Members of T2O, MFR and MHO post about the panel, send the link, and earn points. The owner approved building it in MADP
+and all three panels with a safe start: posts, videos and stories on; follow, subscribe, like or share, and teens off.
+Contract 1.18.0 adds `admin.social_rewards`.
+
+### Completed and tested
+- Panel → Social rewards (`/social-rewards`): switch the section on per panel, points, hours a post stays public and the
+  monthly limit per activity, segments, official accounts, tag, days to the points, the launch pop-up's words and
+  frequency; review with link and screenshot; approve, reject or ask to correct; duplicates across panels; totals and
+  history.
+- Every 5 minutes MADP looks at new links (YouTube, X and Meta's public endpoints; anything else goes to an admin) and
+  pays approved posts whose waiting days are over. The days count from the submission. How long the content stays public
+  is kept apart from the review status. Each credit carries one transaction id and is added once.
+- An approval at or above the brand's four-eyes amount needs a second admin. A post that can't be confirmed on the day
+  comes back for a last look instead of being paid.
+- T2O, MFR and MHO PRs: the section, tracker, earned history, rules, dashboard banner and pop-up. The old follow card
+  gives way to a link once the section is on for the member.
+- `test/social-rewards.test.ts` here and 18 tests in each panel. Also run with the three real panel backends and sites
+  on local demo data: pop-up, submit, duplicate refused, screenshot, approve, correct, reject, 300 points added once.
+
+### Not done
+- Not deployed and not run against a live panel: new panel images, then MADP (migration 0055), then Check contract on
+  Panel connections, then Settings → live.
+- The platform checks have not answered from a real server yet; the cloud workspace can't reach them. Until they do,
+  every post is checked by an admin.
+- Teens stay off until the guardian wording is approved.
+
 ## Celebration messages and the Withdraw error (2026-12-28)
 
 The owner pressed Withdraw and got "This screen could not load", and wants festive messages to look festive when a

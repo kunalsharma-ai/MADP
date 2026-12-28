@@ -132,6 +132,13 @@ export const NAV: NavGroup[] = [
         brandScoped: true,
       },
       {
+        href: '/social-rewards',
+        label: 'Social rewards',
+        icon: 'Megaphone',
+        permission: 'members.read',
+        brandScoped: true,
+      },
+      {
         href: '/social-follows',
         label: 'Social follows',
         icon: 'Share2',
