@@ -570,7 +570,7 @@ body {
   }
 }
 
-/* Console pages can't be selected or copied (components/copy-guard.tsx); text boxes and data-copyable parts can. */
+/* Outside tickets and connections, pages can't be selected or copied (components/copy-guard.tsx); text boxes and data-copyable parts can. */
 .no-copy body {
   -webkit-user-select: none;
   user-select: none;

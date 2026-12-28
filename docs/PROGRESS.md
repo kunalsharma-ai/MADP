@@ -1,5 +1,17 @@
 # Progress
 
+## Copying back on for tickets and connections (2026-12-28)
+
+The copy block stopped the owner from solving tickets and working on panel connections, so he asked for it to go there.
+
+### Completed and tested
+- Selecting, Ctrl+A, Ctrl+C and right-click work again on Ticket desk, Support inbox and its settings, Panel
+  connections, Connectors & sync and Networks (`COPY_SCREENS` in `apps/admin/src/lib/copy-guard.ts`).
+- E-mail and phone stay masked there, with Show and Copy asking for a reason. Every other screen keeps the block.
+
+### Not done
+- Not deployed.
+
 ## One Audience screen, masked contact details, sorting and the merge mail (2026-12-28)
 
 The owner asked for five changes to the console. MADP code only; no panel change.
