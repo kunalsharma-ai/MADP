@@ -7,7 +7,13 @@ const monthEnd = (day: Day) => {
 };
 
 /** Every dated appearance of an event whose theme touches the days from..to. `fixed` holds corrected dates by year. */
-export function occurrencesOf(e: EventDef, from: Day, to: Day, fixed: Record<string, Day> = {}, boost = 0): Occurrence[] {
+export function occurrencesOf(
+  e: EventDef,
+  from: Day,
+  to: Day,
+  fixed: Record<string, Day> = {},
+  boost = 0,
+): Occurrence[] {
   const out: Occurrence[] = [];
   const years: number[] = [];
   for (let y = Number(from.slice(0, 4)) - 1; y <= Number(to.slice(0, 4)) + 1; y++) years.push(y);
@@ -21,7 +27,25 @@ export function occurrencesOf(e: EventDef, from: Day, to: Day, fixed: Record<str
     const begin = addDays(start, -e.lead);
     if (end < from || begin > to) return;
     const { id, name, category, level, tone, audiences, cultural, greeting, message, theme } = e;
-    out.push({ id, name, category, level, tone, start, end, from: begin, to: end, countries, ...(except?.length ? { except } : {}), audiences, cultural, boost, greeting, message, theme });
+    out.push({
+      id,
+      name,
+      category,
+      level,
+      tone,
+      start,
+      end,
+      from: begin,
+      to: end,
+      countries,
+      ...(except?.length ? { except } : {}),
+      audiences,
+      cultural,
+      boost,
+      greeting,
+      message,
+      theme,
+    });
   };
   for (const y of years)
     for (const [i, day] of datesIn(e.rule, y).entries()) {
@@ -29,8 +53,10 @@ export function occurrencesOf(e: EventDef, from: Day, to: Day, fixed: Record<str
       // have the countries that keep the day later: `2027`, `2027/2`, `2027+1`.
       const key = i ? `${y}/${i + 1}` : `${y}`;
       const home = e.countries.filter((c) => !moved.includes(c));
-      if (home.length || !e.countries.length) add(fixed[key] ?? day, home, e.countries.length ? undefined : moved);
-      for (const [by, countries] of shifts) add(fixed[`${key}+${by}`] ?? addDays(fixed[key] ?? day, by), countries);
+      if (home.length || !e.countries.length)
+        add(fixed[key] ?? day, home, e.countries.length ? undefined : moved);
+      for (const [by, countries] of shifts)
+        add(fixed[`${key}+${by}`] ?? addDays(fixed[key] ?? day, by), countries);
     }
   return out.sort((a, b) => (a.from < b.from ? -1 : 1));
 }

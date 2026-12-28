@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG, DEFAULT_PREFS, addDays, datesIn, designTheme, occurrencesOf, pick, type Audience, type EventDef, type Occurrence, type Theme } from '../src/index.js';
+import {
+  CATALOG,
+  DEFAULT_PREFS,
+  addDays,
+  datesIn,
+  designTheme,
+  occurrencesOf,
+  pick,
+  type Audience,
+  type EventDef,
+  type Occurrence,
+  type Theme,
+} from '../src/index.js';
 import { FLAG_CODES } from '../src/runtime/flags.js';
 import { LANDMARKS, LANDS } from '../src/runtime/land.js';
 import { LAYERS } from '../src/runtime/layers.js';
@@ -18,7 +30,8 @@ const FIREWORKS = ['sphere', 'ring', 'willow', 'chakri', 'rocket'];
 /** Every name in a theme that the engine does not know. */
 const unknown = (t: Theme): string[] => {
   const bad: string[] = [];
-  const motif = (n: string) => MOTIFS.get(n) || (n.startsWith('flag/') && FLAG_CODES.includes(n.slice(5))) || bad.push(`motif ${n}`);
+  const motif = (n: string) =>
+    MOTIFS.get(n) || (n.startsWith('flag/') && FLAG_CODES.includes(n.slice(5))) || bad.push(`motif ${n}`);
   const [hero, move] = t.hero.split(':') as [string, string];
   if (hero === 'flag') FLAG_CODES.includes(move) || bad.push(`flag ${move}`);
   else {
@@ -33,7 +46,9 @@ const unknown = (t: Theme): string[] => {
   for (const l of t.layers) {
     const [kind, names] = l.split(':') as [string, string?];
     LAYERS[kind] || bad.push(`layer ${kind}`);
-    if (names) for (const n of names.split('+')) kind === 'fireworks' ? FIREWORKS.includes(n) || bad.push(`firework ${n}`) : motif(n);
+    if (names)
+      for (const n of names.split('+'))
+        kind === 'fireworks' ? FIREWORKS.includes(n) || bad.push(`firework ${n}`) : motif(n);
   }
   return bad;
 };
@@ -69,7 +84,18 @@ describe('the catalogue', () => {
       if (e.level === 1) expect(e.lead, e.id).toBe(7);
       if (e.level >= 3) expect(e.lead, e.id).toBe(0);
     }
-    for (const id of ['christmas', 'diwali', 'india-independence-day', 'us-independence-day', 'new-years-eve', 'new-years-day', 'eid-al-fitr', 'holi', 'easter', 'lunar-new-year'])
+    for (const id of [
+      'christmas',
+      'diwali',
+      'india-independence-day',
+      'us-independence-day',
+      'new-years-eve',
+      'new-years-day',
+      'eid-al-fitr',
+      'holi',
+      'easter',
+      'lunar-new-year',
+    ])
       expect(by(id).level, id).toBe(1);
   });
   it('keeps days of mourning quiet', () => {
@@ -79,29 +105,54 @@ describe('the catalogue', () => {
     }
   });
   it('never speaks to a member about their own health', () => {
-    for (const e of CATALOG.filter((x) => x.category === 'health')) expect(`${e.greeting} ${e.message}`, e.id).not.toMatch(/your (condition|illness|disease|diagnosis|treatment|symptom)/i);
+    for (const e of CATALOG.filter((x) => x.category === 'health'))
+      expect(`${e.greeting} ${e.message}`, e.id).not.toMatch(
+        /your (condition|illness|disease|diagnosis|treatment|symptom)/i,
+      );
   });
   it('finds a date for every event in every year, without a year in any rule', () => {
-    for (const e of CATALOG) for (let y = 2026; y <= 2040; y++) expect(datesIn(e.rule, y).length, `${e.id} ${y}`).toBeGreaterThan(0);
+    for (const e of CATALOG)
+      for (let y = 2026; y <= 2040; y++) expect(datesIn(e.rule, y).length, `${e.id} ${y}`).toBeGreaterThan(0);
   });
 });
 
 describe('dates', () => {
   const first = (id: string, y: number) => datesIn(by(id).rule, y)[0];
   it.each([
-    ['diwali', 2024, '2024-10-31'], ['diwali', 2025, '2025-10-20'], ['diwali', 2026, '2026-11-08'], ['diwali', 2027, '2027-10-29'],
-    ['holi', 2025, '2025-03-14'], ['holi', 2026, '2026-03-04'], ['holi', 2027, '2027-03-23'],
-    ['dussehra', 2026, '2026-10-20'], ['dussehra', 2027, '2027-10-09'], ['navratri', 2027, '2027-09-30'],
-    ['raksha-bandhan', 2026, '2026-08-28'], ['onam', 2027, '2027-09-12'], ['gurpurab', 2027, '2027-11-14'],
-    ['easter', 2027, '2027-03-28'], ['easter', 2028, '2028-04-16'], ['good-friday', 2027, '2027-03-26'],
-    ['lunar-new-year', 2027, '2027-02-06'], ['lunar-new-year', 2026, '2026-02-17'], ['seollal', 2027, '2027-02-07'], ['mid-autumn', 2027, '2027-09-15'], ['rosh-hashanah', 2027, '2027-10-02'],
-    ['thanksgiving-us', 2027, '2027-11-25'], ['thanksgiving-ca', 2027, '2027-10-11'], ['mothers-day', 2027, '2027-05-09'],
+    ['diwali', 2024, '2024-10-31'],
+    ['diwali', 2025, '2025-10-20'],
+    ['diwali', 2026, '2026-11-08'],
+    ['diwali', 2027, '2027-10-29'],
+    ['holi', 2025, '2025-03-14'],
+    ['holi', 2026, '2026-03-04'],
+    ['holi', 2027, '2027-03-23'],
+    ['dussehra', 2026, '2026-10-20'],
+    ['dussehra', 2027, '2027-10-09'],
+    ['navratri', 2027, '2027-09-30'],
+    ['raksha-bandhan', 2026, '2026-08-28'],
+    ['onam', 2027, '2027-09-12'],
+    ['gurpurab', 2027, '2027-11-14'],
+    ['easter', 2027, '2027-03-28'],
+    ['easter', 2028, '2028-04-16'],
+    ['good-friday', 2027, '2027-03-26'],
+    ['lunar-new-year', 2027, '2027-02-06'],
+    ['lunar-new-year', 2026, '2026-02-17'],
+    ['seollal', 2027, '2027-02-07'],
+    ['mid-autumn', 2027, '2027-09-15'],
+    ['rosh-hashanah', 2027, '2027-10-02'],
+    ['thanksgiving-us', 2027, '2027-11-25'],
+    ['thanksgiving-ca', 2027, '2027-10-11'],
+    ['mothers-day', 2027, '2027-05-09'],
   ])('%s %i is %s', (id, y, day) => expect(first(id, y)).toBe(day));
 });
 
 const all = (from: string, to: string, defs = CATALOG) => defs.flatMap((e) => occurrencesOf(e, from, to));
-const shown = (day: string, country: string | undefined, audience: Audience = 'consumer', prefs = DEFAULT_PREFS) =>
-  pick(all(addDays(day, -40), addDays(day, 40)), day, { audience, country, prefs });
+const shown = (
+  day: string,
+  country: string | undefined,
+  audience: Audience = 'consumer',
+  prefs = DEFAULT_PREFS,
+) => pick(all(addDays(day, -40), addDays(day, 40)), day, { audience, country, prefs });
 
 describe('what a dashboard shows', () => {
   it('turns Christmas on 7 days before, and off after the day', () => {
@@ -119,7 +170,9 @@ describe('what a dashboard shows', () => {
     expect(shown('2027-01-02', 'IN')?.main.id).not.toBe('new-years-day');
   });
   it('goes back to the normal look when nothing is on', () => {
-    const quiet = Array.from({ length: 365 }, (_, i) => addDays('2027-01-01', i)).filter((d) => !shown(d, 'IN'));
+    const quiet = Array.from({ length: 365 }, (_, i) => addDays('2027-01-01', i)).filter(
+      (d) => !shown(d, 'IN'),
+    );
     expect(quiet.length).toBeGreaterThan(20);
   });
   it('keeps national days in their own country', () => {
@@ -131,7 +184,11 @@ describe('what a dashboard shows', () => {
   });
   it('dates Eid by country', () => {
     expect(shown('2027-03-09', 'AE')).toMatchObject({ main: { id: 'eid-al-fitr' }, phase: 'on' });
-    expect(shown('2027-03-09', 'IN')).toMatchObject({ main: { id: 'eid-al-fitr' }, phase: 'lead', daysLeft: 1 });
+    expect(shown('2027-03-09', 'IN')).toMatchObject({
+      main: { id: 'eid-al-fitr' },
+      phase: 'lead',
+      daysLeft: 1,
+    });
     expect(shown('2027-03-10', 'IN')).toMatchObject({ main: { id: 'eid-al-fitr' }, phase: 'on' });
   });
   it('lets a one-day event through a month-long one, and names the other', () => {
@@ -141,19 +198,33 @@ describe('what a dashboard shows', () => {
     expect(c.also.map((a) => a.id)).not.toContain(c.main.id);
   });
   it('respects the person: no cultural days, one hidden, or none at all', () => {
-    expect(shown('2026-12-25', 'US', 'consumer', { mode: 'essential', hidden: [] })?.main.cultural).not.toBe(true);
-    expect(shown('2026-12-25', 'US', 'consumer', { mode: 'all', hidden: ['christmas'] })?.main.id).not.toBe('christmas');
+    expect(shown('2026-12-25', 'US', 'consumer', { mode: 'essential', hidden: [] })?.main.cultural).not.toBe(
+      true,
+    );
+    expect(shown('2026-12-25', 'US', 'consumer', { mode: 'all', hidden: ['christmas'] })?.main.id).not.toBe(
+      'christmas',
+    );
     expect(shown('2026-12-25', 'US', 'consumer', { mode: 'off', hidden: [] })).toBeNull();
   });
   it('gives the same answer whatever order the list is in', () => {
     const list = all('2026-12-01', '2027-02-10');
     for (let i = 0; i < 40; i++) {
       const day = addDays('2026-12-10', i);
-      expect(pick([...list].reverse(), day, { audience: 'teen', country: 'IN' })?.main.id).toBe(pick(list, day, { audience: 'teen', country: 'IN' })?.main.id);
+      expect(pick([...list].reverse(), day, { audience: 'teen', country: 'IN' })?.main.id).toBe(
+        pick(list, day, { audience: 'teen', country: 'IN' })?.main.id,
+      );
     }
   });
   it('covers every audience on the big days', () => {
-    for (const a of ['consumer', 'professional', 'teen', 'patient', 'caregiver', 'hcp', 'admin'] as Audience[]) {
+    for (const a of [
+      'consumer',
+      'professional',
+      'teen',
+      'patient',
+      'caregiver',
+      'hcp',
+      'admin',
+    ] as Audience[]) {
       expect(shown('2026-12-25', 'IN', a)?.main.id).toBe('christmas');
       expect(shown('2027-10-29', 'IN', a)?.main.id).toBe('diwali');
     }
@@ -174,19 +245,30 @@ describe('colours', () => {
           expect(contrast(c, dark ? '#111827' : '#ffffff'), `${e.id} on card`).toBeGreaterThanOrEqual(4.5);
           expect(contrast(c, t.soft), `${e.id} on soft`).toBeGreaterThanOrEqual(4.5);
         }
+        for (const c of [t.fill, t.fill2, t.deep])
+          expect(contrast('#ffffff', c), `${e.id} white on ${c}`).toBeGreaterThanOrEqual(4.5);
       }
   });
 });
 
 describe('a new event', () => {
   it('gets a drawable theme of its own from its name', () => {
-    const names = ['Coffee Week', 'Founders Day', 'Zonal Quality Meet', 'River Festival', 'Harvest Fair', 'Panel Birthday', 'Xyz'];
+    const names = [
+      'Coffee Week',
+      'Founders Day',
+      'Zonal Quality Meet',
+      'River Festival',
+      'Harvest Fair',
+      'Panel Birthday',
+      'Xyz',
+    ];
     const looks = names.map((n) => designTheme(n.toLowerCase().replace(/\W+/g, '-'), n, 'community'));
     looks.forEach((t) => expect(unknown(t)).toEqual([]));
     expect(new Set(looks.map((t) => t.pal.join())).size).toBe(names.length);
     expect(looks[0]!.hero).toBe('coffeecup:steam');
     for (const c of ['national', 'international', 'festival', 'professional', 'health', 'community'] as const)
-      for (let i = 0; i < 40; i++) expect(unknown(designTheme(`e${i}`, 'Something', c, i % 9 ? 'celebration' : 'solemn'))).toEqual([]);
+      for (let i = 0; i < 40; i++)
+        expect(unknown(designTheme(`e${i}`, 'Something', c, i % 9 ? 'celebration' : 'solemn'))).toEqual([]);
   });
 });
 export type { Occurrence };

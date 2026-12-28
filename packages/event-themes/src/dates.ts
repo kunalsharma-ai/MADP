@@ -13,9 +13,22 @@ export type DateRule =
   /** Days from Western Easter Sunday. */
   | { k: 'easter'; plus: number }
   /** A day in a calendar the platform knows (Hijri, Hebrew, Chinese). Hijri days start at the sighting of the moon. */
-  | { k: 'lunar'; cal: 'islamic-umalqura' | 'hebrew' | 'chinese'; m: number | string; d: number; plus?: number; tz?: number }
+  | {
+      k: 'lunar';
+      cal: 'islamic-umalqura' | 'hebrew' | 'chinese';
+      m: number | string;
+      d: number;
+      plus?: number;
+      tz?: number;
+    }
   /** An Indian lunar day: amanta month (0 Chaitra), tithi (0 to 29) and the moment of the day that decides it. */
-  | { k: 'tithi'; m: number; t: number; at: 'rise' | 'noon' | 'afternoon' | 'set' | 'evening' | 'midnight'; plus?: number }
+  | {
+      k: 'tithi';
+      m: number;
+      t: number;
+      at: 'rise' | 'noon' | 'afternoon' | 'set' | 'evening' | 'midnight';
+      plus?: number;
+    }
   /** The day after the Holika fire: lit on the full-moon evening, but not while the first half (bhadra) lasts past midnight. */
   | { k: 'holi' }
   /** The Sun enters a sidereal sign (0 Mesha); after sunset the next day counts. */
@@ -117,7 +130,8 @@ function tithiDays(y: number, r: Extract<DateRule, { k: 'tithi' }>): Day[] {
     const at = momentOf(day, r.at);
     const now = tithiAt(at);
     // the tithi of the rule is current at the deciding moment, or began and ended since the same moment yesterday
-    const skipped = prev >= 0 && now !== r.t && prev !== r.t && (now - prev + 30) % 30 === 2 && (prev + 1) % 30 === r.t;
+    const skipped =
+      prev >= 0 && now !== r.t && prev !== r.t && (now - prev + 30) % 30 === 2 && (prev + 1) % 30 === r.t;
     if ((now === r.t && prev !== r.t) || skipped) {
       const probe = skipped ? at - MS / 2 : at;
       // a tithi that touches no deciding moment is kept on the day it began
@@ -162,7 +176,11 @@ function work(rule: DateRule, y: number): Day[] {
     case 'lunar': {
       const plus = rule.plus ?? 0;
       return inYear(
-        [...lunarYear(rule.cal, y - 1).slice(-15), ...lunarYear(rule.cal, y), ...lunarYear(rule.cal, y + 1).slice(0, 15)]
+        [
+          ...lunarYear(rule.cal, y - 1).slice(-15),
+          ...lunarYear(rule.cal, y),
+          ...lunarYear(rule.cal, y + 1).slice(0, 15),
+        ]
           .filter((x) => String(rule.m).split('|').includes(x.m) && x.d === rule.d)
           .map((x) => addDays(rule.cal === 'chinese' ? realMonth(x.day, x.d, rule.tz ?? 8) : x.day, plus)),
       );
@@ -171,7 +189,8 @@ function work(rule: DateRule, y: number): Day[] {
       return inYear(tithiDays(y, rule).map((d) => addDays(d, rule.plus ?? 0)));
     case 'holi': {
       return tithiDays(y, { k: 'tithi', m: 11, t: 14, at: 'set' }).map((d) => {
-        const late = elongationAt(momentOf(d, 'midnight')) < 174 && tithiAt(momentOf(addDays(d, 1), 'noon')) === 14;
+        const late =
+          elongationAt(momentOf(d, 'midnight')) < 174 && tithiAt(momentOf(addDays(d, 1), 'noon')) === 14;
         return addDays(d, late ? 2 : 1);
       });
     }
@@ -195,14 +214,21 @@ function work(rule: DateRule, y: number): Day[] {
           continue;
         }
         // when the star comes twice in the solar month, the later one is kept; at two sunrises running, the first
-        if (Math.floor(siderealMoon(at) / (360 / 27)) === rule.n && (!found || daysBetween(found, toDay(t)) > 1))
+        if (
+          Math.floor(siderealMoon(at) / (360 / 27)) === rule.n &&
+          (!found || daysBetween(found, toDay(t)) > 1)
+        )
           found = toDay(t);
       }
       if (found) return [found];
       // In some years the star is never up at a sunrise; then the day it is up at noon counts.
       for (let t = Date.UTC(y, 0, 1); t < Date.UTC(y + 1, 0, 1); t += MS) {
         const at = momentOf(toDay(t), 'noon');
-        if (Math.floor(siderealSun(at) / 30) === rule.sign && Math.floor(siderealMoon(at) / (360 / 27)) === rule.n) return [toDay(t)];
+        if (
+          Math.floor(siderealSun(at) / 30) === rule.sign &&
+          Math.floor(siderealMoon(at) / (360 / 27)) === rule.n
+        )
+          return [toDay(t)];
       }
       return [];
     }

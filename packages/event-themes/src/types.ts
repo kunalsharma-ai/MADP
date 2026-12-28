@@ -6,7 +6,15 @@ export type Level = 1 | 2 | 3 | 4;
 export type Tone = 'celebration' | 'awareness' | 'solemn';
 export type Category = 'national' | 'international' | 'festival' | 'professional' | 'health' | 'community';
 /** Whose dashboard it is. `admin` is the MADP console. */
-export const AUDIENCES = ['consumer', 'professional', 'teen', 'patient', 'caregiver', 'hcp', 'admin'] as const;
+export const AUDIENCES = [
+  'consumer',
+  'professional',
+  'teen',
+  'patient',
+  'caregiver',
+  'hcp',
+  'admin',
+] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
 /**

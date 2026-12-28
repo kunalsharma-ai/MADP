@@ -2,7 +2,12 @@ import { blend, dot, glow, line, put, rgba, rnd, wrap, type Stage } from './draw
 
 const sag = (x: number, span: number, deep: number) => Math.sin((wrap(x, span) / span) * Math.PI) * deep;
 const rope = (s: Stage, span: number, deep: number, colour: string, w = 1.6) =>
-  line(s.c, Array.from({ length: Math.ceil(s.w / 10) + 2 }, (_, j) => [j * 10, 3 + sag(j * 10, span, deep)] as const), colour, w);
+  line(
+    s.c,
+    Array.from({ length: Math.ceil(s.w / 10) + 2 }, (_, j) => [j * 10, 3 + sag(j * 10, span, deep)] as const),
+    colour,
+    w,
+  );
 
 type Trim = (s: Stage) => void;
 /** What hangs from the top edge of the banner. `hang:<motif>` works for every drawing. */
@@ -44,7 +49,8 @@ export const TRIMS: Record<string, Trim> = {
       const turn = Math.sin(s.t * 1.4 + i * 0.6) * 0.09;
       if (i % 3) put(s, 'mangoleaf', x, y + 14, 27, turn);
       else {
-        for (let j = 0; j < 3; j++) put(s, 'marigold', x + turn * j * 12, y + 5 + j * 12, 17 - j * 2, s.t * 0.1);
+        for (let j = 0; j < 3; j++)
+          put(s, 'marigold', x + turn * j * 12, y + 5 + j * 12, 17 - j * 2, s.t * 0.1);
       }
     }
   },
@@ -63,7 +69,13 @@ export const TRIMS: Record<string, Trim> = {
       s.c.lineTo(18, 24);
       for (let j = 0; j < 6; j++) s.c.arc(15 - j * 6, 24, 3, 0, Math.PI);
       s.c.lineTo(-18, 0);
-      for (const [hx, hy, r] of [[0, 12, 5], [-11, 8, 2.4], [11, 8, 2.4], [-11, 17, 2.4], [11, 17, 2.4]] as const) {
+      for (const [hx, hy, r] of [
+        [0, 12, 5],
+        [-11, 8, 2.4],
+        [11, 8, 2.4],
+        [-11, 17, 2.4],
+        [11, 17, 2.4],
+      ] as const) {
         s.c.moveTo(hx + r, hy);
         s.c.arc(hx, hy, r, 0, 7, true);
       }
@@ -98,7 +110,16 @@ export const TRIMS: Record<string, Trim> = {
   circuit(s) {
     for (let x = 14, i = 0; x < s.w; x += 38, i++) {
       const len = 10 + rnd(i, 1) * 17;
-      line(s.c, [[x, 0], [x, len * 0.5], [x + 8, len]], rgba(s.pal[3], 0.5), 2);
+      line(
+        s.c,
+        [
+          [x, 0],
+          [x, len * 0.5],
+          [x + 8, len],
+        ],
+        rgba(s.pal[3], 0.5),
+        2,
+      );
       dot(s.c, x + 8, len, 3.6, rgba(s.pal[2], 0.45 + Math.sin(s.t * 1.8 + i * 1.7) * 0.4));
     }
   },
@@ -134,7 +155,12 @@ export const TRIMS: Record<string, Trim> = {
     });
     line(s.c, pts, rgba(s.pal[3], 0.3), 2);
     const head = Math.floor(wrap(s.t * 42, pts.length));
-    line(s.c, pts.slice(Math.max(0, head - 36), head + 1).concat(head < 2 ? [pts[0]!, pts[1]!] : []), s.pal[2], 2.8);
+    line(
+      s.c,
+      pts.slice(Math.max(0, head - 36), head + 1).concat(head < 2 ? [pts[0]!, pts[1]!] : []),
+      s.pal[2],
+      2.8,
+    );
   },
   soundline(s) {
     for (let x = 4, i = 0; x < s.w; x += 8, i++) {
@@ -156,7 +182,15 @@ export function drawTrim(s: Stage, trim: string) {
     s.c.save();
     s.c.translate(x, 3 + sag(x, step * 2, 6));
     s.c.rotate(Math.sin(s.t * 1.15 + i * 0.9) * 0.13);
-    line(s.c, [[0, 0], [0, long]], rgba(s.pal[3], 0.6), 1.3);
+    line(
+      s.c,
+      [
+        [0, 0],
+        [0, long],
+      ],
+      rgba(s.pal[3], 0.6),
+      1.3,
+    );
     put(s, motif, 0, long + size * 0.46, size);
     s.c.restore();
   }

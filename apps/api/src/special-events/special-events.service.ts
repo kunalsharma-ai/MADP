@@ -427,7 +427,7 @@ export class SpecialEvents implements OnApplicationBootstrap, OnModuleDestroy {
         );
       else if (p.run && !p.run.ok)
         alerts.push(
-          `${p.name} did not take the last calendar: ${p.run.message}. It keeps the one it has, and MADP tries again every 30 minutes.`,
+          `${p.name} did not take the last calendar: ${p.run.message.replace(/\.$/, '')}. It keeps the one it has, and MADP tries again every 30 minutes.`,
         );
     }
     const calendars = HOLIDAY_CALENDARS.map((c) => ({

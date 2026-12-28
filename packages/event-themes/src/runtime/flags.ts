@@ -4,7 +4,7 @@ import { drawShapes } from './draw.js';
 
 /**
  * National flags (Saudi Arabia's carries the declaration of faith, so it is not used as a decoration) on a 90 by 60 field, as data. `h`/`v`: stripes across or down, colour*weight. Then parts:
- * 
+ *
  * `circle x y r colour`, `star x y r colour [turn]`, `star7`, `box x y w h colour`, `tri colour`, `cross colour w x`,
  * `poly colour x y ...`, `motif name x y size a [b c d]`, `ring`, `jack x y w h`, `moon x y r colour back`.
  */
@@ -120,10 +120,18 @@ function paint(c: Ctx, code: string) {
     const n = raw.map(Number);
     const col = raw.filter((v) => v.startsWith('#'));
     switch (kind) {
-      case 'circle': disc(c, n[0]!, n[1]!, n[2]!, col[0]!); break;
-      case 'star': star(c, n[0]!, n[1]!, n[2]!, col[0]!, 5, n[4] ?? 0); break;
-      case 'star7': star(c, n[0]!, n[1]!, n[2]!, col[0]!, 7, 0, 0.45); break;
-      case 'star14': star(c, n[0]!, n[1]!, n[2]!, col[0]!, 14, 0, 0.55); break;
+      case 'circle':
+        disc(c, n[0]!, n[1]!, n[2]!, col[0]!);
+        break;
+      case 'star':
+        star(c, n[0]!, n[1]!, n[2]!, col[0]!, 5, n[4] ?? 0);
+        break;
+      case 'star7':
+        star(c, n[0]!, n[1]!, n[2]!, col[0]!, 7, 0, 0.45);
+        break;
+      case 'star14':
+        star(c, n[0]!, n[1]!, n[2]!, col[0]!, 14, 0, 0.55);
+        break;
       case 'box':
         c.fillStyle = col[0]!;
         c.fillRect(n[0]!, n[1]!, n[2]!, n[3]!);
@@ -143,8 +151,12 @@ function paint(c: Ctx, code: string) {
         c.lineTo(0, 60);
         c.fill();
         break;
-      case 'cross': seg(c, col[0]!, n[1]!, n[2]!, 0, n[2]!, 60, 0, 30, 90, 30); break;
-      case 'jack': jack(c, n[0]!, n[1]!, n[2]!, n[3]!); break;
+      case 'cross':
+        seg(c, col[0]!, n[1]!, n[2]!, 0, n[2]!, 60, 0, 30, 90, 30);
+        break;
+      case 'jack':
+        jack(c, n[0]!, n[1]!, n[2]!, n[3]!);
+        break;
       case 'moon':
         disc(c, n[0]!, n[1]!, n[2]!, col[0]!);
         disc(c, n[0]! + n[2]! * 0.28, n[1]!, n[2]! * 0.8, col[1]!);
@@ -192,7 +204,8 @@ function paint(c: Ctx, code: string) {
         break;
       case 'stars':
         for (let y = 0; y < 9; y++)
-          for (let x = 0; x < (y % 2 ? 5 : 6); x++) star(c, 3.4 + x * 6.2 + (y % 2 ? 3.1 : 0), 3.5 + y * 3.2, 1.5, '#ffffff');
+          for (let x = 0; x < (y % 2 ? 5 : 6); x++)
+            star(c, 3.4 + x * 6.2 + (y % 2 ? 3.1 : 0), 3.5 + y * 3.2, 1.5, '#ffffff');
         break;
       case 'za':
         seg(c, '#ffffff', 20, 30, 30, 90, 30, -6, -4, 34, 30, -6, 64, 34, 30);

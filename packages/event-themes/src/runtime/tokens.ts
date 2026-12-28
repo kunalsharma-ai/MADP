@@ -20,12 +20,17 @@ export interface EventTokens {
   /** Text and icons on `accent`. */
   onAccent: string;
   accent2: string;
+  /** The two accents as button fills that carry white text in both modes. */
+  fill: string;
+  fill2: string;
   /** Pale fill behind accent text. */
   soft: string;
   /** Page ground with a breath of the event in it. */
   ground: string;
   line: string;
   glow: string;
+  /** Dark shade of the event, for bars and panels that are dark in both modes. White text reads on it. */
+  deep: string;
 }
 export function eventTokens(theme: Theme, dark: boolean): EventTokens {
   const [a, b, c] = theme.pal;
@@ -39,9 +44,12 @@ export function eventTokens(theme: Theme, dark: boolean): EventTokens {
     accent,
     onAccent,
     accent2,
+    fill: readable(a, '#ffffff'),
+    fill2: readable(b, '#ffffff'),
     soft,
     ground: dark ? blend('#0b1120', b, 0.12) : blend('#ffffff', blend(a, c, 0.4), 0.055),
     line: blend(base, a, dark ? 0.34 : 0.2),
     glow: c,
+    deep: blend('#0b1024', a, 0.22),
   };
 }

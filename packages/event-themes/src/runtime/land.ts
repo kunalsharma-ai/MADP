@@ -81,7 +81,21 @@ mortarjar|b R(2,14,96,6,0) R(2,52,96,6,0) R(2,90,96,10,0)|c/80 R(10,26,14,26,4) 
 `);
 
 type Place = [name: string, at: number, size: number];
-type Base = 'none' | 'flat' | 'hills' | 'peaks' | 'snow' | 'dunes' | 'water' | 'rows' | 'floor' | 'soil' | 'sea' | 'city' | 'cloud' | 'lava';
+type Base =
+  | 'none'
+  | 'flat'
+  | 'hills'
+  | 'peaks'
+  | 'snow'
+  | 'dunes'
+  | 'water'
+  | 'rows'
+  | 'floor'
+  | 'soil'
+  | 'sea'
+  | 'city'
+  | 'cloud'
+  | 'lava';
 /** base ground, landmarks `name@where*size` (where 0-100 across, size as share of the scene's height), extra field motif. */
 const L = (base: Base, places = '', extra?: string): { base: Base; places: Place[]; extra?: string } => ({
   base,
@@ -98,8 +112,14 @@ const L = (base: Base, places = '', extra?: string): { base: Base; places: Place
 /** Where each scene stands. */
 export const LANDS: Record<string, { base: Base; places: Place[]; extra?: string }> = {
   none: L('none'),
-  backwater: L('water', 'palmtree@6*62 palmtree@14*48 hut@30*28 palmtree@44*54 palmtree@93*66 palmtree@99*50'),
-  bamboogrove: L('flat', 'bamboostalk@4*80 bamboostalk@12*64 bamboostalk@28*56 bamboostalk@46*68 bamboostalk@90*78 bamboostalk@97*86'),
+  backwater: L(
+    'water',
+    'palmtree@6*62 palmtree@14*48 hut@30*28 palmtree@44*54 palmtree@93*66 palmtree@99*50',
+  ),
+  bamboogrove: L(
+    'flat',
+    'bamboostalk@4*80 bamboostalk@12*64 bamboostalk@28*56 bamboostalk@46*68 bamboostalk@90*78 bamboostalk@97*86',
+  ),
   bank: L('floor', 'bank@16*46 bank@52*40 tower@38*52 glass@94*60'),
   books: L('floor', 'shelf@7*62 shelf@22*62 shelf@37*62 shelf@52*62 shelf@67*62 shelf@82*62 shelf@97*62'),
   bridgeland: L('water', 'bridgetower@18*70 bridgetower@50*70 bridgetower@94*70'),
@@ -110,7 +130,10 @@ export const LANDS: Record<string, { base: Base; places: Place[]; extra?: string
   clouds: L('cloud'),
   coast: L('water', 'palmtree@5*60 beaconland@40*50 boatland@56*22 palmtree@95*62'),
   colosseum: L('flat', 'colosseum@42*44 poplar@16*42 poplar@21*36 poplar@92*46 poplar@97*38'),
-  columns: L('floor', 'colosscolumn@5*78 colosscolumn@20*78 colosscolumn@35*78 colosscolumn@50*78 colosscolumn@97*78'),
+  columns: L(
+    'floor',
+    'colosscolumn@5*78 colosscolumn@20*78 colosscolumn@35*78 colosscolumn@50*78 colosscolumn@97*78',
+  ),
   datacentre: L('floor', 'rack@5*60 rack@15*60 rack@25*60 rack@35*60 rack@45*60 rack@55*60 rack@95*60'),
   desert: L('dunes', 'saguaro@12*34 saguaro@48*22 saguaro@95*38'),
   doha: L('water', 'sail@20*44 tower@30*50 spire@38*58 glass@46*46 burj@54*54 tower@92*44 spire@97*56'),
@@ -119,14 +142,20 @@ export const LANDS: Record<string, { base: Base; places: Place[]; extra?: string
   factory: L('flat', 'factory@14*40 factory@34*46 factory@54*38 factory@95*48'),
   fields: L('rows', 'hut@24*24 roundtree@40*30 roundtree@94*36'),
   fjord: L('snow', 'cottage@36*20 cottage@43*17 boatland@54*18'),
-  forest: L('hills', 'pinetree@5*56 pinetree@13*46 pinetree@22*60 pinetree@32*44 pinetree@42*54 pinetree@52*40 pinetree@90*58 pinetree@97*66'),
+  forest: L(
+    'hills',
+    'pinetree@5*56 pinetree@13*46 pinetree@22*60 pinetree@32*44 pinetree@42*54 pinetree@52*40 pinetree@90*58 pinetree@97*66',
+  ),
   fuji: L('snow', 'torii@42*30 pinetree@94*34'),
   gallery: L('floor', 'frame@12*40 frame@32*48 frame@52*38 frame@96*42'),
   garage: L('floor', 'garagecar@24*30 garagecar@50*26 shopfront@94*42'),
   garden: L('hills', 'fruittree@10*42 roundtree@30*30 fruittree@48*34 fruittree@95*46'),
   gate: L('flat', 'gateway@42*50 roundtree@16*32 roundtree@94*36'),
   goldentemple: L('water', 'goldtemple@44*48 dome@14*30 dome@95*32'),
-  graves: L('flat', 'cross@6*20 cross@14*20 cross@22*20 cross@30*20 cross@38*20 cross@46*20 cross@54*20 cross@90*20 cross@97*20'),
+  graves: L(
+    'flat',
+    'cross@6*20 cross@14*20 cross@22*20 cross@30*20 cross@38*20 cross@46*20 cross@54*20 cross@90*20 cross@97*20',
+  ),
   graveyard: L('hills', 'gravestones@14*26 baretree@30*62 gravestones@46*24 baretree@95*56'),
   hanok: L('peaks', 'hanok@16*28 hanok@36*34 hanok@55*26 pinetree@95*40'),
   harbour: L('water', 'harbourbridge@20*46 operahouse@46*32 tower@92*42 glass@97*50'),
@@ -152,7 +181,10 @@ export const LANDS: Record<string, { base: Base; places: Place[]; extra?: string
   paris: L('flat', 'eiffel@42*76 cottage@16*26 block@26*24 block@56*24 cottage@95*30'),
   parthenon: L('hills', 'parthenon@42*42 poplar@16*40 poplar@22*32 poplar@95*44'),
   pharmacy: L('floor', 'mortarjar@10*54 mortarjar@28*54 mortarjar@46*54 mortarjar@96*54'),
-  pines: L('snow', 'pinetree@4*52 pinetree@11*40 cottage@24*24 pinetree@34*46 cottage@46*20 pinetree@54*34 pinetree@91*50 pinetree@97*60'),
+  pines: L(
+    'snow',
+    'pinetree@4*52 pinetree@11*40 cottage@24*24 pinetree@34*46 cottage@46*20 pinetree@54*34 pinetree@91*50 pinetree@97*60',
+  ),
   poppyfield: L('rows', 'roundtree@40*24 roundtree@95*30', 'poppy'),
   pyramid: L('hills', 'steppyramid@42*48 palmtree@14*42 saguaro@24*26 palmtree@95*46'),
   pyramids: L('dunes', 'pyramid@16*42 pyramid@38*58 pyramid@56*32 palmtree@95*44'),
@@ -206,18 +238,30 @@ function still(s: Stage, name: string, land: (typeof LANDS)[string]) {
   const deep = s.dark ? blend(pal[1], '#0b1020', 0.55) : blend(pal[1], '#ffffff', 0.78);
   const mid = s.dark ? blend(pal[1], '#0b1020', 0.32) : blend(pal[1], '#ffffff', 0.7);
   const far = blend(s.dark ? pal[1] : blend(pal[1], '#ffffff', 0.86), s.dark ? pal[0] : pal[3], 0.3);
-  const tones: Palette = [mid, deep, s.dark ? pal[2] : blend(pal[2], '#ffffff', 0.45), blend(pal[3], mid, 0.25)];
+  const tones: Palette = [
+    mid,
+    deep,
+    s.dark ? pal[2] : blend(pal[2], '#ffffff', 0.45),
+    blend(pal[3], mid, 0.25),
+  ];
   const ground = (y: number, amp: number, len: number, off: number, colour: string, rough = 0) => {
     c.fillStyle = colour;
     c.beginPath();
     c.moveTo(0, h);
-    for (let x = 0; x <= w + 8; x += 8) c.lineTo(x, h * y - Math.sin(x / len + off) * h * amp - Math.sin(x / (len * 0.37) + off * 2) * h * amp * rough);
+    for (let x = 0; x <= w + 8; x += 8)
+      c.lineTo(
+        x,
+        h * y - Math.sin(x / len + off) * h * amp - Math.sin(x / (len * 0.37) + off * 2) * h * amp * rough,
+      );
     c.lineTo(w, h);
     c.fill();
   };
   const ridge = (y: number, tall: number, step: number, seed: number, colour: string, cap?: string) => {
     for (let i = -1; i * step < w + step; i++) {
-      const [x, top] = [i * step + rnd(i + 9, seed) * step * 0.4, h * (y - tall * (0.6 + rnd(i + 9, seed + 1) * 0.6))];
+      const [x, top] = [
+        i * step + rnd(i + 9, seed) * step * 0.4,
+        h * (y - tall * (0.6 + rnd(i + 9, seed + 1) * 0.6)),
+      ];
       const half = step * (0.75 + rnd(i + 9, seed + 2) * 0.35);
       c.fillStyle = colour;
       c.beginPath();
@@ -231,16 +275,35 @@ function still(s: Stage, name: string, land: (typeof LANDS)[string]) {
         c.beginPath();
         c.moveTo(x, top);
         const k = half * 0.3;
-        for (const [dx, dy] of [[k, 1], [k * 0.45, 0.72], [0, 1.1], [-k * 0.45, 0.7], [-k, 1]] as const) c.lineTo(x + dx, top + drop * dy);
+        for (const [dx, dy] of [
+          [k, 1],
+          [k * 0.45, 0.72],
+          [0, 1.1],
+          [-k * 0.45, 0.7],
+          [-k, 1],
+        ] as const)
+          c.lineTo(x + dx, top + drop * dy);
         c.fill();
       }
     }
   };
   switch (land.base) {
-    case 'hills': ground(0.76, 0.06, 150, 1, far, 0.3); ground(0.86, 0.045, 210, 3, deep, 0.2); break;
-    case 'peaks': ridge(0.86, 0.36, 190, 3, far); ground(0.88, 0.03, 180, 2, deep, 0.3); break;
-    case 'snow': ridge(0.9, 0.44, 230, 5, far, s.dark ? '#eef4ff' : '#ffffff'); ground(0.88, 0.03, 200, 2, s.dark ? blend(pal[3], '#dbe7f5', 0.6) : '#ffffff', 0.3); break;
-    case 'dunes': ground(0.76, 0.07, 190, 1, blend(far, pal[2], 0.35)); ground(0.87, 0.05, 240, 4, blend(deep, pal[2], 0.28)); break;
+    case 'hills':
+      ground(0.76, 0.06, 150, 1, far, 0.3);
+      ground(0.86, 0.045, 210, 3, deep, 0.2);
+      break;
+    case 'peaks':
+      ridge(0.86, 0.36, 190, 3, far);
+      ground(0.88, 0.03, 180, 2, deep, 0.3);
+      break;
+    case 'snow':
+      ridge(0.9, 0.44, 230, 5, far, s.dark ? '#eef4ff' : '#ffffff');
+      ground(0.88, 0.03, 200, 2, s.dark ? blend(pal[3], '#dbe7f5', 0.6) : '#ffffff', 0.3);
+      break;
+    case 'dunes':
+      ground(0.76, 0.07, 190, 1, blend(far, pal[2], 0.35));
+      ground(0.87, 0.05, 240, 4, blend(deep, pal[2], 0.28));
+      break;
     case 'rows': {
       ground(0.8, 0.025, 260, 1, far);
       ground(0.87, 0.01, 300, 2, deep);
@@ -258,9 +321,12 @@ function still(s: Stage, name: string, land: (typeof LANDS)[string]) {
       ground(0.62, 0.02, 200, 1, '#4d7c0f');
       ground(0.65, 0.02, 200, 1, '#6b4423');
       ground(0.8, 0.03, 160, 2, '#4a2f18');
-      for (let i = 0; i < 40; i++) dot(c, rnd(i, 1) * w, h * (0.72 + rnd(i, 2) * 0.28), 2 + rnd(i, 3) * 4, rgba('#c89058', 0.5));
+      for (let i = 0; i < 40; i++)
+        dot(c, rnd(i, 1) * w, h * (0.72 + rnd(i, 2) * 0.28), 2 + rnd(i, 3) * 4, rgba('#c89058', 0.5));
       break;
-    case 'sea': ground(0.9, 0.03, 130, 1, blend(deep, pal[2], 0.25), 0.4); break;
+    case 'sea':
+      ground(0.9, 0.03, 130, 1, blend(deep, pal[2], 0.25), 0.4);
+      break;
     case 'floor':
       c.fillStyle = deep;
       c.fillRect(0, h * 0.87, w, h);
@@ -272,7 +338,15 @@ function still(s: Stage, name: string, land: (typeof LANDS)[string]) {
       for (let i = 0; i < 16; i++) {
         c.fillStyle = 'rgba(30,41,59,0.2)';
         c.beginPath();
-        c.ellipse(rnd(i, 1) * w, h * (0.9 + rnd(i, 2) * 0.09), 10 + rnd(i, 3) * 24, 3 + rnd(i, 3) * 5, 0, 0, TAU);
+        c.ellipse(
+          rnd(i, 1) * w,
+          h * (0.9 + rnd(i, 2) * 0.09),
+          10 + rnd(i, 3) * 24,
+          3 + rnd(i, 3) * 5,
+          0,
+          0,
+          TAU,
+        );
         c.fill();
       }
       break;
@@ -286,12 +360,17 @@ function still(s: Stage, name: string, land: (typeof LANDS)[string]) {
           if (rnd(i, 7) > 0.7) c.fillRect(x + bw / 2 - 1, h - bh - h * 0.07, 2, h * 0.07);
           if (layer) {
             c.fillStyle = rgba(tones[2], 0.85);
-            for (let wy = h - bh + 7; wy < h - 6; wy += 10) for (let wx = x + 5; wx < x + bw - 6; wx += 9) if (rnd(wx * 3.1 + wy, i) > 0.52) c.fillRect(wx, wy, 3.6, 4.6);
+            for (let wy = h - bh + 7; wy < h - 6; wy += 10)
+              for (let wx = x + 5; wx < x + bw - 6; wx += 9)
+                if (rnd(wx * 3.1 + wy, i) > 0.52) c.fillRect(wx, wy, 3.6, 4.6);
           }
           x += bw + (layer ? 1 : 0);
         }
       break;
-    case 'flat': ground(0.83, 0.012, 280, 1, far); ground(0.88, 0.008, 320, 2, deep); break;
+    case 'flat':
+      ground(0.83, 0.012, 280, 1, far);
+      ground(0.88, 0.008, 320, 2, deep);
+      break;
     case 'cloud':
     case 'water':
     case 'none':
@@ -302,7 +381,8 @@ function still(s: Stage, name: string, land: (typeof LANDS)[string]) {
       c.beginPath();
       const at = w * 0.76 + side * h * 0.62;
       c.moveTo(at, h * 0.92);
-      for (let y = 0.92; y > 0.1; y -= 0.06) c.lineTo(at + side * (Math.sin(y * 22) * 9 + (0.92 - y) * h * 0.16), h * y);
+      for (let y = 0.92; y > 0.1; y -= 0.06)
+        c.lineTo(at + side * (Math.sin(y * 22) * 9 + (0.92 - y) * h * 0.16), h * y);
       c.lineTo(side < 0 ? 0 : w, h * 0.2);
       c.lineTo(side < 0 ? 0 : w, h * 0.92);
       c.fill();
@@ -310,7 +390,15 @@ function still(s: Stage, name: string, land: (typeof LANDS)[string]) {
   if (name === 'tablemountain') {
     c.fillStyle = far;
     c.beginPath();
-    for (const [x, y] of [[0.05, 1], [0.14, 0.44], [0.17, 0.36], [0.5, 0.36], [0.54, 0.46], [0.68, 1]] as const) c.lineTo(w * x, h * y);
+    for (const [x, y] of [
+      [0.05, 1],
+      [0.14, 0.44],
+      [0.17, 0.36],
+      [0.5, 0.36],
+      [0.54, 0.46],
+      [0.68, 1],
+    ] as const)
+      c.lineTo(w * x, h * y);
     c.fill();
   }
   const foot = { water: 0.86, lava: 0.88, snow: 0.9, floor: 0.88, sea: 0.92 }[land.base as string] ?? 0.9;
@@ -332,7 +420,14 @@ function still(s: Stage, name: string, land: (typeof LANDS)[string]) {
     for (let i = 0; i < n; i++) {
       const size = 22 + rnd(i, 2) * 16;
       const pic = s.sprite(land.extra, size);
-      if (pic) c.drawImage(pic, ((i + rnd(i, 1)) / n) * w - size / 2, h - size * (0.75 + rnd(i, 3) * 0.3), size, size);
+      if (pic)
+        c.drawImage(
+          pic,
+          ((i + rnd(i, 1)) / n) * w - size / 2,
+          h - size * (0.75 + rnd(i, 3) * 0.3),
+          size,
+          size,
+        );
     }
   }
 }
@@ -345,15 +440,30 @@ function moving(s: Stage, land: (typeof LANDS)[string]) {
       c.fillStyle = rgba(blend(sea, s.dark ? '#0b1020' : pal[3], i * 0.18), 0.92);
       c.beginPath();
       c.moveTo(0, h);
-      for (let x = 0; x <= w + 14; x += 14) c.lineTo(x, h * (0.855 + i * 0.045) + Math.sin(x / (52 + i * 14) + s.t * (0.7 - i * 0.12) + i) * 3);
+      for (let x = 0; x <= w + 14; x += 14)
+        c.lineTo(x, h * (0.855 + i * 0.045) + Math.sin(x / (52 + i * 14) + s.t * (0.7 - i * 0.12) + i) * 3);
       c.lineTo(w, h);
       c.fill();
     }
     c.fillStyle = rgba(pal[3], 0.4);
-    for (let i = 0; i < w / 60; i++) c.fillRect(wrap(rnd(i, 1) * w + Math.sin(s.t * 0.5 + i) * 12, w), h * (0.89 + rnd(i, 2) * 0.1), 10 + rnd(i, 3) * 20, 1.6);
+    for (let i = 0; i < w / 60; i++)
+      c.fillRect(
+        wrap(rnd(i, 1) * w + Math.sin(s.t * 0.5 + i) * 12, w),
+        h * (0.89 + rnd(i, 2) * 0.1),
+        10 + rnd(i, 3) * 20,
+        1.6,
+      );
   }
   if (land.base === 'cloud')
-    for (let i = 0; i < 12; i++) glow(c, (i / 11) * w + Math.sin(s.t * 0.2 + i) * 20, h * (1 + (i % 2) * 0.05), h * 0.34, blend(pal[3], '#ffffff', 0.55), 0.55);
+    for (let i = 0; i < 12; i++)
+      glow(
+        c,
+        (i / 11) * w + Math.sin(s.t * 0.2 + i) * 20,
+        h * (1 + (i % 2) * 0.05),
+        h * 0.34,
+        blend(pal[3], '#ffffff', 0.55),
+        0.55,
+      );
   if (land.places.some(([m]) => m === 'windmill'))
     for (const [i, [mark, at, size]] of land.places.entries()) {
       if (mark !== 'windmill' || (w < 620 && i % 2)) continue;

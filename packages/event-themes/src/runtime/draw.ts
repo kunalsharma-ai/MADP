@@ -21,12 +21,20 @@ export const rgba = (hex: string, a: number) => `rgba(${rgb(hex).join(',')},${a}
 /** Colour a, moved towards colour b by t. */
 export const blend = (a: string, b: string, t: number) => {
   const [x, y] = [rgb(a), rgb(b)];
-  return `#${x.map((v, i) => Math.round(mix(v, y[i]!, t)).toString(16).padStart(2, '0')).join('')}`;
+  return `#${x
+    .map((v, i) =>
+      Math.round(mix(v, y[i]!, t))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 };
 
 /** WCAG relative luminance. */
 export const luminance = (hex: string) => {
-  const [r, g, b] = rgb(hex).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  const [r, g, b] = rgb(hex).map((v) =>
+    v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
+  ) as [number, number, number];
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 /** The palette for drawings on a dark ground: the same hues, never so deep that they sink into it. */
@@ -112,7 +120,17 @@ export function spriteCache(pal: Palette, dpr: number) {
 }
 
 /** Draws a motif centred on x, y. */
-export function put(s: Stage, name: string, x: number, y: number, size: number, turn = 0, alpha = 1, sx = 1, sy = 1) {
+export function put(
+  s: Stage,
+  name: string,
+  x: number,
+  y: number,
+  size: number,
+  turn = 0,
+  alpha = 1,
+  sx = 1,
+  sy = 1,
+) {
   if (alpha <= 0.01 || size <= 0) return;
   const pic = s.sprite(name, size);
   if (!pic) return;

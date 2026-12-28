@@ -32,7 +32,9 @@ export const AUDIENCE: Record<AudienceName, string> = {
   hcp: 'Healthcare professional',
   admin: 'MADP console',
 };
-const MONTH = 'January February March April May June July August September October November December'.split(' ');
+const MONTH = 'January February March April May June July August September October November December'.split(
+  ' ',
+);
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Written out here: the server's and the browser's own date formats differ in small ways.
 const at = (day: string) => day.split('-').map(Number) as [number, number, number];

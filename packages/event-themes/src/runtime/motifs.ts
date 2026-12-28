@@ -12,8 +12,21 @@ export interface Shape {
 export type Palette = readonly [string, string, string, string];
 
 const FIXED: Record<string, string> = {
-  w: '#ffffff', k: '#1f2430', r: '#dc2626', y: '#fbbf24', o: '#f97316', g: '#22a35a', u: '#2563eb', p: '#f472b6',
-  v: '#8b5cf6', n: '#8b5a2b', m: '#fdf3dc', e: '#94a3b8', l: '#e5eaf2', t: '#14b8a6', f: '#e8b48a',
+  w: '#ffffff',
+  k: '#1f2430',
+  r: '#dc2626',
+  y: '#fbbf24',
+  o: '#f97316',
+  g: '#22a35a',
+  u: '#2563eb',
+  p: '#f472b6',
+  v: '#8b5cf6',
+  n: '#8b5a2b',
+  m: '#fdf3dc',
+  e: '#94a3b8',
+  l: '#e5eaf2',
+  t: '#14b8a6',
+  f: '#e8b48a',
 };
 export const paintOf = (paint: string, pal: Palette) =>
   'abcd'.includes(paint) ? pal['abcd'.indexOf(paint)]! : (FIXED[paint] ?? paint);
@@ -108,7 +121,8 @@ export function parseArt(art: string): Shape[] {
       if (!body) continue;
       const call = /^([A-Z])\(([^)]*)\)$/.exec(body);
       const path = call ? SHAPES[call[1]!]!(call[2]!.split(',').map(Number)) : body;
-      if (path.includes('NaN') || /[^MLTHVQCAZ0-9 .\-]/.test(path)) throw new Error(`Unknown path in "${part}"`);
+      if (path.includes('NaN') || /[^MLTHVQCAZ0-9 .\-]/.test(path))
+        throw new Error(`Unknown path in "${part}"`);
       d += flip ? path + mirror(path) : path;
     }
     return { paint: paint[2]!, line: Number(paint[1] ?? 0), alpha: Number(paint[3] ?? 100) / 100, d };

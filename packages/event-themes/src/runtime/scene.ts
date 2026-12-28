@@ -9,7 +9,13 @@ import { drawTrim } from './trims.js';
 
 /** How lively each audience's dashboard is. */
 export const DENSITY: Record<Audience, number> = {
-  consumer: 1, teen: 1.15, professional: 0.6, hcp: 0.5, patient: 0.6, caregiver: 0.6, admin: 0.55,
+  consumer: 1,
+  teen: 1.15,
+  professional: 0.6,
+  hcp: 0.5,
+  patient: 0.6,
+  caregiver: 0.6,
+  admin: 0.55,
 };
 /** Audiences whose centrepiece and scenes move at half pace. */
 const CALM = new Set<Audience>(['patient', 'caregiver', 'hcp']);
@@ -26,10 +32,23 @@ export interface SceneOptions {
   still: boolean;
   day?: number;
 }
-interface Puff { x: number; y: number; at: number; seed: number; }
+interface Puff {
+  x: number;
+  y: number;
+  at: number;
+  seed: number;
+}
 
-const SKY = new Set('aurora sunrise moon stars beams clouds rainbow mandala geometry tiles grid blueprint mesh stripes breath gears hexes irisring bars fingerprint bokeh prism powder splat brush'.split(' '));
-const FRONT = new Set('fall drift rise swirl snow rain confetti embers flames hop grass float splash bubbles orbit swim trail birds shooting candlecount fireworks'.split(' '));
+const SKY = new Set(
+  'aurora sunrise moon stars beams clouds rainbow mandala geometry tiles grid blueprint mesh stripes breath gears hexes irisring bars fingerprint bokeh prism powder splat brush'.split(
+    ' ',
+  ),
+);
+const FRONT = new Set(
+  'fall drift rise swirl snow rain confetti embers flames hop grass float splash bubbles orbit swim trail birds shooting candlecount fireworks'.split(
+    ' ',
+  ),
+);
 
 /** Paints one whole frame. Kept apart from the loop so a still picture and a test can use it too. */
 export function paintScene(s: Stage, o: SceneOptions, puffs: Puff[] = []) {
@@ -104,7 +123,14 @@ function hero(s: Stage, o: SceneOptions, calm: boolean) {
   theme.with.forEach((mate, i) => {
     const side = i % 2 ? 1 : -1;
     const mx = x + side * size * (narrow ? 0.62 : 0.86) + Math.sin(t * 0.5 + i) * 5;
-    put(s, mate, mx, y + size * (0.26 - i * 0.12) + Math.sin(t * (calm ? 0.6 : 1.1) + i * 2) * 7, size * 0.36, Math.sin(t * 0.8 + i) * 0.13);
+    put(
+      s,
+      mate,
+      mx,
+      y + size * (0.26 - i * 0.12) + Math.sin(t * (calm ? 0.6 : 1.1) + i * 2) * 7,
+      size * 0.36,
+      Math.sin(t * 0.8 + i) * 0.13,
+    );
   });
 }
 
@@ -115,10 +141,36 @@ function emits(s: Stage, what: string, x: number, y: number, size: number) {
     const a = Math.sin(p * Math.PI);
     if (what === 'spark') {
       const dir = i * 2.4 + Math.floor(t * 0.6 + i / 9);
-      put(s, 'spark', x + Math.cos(dir) * size * (0.35 + p * 0.45), y + Math.sin(dir) * size * (0.35 + p * 0.42), 17 * a, dir, a);
-    } else if (what === 'steam') glow(c, x + Math.sin(p * 6 + i) * size * 0.13, y - size * (0.3 + p * 0.55), size * (0.07 + p * 0.13), '#ffffff', a * 0.34);
-    else if (what === 'drop') put(s, 'drop', x + (rnd(i, 3) - 0.5) * size * 0.75, y + size * (0.2 + p * 0.5), 12 * a, 0, a);
-    else if (what === 'note') put(s, 'spark', x - size * 0.3 + p * size * 0.8, y - size * (0.25 + p * 0.4) + Math.sin(p * 9 + i) * 9, 12 * a, p * 3, a);
+      put(
+        s,
+        'spark',
+        x + Math.cos(dir) * size * (0.35 + p * 0.45),
+        y + Math.sin(dir) * size * (0.35 + p * 0.42),
+        17 * a,
+        dir,
+        a,
+      );
+    } else if (what === 'steam')
+      glow(
+        c,
+        x + Math.sin(p * 6 + i) * size * 0.13,
+        y - size * (0.3 + p * 0.55),
+        size * (0.07 + p * 0.13),
+        '#ffffff',
+        a * 0.34,
+      );
+    else if (what === 'drop')
+      put(s, 'drop', x + (rnd(i, 3) - 0.5) * size * 0.75, y + size * (0.2 + p * 0.5), 12 * a, 0, a);
+    else if (what === 'note')
+      put(
+        s,
+        'spark',
+        x - size * 0.3 + p * size * 0.8,
+        y - size * (0.25 + p * 0.4) + Math.sin(p * 9 + i) * 9,
+        12 * a,
+        p * 3,
+        a,
+      );
     else if (i < 3) {
       c.strokeStyle = rgba(pal[3], 0.55 * (1 - p));
       c.lineWidth = 2.5;
@@ -137,7 +189,15 @@ function taps(s: Stage, theme: Theme, p: Puff) {
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * TAU + p.seed;
     const d = (1 - (1 - q) ** 3) * (46 + rnd(i, p.seed) * 40);
-    put(s, theme.tap[i % theme.tap.length] ?? 'spark', p.x + Math.cos(a) * d, p.y + Math.sin(a) * d + q * q * 46, 25, q * 3 * (i % 2 ? 1 : -1), clamp((1 - q) * 1.8));
+    put(
+      s,
+      theme.tap[i % theme.tap.length] ?? 'spark',
+      p.x + Math.cos(a) * d,
+      p.y + Math.sin(a) * d + q * q * 46,
+      25,
+      q * 3 * (i % 2 ? 1 : -1),
+      clamp((1 - q) * 1.8),
+    );
   }
 }
 
@@ -177,7 +237,11 @@ export function mountScene(el: HTMLCanvasElement, o: SceneOptions): Scene {
   const draw = (t: number) => {
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, w, h);
-    paintScene({ c, w, h, t, pal: o.theme.pal, density, front, dark: front || o.dark, dpr, day: o.day ?? 1, sprite }, o, puffs);
+    paintScene(
+      { c, w, h, t, pal: o.theme.pal, density, front, dark: front || o.dark, dpr, day: o.day ?? 1, sprite },
+      o,
+      puffs,
+    );
   };
   const size = () => {
     const box = el.getBoundingClientRect();
@@ -219,7 +283,8 @@ export function mountScene(el: HTMLCanvasElement, o: SceneOptions): Scene {
   }
   return {
     tap(x, y) {
-      if (!o.still && o.tone !== 'solemn') puffs = [...puffs.slice(-4), { x, y, at: last, seed: Math.floor(x + y) % 7 }];
+      if (!o.still && o.tone !== 'solemn')
+        puffs = [...puffs.slice(-4), { x, y, at: last, seed: Math.floor(x + y) % 7 }];
     },
     destroy() {
       running.delete(tick);
@@ -230,11 +295,15 @@ export function mountScene(el: HTMLCanvasElement, o: SceneOptions): Scene {
 }
 
 /** Plays the opening once over the whole window. It never takes a click, and removes itself. */
-export function playOpening(o: Pick<SceneOptions, 'theme' | 'tone' | 'audience'>, host: HTMLElement = document.body): () => void {
+export function playOpening(
+  o: Pick<SceneOptions, 'theme' | 'tone' | 'audience'>,
+  host: HTMLElement = document.body,
+): () => void {
   const open = OPENERS[o.tone === 'solemn' ? 'fade' : o.theme.open] ?? OPENERS.fade!;
   const el = document.createElement('canvas');
   el.setAttribute('aria-hidden', 'true');
-  el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2147483000;contain:strict';
+  el.style.cssText =
+    'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2147483000;contain:strict';
   const c = el.getContext('2d');
   if (!c) return () => {};
   const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -253,7 +322,23 @@ export function playOpening(o: Pick<SceneOptions, 'theme' | 'tone' | 'audience'>
     if (p >= 1) return stop();
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, w, h);
-    open({ c, w, h, t: (now - start) / 1000, pal: o.theme.pal, density: 1, front: true, dark: true, dpr, day: 1, sprite }, p, o.theme.tap);
+    open(
+      {
+        c,
+        w,
+        h,
+        t: (now - start) / 1000,
+        pal: o.theme.pal,
+        density: 1,
+        front: true,
+        dark: true,
+        dpr,
+        day: 1,
+        sprite,
+      },
+      p,
+      o.theme.tap,
+    );
   };
   host.append(el);
   running.add(tick);

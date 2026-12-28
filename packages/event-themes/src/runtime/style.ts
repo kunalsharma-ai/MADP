@@ -13,7 +13,7 @@ export const CSS = `
 .evt-eye{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;font-weight:700;line-height:1.3}
 .evt-eye span{background:rgba(255,255,255,.18);border-radius:99px;padding:4px 11px}
 .evt-eye .evt-when{background:var(--evt-glow);color:#1b1408;font-variant-numeric:tabular-nums}
-.evt h2{margin:0;color:#fff;font:inherit;font-size:clamp(20px,2.5vw,32px);font-weight:800;line-height:1.16;letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere}
+.evt h2{margin:0;color:#fff!important;font:inherit;font-size:clamp(20px,2.5vw,32px);font-weight:800;line-height:1.16;letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere}
 .evt p{margin:0;color:rgba(255,255,255,.94);font-size:14.5px;line-height:1.5;text-wrap:pretty}
 .evt-also{font-size:12.5px;color:rgba(255,255,255,.9);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
 .evt-also i{font-style:normal;display:inline-flex;gap:5px;align-items:center}

@@ -98,8 +98,7 @@ export function delhiSun(y: number, m: number, d: number): { rise: number; set: 
   if (eq > 180) eq -= 360;
   const noon = noonGuess - eq * 4 * 60_000;
   const h =
-    Math.acos(
-      (sin(-0.833) - Math.sin(lat * RAD) * Math.sin(dec)) / (Math.cos(lat * RAD) * Math.cos(dec)),
-    ) / RAD;
+    Math.acos((sin(-0.833) - Math.sin(lat * RAD) * Math.sin(dec)) / (Math.cos(lat * RAD) * Math.cos(dec))) /
+    RAD;
   return { rise: noon - (h / 15) * 3_600_000, set: noon + (h / 15) * 3_600_000, noon };
 }

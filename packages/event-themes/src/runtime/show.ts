@@ -15,6 +15,8 @@ export interface ShowOptions {
   /** First name for the greeting. */
   name?: string;
   dark?: boolean;
+  /** The site's own "reduce motion" setting: a still picture, as with the device's setting. */
+  still?: boolean;
   /** Box the page picture is put into, behind everything else. Leave out for a banner alone. */
   page?: HTMLElement | null;
   /** The site puts the event's colours on, or takes them off (null). */
@@ -36,14 +38,23 @@ export interface Show {
 
 const two = (n: number) => String(n).padStart(2, '0');
 /** Today where the person is. */
-export const localDay = (d = new Date()): Day => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+export const localDay = (d = new Date()): Day =>
+  `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 
 const keep = {
   get(key: string) {
-    try { return localStorage.getItem(key); } catch { return null; }
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
   },
   set(key: string, value: string) {
-    try { localStorage.setItem(key, value); } catch { /* Private window: the choice lasts until the page closes. */ }
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* Private window: the choice lasts until the page closes. */
+    }
   },
 };
 const PAUSED = 'evt-paused';
@@ -53,12 +64,18 @@ export const greet = (text: string, name?: string) =>
   name ? text.replaceAll('{name}', name) : text.replace(/,?\s*\{name\}/g, '');
 export function headline(c: Choice, name?: string): string {
   if (c.phase === 'on' || c.main.tone === 'solemn') return greet(c.main.greeting, name);
-  return greet(c.daysLeft === 1 ? `${c.main.name} is tomorrow, {name}` : `${c.main.name} is almost here, {name}`, name);
+  return greet(
+    c.daysLeft === 1 ? `${c.main.name} is tomorrow, {name}` : `${c.main.name} is almost here, {name}`,
+    name,
+  );
 }
 export function when(c: Choice, now = new Date(), live = true): string {
   if (c.phase === 'lead') return c.daysLeft === 1 ? 'Tomorrow' : `${c.daysLeft} days to go`;
   if (live && c.main.id === 'new-years-eve') {
-    const left = Math.max(0, Math.floor((new Date(now.getFullYear() + 1, 0, 1).getTime() - now.getTime()) / 1000));
+    const left = Math.max(
+      0,
+      Math.floor((new Date(now.getFullYear() + 1, 0, 1).getTime() - now.getTime()) / 1000),
+    );
     return `${two(Math.floor(left / 3600))}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)} to midnight`;
   }
   if (c.length === 1) return 'Today';
@@ -90,7 +107,7 @@ export function startShow(first: ShowOptions): Show {
   let backdrop: HTMLCanvasElement | null = null;
   let stopOpening = () => {};
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const still = () => motion.matches || (!o.preview && keep.get(PAUSED) === '1');
+  const still = () => motion.matches || !!o.still || (!o.preview && keep.get(PAUSED) === '1');
 
   const clear = () => {
     scenes.forEach((s) => s.destroy());
@@ -106,7 +123,8 @@ export function startShow(first: ShowOptions): Show {
     const box = h('section', 'evt');
     box.setAttribute('aria-label', main.name);
     box.dataset.event = main.id;
-    if (o.audience === 'professional' || o.audience === 'hcp' || o.audience === 'admin') box.dataset.size = 'small';
+    if (o.audience === 'professional' || o.audience === 'hcp' || o.audience === 'admin')
+      box.dataset.size = 'small';
     const deep = blend(main.theme.pal[1], '#0b1020', 0.62);
     box.style.setProperty('--evt-scrim', rgba(deep, 0.74));
     box.style.setProperty('--evt-shade', rgba(deep, 0.7));
@@ -122,7 +140,13 @@ export function startShow(first: ShowOptions): Show {
       const also = h('div', 'evt-also');
       for (const other of c.also) {
         const one = h('i');
-        one.innerHTML = motifSvg(other.theme.hero.startsWith('flag') ? (other.theme.with[0] ?? 'star5') : other.theme.hero.split(':')[0]!, other.theme.pal, 17);
+        one.innerHTML = motifSvg(
+          other.theme.hero.startsWith('flag')
+            ? (other.theme.with[0] ?? 'star5')
+            : other.theme.hero.split(':')[0]!,
+          other.theme.pal,
+          17,
+        );
         one.append(` ${other.name}`);
         also.append(one);
       }
@@ -130,7 +154,15 @@ export function startShow(first: ShowOptions): Show {
     }
     box.append(canvas, text, tools(c, box));
     host!.replaceChildren(box);
-    const scene = mountScene(canvas, { theme: main.theme, tone: main.tone, audience: o.audience, place: 'banner', dark: true, still: still(), day: Math.max(1, c.dayOf) });
+    const scene = mountScene(canvas, {
+      theme: main.theme,
+      tone: main.tone,
+      audience: o.audience,
+      place: 'banner',
+      dark: true,
+      still: still(),
+      day: Math.max(1, c.dayOf),
+    });
     scenes.push(scene);
     box.addEventListener('pointerdown', (e) => {
       if ((e.target as Element).closest('button')) return;
@@ -141,7 +173,7 @@ export function startShow(first: ShowOptions): Show {
 
   const tools = (c: Choice, box: HTMLElement) => {
     const bar = h('div', 'evt-tools');
-    if (!motion.matches) {
+    if (!motion.matches && !o.still) {
       const pause = h('button');
       const paint = () => {
         const off = still();
@@ -187,7 +219,10 @@ export function startShow(first: ShowOptions): Show {
         };
         menu.append(b);
       };
-      item(`Hide ${c.main.name}`, (p) => ({ ...p, hidden: [...new Set([...p.hidden, c.main.id])].slice(-200) }));
+      item(`Hide ${c.main.name}`, (p) => ({
+        ...p,
+        hidden: [...new Set([...p.hidden, c.main.id])].slice(-200),
+      }));
       if (c.main.cultural) item('Hide all religious and cultural days', (p) => ({ ...p, mode: 'essential' }));
       item('Turn off special-day themes', (p) => ({ ...p, mode: 'off' }));
       bar.append(more);
@@ -199,7 +234,21 @@ export function startShow(first: ShowOptions): Show {
   const render = (force = false) => {
     const day = o.day ?? localDay();
     choice = pick(o.events, day, { audience: o.audience, country: o.country, prefs: o.prefs });
-    const key = choice ? [choice.main.id, choice.phase, choice.daysLeft, choice.dayOf, choice.also.map((a) => a.id), o.dark, o.audience, o.name, day, !!host].join() : '';
+    const key = choice
+      ? [
+          choice.main.id,
+          choice.phase,
+          choice.daysLeft,
+          choice.dayOf,
+          choice.also.map((a) => a.id),
+          o.dark,
+          o.audience,
+          o.name,
+          day,
+          !!host,
+          !!o.still,
+        ].join()
+      : '';
     if (key === shown && !force) return;
     const changed = !choice || !shown.startsWith(`${choice.main.id},`);
     shown = key;
@@ -214,7 +263,16 @@ export function startShow(first: ShowOptions): Show {
       backdrop = h('canvas', 'evt-page');
       backdrop.setAttribute('aria-hidden', 'true');
       o.page.prepend(backdrop);
-      scenes.push(mountScene(backdrop, { theme: main.theme, tone: main.tone, audience: o.audience, place: 'page', dark: !!o.dark, still: still() }));
+      scenes.push(
+        mountScene(backdrop, {
+          theme: main.theme,
+          tone: main.tone,
+          audience: o.audience,
+          place: 'page',
+          dark: !!o.dark,
+          still: still(),
+        }),
+      );
       requestAnimationFrame(() => backdrop?.classList.add('on'));
     }
     if (host) card(choice);

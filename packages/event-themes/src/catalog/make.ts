@@ -6,8 +6,20 @@ export const on = (m: number, d: number): DateRule => ({ k: 'fixed', m, d });
 export const nth = (m: number, w: number, n: number, plus = 0): DateRule => ({ k: 'nth', m, w, n, plus });
 export const easter = (plus: number): DateRule => ({ k: 'easter', plus });
 export const hijri = (m: number, d: number): DateRule => ({ k: 'lunar', cal: 'islamic-umalqura', m, d });
-export const hebrew = (m: string, d: number, plus = 0): DateRule => ({ k: 'lunar', cal: 'hebrew', m, d, plus });
-export const chinese = (m: number, d: number, plus = 0): DateRule => ({ k: 'lunar', cal: 'chinese', m, d, plus });
+export const hebrew = (m: string, d: number, plus = 0): DateRule => ({
+  k: 'lunar',
+  cal: 'hebrew',
+  m,
+  d,
+  plus,
+});
+export const chinese = (m: number, d: number, plus = 0): DateRule => ({
+  k: 'lunar',
+  cal: 'chinese',
+  m,
+  d,
+  plus,
+});
 export const tithi = (
   m: number,
   t: number,
