@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   ForbiddenException,
+  NotImplementedException,
   Get,
   Param,
   Post,
@@ -354,6 +355,23 @@ export class SupportAdminController {
     return this.panel.call(b as PanelCode, p.id, 'GET', R.messages);
   }
 
+  /** What the New message form may offer on this panel. */
+  @RequirePermissions('support.read')
+  @Get('messages/options')
+  messageOptions(@CurrentBrand() b: BrandSelection) {
+    return { styles: this.panel.offers(b as PanelCode, 'admin.messages.styles') };
+  }
+
+  /** A panel without the celebration looks would show the message plain without telling anyone, so MADP refuses it. */
+  private styleOffered(brand: PanelCode, style: string | undefined) {
+    if (!style || style === 'normal' || this.panel.offers(brand, 'admin.messages.styles')) return;
+    throw new NotImplementedException({
+      code: 'capability_not_supported',
+      capability: 'admin.messages.styles',
+      message: `${brand.toUpperCase()} can't show celebration messages yet. Its panel needs an update first; nothing was saved. Choose the Normal style, or press Check contract on Panel connections once the panel is updated.`,
+    });
+  }
+
   @RequirePermissions('support.read')
   @Get('messages/:id')
   message(
@@ -373,6 +391,7 @@ export class SupportAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
+    this.styleOffered(brand, body.style);
     const r = await this.panel.call<Change & { id: string }>(
       brand,
       p.id,
@@ -381,7 +400,9 @@ export class SupportAdminController {
       undefined,
       body,
     );
-    await this.log(req, brand, 'messages.create', 'portal_message', r.id, { after: { title: body.title } });
+    await this.log(req, brand, 'messages.create', 'portal_message', r.id, {
+      after: { title: body.title, style: body.style ?? 'normal' },
+    });
     return r;
   }
 
@@ -395,6 +416,7 @@ export class SupportAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
+    this.styleOffered(brand, body.style);
     const r = await this.panel.call<Change>(brand, p.id, 'PUT', R.message(id), undefined, body);
     await this.log(req, brand, 'messages.update', 'portal_message', id, { before: r.before, after: r.after });
     return r;

@@ -1106,12 +1106,16 @@ const MemberPath = z
   .trim()
   .regex(/^\/member(\/[A-Za-z0-9/_?=&.-]*)?$/, 'a member-area path like /member/surveys')
   .or(z.literal(''));
+/** How a portal message looks when a member opens it (contract 1.17.0, admin.messages.styles). */
+export const MessageStyle = z.enum(['normal', 'new_year', 'festival', 'thank_you']);
+export type MessageStyle = z.infer<typeof MessageStyle>;
 const MessageFields = {
   title: z.string().trim().min(1).max(120),
   subtitle: z.string().trim().max(200).optional(),
   body: z.string().trim().min(1).max(4000),
   cta: MemberPath.optional(),
   ctaLabel: z.string().trim().max(60).optional(),
+  style: MessageStyle.optional(),
   filter: AudienceFilter.optional(),
 };
 export const MessageCreate = z.object(MessageFields).strict();

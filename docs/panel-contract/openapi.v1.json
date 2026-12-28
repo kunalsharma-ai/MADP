@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.16.0",
+    "version": "1.17.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -240,6 +240,10 @@
     {
       "name": "admin.profile_prompt",
       "description": "\"Please complete your profile\" pop-up at login. A member with a required profile question still open sees a pop-up in the member area; its button opens the profile at that question. MADP switches it on per segment, sets the words and how often it comes, and reads how many members saw it, opened it and finished. The panel works out who sees it from the live answers. Only counts travel, never who or which question."
+    },
+    {
+      "name": "admin.messages.styles",
+      "description": "Celebration look for portal messages. A portal message carries a style: normal, New Year, Festival or Thank you. The member site shows a styled message as a festive card in the panel’s own colours when the member opens it. The words stay the admin’s own."
     },
     {
       "name": "admin.question_bank.option",
@@ -11090,7 +11094,7 @@
       },
       "post": {
         "operationId": "admin.messages.post",
-        "summary": "Draft a message",
+        "summary": "Draft a message. With `admin.messages.styles` (since 1.17.0) the body may carry `style` (normal|new_year|festival|thank_you), and every message answers with it",
         "tags": [
           "admin.messages"
         ],
@@ -11269,7 +11273,7 @@
       },
       "put": {
         "operationId": "admin.message.put",
-        "summary": "Change a draft",
+        "summary": "Change a draft (also its `style`, with `admin.messages.styles`)",
         "tags": [
           "admin.messages"
         ],

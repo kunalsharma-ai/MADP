@@ -1,5 +1,25 @@
 # Progress
 
+## Celebration messages and the Withdraw error (2026-12-28)
+
+The owner pressed Withdraw and got "This screen could not load", and wants festive messages to look festive when a
+member opens them, on all three panels. Contract 1.17.0 adds `admin.messages.styles`.
+
+### Completed and tested
+- When the answer to a click never arrives (the tab is older than a deploy, a gateway timeout, a dropped connection), the
+  screen is read again once and a note asks the admin to check the status first. Checked in a browser for each case; the
+  error screen no longer shows. This covers the buttons of every screen, not only Withdraw.
+- Portal messages: Normal, New Year, Festival or Thank you, a live preview, View on sent messages, and the panel's own
+  segments (MHO has healthcare professional, patient, caregiver and teen patient).
+- T2O, MFR and MHO PRs: the festive card with one short burst of confetti (none with reduced motion), a teen look, and
+  the message in the bell. MHO can now send portal messages; MFR's Read count now works.
+- `test/panel-admin-step3b.test.ts` runs the style against a stand-in for each panel.
+
+### Not done
+- Not deployed and not run against a live panel: new panel images first, then MADP, then Check contract on Panel
+  connections. Messages sent before that keep the plain look.
+- Which of the three causes hit the owner's Withdraw is not confirmed.
+
 ## A second admin approves every download (2026-12-28)
 
 The owner wants no file to leave MADP on one person's word, whatever is in it.
