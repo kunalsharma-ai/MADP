@@ -10,6 +10,7 @@ import { FileSpreadsheet, GitBranch, History, Languages, MessageCircleQuestion }
 import { VersionActions, type Version } from './versions';
 import { TranslationUpload } from './translation-upload';
 import { DownloadMenu } from '@/components/files';
+import { QuestionScreens } from '@/components/question-screens';
 import { translationSheetAction } from '@/app/panel-actions';
 
 export const metadata: Metadata = { title: 'Question bank' };
@@ -47,10 +48,11 @@ export default async function QuestionBankPage({
   return (
     <>
       <PageHeader
-        eyebrow="Panel"
+        eyebrow="Questions"
         title="Question bank"
         description="Every profile question for the brand picked at the top, sorted into topics. Click a tile or topic to filter, click a question to see it the way members do. Teen safety rules are checked on the server."
       />
+      <QuestionScreens current="/question-bank" />
       <nav className="mb-5 flex flex-wrap gap-2" aria-label="Question bank sections">
         {TABS.map(([k, label, Icon, from, to]) => (
           <Link

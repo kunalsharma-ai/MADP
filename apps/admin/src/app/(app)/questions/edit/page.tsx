@@ -50,7 +50,7 @@ export default async function EditQuestionPage({
   return (
     <>
       <PageHeader
-        eyebrow="Data · Question registry"
+        eyebrow="Questions · Question registry"
         title={name ? `Edit “${name}”` : 'Add a new question'}
         description="Pick the panels and segments, the kind of question, its answers, its rules and what it depends on. Saving writes to each panel you ticked; every write is checked and kept in the audit log."
         actions={

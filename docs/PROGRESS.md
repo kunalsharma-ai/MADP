@@ -844,7 +844,7 @@ Panel side: kunalsharma-ai/MFR#56 (and #57), merged, not deployed. Before deploy
 
 ## Questionnaire builder, screens 11 and 12 (24 Nov 2026)
 
-- Builder (screen 11, Panel → Questionnaire builder): for one profile of the picked brand, order pages and questions,
+- Builder (screen 11, Questions → Questionnaire builder): for one profile of the picked brand, order pages and questions,
   add questions from the segment's bank, set required, and set when each question shows. A preview answers as a member
   would and shows and hides questions by the panel's own rule.
 - The logic is the panel's rule, not a new one: a question with a `parent` waits for that answer, and a choice question
@@ -1536,3 +1536,10 @@ panel (`apps/api/test/panel-admin-step3.test.ts`). Not deployed.
 Kunal asked for Points approvals, Quality & referrals, Quality thresholds and Expert verification to sit together. They
 moved from the Panel menu group to their own **Quality & trust** group, right after Panel. Addresses, permissions,
 screens and data are unchanged. Not deployed.
+
+## Questions menu group (2026-12-28)
+
+Question registry, Question bank and Questionnaire builder now sit together in their own **Questions** menu group, after
+Panel. Each of the three screens has one line on how they fit together: registry to see all, bank to edit live
+questions, builder to draft and approve. Profiles and Segments & audiences stay under Panel. Addresses, permissions and
+data are unchanged. Not deployed.
