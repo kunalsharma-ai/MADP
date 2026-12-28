@@ -209,6 +209,11 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.20.0** (2026-12-28): one optional capability, `admin.connect`: Connect (SampConnect) in the member dashboards. MADP
+  saves the switch, the address, the launch key, the segments and the notice (`GET`/`PUT /api/v1/admin/connect/settings`)
+  and reads which members saw the notice, opted out, or have a parent's yes or no (`GET /connect/members`). The panel's
+  backend opens Connect with its own key; the key is never sent to a browser and never answered. The member side is the
+  panel's own (`/api/v1/me/connect`).
 - **1.18.0** (2026-12-28): one optional capability, `admin.social_rewards`: Social Media Rewards. MADP reads and saves
   the settings (`GET`/`PUT /api/v1/admin/social-rewards/settings`), lists submissions (`GET /social-rewards`), reads one
   (`GET /social-rewards/{id}`) and its screenshot, and moves it on (`POST /social-rewards/{id}/status`). The panel keeps

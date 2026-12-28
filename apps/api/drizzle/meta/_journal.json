@@ -393,6 +393,13 @@
       "when": 1798481610948,
       "tag": "0055_social_rewards",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798491691466,
+      "tag": "0056_connect",
+      "breakpoints": true
     }
   ]
 }

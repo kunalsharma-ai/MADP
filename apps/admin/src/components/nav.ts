@@ -287,6 +287,20 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: 'Connect',
+    items: [
+      // Everyone on the team has it, whatever their role; the permission here is one every role holds.
+      {
+        href: '/connect/open',
+        label: 'SAM Connect',
+        icon: 'Sparkles',
+        permission: 'dashboard.read',
+        brandScoped: true,
+      },
+      { href: '/connect', label: 'Connect control', icon: 'MessagesSquare', permission: 'connect.read' },
+    ],
+  },
+  {
     label: 'Automated support',
     items: [
       {

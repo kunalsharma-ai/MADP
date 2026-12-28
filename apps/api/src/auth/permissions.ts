@@ -14,6 +14,7 @@ export const SUPER_ADMIN_ONLY: Permission[] = [
   'export.approve',
   'service_clients.manage',
   'support.automation',
+  'connect.manage',
 ];
 
 /**
@@ -58,6 +59,8 @@ export const DEFAULT_ROLES: Record<
       'reports.read',
       'insights.read',
       'insights.review',
+      'connect.read',
+      'connect.publish',
     ],
   },
   question_bank_editor: {
@@ -118,13 +121,22 @@ export const DEFAULT_ROLES: Record<
       'members.resend_email',
       'communications.read',
       'reports.read',
+      'connect.read',
+      'connect.moderate',
     ],
   },
   teen_safeguarding: {
     name: 'Teen Safeguarding',
     description:
       'Teen registrations, manual review, guardian consent, teen redemptions and teen data requests only.',
-    permissions: ['dashboard.read', 'members.read', 'teen.read', 'teen.review'],
+    permissions: [
+      'dashboard.read',
+      'members.read',
+      'teen.read',
+      'teen.review',
+      'connect.read',
+      'connect.moderate',
+    ],
   },
   read_only_analyst: {
     name: 'Read Only Analyst',
@@ -215,7 +227,14 @@ export const DEFAULT_ROLES: Record<
   analyst: {
     name: 'Analyst',
     description: 'MADP dashboards and counts.',
-    permissions: ['dashboard.read', 'audience.counts.read', 'questions.read', 'reports.read', 'export.read', 'insights.read'],
+    permissions: [
+      'dashboard.read',
+      'audience.counts.read',
+      'questions.read',
+      'reports.read',
+      'export.read',
+      'insights.read',
+    ],
   },
   support: {
     name: 'Support (MADP)',

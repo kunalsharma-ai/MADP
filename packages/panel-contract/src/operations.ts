@@ -1016,6 +1016,24 @@ const ADMIN: Record<string, ResourceSpec> = {
       POST: 'Move one submission: body {action, reason, points?, transactionId?}. check (submitted to under_verification, no reason needed), approve (needs points and transactionId), reject, resubmit (the member corrects it; both reasons are shown to the member), recheck (approved back to under_verification) and credit (points and transactionId as approved; only once dueAt has passed; adds the points once per transactionId, and is safe to send again). Answers {id, member, before {status}, after {status}, points, transactionId, credited}',
     },
   },
+  // Connect, the SampConnect module in the member dashboards (since 1.20.0)
+  connectSettings: {
+    path: `${A}/connect/settings`,
+    capability: 'admin.connect',
+    methods: {
+      GET: 'What the panel runs with: {live, url, keySet, listing (join|notice), noticeDays, notice {title, message}, categories (its own values that see Connect), guardianMails, counts {noticed, optedOut, guardianYes, guardianNo}, updatedBy, updatedAt, reason}. The key is never answered. Not live until MADP switches it on',
+      PUT: 'Save everything: body {live, url, key?, listing, noticeDays, notice {title, message}, categories, guardianMails, reason}. A left-out key stays; live without a key answers 400 `no_key`. While live, the dashboards show one Connect entry to these categories, and the panel’s backend asks `<url>/api/v1/panel-network/launch` with the key to open it. Answers the same shape as GET',
+    },
+  },
+  connectMembers: {
+    path: `${A}/connect/members`,
+    capability: 'admin.connect',
+    methods: {
+      GET: 'Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, guardianConsentAt, guardianDeclinedAt, changedAt}]}. since gives those changed at or after that moment. No names or contact details',
+    },
+    query: ['since', 'page', 'limit'],
+    answer: 'adminList',
+  },
   // members' team chat from the panel's Messages page (since 1.13.0)
   chatSummary: {
     path: `${A}/chat/summary`,

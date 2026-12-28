@@ -617,6 +617,9 @@ export const PANEL_ADMIN_ROUTES = {
   socialRewards: adm('socialRewards'),
   socialReward: (id: string) => adm('socialReward', { id }),
   socialRewardStatus: (id: string) => adm('socialRewardStatus', { id }),
+  // Connect in the member dashboards (contract 1.20.0, admin.connect)
+  connectSettings: adm('connectSettings'),
+  connectMembers: adm('connectMembers'),
   dataRequests: adm('dataRequests'),
   dataRequest: (id: string) => adm('dataRequest', { id }),
   dataRequestDecision: (id: string) => adm('dataRequestDecision', { id }),

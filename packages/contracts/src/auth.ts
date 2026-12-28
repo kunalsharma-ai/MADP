@@ -124,6 +124,15 @@ export const Permission = z.enum([
   'export.pii',
   /** Approve or reject another admin's download. Every download needs this from a second admin. */
   'export.approve',
+  // --- Connect (SampConnect) in the panels' dashboards. Its people cross the panels, so these are not per brand. ---
+  /** Numbers, accounts and content of Connect. */
+  'connect.read',
+  /** The connection, accounts, switches, rules and panels. Super Admin only by default. */
+  'connect.manage',
+  /** Publish, Vibe questions and Communities. */
+  'connect.publish',
+  /** Reports about members, suspending and restoring in Connect. */
+  'connect.moderate',
 ]);
 export type Permission = z.infer<typeof Permission>;
 

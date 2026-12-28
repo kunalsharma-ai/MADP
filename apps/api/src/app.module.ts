@@ -114,6 +114,8 @@ import { SupportAdminController } from './panel-admin/support-admin.controller.j
 import { SocialFollowsController } from './panel-admin/social-follows.controller.js';
 import { SocialLinkCheck } from './panel-admin/social-link-check.js';
 import { SocialRewardsController } from './panel-admin/social-rewards.controller.js';
+import { ConnectController } from './connect/connect.controller.js';
+import { Connect } from './connect/connect.service.js';
 import { SocialRewards } from './panel-admin/social-rewards.service.js';
 import { RatingsController } from './panel-admin/ratings.controller.js';
 import { ChatController } from './panel-admin/chat.controller.js';
@@ -203,6 +205,7 @@ export class AppModule {
         QualityThresholdsController,
         SocialFollowsController,
         SocialRewardsController,
+        ConnectController,
         RatingsController,
         ChatController,
         ReportsController,
@@ -236,6 +239,7 @@ export class AppModule {
         AccountActions,
         SocialLinkCheck,
         SocialRewards,
+        Connect,
         GuardianReminders,
         MemberTypes,
         MemberTagStore,
