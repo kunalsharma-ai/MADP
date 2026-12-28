@@ -18,7 +18,14 @@ describe('copyAllowed', () => {
 
 describe('copyScreen', () => {
   it('leaves copying on for tickets and connections, sub-pages included', () => {
-    for (const p of ['/tickets', '/tickets/abc', '/auto-support/abc', '/panel-connections', '/connectors', '/networks'])
+    for (const p of [
+      '/tickets',
+      '/tickets/abc',
+      '/auto-support/abc',
+      '/panel-connections',
+      '/connectors',
+      '/networks',
+    ])
       expect(copyScreen(p)).toBe(true);
   });
   it('keeps the block on data screens and on look-alike addresses', () => {
