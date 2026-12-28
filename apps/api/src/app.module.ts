@@ -80,7 +80,11 @@ import { MailersService } from './mailers/mailers.service.js';
 import { ProfileRecoveryDrafts } from './mailers/profile-recovery.js';
 import { MailersController } from './mailers/mailers.controller.js';
 import { ServiceAuthGuard } from './supply360/service-auth.guard.js';
-import { ServiceClientsController, Supply360Controller, Supply360ProjectsController } from './supply360/supply360.controller.js';
+import {
+  ServiceClientsController,
+  Supply360Controller,
+  Supply360ProjectsController,
+} from './supply360/supply360.controller.js';
 import { AdminsController } from './admins/admins.controller.js';
 import { AdminsService } from './admins/admins.service.js';
 import { BrandsController } from './brands/brands.controller.js';

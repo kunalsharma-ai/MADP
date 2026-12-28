@@ -1625,3 +1625,21 @@ archive and un-archive send nothing: no text was approved for them. MADP only. N
 Opening any chat on Support, Team chat showed "This screen could not load": the server page called `assigneeLabel()` from
 a client file. The helper now sits in `tickets/assignee.ts`, and `client-boundary.test.ts` fails if a server file imports
 a plain function from a client file again. MADP only; T2O and MHO still have no team chat. Not deployed.
+
+## Connect (SampConnect) in every dashboard, run from MADP (2026-12-28)
+
+Contract 1.20.0, capability `admin.connect`. SampConnect runs as a separate installation for panel members; MADP is its
+only identity and its only admin.
+
+- **MADP** (`apps/api/src/connect`, migration `0056_connect`, screens under Panel, Connect): address and key, the three
+  panels, accounts with a dry run first, people, sections, messaging and files, publishing, communities, reports,
+  numbers, log. Permissions `connect.*`; staff open Connect from MADP (`/connect/open`) without a second account.
+- **One person, one account**: MADP sends its master person id, so somebody on several panels has one Connect account.
+- **T2O and MFR** adults are listed after a notice with an opt-out; **MHO** members press Join. Teens need the parent's
+  yes and get games and official posts only. Nobody sees which panel somebody comes from.
+- **Tested with DEMO data**: `apps/api/test/connect.test.ts`; against a real local SampConnect 1,479 DEMO accounts were made
+  and none failed; in a browser with local copies of all three panels: open, notice, opt-out, join, parent's yes, connect,
+  message, unread badge, switching one panel off.
+- **Not done**: not deployed, no real account made, every switch is off. Before switching on: the new installation's web
+  address, updated privacy pages on T2O, MFR and MHO, names of the people handling reports, and the owner's yes.
+- **Known limit**: erasing a person in MADP closes their Connect account but does not yet erase what SampConnect stores.
