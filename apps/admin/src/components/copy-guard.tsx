@@ -1,21 +1,25 @@
 'use client';
 
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { toast } from 'sonner';
-import { copyAllowed } from '@/lib/copy-guard';
+import { copyAllowed, copyScreen } from '@/lib/copy-guard';
 
 /**
- * Nothing on a console page can be selected or copied, so nobody can take a whole list out with Ctrl+A and Ctrl+C
- * (Kunal, 28 Dec 2026). Text boxes work as always, and the console's own Copy buttons still copy: they write to the
- * clipboard directly. This stops ordinary copying only; what keeps personal data safe is that it arrives masked.
+ * Outside COPY_SCREENS (tickets and connections) page text can't be selected or copied, so nobody can take a whole list
+ * out with Ctrl+A and Ctrl+C (Kunal, 28 Dec 2026). Text boxes work as always, and the console's own Copy buttons still
+ * copy: they write to the clipboard directly. This stops ordinary copying only; what keeps personal data safe is that
+ * it arrives masked.
  */
 export function CopyGuard() {
+  const open = copyScreen(usePathname());
   useEffect(() => {
+    if (open) return;
     let last = 0;
     const tell = () => {
       if (Date.now() - last < 4000) return;
       last = Date.now();
-      toast.info('Copying is switched off in MADP. Use the Copy button beside an e-mail or phone.');
+      toast.info('Copying is switched off on this screen. Use the Copy button beside an e-mail or phone.');
     };
     const stop = (e: Event) => {
       if (copyAllowed(e.target)) return;
@@ -43,6 +47,6 @@ export function CopyGuard() {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('contextmenu', onMenu);
     };
-  }, []);
+  }, [open]);
   return null;
 }
