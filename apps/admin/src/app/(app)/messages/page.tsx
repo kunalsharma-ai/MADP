@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
+import type { MessageStyle } from '@madp/contracts';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Table, fmt, fmtDate } from '@/components/ui';
 import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
-import { MessageComposer, MessageRowActions } from './message-forms';
+import { panelSegments } from '@/lib/panel-segments';
+import { STYLE_LABEL } from '@/lib/message-style';
+import { MessageComposer, MessagePreview, MessageRowActions } from './message-forms';
 
 export const metadata: Metadata = { title: 'Portal messages' };
 
@@ -16,6 +19,9 @@ interface Msg {
   subtitle: string;
   body: string;
   cta: string;
+  ctaLabel?: string;
+  /** Missing on a panel older than contract 1.17.0. */
+  style?: MessageStyle;
   status: 'draft' | 'sent' | 'withdrawn';
   recipients: number;
   read: number;
@@ -37,16 +43,23 @@ export default async function MessagesPage({
         title="Portal messages"
         description="Messages show in members' bell and Messages page. They are never e-mailed. Recipients are the members a filter or saved audience matches when you send; teens only get a message aimed at the teen segment, and sending one needs teen access."
       />
-      {await withPanel(async () => {
-        const [rows, audiences] = await Promise.all([
+      {await withPanel(async (brand) => {
+        const [rows, audiences, segments, options] = await Promise.all([
           api<Msg[]>('/panel/messages'),
           api<{ id: string; name: string; lastCount: number | null }[]>('/panel/audiences').catch(() => []),
+          panelSegments(brand),
+          api<{ styles: boolean }>('/panel/messages/options'),
         ]);
         const paging = readPaging(sp);
         const pg = slicePage(rows, paging.page, paging.size);
         return (
           <div className="grid gap-4">
-            <MessageComposer />
+            <MessageComposer
+              brand={brand}
+              styles={options.styles}
+              // MFR's switched-off "minor" profiles are not a segment members are in
+              segments={segments.filter((s) => !s.label.startsWith('Teen (older'))}
+            />
             <Card>
               <CardHeader
                 title={`${fmt(rows.length)} messages`}
@@ -59,6 +72,7 @@ export default async function MessagesPage({
                       { key: 'subtitle', label: 'Subtitle' },
                       { key: 'body', label: 'Message' },
                       { key: 'cta', label: 'Button' },
+                      { key: 'style', label: 'Style' },
                       { key: 'status', label: 'Status' },
                       { key: 'recipients', label: 'Recipients', type: 'number' },
                       { key: 'read', label: 'Read', type: 'number' },
@@ -70,6 +84,7 @@ export default async function MessagesPage({
                       subtitle: m.subtitle,
                       body: m.body,
                       cta: m.cta,
+                      style: m.style ?? 'normal',
                       status: m.status,
                       recipients: m.recipients,
                       read: m.read,
@@ -86,7 +101,12 @@ export default async function MessagesPage({
                   {pg.rows.map((m) => (
                     <tr key={m.id}>
                       <td className="px-5 py-2.5">
-                        <p className="font-medium">{m.title}</p>
+                        <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                          {m.title}
+                          {m.style && m.style !== 'normal' ? (
+                            <Badge tone="accent">{STYLE_LABEL[m.style]}</Badge>
+                          ) : null}
+                        </p>
                         <p className="line-clamp-1 max-w-xl text-[12px] text-fg-3">{m.body}</p>
                       </td>
                       <td className="px-5 py-2.5">
@@ -101,6 +121,7 @@ export default async function MessagesPage({
                       <td className="px-5 py-2.5">{fmtDate(m.sentAt)}</td>
                       <td className="px-5 py-2.5">
                         <div className="flex flex-wrap items-start gap-1">
+                          <MessagePreview brand={brand} message={m} />
                           <MessageRowActions id={m.id} status={m.status} audiences={audiences} />
                           {m.status === 'sent' ? null : (
                             <DeleteContent kind="message" id={m.id} name={m.title} />
@@ -111,7 +132,14 @@ export default async function MessagesPage({
                   ))}
                 </Table>
               )}
-              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/messages" params={sp} />
+              <Pager
+                total={pg.total}
+                page={pg.page}
+                size={paging.size}
+                sizes={PAGE_SIZES}
+                path="/messages"
+                params={sp}
+              />
             </Card>
           </div>
         );

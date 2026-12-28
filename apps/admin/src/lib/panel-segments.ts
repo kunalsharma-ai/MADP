@@ -36,9 +36,9 @@ const sort = (keys: string[]) =>
  * The brand's segments: the panel's segment list together with the categories its profiles use. Both count, because a
  * panel's segment list can miss one its profiles use: MyFrequentRewards serves its teen profiles (teen-music and the
  * other teen-* topics) under "b2c-minor" without listing that segment, so the Teen tab was missing on Profiles (Kunal,
- * 2 Dec 2026). A panel that offers neither keeps the three classic segments.
+ * 2 Dec 2026). A panel that offers neither (or an admin who may not read them) gets the classic segments of `brand`.
  */
-export async function panelSegments(): Promise<PanelSegment[]> {
+export async function panelSegments(brand?: string): Promise<PanelSegment[]> {
   const read = async <T>(path: string): Promise<T[]> => {
     try {
       return await api<T[]>(path);
@@ -54,7 +54,11 @@ export async function panelSegments(): Promise<PanelSegment[]> {
   let keys = [...segments.map((s) => s.name), ...profiles.map((p) => p.category)]
     .filter((k): k is string => typeof k === 'string')
     .map((k) => k.trim().toLowerCase());
-  if (!keys.some(Boolean)) keys = ['b2c', 'b2b', 'b2c-minor'];
+  if (!keys.some(Boolean))
+    keys =
+      brand === 'mho'
+        ? ['healthcare professional', 'patient', 'care giver', 'minor patient']
+        : ['b2c', 'b2b', 'b2c-minor'];
   const out = sort(keys);
   // MyFrequentRewards keeps its older "minor" profiles (switched off) next to the "b2c-minor" teen profiles
   const twoTeens = out.includes('minor') && out.includes('b2c-minor');

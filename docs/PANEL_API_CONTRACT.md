@@ -144,7 +144,7 @@ declared. Unknown capability ids (from a newer minor version) are accepted and i
 `admin.members.duplicates`, `admin.members.delete`, `admin.trash`, `admin.members.archive`, `admin.question_bank`, `admin.profiles`, `admin.about_you`,
 `admin.segments`,
 `admin.audiences`, `admin.surveys`, `admin.points`, `admin.quality`, `admin.experts`, `admin.tickets`,
-`admin.messages`, `admin.help`, `admin.content`, `admin.switches`, `admin.reminders`, `admin.prize_machines`,
+`admin.messages`, `admin.messages.styles`, `admin.help`, `admin.content`, `admin.switches`, `admin.reminders`, `admin.prize_machines`,
 `admin.reports`, `admin.rewards`, `admin.draws`, `admin.offers`, `admin.engagement`, `admin.teens`,
 `admin.data_requests`.
 
@@ -209,6 +209,9 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.17.0** (2026-12-28): one optional capability, `admin.messages.styles`, with no new route. A portal message can carry
+  `style`: `normal` (the default), `new_year`, `festival` or `thank_you`. The member site shows a festive card when the
+  member opens it. A panel that does not declare the capability is never sent a style.
 - **1.16.0** (2026-12-28): one optional capability for the "please complete your profile" pop-up members see at login.
   Not assumed for the shared backend; a panel without it answers 501 in MADP before anything is sent.
   - `admin.profile_prompt`: `GET /api/v1/admin/profile-prompt` gives the settings and, per segment, `on` and the counts

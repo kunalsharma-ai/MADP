@@ -1,0 +1,277 @@
+/* Celebration look of a portal message (CelebrationCard.jsx). The site sets --cele-card and --cele-ink to its own colours. */
+.cele {
+  --a: #1f5bff;
+  --b: #0b1f5c;
+  --c: #06b6d4;
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--cele-card, #fff);
+  color: var(--cele-ink, #14213d);
+  box-shadow: 0 18px 44px -22px rgba(10, 20, 60, 0.55);
+  isolation: isolate;
+}
+.cele[data-brand='mfr'] {
+  --a: #3b4fe4;
+  --b: #15123f;
+  --c: #ff8a00;
+}
+.cele[data-brand='mho'] {
+  --a: #c2185b;
+  --b: #3d0c45;
+  --c: #f2611b;
+}
+.cele[data-teen] {
+  --a: #7c3aed;
+  --c: #ff3b8d;
+}
+.cele-top {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 22px 26px 28px;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(165deg, var(--b) 10%, var(--a) 100%);
+  overflow: hidden;
+}
+.cele[data-look='festival'] .cele-top {
+  background: linear-gradient(165deg, var(--b), var(--a) 58%, var(--c) 135%);
+}
+.cele[data-look='thank_you'] .cele-top {
+  background: radial-gradient(120% 120% at 50% 0, var(--a), var(--b));
+}
+.cele-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+/* keeps the title readable over the art */
+.cele-top::after {
+  content: '';
+  position: absolute;
+  inset: 42% 0 0;
+  z-index: 0;
+  background: linear-gradient(transparent, rgba(8, 6, 30, 0.62) 62%);
+  pointer-events: none;
+}
+.cele-top > :not(.cele-art) {
+  position: relative;
+  z-index: 1;
+}
+.cele .cele-logo {
+  display: inline-flex;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+}
+.cele .cele-logo img {
+  display: block;
+  width: auto;
+  height: 26px;
+  max-width: 170px;
+  object-fit: contain;
+}
+.cele-gap {
+  height: 118px;
+}
+.cele-year {
+  margin: 20px 0 4px;
+  font:
+    900 clamp(64px, 13vw, 104px)/1 system-ui,
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.02em;
+  color: #ffd25e;
+  background: linear-gradient(180deg, #fff6d6, #ffd25e 48%, #f09a1a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+.cele .cele-top h2 {
+  margin: 0;
+  max-width: 26em;
+  color: #fff;
+  font-size: clamp(22px, 3.4vw, 32px);
+  font-weight: 850;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+.cele .cele-sub {
+  margin: 0;
+  color: #fff;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+.cele-body {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 24px clamp(18px, 5%, 44px) 28px;
+  text-align: center;
+}
+.cele .cele-body p {
+  margin: 0;
+  max-width: 62ch;
+  color: inherit;
+  font-size: 15.5px;
+  line-height: 1.7;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.cele .cele-body .cele-sign {
+  font-size: 14px;
+  font-style: italic;
+  opacity: 0.78;
+}
+.cele-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 13px;
+  font-size: 20px;
+  line-height: 1;
+  background: linear-gradient(135deg, #1b1464, #5b3df5);
+}
+.cele-mark[data-look='festival'] {
+  background: linear-gradient(135deg, #ff6f91, #ffa24c);
+}
+.cele-mark[data-look='thank_you'] {
+  background: linear-gradient(135deg, #ffe3a3, #ffc2d6);
+}
+
+.cele-confetti {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cele-confetti i {
+  position: absolute;
+  top: -16px;
+  left: var(--x);
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: cele-fall var(--t) cubic-bezier(0.3, 0.3, 0.6, 1) var(--d) 1 both;
+}
+.cele-confetti i:nth-child(3n) {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+@keyframes cele-fall {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(var(--r));
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--s), 620px) rotate(calc(var(--r) + 620deg));
+  }
+}
+.cele-burst {
+  transform-origin: var(--o);
+  animation: cele-burst 3.6s ease-out var(--w) 3 both;
+}
+@keyframes cele-burst {
+  0% {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.04);
+    opacity: 0.85;
+  }
+}
+.cele-star {
+  animation: cele-star 2.4s ease-in-out var(--w) 4 alternate both;
+}
+@keyframes cele-star {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.95;
+  }
+}
+.cele-lantern {
+  transform-origin: var(--o);
+  animation: cele-swing 3.2s ease-in-out var(--w) 4 alternate both;
+}
+@keyframes cele-swing {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+.cele-float {
+  animation: cele-float 2.6s ease-in-out var(--w) 4 alternate both;
+}
+@keyframes cele-float {
+  from {
+    transform: translateY(5px);
+  }
+  to {
+    transform: translateY(-7px);
+  }
+}
+.cele-beat {
+  animation: cele-beat 0.9s ease-in-out 0.3s 4 alternate both;
+}
+@keyframes cele-beat {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.09);
+  }
+}
+.cele[data-still] *,
+.cele[data-still] *::after {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cele * {
+    animation: none !important;
+  }
+  .cele-confetti {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .cele {
+    border-radius: 20px;
+  }
+  .cele-top {
+    padding: 18px 18px 24px;
+  }
+  .cele-gap {
+    height: 96px;
+  }
+}

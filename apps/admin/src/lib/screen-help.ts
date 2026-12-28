@@ -322,7 +322,11 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/messages': {
     why: 'Post a message to members’ bell and Messages page.',
     where: 'The panel. Messages are never e-mailed. Teens get only messages aimed at the teen segment.',
-    how: ['Pick a filter or saved audience.', 'Write and send; the count is shown first.'],
+    how: [
+      'Pick a style: Normal, or New Year, Festival or Thank you for a festive card with light confetti when the member opens it. The preview shows it.',
+      'Pick a segment (or a saved audience when sending), write, and save the draft.',
+      'Count the recipients, give a reason and send. Withdraw takes a sent message out of every inbox.',
+    ],
   },
   '/help-centre': {
     why: 'Add questions and answers to the member Help centre.',

@@ -349,6 +349,13 @@ export const CAPABILITIES = {
       'A member with a required profile question still open sees a pop-up in the member area; its button opens the profile at that question. MADP switches it on per segment, sets the words and how often it comes, and reads how many members saw it, opened it and finished. The panel works out who sees it from the live answers. Only counts travel, never who or which question.',
     surface: 'admin',
   },
+  // ---- celebration look of portal messages (since 1.17.0) --------------------------------------------------------
+  'admin.messages.styles': {
+    title: 'Celebration look for portal messages',
+    purpose:
+      'A portal message carries a style: normal, New Year, Festival or Thank you. The member site shows a styled message as a festive card in the panel’s own colours when the member opens it. The words stay the admin’s own.',
+    surface: 'admin',
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -387,6 +394,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.teens.guardian_address',
   'admin.partner_surveys',
   'admin.profile_prompt',
+  'admin.messages.styles',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(

@@ -1,9 +1,10 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import pg from 'pg';
 import request from 'supertest';
 import { signPanelAdmin } from '@madp/connectors';
+import { ConnectorRegistry } from '../src/connectors/connector-registry.js';
 import { startTestApp } from './helpers.js';
 
 /**
@@ -123,6 +124,7 @@ describe('super admin step 3b through the panel admin API', () => {
     const base = `http://127.0.0.1:${(panel.server.address() as AddressInfo).port}`;
     t = await startTestApp({
       PANEL_ADMIN_API_SECRET: SECRET,
+      T2O_ADMIN_API_BASE_URL: base,
       MFR_ADMIN_API_BASE_URL: base,
       MHO_ADMIN_API_BASE_URL: base,
     });
@@ -263,6 +265,38 @@ describe('super admin step 3b through the panel admin API', () => {
     const [u] = await audit('support.ticket.unmask');
     expect(u).toMatchObject({ reason: ask.reason, metadata: { fields: ['email'], via: 'copy' } });
     expect(JSON.stringify(u)).not.toContain('demo.sender');
+  });
+
+  it('messages: a celebration style only goes to a panel that can show it', async () => {
+    const post = (brand: string, style: string) =>
+      request(t.server)
+        .post('/api/v1/panel/messages')
+        .set(bearer(superToken, brand))
+        .send({ title: 'Happy New Year', body: 'Thank you for this year', style });
+    const options = (brand: string) =>
+      request(t.server).get('/api/v1/panel/messages/options').set(bearer(superToken, brand)).expect(200);
+    const drafts = () => panel.seen.filter((x) => x.path.endsWith('/messages') && x.method === 'POST');
+    for (const brand of ['t2o', 'mfr', 'mho'] as const) {
+      const before = drafts().length;
+      expect((await options(brand)).body).toEqual({ styles: false });
+      const r = await post(brand, 'new_year');
+      expect(r.status).toBe(501);
+      expect(r.body.message).toContain('nothing was saved');
+      expect(drafts()).toHaveLength(before); // refused before the panel is asked
+
+      const registry = t.app.get(ConnectorRegistry);
+      const old = registry.contract(brand);
+      const spy = vi
+        .spyOn(registry, 'contract')
+        .mockImplementation((p) =>
+          p === brand ? { ...old, capabilities: [...old.capabilities, 'admin.messages.styles'] } : old,
+        );
+      expect((await options(brand)).body).toEqual({ styles: true });
+      await post(brand, 'fireworks').expect(400);
+      await post(brand, 'new_year').expect(201);
+      expect(drafts().at(-1)?.body).toMatchObject({ style: 'new_year' });
+      spy.mockRestore();
+    }
   });
 
   it('messages: need messages.send and a reason; a message reaching teens needs teen.read', async () => {

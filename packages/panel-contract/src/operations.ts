@@ -578,13 +578,19 @@ const ADMIN: Record<string, ResourceSpec> = {
   messages: {
     path: `${A}/messages`,
     capability: 'admin.messages',
-    methods: { GET: 'Portal messages', POST: 'Draft a message' },
+    methods: {
+      GET: 'Portal messages',
+      POST: 'Draft a message. With `admin.messages.styles` (since 1.17.0) the body may carry `style` (normal|new_year|festival|thank_you), and every message answers with it',
+    },
     answer: 'adminList',
   },
   message: {
     path: `${A}/messages/{id}`,
     capability: 'admin.messages',
-    methods: { GET: 'One message', PUT: 'Change a draft' },
+    methods: {
+      GET: 'One message',
+      PUT: 'Change a draft (also its `style`, with `admin.messages.styles`)',
+    },
   },
   messagePreview: {
     path: `${A}/messages/{id}/preview`,

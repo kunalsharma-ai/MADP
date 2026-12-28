@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.16.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.17.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -198,9 +198,9 @@ Messages shown in the member portal.
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
 | GET | `/api/v1/admin/messages` | either |  |  | Portal messages |
-| POST | `/api/v1/admin/messages` | either | yes |  | Draft a message |
+| POST | `/api/v1/admin/messages` | either | yes |  | Draft a message. With `admin.messages.styles` (since 1.17.0) the body may carry `style` (normal|new_year|festival|thank_you), and every message answers with it |
 | GET | `/api/v1/admin/messages/{id}` | either |  |  | One message |
-| PUT | `/api/v1/admin/messages/{id}` | either | yes |  | Change a draft |
+| PUT | `/api/v1/admin/messages/{id}` | either | yes |  | Change a draft (also its `style`, with `admin.messages.styles`) |
 | POST | `/api/v1/admin/messages/{id}/preview` | either | yes |  | Count and preview before sending |
 | POST | `/api/v1/admin/messages/{id}/send` | either | yes |  | Send a message |
 | POST | `/api/v1/admin/messages/{id}/withdraw` | either | yes |  | Withdraw a message |
