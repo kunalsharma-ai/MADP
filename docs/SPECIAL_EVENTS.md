@@ -1,7 +1,8 @@
 # Special-day themes
 
-Every dashboard (the MADP console and the member dashboards of T2O, MFR and MHO) dresses itself for special days: a card
-with a greeting, a page picture, moving decorations and colours. Nobody switches anything on or off.
+Every dashboard (the MADP console and the member dashboards of T2O, MFR and MHO) dresses itself for special days, in every
+section: a full-page animated background, the top bar, the menu, icons, cards, buttons, inputs, tables and loading and
+empty states, with one greeting line on the dashboard. Nobody switches anything on or off.
 
 ## How it runs
 
@@ -16,6 +17,21 @@ with a greeting, a page picture, moving decorations and colours. Nobody switches
 
 A panel keeps the last calendar it received, so themes go on for months if MADP is down.
 
+## What changes on a page
+
+Each event has a world of its own (`src/worlds.ts`): a background pattern, an icon shape, a palette, a landscape,
+drawings and, for a day about the night (Diwali, New Year's Eve, Ramadan), an evening look. Three pieces draw it:
+
+| Piece | What it does |
+|---|---|
+| `src/runtime/scene.ts` | The background, always behind the page and never in the way of a click. Four layers: base (sky, pattern, landscape), art (large drawings), air (snow, petals, lamps, fireworks) and accents (lights or garlands under the top bar). Each can be left out with `layers`. |
+| `src/runtime/skin.ts` | One style sheet for the parts of the page. It is added for the day and removed after it, so the normal look comes back exactly. |
+| `src/runtime/tiles.ts` | The icon shapes. The site's own icon stays inside the shape, so its meaning and label don't change. |
+
+A site only says where its parts are, as CSS selectors: `theme/event-parts.js` (T2O), `v14/eventParts.js` (MFR),
+`eventParts.js` (MHO) and `components/event-parts.ts` (console). **A new kind of card, button or header needs a line there;
+a new event needs nothing.** Every section gets its own drawing beside its headings (`section`).
+
 ## Which day wins
 
 | Level | Examples | Shown |
@@ -24,12 +40,14 @@ A panel keeps the last calendar it received, so themes go on for months if MADP 
 | 2 and 3 | UN days, professional and health days | on the day |
 | Month | Breast Cancer Awareness Month | through the month, when nothing else is on |
 
-The highest score wins and up to two others are named on the card; there is never a second animation. The day itself beats
+The highest score wins and up to two others are named under the greeting; there is never a second animation. The day itself beats
 the days before another event, a day of the member's country gets a little more, and so do professional days for
 professionals and health days on MHO. Nothing festive stands beside a day of mourning. The scores are in `src/pick.ts`.
 
 An admin can force a day, pause everything, switch a day or a panel off, or change a day's words on
-**Panel → Special events**. A member can choose All days, No religious days or Off, and can hide one day from its card.
+**Panel → Special events**. A member can choose All days, No religious days or Off, and can hide one day from its
+greeting. **Keep special days still** (Settings, and Special events on the console) stops everything that moves on that device;
+the background, colours and icons stay.
 
 ## Adding a day
 
@@ -57,5 +75,8 @@ With `--check` it only says whether a copy is out of date. A new event needs no 
 
 ## Speed and access
 
-The engine loads only on a day with an event. It draws on one canvas, stops when the tab is hidden, draws a coarser
-picture on slow devices, and shows a still picture with reduced motion. The card has a pause button.
+The server only sends the list of days; everything is drawn in the browser from code, with no picture files. The engine
+loads only on a day with an event. The sky and landscape are drawn once; the moving layer is one canvas at about 30 frames
+a second that stops when the tab is hidden and gets simpler on slow devices. Reduced motion, data saver and the "still"
+choice show the same picture without movement. The tests check, for every event and both modes, that text reads on the
+background and that white reads on every bar and button.

@@ -12,6 +12,10 @@ from MADP, on and off by itself. How it works: `docs/SPECIAL_EVENTS.md`. Contrac
   **Panel → Special events** (calendar, preview of any day, force or pause, change or add an event). The console wears the
   themes too.
 - T2O, MFR and MHO PRs: the server route, the member's country, the member's choice, and the theme on each dashboard.
+- Second round, after the owner asked for the whole page to change and not one card: a background world, icon shapes and
+  a style sheet per event for every section (bars, menu, cards, buttons, inputs, tables, loading and empty states).
+  Checked in a browser with DEMO members: 96 views of the sections of all nine member dashboards on phone, tablet and
+  desktop without sideways scrolling or a blocked click, and the console; after midnight the normal look came back exactly.
 - Run together on one machine with DEMO members: the real MADP sent 115 events to the three real panel servers, and each
   member got their own days. Checked in a browser on simulated dates for all nine member dashboards, on desktop and
   phone, with reduced motion, and across midnight without a refresh.

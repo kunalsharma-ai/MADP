@@ -75,7 +75,6 @@ const OWN: Record<string, string> = {
   'india-republic-day': 'silk wheel #ffd2ad #fdfdfb #bfe3c4',
   'us-independence-day': 'silk shield',
   'earth-day': 'contours globe #b9dff2 #d5f1ea #c9ebc4',
-  'earth-hour': 'constellation globe night',
   'environment-day': 'fronds leaf #cdeffa #e2f6d3 #b8e3a6',
   'space-day': 'constellation burst night',
   'world-health-day': 'clinic cross',

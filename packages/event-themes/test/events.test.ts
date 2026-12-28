@@ -19,7 +19,11 @@ import { MOTIFS, parseArt } from '../src/runtime/motifs.js';
 import { MOVES } from '../src/runtime/moves.js';
 import { OPENERS } from '../src/runtime/openers.js';
 import { TRIMS } from '../src/runtime/trims.js';
-import { contrast, eventTokens } from '../src/runtime/tokens.js';
+import { tileSvg, TILES } from '../src/runtime/tiles.js';
+import { contrast, eventTokens, skyOf } from '../src/runtime/tokens.js';
+import { WALLS } from '../src/runtime/walls.js';
+import { WORLD_IDS, worldOf } from '../src/worlds.js';
+import { ALL_LAYERS, motifsOf } from '../src/runtime/scene.js';
 
 const by = (id: string): EventDef => {
   const e = CATALOG.find((x) => x.id === id);
@@ -248,6 +252,57 @@ describe('colours', () => {
         for (const c of [t.fill, t.fill2, t.deep])
           expect(contrast('#ffffff', c), `${e.id} white on ${c}`).toBeGreaterThanOrEqual(4.5);
       }
+  });
+});
+
+describe('the world of an event', () => {
+  it('has a background pattern and an icon shape the engine can draw, for every event', () => {
+    const bad = CATALOG.flatMap((e) => {
+      const w = worldOf(e);
+      return [
+        WALLS[w.wall] ? '' : `${e.id}: wall ${w.wall}`,
+        TILES.has(w.tile) ? '' : `${e.id}: tile ${w.tile}`,
+      ];
+    }).filter(Boolean);
+    expect(bad).toEqual([]);
+    expect(WORLD_IDS.filter((id) => !CATALOG.some((e) => e.id === id))).toEqual([]);
+  });
+  it('is not the same for two events: pattern, icons, landscape, colours and drawings together', () => {
+    const seen = new Map<string, string[]>();
+    for (const e of CATALOG) {
+      const w = worldOf(e);
+      const key = [w.wall, w.tile, w.night, e.theme.land, e.theme.pal, motifsOf(e.theme)].join('|');
+      seen.set(key, [...(seen.get(key) ?? []), e.id]);
+    }
+    expect([...seen.values()].filter((ids) => ids.length > 1)).toEqual([]);
+  });
+  it('uses the evening look only where the day is about the night', () => {
+    const night = CATALOG.filter((e) => worldOf(e).night).map((e) => e.id);
+    expect(night).toEqual(expect.arrayContaining(['diwali', 'new-years-eve', 'ramadan', 'halloween']));
+    expect(night.length).toBeLessThan(CATALOG.length / 8);
+    expect(night).not.toContain('world-health-day');
+  });
+  it('keeps text readable on every background and white readable on every bar and button', () => {
+    const bad: string[] = [];
+    for (const e of CATALOG)
+      for (const dark of [false, true]) {
+        const w = worldOf(e);
+        const t = eventTokens(e.theme, dark || w.night, w.sky);
+        for (const sky of skyOf(e.theme, dark || w.night, w.sky)) {
+          if (contrast(t.ink, sky) < 7) bad.push(`${e.id} ink on ${sky} ${contrast(t.ink, sky).toFixed(1)}`);
+          if (contrast(t.mute, sky) < 4.5)
+            bad.push(`${e.id} mute on ${sky} ${contrast(t.mute, sky).toFixed(1)}`);
+        }
+        for (const bar of [t.deep, t.deep2, t.fill, t.fill2])
+          if (contrast('#ffffff', bar) < 4.5) bad.push(`${e.id} white on ${bar}`);
+        for (const c of [t.ink, t.mute]) if (contrast(c, t.card) < 4.5) bad.push(`${e.id} ${c} on card`);
+      }
+    expect(bad).toEqual([]);
+  });
+  it('draws icon shapes as clean pictures and has four layers that can be turned off one by one', () => {
+    for (const name of TILES.names)
+      expect(tileSvg(name, '#123456', '#fedcba')).toMatch(/^<svg [^>]*>.*<\/svg>$/s);
+    expect(ALL_LAYERS).toEqual({ base: true, art: true, air: true, accents: true });
   });
 });
 

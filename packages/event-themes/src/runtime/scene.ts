@@ -542,7 +542,7 @@ export function playOpening(
   const el = document.createElement('canvas');
   el.setAttribute('aria-hidden', 'true');
   el.style.cssText =
-    'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2147483000;contain:strict';
+    'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1300;contain:strict';
   const c = el.getContext('2d');
   if (!c) return () => {};
   const dpr = Math.min(window.devicePixelRatio || 1, 1.5);

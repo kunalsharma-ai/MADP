@@ -135,7 +135,7 @@ export function mountSkin(target: HTMLElement, parts: Parts) {
         ),
         rule(
           parts.side,
-          `${bar};background:var(--evt-pic-side) left bottom/300px auto no-repeat,linear-gradient(180deg,${t.deep},${deep})!important;border-inline-end:1px solid ${rgba(c, 0.45)}!important`,
+          `${bar};background:linear-gradient(0deg,${rgba(deep, 0.72)} 90px,${rgba(deep, 0)} 260px),var(--evt-pic-side) left bottom/300px auto no-repeat,linear-gradient(180deg,${t.deep},${deep})!important;border-inline-end:1px solid ${rgba(c, 0.45)}!important`,
         ),
         rule(
           parts.logos,
@@ -179,6 +179,7 @@ export function mountSkin(target: HTMLElement, parts: Parts) {
           parts.heroes,
           `background:linear-gradient(100deg,${t.deep} 20%,${rgba(t.deep, 0)}),var(--evt-pic-top) center/auto 84px,linear-gradient(115deg,${t.deep},${deep})!important;color:#fff;${inBar}`,
         ),
+        rule(parts.heroes, 'color:#fff', ' h1'),
         rule(
           parts.bright,
           `background:linear-gradient(100deg,#fff 25%,#fff0),var(--evt-pic-top) center/auto 84px,radial-gradient(80% 130% at 88% 20%,${rgba(c, 0.55)},transparent 70%),linear-gradient(115deg,#fff,${blend('#ffffff', t.fill, 0.2)})!important`,
