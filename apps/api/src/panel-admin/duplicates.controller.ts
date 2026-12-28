@@ -16,6 +16,7 @@ import type { Principal } from '../auth/auth.types.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { AuditService } from '../audit/audit.service.js';
 import { PanelAdminService } from './panel-admin.service.js';
+import { AccountActions } from './account-actions.js';
 
 const MergeId = z.string().regex(/^[a-f0-9]{24}$/i, 'a merge id');
 type Counts = Record<string, { move: number; stay: number }>;
@@ -47,6 +48,7 @@ export class DuplicatesController {
   constructor(
     private readonly panel: PanelAdminService,
     private readonly audit: AuditService,
+    private readonly accounts: AccountActions,
   ) {}
 
   @RequirePermissions('members.read')
@@ -58,22 +60,21 @@ export class DuplicatesController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const full = hasOn(p, brand, ['pii.view']);
     const r = await this.panel.call<{ by: string; groups: number; more: boolean; items: unknown[] }>(
       brand,
       p.id,
       'GET',
       R.duplicates,
-      { by: q.by, limit: q.limit, ...(full ? { full: 1 } : {}) },
+      { by: q.by, limit: q.limit },
     );
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.duplicates.search',
       panel: brand,
       targetType: 'member',
-      metadata: { by: q.by, groups: r.groups, more: r.more, ...(full ? { fullContact: true } : {}) },
+      metadata: { by: q.by, groups: r.groups, more: r.more },
     });
-    return r;
+    return { ...r, canUnmask: hasOn(p, brand, ['pii.view']) };
   }
 
   @RequirePermissions('members.read', 'members.status')
@@ -101,10 +102,19 @@ export class DuplicatesController {
       targetId: body.duplicate,
       metadata: r.dryRun
         ? { keep: body.keep, blockers: r.blockers.map((x) => x.code), collections: r.collections }
-        : { keep: body.keep, mergeId: r.mergeId, moved: r.moved, stayed: r.stayed, referrals: r.referrals, points: r.points },
+        : {
+            keep: body.keep,
+            mergeId: r.mergeId,
+            moved: r.moved,
+            stayed: r.stayed,
+            referrals: r.referrals,
+            points: r.points,
+          },
       ...(r.dryRun ? {} : { before: r.before, after: r.after, reason: body.reason }),
     });
-    return r;
+    if (r.dryRun) return r;
+    // the member hears about it by e-mail (Kunal, 28 Dec 2026); a mail that can't be queued never undoes the merge
+    return { ...r, memberMail: await this.accounts.notifyMerged(brand, p.id, body.keep) };
   }
 
   @RequirePermissions('members.read')
@@ -114,7 +124,9 @@ export class DuplicatesController {
     @CurrentBrand() b: BrandSelection,
     @CurrentPrincipal() p: Principal,
   ) {
-    const items = await this.panel.call<unknown[]>(b as PanelCode, p.id, 'GET', R.merges, { member: q.member });
+    const items = await this.panel.call<unknown[]>(b as PanelCode, p.id, 'GET', R.merges, {
+      member: q.member,
+    });
     return { items };
   }
 
@@ -128,14 +140,11 @@ export class DuplicatesController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const r = await this.panel.call<{ before: Record<string, unknown>; after: Record<string, unknown>; movedBack: Record<string, number> }>(
-      brand,
-      p.id,
-      'POST',
-      R.mergeUndo(id),
-      undefined,
-      body,
-    );
+    const r = await this.panel.call<{
+      before: Record<string, unknown>;
+      after: Record<string, unknown>;
+      movedBack: Record<string, number>;
+    }>(brand, p.id, 'POST', R.mergeUndo(id), undefined, body);
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'members.merge.undo',

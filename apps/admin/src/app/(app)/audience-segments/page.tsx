@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { SegmentInsightsResponse, SegmentRuleInfo, SessionUser } from '@madp/contracts';
+import { AudienceTabs } from '@/components/audience-tabs';
 import { api } from '@/lib/api';
 import { getPanels } from '@/lib/panels';
 import { DataModeBadge, DemoBanner, PageHeader } from '@/components/ui';
@@ -24,7 +25,7 @@ export default async function AudienceSegmentsPage() {
     <>
       <PageHeader
         eyebrow="Audience"
-        title="Audience segments"
+        title="Audience"
         description="MADP's own groups of people, used in counts, filters, Supply360 and campaigns. Each panel stores a category on a member (like b2c or minor); a rule sends that value to a segment. Click a card to see who is in it, its rules and its history."
         actions={
           <span className="flex flex-wrap items-center gap-2">
@@ -78,6 +79,7 @@ export default async function AudienceSegmentsPage() {
           </span>
         }
       />
+      <AudienceTabs current="segments" />
       {insights ? <DemoBanner mode={insights.dataMode} /> : null}
       <SegmentBoard segments={segments} rules={rules} insights={insights} panels={panels} canEdit={canEdit} />
     </>

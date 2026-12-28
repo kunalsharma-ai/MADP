@@ -258,8 +258,15 @@ export function openApiDocument() {
       '/panellists/{id}': {
         get: {
           security: secured,
-          summary: '360 profile (PII and health data by permission; audited)',
+          summary: '360 profile (e-mail masked; names and health data by permission; audited)',
           responses: ok('Profile'),
+        },
+      },
+      '/panellists/{id}/identities/{identityId}/reveal': {
+        post: {
+          security: secured,
+          summary: 'One full e-mail, phone or date of birth, for a reason (audited without the value)',
+          responses: ok('Value'),
         },
       },
       '/new-members': {

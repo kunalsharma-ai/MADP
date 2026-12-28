@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Account mails' };
 
 type AccountMail = {
   panel: PanelCode;
-  kind: 'hold' | 'deactivate' | 'delete' | 'purged' | 'reactivate';
+  kind: 'hold' | 'deactivate' | 'delete' | 'purged' | 'reactivate' | 'merged';
   subject: string;
   html: string;
   text: string;
@@ -23,6 +23,7 @@ const KIND_LABEL = {
   delete: 'Deleted',
   purged: 'Deleted for good',
   reactivate: 'Active again',
+  merged: 'Accounts merged',
 } as const;
 
 /** The account mails MADP sends for each panel, with sample dates. Read-only: nothing is sent from here. */
@@ -43,7 +44,7 @@ export default async function AccountMailsPage({
       <PageHeader
         eyebrow="Mailer library"
         title="Account mails"
-        description="The e-mails a member gets when Data requests puts their account on hold, deactivates it, deletes it, deletes it for good, or makes it active again (by an admin, at the end of a deactivation, or on restore). Each is in the panel's own look: logo, colours, artwork, signature, support address, legal footer and privacy link. They are shown here with sample dates and a sample note. The real mail fills in the member's first name, the dates and the note for the member, if one was written. It is a service mail about the member's own account, so it needs no marketing opt-in and has no unsubscribe link. It goes out only through Sending control and the panel's own mail server, and never to DEMO members. Nothing is sent from this screen."
+        description="The e-mails a member gets when Data requests puts their account on hold, deactivates it, deletes it, deletes it for good, or makes it active again (by an admin, at the end of a deactivation, or on restore), and after two of their accounts are merged. Each is in the panel's own look: logo, colours, artwork, signature, support address, legal footer and privacy link. They are shown here with sample dates and a sample note. The real mail fills in the member's first name, the dates and the note for the member, if one was written. It is a service mail about the member's own account, so it needs no marketing opt-in and has no unsubscribe link. It goes out only through Sending control and the panel's own mail server, and never to DEMO members. Nothing is sent from this screen."
       />
       <nav aria-label="Filter" className="mb-4 flex flex-wrap gap-1.5 text-[13px]">
         <Link href="/communications/mailers" className={pill(false)}>

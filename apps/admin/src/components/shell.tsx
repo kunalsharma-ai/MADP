@@ -8,7 +8,7 @@ import { useTheme } from 'next-themes';
 import { KeyRound, LogOut, Menu, Moon, Search, Sun } from 'lucide-react';
 import { ICONS, tintFor } from './nav-icons';
 import type { PanelInfo, SessionUser } from '@madp/contracts';
-import { NAV, PLANNED } from './nav';
+import { NAV, PLANNED, canOpen } from './nav';
 import { cn } from '@/lib/cn';
 import { setBrand } from '@/app/super-admin-actions';
 import { BrandLogo } from './brand-logo';
@@ -18,6 +18,7 @@ import { FraudAlert } from './fraud-alert';
 import { RuleAlert } from './rule-alert';
 import { SupportAlert } from './support-alert';
 import { SyncAlert } from './sync-alert';
+import { CopyGuard } from './copy-guard';
 
 const BRAND_LABEL: Record<string, string> = {
   all: 'All brands',
@@ -63,7 +64,11 @@ export function Shell({
   // The longest matching link wins, so /communications/automations does not also light up /communications.
   const current = groups
     .flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))
-    .filter((i) => (i.href === '/' ? path === '/' : path === i.href || path.startsWith(`${i.href}/`)))
+    .filter((i) =>
+      i.href === '/'
+        ? path === '/'
+        : [i.href, ...(i.tabs ?? []).map((t) => t.href)].some((h) => path === h || path.startsWith(`${h}/`)),
+    )
     .sort((a, b) => b.href.length - a.href.length)[0];
 
   useEffect(() => {
@@ -79,6 +84,7 @@ export function Shell({
 
   return (
     <PanelsProvider panels={panels}>
+      <CopyGuard />
       <NewMembersProvider>
         <div className="relative isolate flex min-h-dvh">
           <div className="aurora" aria-hidden />
@@ -295,19 +301,26 @@ export function Shell({
                     heading={g.label}
                     className="text-[11px] text-fg-3 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5"
                   >
-                    {g.items.map((i) => (
-                      <Command.Item
-                        key={i.href}
-                        value={`${g.label} ${i.label}`}
-                        onSelect={() => {
-                          setOpen(false);
-                          router.push(i.href);
-                        }}
-                        className="cursor-pointer rounded-md px-2 py-2 text-sm text-fg data-[selected=true]:bg-accent-soft data-[selected=true]:text-accent"
-                      >
-                        {i.label}
-                      </Command.Item>
-                    ))}
+                    {g.items
+                      .flatMap((i) => [
+                        i,
+                        ...(i.tabs ?? [])
+                          .filter((t) => t.href !== i.href && canOpen(t, user))
+                          .map((t) => ({ href: t.href, label: `${i.label}: ${t.label}` })),
+                      ])
+                      .map((i) => (
+                        <Command.Item
+                          key={i.href}
+                          value={`${g.label} ${i.label}`}
+                          onSelect={() => {
+                            setOpen(false);
+                            router.push(i.href);
+                          }}
+                          className="cursor-pointer rounded-md px-2 py-2 text-sm text-fg data-[selected=true]:bg-accent-soft data-[selected=true]:text-accent"
+                        >
+                          {i.label}
+                        </Command.Item>
+                      ))}
                   </Command.Group>
                 ))}
               </Command.List>

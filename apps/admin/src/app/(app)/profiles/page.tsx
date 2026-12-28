@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Clock3, Gauge, Layers, TrendingDown, UserX } from 'lucide-react';
-import type { AboutYouLock as AboutYouLockView } from '@madp/contracts';
+import type { AboutYouLock as AboutYouLockView, BankOverview } from '@madp/contracts';
 import { api, ApiError } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { Card, CardHeader, EmptyState, PageHeader, btn, fmt } from '@/components/ui';
-import { ProfileRows, type CompletionRow, type ProfileRow } from './profile-rows';
+import { ProfileRows } from './profile-rows';
+import { stopNotes, type CompletionRow, type ProfileRow, type StopInfo } from './profile-list';
 import { AboutYouLock } from './about-you';
 import { NewProfile } from './new-profile';
 import { DownloadMenu } from '@/components/files';
@@ -22,6 +23,8 @@ interface Completion {
   /** Set when the panel's completion report could not be read: the list still shows, without finish counts. */
   failed?: string;
 }
+/** How long the page waits for the question bank facts: the first read of a big bank is slow, the next one is not. */
+const BANK_WAIT_MS = 4000;
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
 
 function Tile({
@@ -71,7 +74,7 @@ export default async function ProfilesPage({
       <PageHeader
         eyebrow="Panel"
         title="Profiles"
-        description="The profile surveys members fill in, for one segment at a time. See which ones members finish and where they stop, fix what is flagged, switch profiles on or off, set points and minutes, and drag rows to change the order. Changes collect in a Save bar and go into the audit log with one reason. Teen profiles keep the teen guardrails."
+        description="The profile surveys members fill in, for one segment at a time. See which ones members finish and the first question they leave unanswered, fix what is flagged, switch profiles on or off, set points and minutes, and drag rows to change the order. Changes collect in a Save bar and go into the audit log with one reason. Teen profiles keep the teen guardrails."
       />
       {await withPanel(async () => {
         // each panel's own segments: MyHealthOpinions has patients and healthcare professionals, not "b2c"
@@ -103,7 +106,7 @@ export default async function ProfilesPage({
         // Only the profile list is required. The finish counts and the About You lock are extras: a panel without
         // the lock (T2O and MHO answer 404 or 501), or a completion report that fails or times out on a big panel,
         // must not hide the profiles themselves (Kunal, 2 Dec 2026: T2O and MHO Profiles didn't open).
-        const [rows, completion, aboutYou, features] = await Promise.all([
+        const [rows, completion, aboutYou, features, bank] = await Promise.all([
           api<ProfileRow[]>(`/panel/profiles${q}`),
           api<Completion>(`/panel/profiles/completion${q}`).catch((e: unknown) => {
             if (e instanceof ApiError) return { profiles: [], failed: e.message } as Completion;
@@ -115,9 +118,22 @@ export default async function ProfilesPage({
           }),
           // whether this panel's build can add a profile (contract 1.10.0); an older MADP API answers 404: no button
           api<{ profileCreate: boolean; canCreateProfile: boolean }>('/panel/qb/features').catch(() => null),
+          // wording and type of the first unanswered questions; the list shows without them
+          Promise.race([
+            api<BankOverview>('/panel/qb/overview').catch(() => null),
+            new Promise<null>((r) => setTimeout(() => r(null), BANK_WAIT_MS)),
+          ]),
         ]);
         const segmentLabel = segments.find((s) => s.key === category)?.label ?? category;
         const comp = completion.profiles.filter((c) => rows.some((r) => r.slug === c.slug));
+        const known = new Map((bank?.questions ?? []).map((q) => [q.name, q]));
+        const stops: Record<string, StopInfo> = {};
+        for (const s of comp.flatMap((c) => [c.dropOff, ...(c.stops ?? [])])) {
+          const q = s ? known.get(s.question.toLowerCase()) : undefined;
+          if (!s || !q) continue;
+          const { label, type, parent, parentLabel, required, active, options, issues } = q;
+          stops[s.question] = { label, type, parent, parentLabel, required, active, options, issues };
+        }
         const started = comp.reduce((s, c) => s + c.started, 0);
         const finished = comp.reduce((s, c) => s + c.finished, 0);
         const withRate = comp.filter((c) => c.started >= 5).map((c) => ({ c, r: c.finished / c.started }));
@@ -205,7 +221,7 @@ export default async function ProfilesPage({
             <Card>
               <CardHeader
                 title={`${rows.length} profiles`}
-                hint="Click a name for its funnel and settings. Drag rows or use the arrows to change the order."
+                hint="Click a name for its funnel and settings. Press a column to sort. Drag rows or use the arrows to change the order members see."
                 action={
                   <div className="flex flex-wrap items-center gap-2">
                     {features ? (
@@ -231,7 +247,8 @@ export default async function ProfilesPage({
                         { key: 'started', label: 'Started', type: 'number' },
                         { key: 'finished', label: 'Finished', type: 'number' },
                         { key: 'rate', label: 'Finish rate' },
-                        { key: 'drop', label: 'Drop-off question' },
+                        { key: 'drop', label: 'First unanswered question' },
+                        { key: 'dropNote', label: 'About that question' },
                       ]}
                       rows={rows.map((r) => {
                         const c = comp.find((x) => x.slug === r.slug);
@@ -248,6 +265,9 @@ export default async function ProfilesPage({
                           finished: c?.finished ?? null,
                           rate: c ? pct(c.finished, c.started) : '',
                           drop: c?.dropOff?.question ?? '',
+                          dropNote: stopNotes(stops[c?.dropOff?.question ?? ''])
+                            .map((n) => n.text)
+                            .join(', '),
                         };
                       })}
                     />
@@ -275,7 +295,7 @@ export default async function ProfilesPage({
               {rows.length === 0 ? (
                 <EmptyState title="No profiles in this segment" />
               ) : (
-                <ProfileRows rows={rows} completion={comp} canEdit={canEdit} filter={filter} />
+                <ProfileRows rows={rows} completion={comp} canEdit={canEdit} filter={filter} stops={stops} />
               )}
             </Card>
           </div>

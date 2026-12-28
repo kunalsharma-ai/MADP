@@ -71,7 +71,12 @@ function fakePanel() {
     if (p === `${V}/tickets/${ADULT}` && req.method === 'PUT')
       return ok({ before: { assignedTo: null }, after: body });
     if (p === `${V}/tickets/${ADULT}`)
-      return ok({ id: ADULT, no: 'MFR-T-1', member: { id: 'x', segment: 'b2c' } });
+      return ok({
+        id: ADULT,
+        no: 'MFR-T-1',
+        member: { id: 'x', segment: 'b2c' },
+        ...(senderEmail && url.searchParams.get('full') === '1' ? { from: { email: senderEmail } } : {}),
+      });
     if (p === `${V}/tickets/${TEEN}`)
       return ok({ id: TEEN, no: 'MFR-T-2', member: { id: 'y', segment: 'teen' } });
     if (p === `${V}/tickets/${ADULT}/reply`)
@@ -100,6 +105,8 @@ function fakePanel() {
 const MSG = 'eeeeeeeeeeeeeeeeeeeeeeee';
 const HELP = 'ffffffffffffffffffffffff';
 let teensInPreview = 0;
+/** The ticket sender's full address; the other tests run without one. */
+let senderEmail: string | null = null;
 
 describe('super admin step 3b through the panel admin API', () => {
   let t: T;
@@ -225,24 +232,37 @@ describe('super admin step 3b through the panel admin API', () => {
     expect((await audit('support.ticket.update')).length).toBe(1);
   });
 
-  it('tickets: full e-mail and phone only for pii.view (audited), tag and overdue filters pass through', async () => {
+  it('tickets: masked for everyone, tag and overdue filters pass through; reveal needs pii.view and a reason', async () => {
     const l = await request(t.server).get('/api/v1/panel/tickets').set(bearer(agent, 'mfr')).expect(200);
-    expect(panel.seen.at(-1)!.path).not.toContain('full=1');
-    expect(l.body.canReply).toBe(true);
+    expect(l.body).toMatchObject({ canReply: true, canUnmask: false });
+    const from = panel.seen.length;
     const s = await request(t.server)
       .get('/api/v1/panel/tickets?status=overdue&tag=account_deletion')
       .set(bearer(superToken, 'mfr'))
       .expect(200);
     const path = panel.seen.at(-1)!.path;
-    expect(path).toContain('full=1');
     expect(path).toContain('tag=account_deletion');
     expect(path).toContain('status=overdue');
     expect(typeof s.body.me).toBe('string');
+    expect(s.body.canUnmask).toBe(true);
     const [a] = await audit('support.tickets.search');
-    expect(a.metadata).toMatchObject({ fullContact: true, tag: 'account_deletion', status: 'overdue' });
+    expect(a.metadata).toMatchObject({ tag: 'account_deletion', status: 'overdue' });
     await request(t.server).get('/api/v1/panel/tickets?tag=nope').set(bearer(superToken, 'mfr')).expect(400);
     await request(t.server).get(`/api/v1/panel/tickets/${ADULT}`).set(bearer(superToken, 'mfr')).expect(200);
-    expect(panel.seen.at(-1)!.path).toContain('full=1');
+    expect(panel.seen.slice(from).filter((x) => x.path.includes('full='))).toEqual([]);
+
+    const reveal = (token: string, json: object, id = ADULT) =>
+      request(t.server).post(`/api/v1/panel/tickets/${id}/reveal`).set(bearer(token, 'mfr')).send(json);
+    const ask = { field: 'email', reason: 'Calling the member back', via: 'copy' };
+    await reveal(agent, ask).expect(403);
+    await reveal(superToken, { field: 'email', via: 'show' }).expect(400);
+    senderEmail = 'demo.sender@example.invalid';
+    const r = await reveal(superToken, ask).expect(200);
+    senderEmail = null;
+    expect(r.body).toEqual({ value: 'demo.sender@example.invalid' });
+    const [u] = await audit('support.ticket.unmask');
+    expect(u).toMatchObject({ reason: ask.reason, metadata: { fields: ['email'], via: 'copy' } });
+    expect(JSON.stringify(u)).not.toContain('demo.sender');
   });
 
   it('messages: need messages.send and a reason; a message reaching teens needs teen.read', async () => {

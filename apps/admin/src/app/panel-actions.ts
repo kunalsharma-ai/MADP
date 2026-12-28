@@ -15,6 +15,8 @@ async function run<T>(fn: () => Promise<T>, path?: string): Promise<Result<T>> {
   }
 }
 const id = (s: string) => encodeURIComponent(s);
+/** Names the panel for a screen that shows several at once; without it the brand switcher decides. */
+const onBrand = (brand?: string) => (brand ? { headers: { 'x-madp-brand': brand } } : {});
 
 export async function memberEditAction(member: string, patch: Record<string, string>, reason: string) {
   return run(
@@ -54,16 +56,18 @@ export async function memberDeleteAction(
   member: string,
   step: 'delete' | 'undelete' | 'purge',
   reason: string,
+  brand?: string,
 ) {
   const r = await run(() =>
     api<{ before: Record<string, unknown>; after: Record<string, unknown> }>(
       `/panel/members/${id(member)}/${step}`,
-      { method: 'POST', json: { reason } },
+      { method: 'POST', json: { reason }, ...onBrand(brand) },
     ),
   );
   if (r.ok) {
     revalidatePath('/members/archive');
     revalidatePath('/members/duplicates');
+    revalidatePath('/audience/duplicates');
     revalidatePath('/members');
     if (step !== 'purge') revalidatePath(`/members/${member}`);
   }
@@ -198,34 +202,39 @@ export type MergeReport = {
   points: Record<string, { earned?: number; available?: number; pending?: number } | undefined>;
   mergeId?: string;
   moved?: Record<string, number>;
+  /** After a real merge: whether the "your accounts are merged" mail to the member was queued. */
+  memberMail?: { queued: boolean; to?: string; skipped?: string; error?: string };
 };
-export async function mergeAction(keep: string, duplicate: string, apply: boolean, reason?: string) {
-  return run(
-    () =>
-      api<MergeReport>('/panel/duplicates/merge', {
-        method: 'POST',
-        json: { keep, duplicate, apply, ...(reason ? { reason } : {}) },
-      }),
-    apply ? '/members/duplicates' : undefined,
-  );
-}
-/** One merge of a bulk run: like mergeAction, but the page refreshes once at the end (refreshDuplicates), not per merge. */
-export async function mergeStepAction(keep: string, duplicate: string, apply: boolean, reason?: string) {
+/** Dry run or merge of one pair. The screen calls refreshDuplicates when it is done, once per run. */
+export async function mergeAction(
+  keep: string,
+  duplicate: string,
+  apply: boolean,
+  reason?: string,
+  brand?: string,
+) {
   return run(() =>
     api<MergeReport>('/panel/duplicates/merge', {
       method: 'POST',
       json: { keep, duplicate, apply, ...(reason ? { reason } : {}) },
+      ...onBrand(brand),
     }),
   );
 }
 export async function refreshDuplicates() {
   revalidatePath('/members/duplicates');
+  revalidatePath('/audience/duplicates');
 }
-export async function mergeUndoAction(mergeId: string, reason: string) {
-  return run(
-    () => api(`/panel/duplicates/merges/${id(mergeId)}/undo`, { method: 'POST', json: { reason } }),
-    '/members/duplicates',
+export async function mergeUndoAction(mergeId: string, reason: string, brand?: string) {
+  const r = await run(() =>
+    api(`/panel/duplicates/merges/${id(mergeId)}/undo`, {
+      method: 'POST',
+      json: { reason },
+      ...onBrand(brand),
+    }),
   );
+  if (r.ok) await refreshDuplicates();
+  return r;
 }
 export async function archiveRunAction(dryRun: boolean, reason?: string) {
   return run(

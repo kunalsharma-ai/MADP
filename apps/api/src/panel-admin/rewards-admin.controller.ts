@@ -9,6 +9,8 @@ import {
   Put,
   Query,
   Req,
+  HttpCode,
+  NotFoundException,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
@@ -47,6 +49,8 @@ import {
   type PrizeMachineList,
   type PrizeMachineView,
   type SwitchBoard,
+  GuardianReveal,
+  type RevealedValue,
 } from '@madp/contracts';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 import type { Request } from 'express';
@@ -727,8 +731,8 @@ export class RewardsAdminController {
 
   /**
    * Registration pipeline: counts for the eleven statuses, a to-do summary and the open registrations, with filters
-   * (link expiring, stuck for days, birth year, search). Guardian e-mails are masked unless the admin holds pii.view
-   * (Kunal, 30 Nov 2026), and then the audit entry says so.
+   * (link expiring, stuck for days, birth year, search). Guardian e-mails stay masked for everyone
+   * until opened with a reason (Kunal, 28 Dec 2026).
    */
   @RequirePermissions('teen.read')
   @Get('teens/registrations')
@@ -739,13 +743,12 @@ export class RewardsAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const full = hasOn(p, brand, ['pii.view']);
     const r = await this.panel.call<{ counts: Record<string, number>; items: unknown[] }>(
       brand,
       p.id,
       'GET',
       R.teenRegistrations,
-      { ...q, ...(full ? { full: 1 } : {}) },
+      { ...q },
     );
     await this.log(req, brand, 'teens.registrations.search', 'teen_registration', undefined, {
       metadata: {
@@ -753,13 +756,13 @@ export class RewardsAdminController {
         shown: r.items.length,
         ...(q.expiring ? { expiring: q.expiring } : {}),
         ...(q.stuckDays ? { stuckDays: q.stuckDays } : {}),
-        ...(full ? { fullContact: true } : {}),
       },
     });
     return {
       ...r,
       canReview: hasOn(p, brand, ['teen.review']),
       canOpenMember: hasOn(p, brand, ['members.read']),
+      canUnmask: hasOn(p, brand, ['pii.view']),
       // typing a new guardian e-mail is personal data: teen.review and pii.view (contract 1.14.0)
       canChangeGuardianEmail: hasOn(p, brand, ['teen.review', 'pii.view']),
       guardianEmailOffered: this.panel.offers(brand, 'admin.teens.guardian_address'),
@@ -806,6 +809,42 @@ export class RewardsAdminController {
     return r;
   }
 
+  /**
+   * The full guardian e-mail of one registration: pii.view and a reason, audited without the value. The panels have
+   * no route for one registration, so its row is found in the list (same status, same teen first name first).
+   */
+  @RequirePermissions('teen.read', 'pii.view')
+  @Post('teens/registrations/:id/reveal')
+  @HttpCode(200)
+  async revealGuardian(
+    @Param('id', new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(GuardianReveal)) body: GuardianReveal,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ): Promise<RevealedValue> {
+    const brand = b as PanelCode;
+    // Logged before the value is fetched, so a failed call still shows the attempt.
+    await this.log(req, brand, 'teens.registrations.unmask', 'teen_registration', id, {
+      reason: body.reason,
+      metadata: { fields: ['guardianEmail'], via: body.via },
+    });
+    const status = body.status ? { status: body.status } : {};
+    const first = body.teen?.split(/\s+/)[0];
+    for (const q of [...(first ? [{ ...status, q: first }] : []), status, { q: id }]) {
+      const r = await this.panel.call<{ items?: { id: string; guardian?: { email?: string | null } }[] }>(
+        brand,
+        p.id,
+        'GET',
+        R.teenRegistrations,
+        { ...q, full: 1 },
+      );
+      const row = (r.items ?? []).find((i) => i.id === id);
+      if (row) return { value: row.guardian?.email || null };
+    }
+    throw new NotFoundException('This registration is not in the panel’s list any more. Reload the page.');
+  }
+
   /** approve (manual review), cancel, renew (expired invitation) or remind (fresh guardian link by e-mail), each with a reason. */
   @RequirePermissions('teen.review')
   @Post('teens/registrations/:id/:action')
@@ -835,11 +874,27 @@ export class RewardsAdminController {
     } catch (e) {
       // a panel without the action (501/404) sent nothing and there is no mail to list
       if (mails && !panelLacksRoute(e))
-        await this.guardian.recordBoardAction(brand, id, action, { ok: false, error: failReason(e) }, body.reason, actor, who);
+        await this.guardian.recordBoardAction(
+          brand,
+          id,
+          action,
+          { ok: false, error: failReason(e) },
+          body.reason,
+          actor,
+          who,
+        );
       throw e;
     }
     if (mails)
-      await this.guardian.recordBoardAction(brand, id, action, { ok: true, reference: r.reference ?? null }, body.reason, actor, who);
+      await this.guardian.recordBoardAction(
+        brand,
+        id,
+        action,
+        { ok: true, reference: r.reference ?? null },
+        body.reason,
+        actor,
+        who,
+      );
     await this.log(req, brand, `teen.registration.${action}`, 'teen_registration', id, {
       after: { status: r.status },
       reason: body.reason,

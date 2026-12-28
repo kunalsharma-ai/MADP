@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { Country } from '@/components/country';
+import { MaskedValue } from '@/components/masked-value';
 import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, btn, fmt, input } from '@/components/ui';
 import { NewMembersStrip } from '@/components/new-members';
@@ -89,6 +90,8 @@ export default async function MembersPage({
           teensHidden: boolean;
           /** Type answers left out because they are health data and the admin has no health access. */
           typesHidden?: number;
+          /** The admin may open masked values (pii.view), one at a time with a reason. */
+          canUnmask?: boolean;
           /** Present when the panel sorted the whole list (panel build with column sorting). */
           sort?: { by: string; dir: SortDir };
         }>(`/panel/members?${qs}`),
@@ -348,8 +351,22 @@ export default async function MembersPage({
                           </div>
                         ) : null}
                       </td>
-                      <td className="px-5 py-2.5 font-mono text-[12px]">{m.email ?? '—'}</td>
-                      <td className="px-5 py-2.5 font-mono text-[12px]">{m.phone ?? '—'}</td>
+                      <td className="px-5 py-2.5 font-mono text-[12px]">
+                        <MaskedValue
+                          value={m.email}
+                          label="e-mail"
+                          target={{ type: 'member', id: m.id, field: 'email' }}
+                          canReveal={data.canUnmask ?? false}
+                        />
+                      </td>
+                      <td className="px-5 py-2.5 font-mono text-[12px]">
+                        <MaskedValue
+                          value={m.phone}
+                          label="phone number"
+                          target={{ type: 'member', id: m.id, field: 'phone' }}
+                          canReveal={data.canUnmask ?? false}
+                        />
+                      </td>
                       <td className="px-5 py-2.5">
                         <Badge tone={m.segment === 'teen' ? 'accent' : 'neutral'}>
                           <span className="capitalize" title={`Panel category: ${m.category}`}>{segmentName(m.category)}</span>

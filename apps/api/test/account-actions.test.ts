@@ -272,7 +272,7 @@ describe('carrying out data requests: hold, deactivate, delete, reactivate', () 
   it('shows the account mails for every panel in the Mailer library, read-only', async () => {
     const r = await request(t.server).get('/api/v1/communications/mailers/account').set({ authorization: `Bearer ${tok.super}` }).expect(200);
     for (const p of ['t2o', 'mfr', 'mho'])
-      expect(r.body.mails.filter((m: { panel: string }) => m.panel === p).map((m: { kind: string }) => m.kind)).toEqual(['hold', 'deactivate', 'delete', 'purged', 'reactivate']);
+      expect(r.body.mails.filter((m: { panel: string }) => m.panel === p).map((m: { kind: string }) => m.kind)).toEqual(['hold', 'deactivate', 'delete', 'purged', 'reactivate', 'merged']);
     for (const m of r.body.mails as { html: string; text: string }[]) {
       expect(m.html).not.toMatch(/\{\{[^}]*\}\}|\{[A-Za-z_][\w.]*\}/);
       expect(m.text).toContain('service e-mail');

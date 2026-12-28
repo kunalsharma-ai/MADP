@@ -1,12 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import {
   memberDeleteAction,
   mergeAction,
-  mergeStepAction,
   mergeUndoAction,
   refreshDuplicates,
   type MergeReport,
@@ -14,6 +12,17 @@ import {
 import { Badge, Card, CardHeader, btn, fmt, input } from '@/components/ui';
 import type { MemberRow } from '../shared';
 import { DeleteMember } from '../delete-tools';
+import { MaskedValue } from '@/components/masked-value';
+import { MemberLink } from '@/components/member-link';
+
+/** What happened to the member's mail after a merge. */
+function mailNote(r: MergeReport): string {
+  const m = r.memberMail;
+  if (!m) return '';
+  if (m.queued) return `The mail to ${m.to} is queued; it goes out through Sending control.`;
+  if (m.skipped === 'no_email') return 'No mail: the kept account has no e-mail address.';
+  return 'The mail to the member could not be queued.';
+}
 
 const day = (d: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : '—');
 
@@ -21,13 +30,23 @@ const day = (d: string | null) => (d ? new Date(d).toISOString().slice(0, 10) : 
  * One group of likely duplicates. Pick the account to keep and the one to close, run the dry run, then merge with a
  * reason. The Merge button exists only for the pair the dry run was for, and only when it found no blockers.
  */
-export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) {
+export function MergeGroup({
+  n,
+  members,
+  brand,
+  canReveal,
+}: {
+  n: number;
+  members: MemberRow[];
+  brand: string;
+  canReveal: boolean;
+}) {
   const [pending, start] = useTransition();
   const [keep, setKeep] = useState(members[0]!.id);
   const [dup, setDup] = useState(members[1]!.id);
   const [report, setReport] = useState<MergeReport | null>(null);
   const [reason, setReason] = useState('');
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<MergeReport | null>(null);
   const forPair = report && report.keep.id === keep && report.duplicate.id === dup ? report : null;
   const pick = (setter: (v: string) => void) => (v: string) => {
     setter(v);
@@ -65,7 +84,7 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
                 <td className="px-5 py-2">
                   <input
                     type="radio"
-                    name={`keep-${n}`}
+                    name={`keep-${brand}-${n}`}
                     aria-label={`Keep ${m.name}`}
                     checked={keep === m.id}
                     onChange={() => pick(setKeep)(m.id)}
@@ -74,25 +93,39 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
                 <td className="px-5 py-2">
                   <input
                     type="radio"
-                    name={`dup-${n}`}
+                    name={`dup-${brand}-${n}`}
                     aria-label={`Close ${m.name}`}
                     checked={dup === m.id}
                     onChange={() => pick(setDup)(m.id)}
                   />
                 </td>
                 <td className="px-5 py-2">
-                  <Link className="text-accent" href={`/members/${m.id}`}>
-                    {m.name || m.memberId || m.id.slice(-6)}
-                  </Link>
+                  <MemberLink id={m.id} brand={brand}>
+                    {label(m)}
+                  </MemberLink>
                 </td>
-                <td className="px-5 py-2">{m.email ?? '—'}</td>
-                <td className="px-5 py-2">{m.phone ?? '—'}</td>
+                <td className="px-5 py-2">
+                  <MaskedValue
+                    value={m.email}
+                    label="e-mail"
+                    target={{ type: 'member', id: m.id, field: 'email', brand }}
+                    canReveal={canReveal}
+                  />
+                </td>
+                <td className="px-5 py-2">
+                  <MaskedValue
+                    value={m.phone}
+                    label="phone number"
+                    target={{ type: 'member', id: m.id, field: 'phone', brand }}
+                    canReveal={canReveal}
+                  />
+                </td>
                 <td className="px-5 py-2">{m.segment}</td>
                 <td className="px-5 py-2">{m.status}</td>
                 <td className="px-5 py-2">{day(m.signedUpAt)}</td>
                 <td className="px-5 py-2">{day(m.lastActivityAt)}</td>
                 <td className="px-5 py-2 align-top">
-                  <DeleteMember id={m.id} name={label(m)} compact />
+                  <DeleteMember id={m.id} name={label(m)} compact brand={brand} />
                 </td>
               </tr>
             ))}
@@ -102,7 +135,7 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
       <div className="grid gap-3 px-5 py-4 text-[13px]">
         {done ? (
           <p className="font-medium">
-            Merged. The duplicate is closed; undo it from the Merges list below if needed.
+            Merged. The duplicate is closed; undo it from the Merges list if needed. {mailNote(done)}
           </p>
         ) : (
           <>
@@ -112,7 +145,7 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
                 disabled={pending || keep === dup}
                 onClick={() =>
                   start(async () => {
-                    const r = await mergeAction(keep, dup, false);
+                    const r = await mergeAction(keep, dup, false, undefined, brand);
                     if (!r.ok) return void toast.error(r.error);
                     setReport(r.data);
                   })
@@ -156,6 +189,9 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
                   ) : null}
                 </ul>
                 {forPair.blockers.length === 0 ? (
+                  <p className="text-fg-3">After the merge the member gets one e-mail about it.</p>
+                ) : null}
+                {forPair.blockers.length === 0 ? (
                   <div className="grid gap-2 md:grid-cols-[1fr_auto] md:items-end">
                     <label>
                       Reason
@@ -171,9 +207,9 @@ export function MergeGroup({ n, members }: { n: number; members: MemberRow[] }) 
                       disabled={pending || reason.trim().length < 5}
                       onClick={() =>
                         start(async () => {
-                          const r = await mergeAction(keep, dup, true, reason);
+                          const r = await mergeAction(keep, dup, true, reason.trim(), brand);
                           if (!r.ok) return void toast.error(r.error);
-                          setDone(r.data.mergeId ?? 'done');
+                          setDone(r.data);
                           toast.success('Accounts merged');
                         })
                       }
@@ -224,7 +260,7 @@ interface Pair {
  * first, then, with one reason and a confirmation, the merge of every pair the dry run found ready. Each merge is its
  * own audited call and can be undone from the Merges list. Pairs with blockers (teen accounts, for one) are skipped.
  */
-export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
+export function BulkMerge({ groups, brand }: { groups: MemberRow[][]; brand: string }) {
   const [rule, setRule] = useState<KeepRule>('oldest');
   const [pairs, setPairs] = useState<Pair[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -247,7 +283,7 @@ export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
     setSure(false);
     setBusy(true);
     for (let i = 0; i < list.length; i++) {
-      const r = await mergeStepAction(list[i]!.keep.id, list[i]!.dup.id, false);
+      const r = await mergeAction(list[i]!.keep.id, list[i]!.dup.id, false, undefined, brand);
       if (!r.ok) update(i, { state: 'failed', note: r.error });
       else if (r.data.blockers.length)
         update(i, { state: 'blocked', note: r.data.blockers.map((b) => b.message).join('; ') });
@@ -263,10 +299,10 @@ export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
     let failed = 0;
     for (let i = 0; i < pairs.length; i++) {
       if (pairs[i]!.state !== 'ready') continue;
-      const r = await mergeStepAction(pairs[i]!.keep.id, pairs[i]!.dup.id, true, reason.trim());
+      const r = await mergeAction(pairs[i]!.keep.id, pairs[i]!.dup.id, true, reason.trim(), brand);
       if (r.ok) {
         merged++;
-        update(i, { state: 'merged', note: undefined });
+        update(i, { state: 'merged', note: mailNote(r.data) || undefined });
       } else {
         failed++;
         update(i, { state: 'failed', note: r.error });
@@ -287,7 +323,7 @@ export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
     let failed = 0;
     for (let i = 0; i < list.length; i++) {
       if (list[i]!.state === 'merged' || list[i]!.state === 'deleted') continue;
-      const r = await memberDeleteAction(list[i]!.dup.id, 'delete', reason.trim());
+      const r = await memberDeleteAction(list[i]!.dup.id, 'delete', reason.trim(), brand);
       if (r.ok) {
         deleted++;
         update(i, { state: 'deleted', note: undefined });
@@ -403,7 +439,7 @@ export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
               <label className="inline-flex items-center gap-1.5 text-[12px]">
                 <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
                 Merge {ready} account{ready === 1 ? '' : 's'} into the kept ones and close them (each can be
-                undone)
+                undone). Each member gets one e-mail about it.
               </label>
             </div>
             <button
@@ -454,7 +490,7 @@ export function BulkMerge({ groups }: { groups: MemberRow[][] }) {
 }
 
 /** Undo one merge: asks for a reason and a second click to confirm. */
-export function UndoMerge({ id }: { id: string }) {
+export function UndoMerge({ id, brand }: { id: string; brand: string }) {
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -484,7 +520,7 @@ export function UndoMerge({ id }: { id: string }) {
           disabled={pending || !sure || reason.trim().length < 5}
           onClick={() =>
             start(async () => {
-              const r = await mergeUndoAction(id, reason);
+              const r = await mergeUndoAction(id, reason, brand);
               if (!r.ok) return void toast.error(r.error);
               toast.success('Merge undone');
             })

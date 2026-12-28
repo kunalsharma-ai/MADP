@@ -17,7 +17,9 @@ export class FieldCrypto {
   constructor(@Inject(API_ENV) env: ApiEnv) {
     this.keys = new Map([
       ['k1', Buffer.from(env.FIELD_ENCRYPTION_KEY, 'base64')],
-      ...Object.entries(env.FIELD_ENCRYPTION_KEYS ?? {}).map(([id, k]) => [id, Buffer.from(k, 'base64')] as const),
+      ...Object.entries(env.FIELD_ENCRYPTION_KEYS ?? {}).map(
+        ([id, k]) => [id, Buffer.from(k, 'base64')] as const,
+      ),
     ]);
     this.activeKeyId = env.FIELD_ENCRYPTION_ACTIVE_KEY ?? 'k1';
     if (!this.keys.has(this.activeKeyId)) throw new Error(`Unknown active field key ${this.activeKeyId}`);
@@ -82,4 +84,18 @@ export function maskEmail(email: string | null | undefined): string | null {
   const host = dot > 0 ? domain.slice(0, dot) : domain;
   const tld = dot > 0 ? domain.slice(dot) : '';
   return `${user.slice(0, 2)}***@${host.slice(0, 2)}***${tld}`;
+}
+
+/** "+919876543210" -> "+91***10", like the panels' own admin APIs. */
+export function maskPhone(phone: string): string {
+  return phone.length <= 4 ? '***' : `${phone.slice(0, 3)}***${phone.slice(-2)}`;
+}
+
+/** A profile answer that is itself an e-mail or phone number ("phone", "alternate-phone", "paypal-email"), masked. */
+export function maskContactAnswer<T>(question: string, value: T): T | string {
+  if (typeof value !== 'string' && typeof value !== 'number') return value;
+  const v = String(value).trim();
+  if (normaliseEmail(v)) return maskEmail(v)!;
+  if (/phone|mobile|whatsapp/i.test(question) && v.replace(/\D/g, '').length >= 7) return maskPhone(v);
+  return value;
 }

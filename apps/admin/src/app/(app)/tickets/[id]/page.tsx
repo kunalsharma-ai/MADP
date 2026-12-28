@@ -5,6 +5,7 @@ import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, PageHeader, btn, fmtDate } from '@/components/ui';
 import { TicketActions } from './ticket-actions';
 import type { Assignee } from '../assign-picker';
+import { MaskedValue } from '@/components/masked-value';
 
 export const metadata: Metadata = { title: 'Ticket' };
 
@@ -19,6 +20,7 @@ interface Ticket {
   category: string;
   from: { name: string; email: string };
   member: { id: string; segment: string } | null;
+  canUnmask?: boolean;
   createdAt: string;
   conversation: { id: string; type: string; by: string; name: string | null; message: string; at: string }[];
   history: { action: string; by: string; at: string }[];
@@ -37,11 +39,18 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         <PageHeader
           eyebrow={`Ticket ${t.no}`}
           title={t.subject || '(no subject)'}
-          description={`From ${t.from.name} · ${t.from.email} · opened ${fmtDate(t.createdAt)}`}
+          description={`From ${t.from.name} · opened ${fmtDate(t.createdAt)}`}
         />
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <Badge tone="accent">{t.status}</Badge>
           <Badge>{t.priority}</Badge>
+          <MaskedValue
+            className="font-mono text-[12px] text-fg-2"
+            value={t.from.email}
+            label="e-mail"
+            target={{ type: 'ticket', id: t.id, field: 'email' }}
+            canReveal={t.canUnmask ?? false}
+          />
           {t.member ? (
             <Link href={`/members/${t.member.id}`} className={btn.ghost}>
               Member page

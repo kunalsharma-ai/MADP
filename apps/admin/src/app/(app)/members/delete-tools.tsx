@@ -9,7 +9,18 @@ import { btn, input } from '@/components/ui';
  * Delete one member (Kunal, 30 Nov 2026). A soft delete: the panel hides the account and blocks sign-in, and nothing
  * is erased. The member can be restored from the Archive page for 30 days. Asks for a reason and a tick first.
  */
-export function DeleteMember({ id, name, compact = false }: { id: string; name: string; compact?: boolean }) {
+export function DeleteMember({
+  id,
+  name,
+  compact = false,
+  brand,
+}: {
+  id: string;
+  name: string;
+  compact?: boolean;
+  /** The member's panel, on a screen that shows several at once. */
+  brand?: string;
+}) {
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -45,7 +56,7 @@ export function DeleteMember({ id, name, compact = false }: { id: string; name: 
           disabled={pending || !sure || reason.trim().length < 5}
           onClick={() =>
             start(async () => {
-              const r = await memberDeleteAction(id, 'delete', reason.trim());
+              const r = await memberDeleteAction(id, 'delete', reason.trim(), brand);
               if (!r.ok) return void toast.error(r.error);
               setDone(true);
               toast.success(`${name} deleted. Restore it from Archive within 30 days.`);

@@ -1,4 +1,15 @@
-import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
@@ -9,6 +20,8 @@ import {
   PanelCode,
   countryAliases,
   normaliseCountry,
+  ContactReveal,
+  type RevealedValue,
 } from '@madp/contracts';
 import { AGE_BAND_SQL } from '../audience/audience.service.js';
 import type { Request } from 'express';
@@ -17,7 +30,7 @@ import type { Principal } from '../auth/auth.types.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { Database } from '../db/database.js';
 import { Mongo } from '../mongo/mongo.js';
-import { FieldCrypto } from '../crypto/field-crypto.js';
+import { FieldCrypto, maskContactAnswer } from '../crypto/field-crypto.js';
 import { AudienceService } from '../audience/audience.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { BUSINESS_FILTER_SQL } from '../verification/business-checks.service.js';
@@ -378,13 +391,13 @@ export class PanellistsController {
         sourceMemberId: canPii ? i.sourceMemberId : `${i.sourceMemberId.slice(0, 4)}…`,
         sourceRespondentRef: i.sourceRespondentRef,
         sourceCategory: i.sourceCategory,
-        email: canPii ? this.crypto.decrypt(i.emailEnc) : i.emailMasked,
+        // masked for everyone until opened with a reason (Kunal, 28 Dec 2026)
+        email: i.emailMasked,
         name: canPii
           ? [this.crypto.decrypt(i.firstNameEnc), this.crypto.decrypt(i.lastNameEnc)]
               .filter(Boolean)
               .join(' ')
           : null,
-        dateOfBirth: canPii ? this.crypto.decrypt(i.dateOfBirthEnc) : null,
         emailVerification: i.emailVerification,
         phoneVerification: i.phoneVerification,
         qualityScore: i.qualityScore,
@@ -418,7 +431,7 @@ export class PanellistsController {
         sourceQuestionId: a.sourceQuestionId,
         label: labels.get(`${a.panel}|${a.sourceQuestionId}|${a.questionVersion}`) ?? null,
         questionVersion: a.questionVersion,
-        values: a.values,
+        values: a.values.map((v) => maskContactAnswer(a.sourceQuestionId, v)),
         sensitivity: a.sensitivity,
         sourceUpdatedAt: a.sourceUpdatedAt,
         ingestedAt: a.ingestedAt,
@@ -427,5 +440,35 @@ export class PanellistsController {
       /** Of those, hidden because the member is a minor without granted guardian consent on that panel. */
       hiddenMinorAnswers: hiddenMinor,
     };
+  }
+
+  /** The full e-mail, phone or date of birth of one panel account: a reason, audited without the value. */
+  @RequirePermissions('panellists.read', 'panellists.pii.read')
+  @Post(':id/identities/:identityId/reveal')
+  @HttpCode(200)
+  async reveal(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('identityId', new ParseUUIDPipe()) identityId: string,
+    @Body(new ZodPipe(ContactReveal)) body: ContactReveal,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ): Promise<RevealedValue> {
+    const i = await this.database.db.query.sourceIdentities.findFirst({
+      where: (s, { and, eq }) => and(eq(s.id, identityId), eq(s.masterPersonId, id)),
+    });
+    if (!i) throw new NotFoundException();
+    await this.audit.record({
+      actorId: p.id,
+      actorType: 'admin',
+      action: 'panellist.unmask',
+      targetType: 'master_person',
+      targetId: id,
+      panel: i.panel,
+      reason: body.reason,
+      metadata: { identityId, fields: [body.field], via: body.via },
+      ip: req.ip ?? null,
+    });
+    const enc = { email: i.emailEnc, phone: i.phoneEnc, dob: i.dateOfBirthEnc }[body.field];
+    return { value: this.crypto.decrypt(enc) };
   }
 }

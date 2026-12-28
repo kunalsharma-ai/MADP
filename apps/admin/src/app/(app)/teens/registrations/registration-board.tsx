@@ -5,18 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
-import {
-  Ban,
-  BellRing,
-  Check,
-  Copy,
-  ExternalLink,
-  Mail,
-  PencilLine,
-  RefreshCw,
-  UserRound,
-  X,
-} from 'lucide-react';
+import { Ban, BellRing, Check, ExternalLink, Mail, PencilLine, RefreshCw, UserRound, X } from 'lucide-react';
 import type { GuardianReminderPlan } from '@madp/contracts';
 import type { TeenGuardianEmailResult, TeenRegistrationStatus } from '@madp/contracts';
 import { reasonAction } from '@/app/step4-actions';
@@ -24,6 +13,7 @@ import { Badge, btn, fmtDate, input } from '@/components/ui';
 import { LABEL } from './labels';
 import { changeGuardianEmail, guardianSendNow } from './guardian-actions';
 import { PlanResult } from './guardian-reminders';
+import { MaskedValue } from '@/components/masked-value';
 
 type Action = 'approve' | 'cancel' | 'renew' | 'remind';
 
@@ -244,12 +234,14 @@ export function RegistrationBoard({
   items,
   canReview,
   canOpenMember,
+  canUnmask,
   canChangeGuardianEmail = false,
   guardianEmailOffered = false,
 }: {
   items: Registration[];
   canReview: boolean;
   canOpenMember: boolean;
+  canUnmask: boolean;
   /** teen.review and pii.view */
   canChangeGuardianEmail?: boolean;
   /** whether this panel's build serves the change (contract 1.14.0) */
@@ -325,7 +317,6 @@ export function RegistrationBoard({
       setTicked([]);
       router.refresh();
     });
-  const copy = (v: string) => void navigator.clipboard?.writeText(v).then(() => toast.success('Copied'));
   const all = items.length > 0 && ticked.length === items.length;
   const possible = (a: Action) =>
     ticked.filter((id) => items.find((i) => i.id === id)?.actions.includes(a)).length;
@@ -491,16 +482,12 @@ export function RegistrationBoard({
                       {(r.guardian.relation ?? 'guardian').replace('_', ' ')}
                     </div>
                     <div className="flex items-center gap-1 font-mono text-[11.5px]">
-                      {r.guardian.email}
-                      {r.guardian.email && !r.guardian.email.includes('•') ? (
-                        <button
-                          className="text-fg-3 hover:text-fg"
-                          onClick={() => copy(r.guardian.email)}
-                          aria-label="Copy guardian e-mail"
-                        >
-                          <Copy className="size-3" aria-hidden />
-                        </button>
-                      ) : null}
+                      <MaskedValue
+                        value={r.guardian.email}
+                        label="guardian e-mail"
+                        target={{ type: 'guardian', id: r.id, status: r.status, teen: r.teen }}
+                        canReveal={canUnmask}
+                      />
                     </div>
                     {canChangeGuardianEmail && canChangeEmailAt(r) ? (
                       <button
@@ -564,7 +551,12 @@ export function RegistrationBoard({
         </table>
       </div>
       {open ? (
-        <TimelinePanel r={open} canOpenMember={canOpenMember} onClose={() => setOpenId(null)} copy={copy} />
+        <TimelinePanel
+          r={open}
+          canOpenMember={canOpenMember}
+          canUnmask={canUnmask}
+          onClose={() => setOpenId(null)}
+        />
       ) : null}
     </>
   );
@@ -574,13 +566,13 @@ export function RegistrationBoard({
 function TimelinePanel({
   r,
   canOpenMember,
+  canUnmask,
   onClose,
-  copy,
 }: {
   r: Registration;
   canOpenMember: boolean;
+  canUnmask: boolean;
   onClose: () => void;
-  copy: (v: string) => void;
 }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -622,16 +614,12 @@ function TimelinePanel({
           <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-3">Guardian</p>
           <p className="capitalize">{(r.guardian.relation ?? 'guardian').replace('_', ' ')}</p>
           <p className="flex items-center gap-1.5 font-mono text-[12px]">
-            {r.guardian.email}
-            {r.guardian.email && !r.guardian.email.includes('•') ? (
-              <button
-                className="text-fg-3 hover:text-fg"
-                onClick={() => copy(r.guardian.email)}
-                aria-label="Copy guardian e-mail"
-              >
-                <Copy className="size-3.5" aria-hidden />
-              </button>
-            ) : null}
+            <MaskedValue
+              value={r.guardian.email}
+              label="guardian e-mail"
+              target={{ type: 'guardian', id: r.id, status: r.status, teen: r.teen }}
+              canReveal={canUnmask}
+            />
           </p>
           {canOpenMember && r.teenId ? (
             <Link className={`${btn.secondary} w-fit`} href={`/members/${r.teenId}`}>

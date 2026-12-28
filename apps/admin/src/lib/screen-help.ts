@@ -47,6 +47,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Save the filter as an audience on Segments & audiences if you will reuse it.',
     ],
   },
+  '/audience/duplicates': {
+    why: 'Find members who joined the same panel more than once, and merge them into one account.',
+    where:
+      'Each panel’s own member list, read live for every panel you may open. E-mail and phone stay masked; Show and Copy ask for a reason. The panel does the merge and keeps what it needs to undo it.',
+    how: [
+      'Pick a rule (same e-mail, same phone…) and a panel, or look at all panels together.',
+      'In a group choose which account to keep and which to close, then press Dry run to see what moves.',
+      'Give a reason and merge. The member gets one e-mail, sent through Sending control.',
+      'Pick one panel to merge every group at once, or to undo a merge from the Merges list.',
+    ],
+  },
   '/audience-segments': {
     why: 'Decide which segments MADP has (Consumers, Professionals, Patients, Caregivers, Teens and your own) and how each panel’s member category joins them.',
     where:

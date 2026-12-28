@@ -623,9 +623,8 @@ function AddQuestion({
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = bank
-    .filter((b) => words.every((w) => `${b.name} ${b.label}`.toLowerCase().includes(w)))
-    .slice(0, 8);
+  // the whole list, A to Z by wording as the API sends it
+  const hits = bank.filter((b) => words.every((w) => `${b.name} ${b.label}`.toLowerCase().includes(w)));
   if (!open)
     return (
       <button
@@ -660,11 +659,14 @@ function AddQuestion({
           <X className="size-4" />
         </button>
       </div>
-      <ul className="mt-1 grid gap-0.5">
+      <p className="px-2 pt-1.5 text-[11.5px] text-fg-3">
+        {hits.length} question{hits.length === 1 ? '' : 's'}, A to Z
+      </p>
+      <ul className="mt-1 max-h-96 overflow-y-auto">
         {hits.map((b) => {
           const m = typeMeta(b.type);
           return (
-            <li key={b.name}>
+            <li key={b.name} className="[contain-intrinsic-size:auto_36px] [content-visibility:auto]">
               <button
                 type="button"
                 onClick={() => {

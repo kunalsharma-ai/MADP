@@ -12,12 +12,13 @@ import { assertFilled, supportMailTheme, type SupportMailBrand } from '../suppor
  *                is deleted for good after `until`.
  * - purged:      the account is now deleted for good (sent with the address read before the purge).
  * - reactivate:  the account is active again (Carry out, the end of a deactivation, an early end or a restore).
+ * - merged:      two accounts of the same person were joined; this one stays and the duplicate is closed (28 Dec 2026).
  *
  * It is a service message about the member's own account, not marketing: no opt-in, no unsubscribe link. Every value
  * is fixed text, the brand's settings, a date or the admin's optional note for the member, so nothing can go out with a
  * {placeholder} left in.
  */
-export const ACCOUNT_MAIL_KINDS = ['hold', 'deactivate', 'delete', 'purged', 'reactivate'] as const;
+export const ACCOUNT_MAIL_KINDS = ['hold', 'deactivate', 'delete', 'purged', 'reactivate', 'merged'] as const;
 export type AccountMailKind = (typeof ACCOUNT_MAIL_KINDS)[number];
 
 export interface AccountMailInput {
@@ -44,6 +45,7 @@ const ART: Record<string, Record<AccountMailKind, string>> = {
     delete: '/mailers/mfr-system/heroes/d-shield.png',
     purged: '/mailers/mfr-system/heroes/d-shield.png',
     reactivate: '/mailers/t2o/heroes/02-welcome.png',
+    merged: '/mailers/mfr-system/heroes/d-check.png',
   },
   mfr: {
     hold: '/mailers/mfr-system/heroes/d-key.png',
@@ -51,6 +53,7 @@ const ART: Record<string, Record<AccountMailKind, string>> = {
     delete: '/mailers/mfr-system/heroes/d-user.png',
     purged: '/mailers/mfr-system/heroes/d-user.png',
     reactivate: '/mailers/mfr-system/heroes/d-check.png',
+    merged: '/mailers/mfr-system/heroes/d-user.png',
   },
   mho: {
     hold: '/mailers/mho-patient/discs/lock.png',
@@ -58,6 +61,7 @@ const ART: Record<string, Record<AccountMailKind, string>> = {
     delete: '/mailers/mho-patient/discs/shield.png',
     purged: '/mailers/mho-patient/discs/shield.png',
     reactivate: '/mailers/mho-patient/discs/badge.png',
+    merged: '/mailers/mho-patient/discs/badge.png',
   },
 };
 
@@ -93,6 +97,8 @@ export function accountMailSubject(brand: Pick<SupportMailBrand, 'name'>, kind: 
       return `Your ${brand.name} account is now deleted for good`;
     case 'reactivate':
       return `Welcome back: your ${brand.name} account is active again`;
+    case 'merged':
+      return `Your ${brand.name} accounts are now merged into one`;
   }
 }
 
@@ -222,6 +228,27 @@ function words(brand: SupportMailBrand, m: AccountMailInput): Words {
         good: true,
         preheader: `Your ${brand.name} account is active again. Sign in any time.`,
       };
+    case 'merged':
+      return {
+        eyebrow: 'Accounts merged',
+        heading: ['Your accounts are now ', 'merged', '.'],
+        sub: 'One person, one account. Nothing you earned is lost.',
+        intro: `We found more than one ${brand.name} account in your name. We do not allow duplicate accounts, so we have merged them into this one and closed the other.`,
+        facts: [
+          ['Status', 'Merged into one account'],
+          ['Merged on', since],
+          ['Your points', 'Moved to this account'],
+        ],
+        infoTitle: 'What to do now',
+        info: `Please sign in with this e-mail address from now on, and do not open another account. ${
+          brand.supportEmail
+            ? `If this looks wrong to you, write to us at ${brand.supportEmail} and we will check it.`
+            : 'If this looks wrong to you, reply to this e-mail and we will check it.'
+        }`,
+        pills: ['Merged', since],
+        good: true,
+        preheader: `Your duplicate ${brand.name} account was merged into this one. Your points moved with it.`,
+      };
   }
 }
 
@@ -233,7 +260,9 @@ export function renderAccountMail(brand: SupportMailBrand, m: AccountMailInput) 
   const greeting = first ? `Hi ${first},` : 'Hello,';
   const note = (m.note ?? '').trim();
   const button =
-    m.kind === 'reactivate' && brand.siteUrl ? { label: 'Sign in to my account', url: brand.siteUrl } : null;
+    (m.kind === 'reactivate' || m.kind === 'merged') && brand.siteUrl
+      ? { label: 'Sign in to my account', url: brand.siteUrl }
+      : null;
 
   // ---- Plain text ----
   const text = [

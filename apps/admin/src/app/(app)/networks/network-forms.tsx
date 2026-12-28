@@ -15,7 +15,7 @@ export function PushKey({ panel, set, hint }: { panel: string; set: boolean; hin
     return (
       <div className="grid gap-2 rounded-lg border border-warn bg-warn-soft p-3 text-[13px]">
         <p className="font-medium">Copy this key now. It won&apos;t be shown again.</p>
-        <code className="break-all font-mono text-[12px]">{shown}</code>
+        <code data-copyable className="break-all font-mono text-[12px]">{shown}</code>
         <p className="text-[12px] text-fg-2">Give it to the network&apos;s developer through a safe channel, not e-mail.</p>
         <button className={btn.secondary} onClick={() => setShown(null)}>
           I have copied it

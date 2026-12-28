@@ -119,6 +119,7 @@ export default async function TeenRegistrationsPage({
           items: Registration[];
           canReview?: boolean;
           canOpenMember?: boolean;
+          canUnmask?: boolean;
           canChangeGuardianEmail?: boolean;
           guardianEmailOffered?: boolean;
         }>(`/panel/teens/registrations${qs.size ? `?${qs}` : ''}`);
@@ -352,6 +353,7 @@ export default async function TeenRegistrationsPage({
                   items={pg.rows}
                   canReview={r.canReview ?? true}
                   canOpenMember={r.canOpenMember ?? false}
+                  canUnmask={r.canUnmask ?? false}
                   canChangeGuardianEmail={r.canChangeGuardianEmail ?? false}
                   guardianEmailOffered={r.guardianEmailOffered ?? false}
                 />
