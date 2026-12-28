@@ -613,6 +613,8 @@ export const PANEL_ADMIN_ROUTES = {
   partnerSurveys: adm('partnerSurveys'),
   // "please complete your profile" pop-up (contract 1.16.0, admin.profile_prompt)
   profilePrompt: adm('profilePrompt'),
+  // special-event themes (contract 1.18.0, admin.event_themes)
+  eventThemes: adm('eventThemes'),
   dataRequests: adm('dataRequests'),
   dataRequest: (id: string) => adm('dataRequest', { id }),
   dataRequestDecision: (id: string) => adm('dataRequestDecision', { id }),

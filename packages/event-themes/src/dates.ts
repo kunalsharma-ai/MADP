@@ -5,6 +5,8 @@ export * from './day.js';
 
 /** How an event finds its date in any year. No rule holds a year, so the calendar never runs out. */
 export type DateRule =
+  /** One day in one year only: an event an admin added by hand. */
+  | { k: 'once'; day: Day }
   | { k: 'fixed'; m: number; d: number }
   /** The nth weekday of a month (0 Sunday). n = -1 is the last one. */
   | { k: 'nth'; m: number; w: number; n: number; plus?: number }
@@ -145,6 +147,8 @@ function work(rule: DateRule, y: number): Day[] {
       return [ymd(y, rule.m, rule.d)];
     case 'nth':
       return [addDays(nth(y, rule.m, rule.w, rule.n), rule.plus ?? 0)];
+    case 'once':
+      return rule.day.startsWith(`${y}-`) ? [rule.day] : [];
     case 'easter':
       return [addDays(easter(y), rule.plus)];
     case 'yearday':

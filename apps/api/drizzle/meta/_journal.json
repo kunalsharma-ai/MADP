@@ -386,6 +386,13 @@
       "when": 1798460286544,
       "tag": "0054_download_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798481035313,
+      "tag": "0055_special_events",
+      "breakpoints": true
     }
   ]
 }

@@ -67,6 +67,8 @@ import { QualityController } from './verification/quality.controller.js';
 import { QualityThresholdsController } from './verification/quality-thresholds.controller.js';
 import { QualityThresholdsService } from './verification/quality-thresholds.service.js';
 import { VerificationController } from './verification/verification.controller.js';
+import { SpecialEventsController } from './special-events/special-events.controller.js';
+import { SpecialEvents } from './special-events/special-events.service.js';
 import { BusinessChecksController } from './verification/business-checks.controller.js';
 import { BusinessChecks } from './verification/business-checks.service.js';
 import { ReportsService } from './reports/reports.service.js';
@@ -196,6 +198,7 @@ export class AppModule {
         FreshnessController,
         VerificationController,
         BusinessChecksController,
+        SpecialEventsController,
         QualityController,
         QualityThresholdsController,
         SocialFollowsController,
@@ -259,6 +262,7 @@ export class AppModule {
         FreshnessService,
         VerificationService,
         BusinessChecks,
+        SpecialEvents,
         QualityService,
         QualityThresholdsService,
         ReportsService,

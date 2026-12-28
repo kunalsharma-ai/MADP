@@ -25,14 +25,12 @@ export function occurrencesOf(e: EventDef, from: Day, to: Day, fixed: Record<str
   };
   for (const y of years)
     for (const [i, day] of datesIn(e.rule, y).entries()) {
-      // A correction is for one appearance; the second one in a year (a lunar date can come twice) has its own key.
-      const exact = fixed[i ? `${y}/${i + 1}` : `${y}`];
-      if (exact) add(exact, e.countries);
-      else {
-        const home = e.countries.filter((c) => !moved.includes(c));
-        if (home.length || !e.countries.length) add(day, home, e.countries.length ? undefined : moved);
-        for (const [by, countries] of shifts) add(addDays(day, by), countries);
-      }
+      // A correction is for one appearance; the second in a year (a lunar date can come twice) has its own key, and so
+      // have the countries that keep the day later: `2027`, `2027/2`, `2027+1`.
+      const key = i ? `${y}/${i + 1}` : `${y}`;
+      const home = e.countries.filter((c) => !moved.includes(c));
+      if (home.length || !e.countries.length) add(fixed[key] ?? day, home, e.countries.length ? undefined : moved);
+      for (const [by, countries] of shifts) add(fixed[`${key}+${by}`] ?? addDays(fixed[key] ?? day, by), countries);
     }
   return out.sort((a, b) => (a.from < b.from ? -1 : 1));
 }

@@ -2711,3 +2711,66 @@ export const downloadRequests = pgTable(
     index('download_request_requester_idx').on(t.requestedBy, t.requestedAt),
   ],
 );
+
+/**
+ * Special events (Kunal, 28 Dec 2026). The events themselves are in packages/event-themes; these tables hold only what
+ * people and the calendar sync change on top. No member or panel data, so no data_mode.
+ */
+export const specialEvents = pgTable('special_event', {
+  /** A catalogue id, or `own-...` for an event added in the console. */
+  id: text('id').primaryKey(),
+  enabled: boolean('enabled').notNull().default(true),
+  /** -100 to 100: moves the event up or down when two share a day. */
+  boost: integer('boost').notNull().default(0),
+  /** The whole event (EventDef) when it was added in the console; null for a catalogue event. */
+  own: jsonb('own'),
+  updatedBy: uuid('updated_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+  createdAt: created(),
+  updatedAt: updated(),
+});
+
+/** Dates that replace the computed one: from a public holiday calendar, or set by an admin (which wins). */
+export const specialEventDates = pgTable(
+  'special_event_date',
+  {
+    eventId: text('event_id').notNull(),
+    /** The appearance, as `2027`, `2027/2` (second in the year) or `2027+1` (countries that keep it a day later). */
+    key: text('key').notNull(),
+    /** `calendar` or `admin`. */
+    source: text('source').notNull(),
+    day: date('day', { mode: 'string' }).notNull(),
+    /** What the source calls the day, or the admin's reason. */
+    note: text('note'),
+    updatedBy: uuid('updated_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    updatedAt: updated(),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.key, t.source] })],
+);
+
+/** One row: the switches of the whole engine. */
+export const specialEventSettings = pgTable('special_event_setting', {
+  id: integer('id').primaryKey().default(1),
+  /** {t2o, mfr, mho, console}: where themes show. */
+  places: jsonb('places').notNull(),
+  /** Country the MADP console itself keeps. */
+  country: text('country').notNull().default('IN'),
+  /** Manual override: this event everywhere until the day, or (with pause) no theme anywhere. */
+  forceEventId: text('force_event_id'),
+  pause: boolean('pause').notNull().default(false),
+  overrideUntil: date('override_until', { mode: 'string' }),
+  updatedBy: uuid('updated_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+  updatedAt: updated(),
+});
+
+/** The last result per job: `calendar:<source>` and `panel:<code>`. */
+export const specialEventRuns = pgTable('special_event_run', {
+  job: text('job').primaryKey(),
+  ok: boolean('ok').notNull(),
+  message: text('message').notNull(),
+  detail: jsonb('detail'),
+  /** Schedule version the panel took. */
+  version: text('version'),
+  at: timestamp('at', { withTimezone: true }).notNull(),
+  /** When it last worked. */
+  okAt: timestamp('ok_at', { withTimezone: true }),
+});

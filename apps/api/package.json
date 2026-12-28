@@ -21,6 +21,7 @@
     "@madp/config": "workspace:*",
     "@madp/connectors": "workspace:*",
     "@madp/contracts": "workspace:*",
+    "@madp/event-themes": "workspace:*",
     "@madp/panel-contract": "workspace:*",
     "@madp/testing": "workspace:*",
     "@nestjs/common": "12.6.3",

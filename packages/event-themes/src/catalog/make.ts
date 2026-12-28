@@ -83,7 +83,7 @@ export function event(
     audiences: more.to ?? [],
     cultural: more.cultural ?? category === 'festival',
     ...(more.shift ? { shift: more.shift } : {}),
-    movable: !['fixed', 'nth', 'easter', 'yearday', 'friday-before-equinox'].includes(rule.k),
+    movable: !['once', 'fixed', 'nth', 'easter', 'yearday', 'friday-before-equinox'].includes(rule.k),
     greeting,
     message,
     source: more.source ?? SOURCES[category],

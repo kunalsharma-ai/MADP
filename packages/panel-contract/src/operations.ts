@@ -984,6 +984,15 @@ const ADMIN: Record<string, ResourceSpec> = {
       PUT: 'Save all settings: body {on [categories], title (80), message (300), button (30), gapDays (1-30), laterDays (1-60), reason}. Plain text; {name} and {left} are filled in for the member. Answers the same shape as GET',
     },
   },
+  // special-event themes of the member dashboards (since 1.18.0)
+  eventThemes: {
+    path: `${A}/event-themes`,
+    capability: 'admin.event_themes',
+    methods: {
+      GET: 'What the panel holds now: {on, version, from, to, events (count), receivedAt, members {all, essential, off} (members per choice)}',
+      PUT: 'Replace the whole schedule: body {on, version (hash), from, to (YYYY-MM-DD), events [{id, name, category, level 1-4, tone, start, end, from, to, countries [], except [], audiences [], cultural, boost, greeting, message, theme}]}, at most 1500 events. The same version again changes nothing. No personal data. Answers the same shape as GET',
+    },
+  },
   // members' team chat from the panel's Messages page (since 1.13.0)
   chatSummary: {
     path: `${A}/chat/summary`,

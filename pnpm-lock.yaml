@@ -212,6 +212,9 @@ importers:
       '@madp/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@madp/event-themes':
+        specifier: workspace:*
+        version: link:../../packages/event-themes
       clsx:
         specifier: 2.1.1
         version: 2.1.1
@@ -315,6 +318,9 @@ importers:
       '@madp/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@madp/event-themes':
+        specifier: workspace:*
+        version: link:../../packages/event-themes
       '@madp/panel-contract':
         specifier: workspace:*
         version: link:../../packages/panel-contract
@@ -468,6 +474,9 @@ importers:
 
   packages/contracts:
     dependencies:
+      '@madp/event-themes':
+        specifier: workspace:*
+        version: link:../event-themes
       zod:
         specifier: 4.6.7
         version: 4.6.7
