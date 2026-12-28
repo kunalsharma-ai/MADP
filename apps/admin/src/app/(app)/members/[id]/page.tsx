@@ -17,6 +17,7 @@ import { MemberEngagement, type Engagement, type Responses } from './engagement'
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { DownloadMenu } from '@/components/files';
+import { MaskedValue } from '@/components/masked-value';
 
 export const metadata: Metadata = { title: 'Member' };
 
@@ -146,7 +147,7 @@ export default async function MemberPage({
         <PageHeader
           eyebrow="Panel · Members"
           title={m.fullName || m.name}
-          description={`Member ${m.memberId ?? m.id}. Masked values stay masked until someone with the PII permission unmasks them with a reason.`}
+          description={`Member ${m.memberId ?? m.id}. E-mail and phone stay masked; Show and Copy ask for a reason, and the audit log keeps it.`}
         />
         {m.staleSince ? (
           <div className="mb-4 rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] text-fg-2">
@@ -166,8 +167,26 @@ export default async function MemberPage({
                   action={<Badge tone={STATUS_TONE[m.status]}>{m.status}</Badge>}
                 />
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-2 px-5 py-4 text-[13px] md:grid-cols-4">
-                  {row('E-mail', <span className="font-mono text-[12px]">{m.email}</span>)}
-                  {row('Phone', <span className="font-mono text-[12px]">{m.phone}</span>)}
+                  {row(
+                    'E-mail',
+                    <MaskedValue
+                      className="font-mono text-[12px]"
+                      value={m.email}
+                      label="e-mail"
+                      target={{ type: 'member', id: m.id, field: 'email' }}
+                      canReveal={m.canUnmask}
+                    />,
+                  )}
+                  {row(
+                    'Phone',
+                    <MaskedValue
+                      className="font-mono text-[12px]"
+                      value={m.phone}
+                      label="phone number"
+                      target={{ type: 'member', id: m.id, field: 'phone' }}
+                      canReveal={m.canUnmask}
+                    />,
+                  )}
                   {row('Segment', m.category)}
                   {row('Born', m.birthYear)}
                   {row('Gender', m.gender)}
@@ -209,7 +228,16 @@ export default async function MemberPage({
                   {m.guardian
                     ? row(
                         'Guardian',
-                        `${m.guardian.email}, ${m.guardian.relation ?? ''}, consent ${m.guardian.consent === true ? 'YES' : m.guardian.consent === false ? 'NO' : 'pending'} ${m.guardian.consentVersion ?? ''}`,
+                        <span>
+                          <MaskedValue
+                            className="font-mono text-[12px]"
+                            value={m.guardian.email}
+                            label="guardian e-mail"
+                            target={{ type: 'member', id: m.id, field: 'guardianEmail' }}
+                            canReveal={m.canUnmask}
+                          />
+                          {`, ${m.guardian.relation ?? ''}, consent ${m.guardian.consent === true ? 'YES' : m.guardian.consent === false ? 'NO' : 'pending'} ${m.guardian.consentVersion ?? ''}`}
+                        </span>,
                       )
                     : null}
                   {m.teen

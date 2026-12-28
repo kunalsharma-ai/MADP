@@ -151,17 +151,11 @@ export class MembersController {
    * last good copy is served with `staleSince` instead of an error (504 fix, 7 Dec 2026).
    */
   private async readMember(p: Principal, brand: PanelCode, id: string, req: Request) {
-    // with pii.view the full contact is read; the ledger's check reads the same, so the two share one call
-    const full = hasOn(p, brand, ['pii.view']);
-    const { data: m, staleSince } = await this.panel.cachedRead<Row>(
-      brand,
-      p.id,
-      R.member(id),
-      full ? { full: 1 } : undefined,
-    );
+    // always the masked record (Kunal, 28 Dec 2026): full values come one at a time from unmask, with a reason
+    const { data: m, staleSince } = await this.panel.cachedRead<Row>(brand, p.id, R.member(id));
     if (m.segment === 'teen' && !hasOn(p, brand, ['teen.read']))
       await this.deny(req, brand, id, ['teen.read']);
-    return { m, full, staleSince };
+    return { m, staleSince };
   }
 
   @RequirePermissions('members.read')
@@ -174,7 +168,6 @@ export class MembersController {
   ) {
     const brand = b as PanelCode;
     const teens = hasOn(p, brand, ['teen.read']);
-    const full = hasOn(p, brand, ['pii.view']);
     if (q.segment === 'teen' && !teens) await this.deny(req, brand, 'search', ['teen.read']);
     const types = await this.visibleTypeRules(p, brand);
     const keys = [...new Set(types.shown.flatMap((r) => r.questions))];
@@ -193,7 +186,6 @@ export class MembersController {
           ...panelQuery,
           ...sort,
           ...(teens ? {} : { noTeens: 1 }),
-          ...(full ? { full: 1 } : {}),
           ...(keys.length ? { typeQuestions: keys.join(',') } : {}),
         });
     if (!teens) data.items = data.items.filter((r) => r.segment !== 'teen');
@@ -215,11 +207,15 @@ export class MembersController {
         filters: Object.keys(q).filter((k) => q[k as keyof MemberSearch] !== undefined),
         total: data.total,
         page: data.page,
-        ...(full ? { fullContact: true } : {}),
         ...(keys.length ? { typeAnswers: keys, specialCategory: types.sensitive } : {}),
       },
     });
-    return { ...data, teensHidden: !teens, typesHidden: types.hidden };
+    return {
+      ...data,
+      teensHidden: !teens,
+      typesHidden: types.hidden,
+      canUnmask: hasOn(p, brand, ['pii.view']),
+    };
   }
 
   /** The Type column rules of this brand (which question-bank answers show for which segment). */
@@ -276,8 +272,8 @@ export class MembersController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    // Admins with pii.view see the full e-mail and phone (Kunal, 30 Nov 2026); the audit entry says so.
-    const { m, full, staleSince } = await this.readMember(p, brand, id, req);
+    // E-mail and phone stay masked for everyone until opened with a reason (Kunal, 28 Dec 2026).
+    const { m, staleSince } = await this.readMember(p, brand, id, req);
     const [shown] = await fillMarketing([{ ...m }], (ids) => this.copy.marketing(brand, ids));
     await this.audit.record({
       ...AuditService.fromRequest(req),
@@ -285,7 +281,6 @@ export class MembersController {
       panel: brand,
       targetType: 'member',
       targetId: id,
-      ...(full ? { metadata: { fullContact: true } } : {}),
     });
     return {
       ...shown!,
@@ -535,7 +530,7 @@ export class MembersController {
       panel: brand,
       targetType: 'member',
       targetId: id,
-      metadata: { fields: body.fields },
+      metadata: { fields: body.fields, ...(body.via ? { via: body.via } : {}) },
       reason: body.reason,
     });
     return this.panel.call<unknown>(brand, p.id, 'POST', R.memberUnmask(id), undefined, {

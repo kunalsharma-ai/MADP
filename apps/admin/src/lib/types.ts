@@ -185,7 +185,6 @@ export interface PanellistDetail {
     sourceCategory: string;
     email: string | null;
     name: string | null;
-    dateOfBirth: string | null;
     emailVerification: string;
     phoneVerification: string;
     qualityScore: number | null;

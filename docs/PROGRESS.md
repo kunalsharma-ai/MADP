@@ -1,5 +1,32 @@
 # Progress
 
+## One Audience screen, masked contact details, sorting and the merge mail (2026-12-28)
+
+The owner asked for five changes to the console. MADP code only; no panel change.
+
+### Completed and tested
+- **Audience** is one menu entry with tabs: Count people, Segments, Geography & overlap and Duplicates. The old
+  addresses still work and the command palette finds each tab. `/audience/duplicates` shows the likely duplicates of
+  T2O, MFR and MHO together; merging stays inside a panel, and accounts on two panels are linked on Identity review.
+- **Merge mail**: after a real merge the member gets one branded mail (`merged` in the account mails), at the kept
+  account's address. It waits in the outbox until Sending control lets it go. A mail that can't be queued never undoes
+  the merge.
+- **Masking**: e-mail and phone are masked for everyone, Super Admin included, on members, duplicates, tickets, teen
+  registrations and the panellist page. This replaces the 30 Nov rule that `pii.view` saw them in full. Show (hides
+  again after a minute) and Copy need the permission and a reason. New routes: `POST /panel/tickets/:id/reveal`,
+  `POST /panel/teens/registrations/:id/reveal`, `POST /panellists/:id/identities/:identityId/reveal`. The audit entry
+  names the field and show or copy, never the value.
+- **Copy block**: Ctrl+A, Ctrl+C and right-click do not copy page data; typing fields and Copy buttons work.
+- **Profiles**: every column sorts, with filters for on/off, finish rate, points and minutes. "Most stop at" is now
+  "First unanswered question", with a note when it is a follow-up, optional or has no answer options.
+- **Questionnaire builder**: "Add a question" lists the whole bank A to Z by wording. The order inside a profile is
+  unchanged.
+- Checked in a browser against DEMO data and a stand-in panel for the three brands.
+
+### Not done
+- Not deployed, not run against live panels. Merging on T2O and MHO needs their images with the 16 Dec merge routes.
+- The copy block stops ordinary copying, not a screenshot or the browser's developer tools.
+
 ## Rename, hold and close a Supply360 survey after sending (2026-12-26)
 
 The owner wants Supply360 to rename, hold and delete a survey that was already sent, with MADP only following.

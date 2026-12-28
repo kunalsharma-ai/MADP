@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { CountsResponse, PanelCode, SavedAudienceInfo, SessionUser } from '@madp/contracts';
 import { getPanels } from '@/lib/panels';
 import { getSegments } from '@/lib/segments';
+import { AudienceTabs } from '@/components/audience-tabs';
 import { api } from '@/lib/api';
 import type { Attribute } from '@/lib/types';
 import { DataModeBadge, DemoBanner, PageHeader } from '@/components/ui';
@@ -40,10 +41,11 @@ export default async function AudiencePage({
     <>
       <PageHeader
         eyebrow="Audience"
-        title="Audience explorer"
+        title="Audience"
         description="How many people can you reach? Click panels, segments, countries, age or gender and the count changes straight away. Click any bar to filter by it. Save a search for the team, download the numbers, or draft a message."
         actions={<DataModeBadge mode={initial.counts.dataMode} />}
       />
+      <AudienceTabs current="people" />
       <DemoBanner mode={initial.counts.dataMode} />
       <AudienceExplorer
         initialFilters={filters}

@@ -25,8 +25,21 @@ export async function withPanel(
         </EmptyState>
       </Card>
     );
+  return onPanel(brand as Brand, render);
+}
+
+type Brand = 't2o' | 'mfr' | 'mho';
+
+/**
+ * Like withPanel for a named panel, whatever the switcher says: for a screen that shows several panels at once. A
+ * panel that is slow, missing or too old gets its own message, so the others on the screen still show.
+ */
+export async function onPanel(
+  brand: Brand,
+  render: (brand: Brand) => Promise<ReactNode>,
+): Promise<ReactNode> {
   try {
-    return await render(brand as 't2o' | 'mfr' | 'mho');
+    return await render(brand);
   } catch (e) {
     if (e instanceof ApiError && e.status === 503 && /not connected yet/i.test(e.message))
       return (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FieldCrypto, maskEmail } from './field-crypto.js';
+import { FieldCrypto, maskContactAnswer, maskEmail, maskPhone } from './field-crypto.js';
 
 const env = {
   FIELD_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
@@ -39,5 +39,16 @@ describe('FieldCrypto', () => {
     // Once k1 is retired, a value still on k1 fails loudly instead of returning garbage.
     const retired = new FieldCrypto({ FIELD_ENCRYPTION_KEY: k2, PII_HASH_KEY: 'k'.repeat(32) } as never);
     expect(() => retired.decrypt(moved)).toThrow(/No field key k2/);
+  });
+});
+
+describe('masking contact answers', () => {
+  it('masks an e-mail in any answer and a number only in a phone question', () => {
+    expect(maskContactAnswer('paypal-email', 'person@example.invalid')).toBe(maskEmail('person@example.invalid'));
+    expect(maskContactAnswer('alternate-phone', '+919800000010')).toBe('+91***10');
+    expect(maskContactAnswer('mobile', 9800000010)).toBe(maskPhone('9800000010'));
+    expect(maskContactAnswer('household_income', 1200000)).toBe(1200000);
+    expect(maskContactAnswer('phone_brand', 'Samsung')).toBe('Samsung');
+    expect(maskContactAnswer('q1', null)).toBeNull();
   });
 });

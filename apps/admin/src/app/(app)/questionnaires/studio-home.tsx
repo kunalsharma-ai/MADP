@@ -102,6 +102,7 @@ export function StepGuide({ at }: { at: 0 | 1 | 2 | 3 }) {
   );
 }
 
+const byWording = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 const COLUMNS: {
   key: string;
   title: string;
@@ -163,7 +164,10 @@ export function StudioHome({
   };
   const words = find.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = words.length
-    ? bank.filter((q) => words.every((w) => `${q.name} ${q.label}`.toLowerCase().includes(w))).slice(0, 8)
+    ? bank
+        .filter((q) => words.every((w) => `${q.name} ${q.label}`.toLowerCase().includes(w)))
+        .sort((a, b) => byWording(a.label || a.name, b.label || b.name))
+        .slice(0, 8)
     : [];
   const done = drafts.filter((d) => d.status === 'discarded');
 

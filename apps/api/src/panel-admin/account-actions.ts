@@ -263,6 +263,14 @@ export class AccountActions implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+  /**
+   * Tells the member that their duplicate account was merged into the kept one (Kunal, 28 Dec 2026). One mail, to the
+   * kept account's address: the closed account can't sign in any more. Never throws; the merge is already done.
+   */
+  notifyMerged(panel: PanelCode, actor: string, keptMemberId: string) {
+    return this.notify(panel, actor, keptMemberId, { kind: 'merged', at: new Date() });
+  }
+
   /** Hold, deactivate, delete or reactivate the member of a data request, then mark the request done. */
   async carryOut(p: Principal, panel: PanelCode, requestId: string, body: DataRequestCarryOut, req: Request) {
     const dr = await this.panel.call<PanelRequest>(panel, p.id, 'GET', R.dataRequest(requestId));

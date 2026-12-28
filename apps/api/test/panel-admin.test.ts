@@ -225,6 +225,25 @@ describe('super admin step 2: members and question bank through the panel admin 
     const [u] = await audit('members.unmask');
     expect(u.metadata).toEqual({ fields: ['email'] });
     expect(JSON.stringify(u)).not.toContain('demo@example.invalid');
+    await request(t.server)
+      .post(`/api/v1/panel/members/${ADULT}/unmask`)
+      .set(bearer(superToken, 'mfr'))
+      .send({ fields: ['email'], reason: 'Member called support', via: 'copy' })
+      .expect(201);
+    expect(panel.seen.at(-1)!.body).not.toHaveProperty('via');
+    expect((await audit('members.unmask'))[0].metadata).toEqual({ fields: ['email'], via: 'copy' });
+  });
+
+  it('members stay masked for a super admin too: no list or detail read asks for full contact', async () => {
+    const from = panel.seen.length;
+    const l = await request(t.server).get('/api/v1/panel/members').set(bearer(superToken, 'mfr')).expect(200);
+    expect(l.body.canUnmask).toBe(true);
+    await request(t.server).get(`/api/v1/panel/members/${ADULT}`).set(bearer(superToken, 'mfr')).expect(200);
+    const paths = panel.seen.slice(from).map((x) => x.path);
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.filter((x) => x.includes('full='))).toEqual([]);
+    const m = await request(t.server).get('/api/v1/panel/members').set(bearer(manager, 'mfr')).expect(200);
+    expect(m.body.canUnmask).toBe(false);
   });
 
   it('archive run is a dry run unless asked, and a real run needs a reason', async () => {

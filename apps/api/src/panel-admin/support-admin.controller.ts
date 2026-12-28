@@ -10,6 +10,7 @@ import {
   Query,
   Req,
   UnprocessableEntityException,
+  HttpCode,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { eq, sql } from 'drizzle-orm';
@@ -30,6 +31,8 @@ import {
   type PanelCode,
   unfilledMessage,
   unfilledPlaceholders,
+  ContactReveal,
+  type RevealedValue,
 } from '@madp/contracts';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 import type { Request } from 'express';
@@ -151,12 +154,10 @@ export class SupportAdminController {
   ) {
     const brand = b as PanelCode;
     const teens = hasOn(p, brand, ['teen.read']);
-    // Admins with pii.view see the full e-mail and phone (Kunal, 30 Nov 2026); the audit entry says so.
-    const full = hasOn(p, brand, ['pii.view']);
+    // E-mail and phone stay masked for everyone until opened with a reason (Kunal, 28 Dec 2026).
     const r = await this.panel.call<{ total: number; page: number }>(brand, p.id, 'GET', R.tickets, {
       ...q,
       ...(teens ? {} : { noTeens: 1 }),
-      ...(full ? { full: 1 } : {}),
     });
     await this.log(req, brand, 'support.tickets.search', 'ticket', undefined, {
       metadata: {
@@ -164,7 +165,6 @@ export class SupportAdminController {
         tag: q.tag ?? null,
         total: r.total,
         page: r.page,
-        ...(full ? { fullContact: true } : {}),
       },
     });
     // the panels keep assignees in lower case, so "me" must be too or "Take" never turns into "you"
@@ -173,6 +173,7 @@ export class SupportAdminController {
       teensHidden: !teens,
       me: p.email.toLowerCase(),
       canReply: hasOn(p, brand, ['support.reply']),
+      canUnmask: hasOn(p, brand, ['pii.view']),
     };
   }
 
@@ -207,12 +208,30 @@ export class SupportAdminController {
     @Req() req: Request,
   ) {
     const brand = b as PanelCode;
-    const full = hasOn(p, brand, ['pii.view']);
-    const t = await this.ticket(p, brand, id, req, full);
-    await this.log(req, brand, 'support.ticket.view', 'ticket', id, {
-      metadata: { no: t.no, ...(full ? { fullContact: true } : {}) },
+    const t = await this.ticket(p, brand, id, req);
+    await this.log(req, brand, 'support.ticket.view', 'ticket', id, { metadata: { no: t.no } });
+    return { ...t, canUnmask: hasOn(p, brand, ['pii.view']) };
+  }
+
+  /** The full e-mail or phone of a ticket's sender: pii.view and a reason, audited without the value. */
+  @RequirePermissions('support.read', 'pii.view')
+  @Post('tickets/:id/reveal')
+  @HttpCode(200)
+  async revealTicket(
+    @Param('id', new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(ContactReveal)) body: ContactReveal,
+    @CurrentBrand() b: BrandSelection,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ): Promise<RevealedValue> {
+    const brand = b as PanelCode;
+    const t = (await this.ticket(p, brand, id, req, true)) as { no?: string; from?: Record<string, unknown> };
+    await this.log(req, brand, 'support.ticket.unmask', 'ticket', id, {
+      reason: body.reason,
+      metadata: { no: t.no, fields: [body.field], via: body.via },
     });
-    return t;
+    const v = body.field === 'dob' ? null : t.from?.[body.field];
+    return { value: v ? String(v) : null };
   }
 
   @RequirePermissions('support.reply')

@@ -20,6 +20,8 @@ MFA completed. The machine-readable document is served at `GET /api/v1/openapi.j
 | `GET /audience/attributes` | `questions.read` | Canonical attribute definitions |
 | `GET /panellists?panel&category&country&search&after&limit` | `panellists.read` | Keyset-paged list with masked identifiers; `search` is an exact member id or an exact e-mail (keyed hash) |
 | `GET /panellists/:id?purpose` | `panellists.read` | 360 view. PII needs `panellists.pii.read`. Special-category answers need `health.sensitive.read` and a `purpose` (`HealthAccessPurpose`); a minor's need granted guardian consent on that panel. `access.healthPurposeRequired` says when a purpose would open them. Audited with the purpose |
+| `POST /panellists/:id/identities/:identityId/reveal` | `panellists.read` + `panellists.pii.read` | One full `email`, `phone` or `dob` for a `reason` (`ContactReveal`, `via` show or copy). The 360 view itself is always masked. Audited as `panellist.unmask`, without the value |
+| `POST /panel/tickets/:id/reveal`, `POST /panel/teens/registrations/:id/reveal` | `support.read` or `teen.read`, + `pii.view` | One full contact value of a ticket's sender or a teen's guardian, for a `reason`. Audited without the value |
 | `GET /questions?panel&search` | `questions.read` | Question registry with versions and sensitivity |
 | `GET /questions/:panel/:sourceQuestionId` | `questions.read` | Version history and options |
 | `GET /mappings/review?panel&status` | `mappings.review` | Mapping review queue |

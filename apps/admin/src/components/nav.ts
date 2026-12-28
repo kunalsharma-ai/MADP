@@ -1,4 +1,4 @@
-import type { Permission } from '@madp/contracts';
+import type { Permission, SessionUser } from '@madp/contracts';
 
 export interface NavItem {
   href: string;
@@ -7,11 +7,38 @@ export interface NavItem {
   permission: Permission;
   /** Works in the brand picked in the switcher; shown when the admin holds the permission on that brand. */
   brandScoped?: boolean;
+  /** Pages shown as tabs of this entry: they light it up in the menu and are found in the command palette. */
+  tabs?: NavTab[];
+}
+export interface NavTab {
+  key: string;
+  href: string;
+  label: string;
+  permission: Permission;
+  /** Shows several panels at once: any one brand with the permission is enough. */
+  anyBrand?: boolean;
 }
 export interface NavGroup {
   label: string;
   items: NavItem[];
 }
+
+/** One Audience screen with tabs instead of three menu entries (Kunal, 28 Dec 2026). */
+export const AUDIENCE_TABS: NavTab[] = [
+  { key: 'people', href: '/audience', label: 'Count people', permission: 'audience.counts.read' },
+  { key: 'segments', href: '/audience-segments', label: 'Segments', permission: 'connectors.read' },
+  { key: 'geo', href: '/geo', label: 'Geography & overlap', permission: 'audience.counts.read' },
+  {
+    key: 'duplicates',
+    href: '/audience/duplicates',
+    label: 'Duplicates',
+    permission: 'members.read',
+    anyBrand: true,
+  },
+];
+export const canOpen = (t: NavTab, me: Pick<SessionUser, 'permissions' | 'brandPermissions'>): boolean =>
+  me.permissions.includes(t.permission) ||
+  (!!t.anyBrand && Object.values(me.brandPermissions).some((l) => (l ?? []).includes(t.permission)));
 
 /** Built screens only. Planned screens are listed separately with their milestone, never as working links. */
 export const NAV: NavGroup[] = [
@@ -47,14 +74,13 @@ export const NAV: NavGroup[] = [
   {
     label: 'Audience',
     items: [
-      { href: '/audience', label: 'Audience explorer', icon: 'Globe2', permission: 'audience.counts.read' },
       {
-        href: '/audience-segments',
-        label: 'Audience segments',
-        icon: 'LayoutList',
-        permission: 'connectors.read',
+        href: '/audience',
+        label: 'Audience',
+        icon: 'Globe2',
+        permission: 'audience.counts.read',
+        tabs: AUDIENCE_TABS,
       },
-      { href: '/geo', label: 'Geography & overlap', icon: 'Map', permission: 'audience.counts.read' },
       { href: '/panellists', label: 'Panellist directory', icon: 'Users', permission: 'panellists.read' },
       { href: '/identity', label: 'Identity review', icon: 'UserRoundCheck', permission: 'identity.review' },
       {

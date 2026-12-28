@@ -31,6 +31,7 @@ type Draft = typeof questionnaireDrafts.$inferSelect;
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
 const low = (v: unknown) => str(v).trim().toLowerCase();
 /** JSON with sorted keys: Postgres jsonb does not keep key order, so plain JSON.stringify can't compare. */
+const byWording = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 const stable = (v: unknown): string =>
   Array.isArray(v)
     ? `[${v.map(stable).join(',')}]`
@@ -88,7 +89,8 @@ export class QuestionnaireService {
     const bankList = (summary?.overview.questions ?? [])
       .filter((q) => q.name && q.active && q.category.includes(category) && !asked.has(q.name))
       .map((q) => ({ name: q.name, label: q.label, type: q.type }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      // A to Z by the wording the admin reads, not by the key (Kunal, 28 Dec 2026)
+      .sort((a, b) => byWording(a.label || a.name, b.label || b.name) || byWording(a.name, b.name));
     return BuilderSource.parse({
       panel,
       profileId: str(listed.id),

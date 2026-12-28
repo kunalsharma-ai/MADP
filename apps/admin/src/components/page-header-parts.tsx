@@ -15,7 +15,7 @@ function useScreenTint(): {
 } {
   const path = usePathname();
   const key = helpFor(path)?.key;
-  const item = NAV.flatMap((g) => g.items).find((i) => i.href === key);
+  const item = NAV.flatMap((g) => g.items).find((i) => i.href === key || i.tabs?.some((t) => t.href === key));
   const [from, to] = tintFor(item?.href ?? '');
   return { item, from, to };
 }

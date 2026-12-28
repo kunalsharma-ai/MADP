@@ -252,7 +252,7 @@ describe('access control on personal and health data', () => {
     expect(checked).toBe(true);
   });
 
-  it('a super admin sees decrypted PII and health answers, and the view is audited', async () => {
+  it('a super admin sees health answers; the e-mail stays masked until revealed with a reason, audited', async () => {
     const list = await request(t.server)
       .get('/api/v1/panellists?panel=mho&limit=5')
       .set(bearer(superToken))
@@ -262,7 +262,24 @@ describe('access control on personal and health data', () => {
       .get(`/api/v1/panellists/${adult.id}?purpose=data_quality_review`)
       .set(bearer(superToken))
       .expect(200);
-    expect(d.body.identities[0].email).toMatch(/@example\.invalid$/);
+    const identity = d.body.identities[0];
+    expect(identity.email).toMatch(/\*\*\*/);
+    expect(identity).not.toHaveProperty('dateOfBirth');
+    const reveal = (token: string, json: object) =>
+      request(t.server)
+        .post(`/api/v1/panellists/${adult.id}/identities/${identity.id}/reveal`)
+        .set(bearer(token))
+        .send(json);
+    const ask = { field: 'email', reason: 'Checking a support request', via: 'show' };
+    await reveal(superToken, { field: 'email', via: 'show' }).expect(400);
+    const steward = await t.adminToken('data_steward', 'steward3@example.invalid');
+    await reveal(steward.token, ask).expect(403);
+    const r = await reveal(superToken, ask).expect(200);
+    expect(r.body.value).toMatch(/^[^*]+@example\.invalid$/);
+    const log = await request(t.server).get('/api/v1/audit').set(bearer(superToken)).expect(200);
+    const entry = log.body.items.find((x: { action: string }) => x.action === 'panellist.unmask');
+    expect(JSON.stringify(entry)).toContain(ask.reason);
+    expect(JSON.stringify(entry)).not.toContain(r.body.value);
     expect(d.body.hiddenSensitiveAnswers).toBe(0);
     expect(d.body.access).toMatchObject({ healthSensitive: true, purpose: 'data_quality_review' });
   });

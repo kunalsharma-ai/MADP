@@ -569,3 +569,13 @@ body {
     display: none;
   }
 }
+
+/* Console pages can't be selected or copied (components/copy-guard.tsx); text boxes and data-copyable parts can. */
+.no-copy body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.no-copy :is(input, textarea, select, [contenteditable='true'], [contenteditable=''], [data-copyable], [data-copyable] *) {
+  -webkit-user-select: text;
+  user-select: text;
+}

@@ -218,8 +218,36 @@ export const MemberSegmentChange = z.object({ category: z.string().trim().min(1)
 export type MemberSegmentChange = z.infer<typeof MemberSegmentChange>;
 
 export const UnmaskField = z.enum(['email', 'phone', 'dob', 'address', 'payment', 'guardianEmail']);
-export const MemberUnmask = z.object({ fields: z.array(UnmaskField).min(1).max(6), reason: Reason });
+/** Why a masked value was opened: shown on screen, or put on the clipboard with the Copy button (28 Dec 2026). */
+export const RevealVia = z.enum(['show', 'copy']);
+export type RevealVia = z.infer<typeof RevealVia>;
+export const MemberUnmask = z.object({
+  fields: z.array(UnmaskField).min(1).max(6),
+  reason: Reason,
+  via: RevealVia.optional(),
+});
 export type MemberUnmask = z.infer<typeof MemberUnmask>;
+
+/**
+ * Opening one masked e-mail or phone outside the member page (Kunal, 28 Dec 2026: everything stays masked for every
+ * admin until they ask for it, with a reason). `status` and `teen` only help MADP find a teen registration's row.
+ */
+export const ContactReveal = z
+  .object({ field: z.enum(['email', 'phone', 'dob']), reason: Reason, via: RevealVia.default('show') })
+  .strict();
+export type ContactReveal = z.infer<typeof ContactReveal>;
+export const GuardianReveal = z
+  .object({
+    reason: Reason,
+    via: RevealVia.default('show'),
+    status: z.string().trim().max(60).optional(),
+    teen: z.string().trim().max(80).optional(),
+  })
+  .strict();
+export type GuardianReveal = z.infer<typeof GuardianReveal>;
+export interface RevealedValue {
+  value: string | null;
+}
 
 /** Reset link, welcome again or "log in as member": the admin's reason, nothing else. */
 export const MemberActionReason = z.object({ reason: Reason }).strict();

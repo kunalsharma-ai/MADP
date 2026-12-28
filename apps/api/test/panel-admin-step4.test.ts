@@ -217,7 +217,15 @@ function fakePanel() {
       return ok({
         counts: { manual_review: 1, expired: 1 },
         items: [
-          { id: RED, reference: 'TR-DEMO-0001', status: 'manual_review', actions: ['approve', 'cancel'] },
+          {
+            id: RED,
+            reference: 'TR-DEMO-0001',
+            status: 'manual_review',
+            actions: ['approve', 'cancel'],
+            guardian: {
+              email: url.searchParams.get('full') === '1' ? 'demo.guardian@example.invalid' : 'd***@example.invalid',
+            },
+          },
         ],
         query: url.search,
       });
@@ -453,7 +461,7 @@ describe('super admin step 4 through the panel admin API', () => {
       .send({ reason: 'Spoke to the mother on the phone' })
       .expect(201);
     expect(ok.body.status).toBe('pending_consent');
-    // filters pass through; the guardian e-mail is unmasked only for pii.view, and the audit says so
+    // filters pass through; the guardian e-mail is masked for everyone until it is revealed with a reason
     const masked = await request(t.server)
       .get('/api/v1/panel/teens/registrations?expiring=48&stuckDays=3&birthYear=2011&q=TR-DEMO')
       .set(bearer(safeguard, 'mfr'))
@@ -463,9 +471,18 @@ describe('super admin step 4 through the panel admin API', () => {
     for (const part of ['expiring=48', 'stuckDays=3', 'birthYear=2011', 'q=TR-DEMO']) expect(seen).toContain(part);
     expect(seen).not.toContain('full=1');
     await request(t.server).get('/api/v1/panel/teens/registrations').set(bearer(superToken, 'mfr')).expect(200);
-    expect(panel.seen.at(-1)!.path).toContain('full=1');
-    const [search] = await audit('teens.registrations.search');
-    expect(search.metadata).toMatchObject({ fullContact: true });
+    expect(panel.seen.at(-1)!.path).not.toContain('full=');
+    const reveal = (token: string, id = RED) =>
+      request(t.server)
+        .post(`/api/v1/panel/teens/registrations/${id}/reveal`)
+        .set(bearer(token, 'mfr'))
+        .send({ reason: 'Calling the guardian', via: 'show', status: 'manual_review', teen: 'Demo T.' });
+    await reveal(safeguard).expect(403);
+    const shown = await reveal(superToken).expect(200);
+    expect(shown.body).toEqual({ value: 'demo.guardian@example.invalid' });
+    const [u] = await audit('teens.registrations.unmask');
+    expect(u.metadata).toEqual({ fields: ['guardianEmail'], via: 'show' });
+    await reveal(superToken, TEEN).expect(404);
     await request(t.server)
       .post(`/api/v1/panel/teens/registrations/${RED}/remind`)
       .set(bearer(safeguard, 'mfr'))

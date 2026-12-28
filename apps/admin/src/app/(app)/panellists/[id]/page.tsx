@@ -26,6 +26,7 @@ import {
   fmt,
   fmtDate,
 } from '@/components/ui';
+import { MaskedValue } from '@/components/masked-value';
 
 export const metadata: Metadata = { title: 'Panellist profile' };
 
@@ -154,7 +155,11 @@ export default async function PanellistPage({
         actions={
           <>
             <DataModeBadge mode={d.dataMode} />
-            {!d.access.pii ? <Badge>PII masked</Badge> : <Badge tone="warn">PII visible · view logged</Badge>}
+            {!d.access.pii ? (
+              <Badge>PII masked</Badge>
+            ) : (
+              <Badge>E-mail masked · Show asks for a reason</Badge>
+            )}
           </>
         }
       />
@@ -186,7 +191,14 @@ export default async function PanellistPage({
                   {i.sourceRespondentRef ?? i.sourceMemberId}
                 </td>
                 <td className="px-5 py-2.5">{i.sourceCategory}</td>
-                <td className="px-5 py-2.5 font-mono text-xs">{i.email ?? '—'}</td>
+                <td className="px-5 py-2.5 font-mono text-xs">
+                  <MaskedValue
+                    value={i.email}
+                    label="e-mail"
+                    target={{ type: 'person', id: d.person.id, identity: i.id, field: 'email' }}
+                    canReveal={d.access.pii}
+                  />
+                </td>
                 <td className="px-5 py-2.5 whitespace-nowrap">{i.name ?? '—'}</td>
                 <td className="px-5 py-2.5">
                   <Badge tone={i.emailVerification === 'verified' ? 'teal' : 'neutral'}>

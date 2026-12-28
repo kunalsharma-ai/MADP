@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { AudienceCategory, GeoResponse, OverlapResponse, PanelCode } from '@madp/contracts';
 import { getPanels } from '@/lib/panels';
 import { getSegments } from '@/lib/segments';
+import { AudienceTabs } from '@/components/audience-tabs';
 import { api } from '@/lib/api';
 import { DataModeBadge, DemoBanner, PageHeader } from '@/components/ui';
 import { GeoBoard } from './geo-board';
@@ -47,10 +48,11 @@ export default async function GeoPage({ searchParams }: { searchParams: SP }) {
     <>
       <PageHeader
         eyebrow="Audience"
-        title="Geography & overlap"
+        title="Audience"
         description="Where your people are and who is in more than one panel or segment. Click a country to see its states, then a state to see its cities. Each person counts once."
         actions={<DataModeBadge mode={world.dataMode} />}
       />
+      <AudienceTabs current="geo" />
       <DemoBanner mode={world.dataMode} />
       <GeoBoard
         panels={panelList}

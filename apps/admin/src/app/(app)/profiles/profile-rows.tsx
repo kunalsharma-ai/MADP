@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   Baby,
   Banknote,
   Beer,
@@ -47,27 +48,21 @@ import {
 } from 'lucide-react';
 import { profileSaveAction } from '@/app/panel-actions';
 import { Badge, btn, fmt, input } from '@/components/ui';
+import {
+  FILTER_OPTIONS,
+  NO_FILTERS,
+  matchesFilters,
+  rate,
+  sortProfiles,
+  stopNotes,
+  type CompletionRow,
+  type FilterKey,
+  type ProfileRow,
+  type Sort,
+  type SortKey,
+  type StopInfo,
+} from './profile-list';
 
-export interface ProfileRow {
-  id: string;
-  slug: string;
-  name: string;
-  category: string;
-  icon: string | null;
-  sortOrder: number;
-  isActive: boolean;
-  points: number | null;
-  estimatedMinutes: number | null;
-  questions: number;
-}
-export interface CompletionRow {
-  slug: string;
-  members: number;
-  started: number;
-  finished: number;
-  dropOff: { question: string; members: number } | null;
-  stops?: { question: string; members: number }[];
-}
 type Patch = Partial<Pick<ProfileRow, 'sortOrder' | 'isActive' | 'points' | 'estimatedMinutes'>>;
 
 /** The panels store Font Awesome class names ("fa-house-chimney"); the console shows a matching icon instead. */
@@ -129,7 +124,6 @@ function ProfileIcon({ p }: { p: ProfileRow }) {
   );
 }
 
-const rate = (c?: CompletionRow) => (c && c.started ? Math.round((c.finished / c.started) * 100) : null);
 /** About 15 seconds a question, rounded up to whole minutes. */
 const guessMinutes = (questions: number) => Math.max(1, Math.ceil(questions / 4));
 type Flag = 'off' | 'minutes' | 'low' | 'unstarted' | 'empty';
@@ -153,9 +147,52 @@ function flags(p: ProfileRow, c?: CompletionRow): Flag[] {
 const toneFor = (r: number | null) =>
   r === null ? 'bg-fg-3/30' : r >= 70 ? 'bg-teal' : r >= 40 ? 'bg-warn' : 'bg-danger';
 
+const COLUMNS: { key: SortKey; label: string; className?: string; title?: string }[] = [
+  { key: 'name', label: 'Profile' },
+  { key: 'questions', label: 'Questions', className: 'text-right' },
+  { key: 'points', label: 'Points' },
+  { key: 'minutes', label: 'Minutes' },
+  { key: 'rate', label: 'Finish rate', className: 'w-56' },
+  {
+    key: 'stop',
+    label: 'First unanswered question',
+    title:
+      'For members who started but did not finish: the first question, in list order, without a saved answer. A follow-up or optional question here can mean it was never shown or was skipped, not that members left there.',
+  },
+  { key: 'status', label: 'Status' },
+];
+const FILTER_LABEL: Record<FilterKey, string> = {
+  status: 'Status',
+  rate: 'Finish rate',
+  points: 'Points',
+  minutes: 'Minutes',
+};
+
+/** What the question bank says about an unanswered question: follow-up, optional, no answer options. */
+function StopNotes({ q }: { q?: StopInfo }) {
+  const notes = stopNotes(q);
+  if (!notes.length) return null;
+  return (
+    <span className="mt-1 flex flex-wrap gap-1">
+      {notes.map((n) => (
+        <span
+          key={n.text}
+          title={
+            q?.parentLabel && n.text.startsWith('Follow-up') ? `Depends on: ${q.parentLabel}` : undefined
+          }
+          className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${n.tone === 'warn' ? 'bg-warn-soft text-warn' : 'bg-surface-2 text-fg-2'}`}
+        >
+          {n.text}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /**
  * Profiles of one segment in one list (Kunal, 30 Nov 2026): icon, name, questions, points, minutes, finish rate, the
- * question where most stop, problem flags with quick fixes, and On/Off. Drag rows (or use the arrows) to reorder.
+ * first unanswered question, problem flags with quick fixes, and On/Off. Drag rows (or use the arrows) to reorder.
+ * Every column sorts and four filters narrow the list (28 Dec 2026); neither changes the order members see.
  * Changes collect in a Save bar and go to the panel together, with one reason for the audit log.
  */
 export function ProfileRows({
@@ -163,9 +200,12 @@ export function ProfileRows({
   completion,
   canEdit,
   filter,
+  stops,
 }: {
   rows: ProfileRow[];
   completion: CompletionRow[];
+  /** Question bank facts by question key; empty while the panel's bank is still being read. */
+  stops: Record<string, StopInfo>;
   canEdit: boolean;
   filter: 'all' | 'attention' | 'off' | 'low';
 }) {
@@ -176,6 +216,8 @@ export function ProfileRows({
   );
   const [edits, setEdits] = useState<Record<string, Patch>>({});
   const [q, setQ] = useState('');
+  const [sort, setSort] = useState<Sort | null>(null);
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [ticked, setTicked] = useState<string[]>([]);
   const [reason, setReason] = useState('');
   const [drag, setDrag] = useState<string | null>(null);
@@ -229,8 +271,9 @@ export function ProfileRows({
       router.refresh();
     });
 
-  const shown = order.filter((id) => {
-    const p = cur(id);
+  const visible = order.map(cur).filter((p) => {
+    // the saved values decide, so a row being edited does not jump out of the list
+    if (!matchesFilters(byId.get(p.id)!, bySlug.get(p.slug), filters)) return false;
     const f = flags(p, bySlug.get(p.slug));
     if (q && !`${p.name} ${p.slug}`.toLowerCase().includes(q.toLowerCase())) return false;
     if (filter === 'attention') return f.some((x) => x !== 'off');
@@ -238,7 +281,20 @@ export function ProfileRows({
     if (filter === 'low') return f.includes('low') || f.includes('unstarted');
     return true;
   });
-  const reorderable = canEdit && !q && filter === 'all';
+  const shown = sortProfiles(
+    visible.map((p) => byId.get(p.id)!),
+    bySlug,
+    sort,
+  ).map((p) => p.id);
+  const filtered = Object.values(filters).some(Boolean);
+  const reorderable = canEdit && !q && filter === 'all' && !sort && !filtered;
+  // first press ascending for names and descending for numbers, second press the other way, third press off
+  const press = (key: SortKey) =>
+    setSort((s) => {
+      const first = key === 'name' ? 'asc' : 'desc';
+      if (s?.key !== key) return { key, dir: first };
+      return s.dir === first ? { key, dir: first === 'asc' ? 'desc' : 'asc' } : null;
+    });
   const open = openId ? cur(openId) : null;
 
   return (
@@ -257,6 +313,33 @@ export function ProfileRows({
             aria-label="Find a profile"
           />
         </label>
+        {(Object.keys(FILTER_OPTIONS) as FilterKey[]).map((k) => (
+          <span key={k} className="w-44">
+            <select
+              aria-label={FILTER_LABEL[k]}
+              className={`${input} ${filters[k] ? 'border-accent' : ''}`}
+              value={filters[k]}
+              onChange={(e) => setFilters((f) => ({ ...f, [k]: e.target.value }))}
+            >
+              {FILTER_OPTIONS[k].map(([v, label]) => (
+                <option key={v} value={v}>
+                  {v && k !== 'status' ? `${FILTER_LABEL[k]}: ${label}` : label}
+                </option>
+              ))}
+            </select>
+          </span>
+        ))}
+        {sort || filtered ? (
+          <button
+            className={btn.ghost}
+            onClick={() => {
+              setSort(null);
+              setFilters(NO_FILTERS);
+            }}
+          >
+            Back to member order
+          </button>
+        ) : null}
         {ticked.length && canEdit ? (
           <div className="flex flex-wrap items-center gap-2 text-[13px]">
             <span className="font-semibold">{ticked.length} ticked</span>
@@ -292,13 +375,28 @@ export function ProfileRows({
                   />
                 ) : null}
               </th>
-              <th className="px-3 py-2.5 font-semibold">Profile</th>
-              <th className="px-3 py-2.5 text-right font-semibold">Questions</th>
-              <th className="px-3 py-2.5 font-semibold">Points</th>
-              <th className="px-3 py-2.5 font-semibold">Minutes</th>
-              <th className="w-56 px-3 py-2.5 font-semibold">Finish rate</th>
-              <th className="px-3 py-2.5 font-semibold">Most stop at</th>
-              <th className="px-3 py-2.5 font-semibold">Status</th>
+              {COLUMNS.map((col) => {
+                const on = sort?.key === col.key;
+                const Arrow = on ? (sort.dir === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
+                return (
+                  <th
+                    key={col.key}
+                    scope="col"
+                    aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className={`px-3 py-2.5 font-semibold ${col.className ?? ''}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => press(col.key)}
+                      title={col.title}
+                      className={`inline-flex items-center gap-1 text-left font-semibold uppercase tracking-wide hover:text-fg ${on ? 'text-accent' : ''}`}
+                    >
+                      {col.label}
+                      <Arrow className={`size-3 shrink-0 ${on ? '' : 'opacity-40'}`} aria-hidden />
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -444,13 +542,22 @@ export function ProfileRows({
                   </td>
                   <td className="px-3 py-2.5">
                     {c?.dropOff ? (
-                      <Link
-                        href={`/question-bank/${encodeURIComponent(c.dropOff.question)}`}
-                        className="inline-flex max-w-44 items-center gap-1 truncate rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-fg-2 hover:border-accent/50 hover:text-accent"
-                        title="Open this question in the Question bank"
-                      >
-                        {c.dropOff.question} <span className="num text-fg-3">({fmt(c.dropOff.members)})</span>
-                      </Link>
+                      <div className="max-w-64">
+                        <Link
+                          href={`/question-bank/${encodeURIComponent(c.dropOff.question)}`}
+                          className="inline-flex max-w-44 items-center gap-1 truncate rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-fg-2 hover:border-accent/50 hover:text-accent"
+                          title="Open this question in the Question bank"
+                        >
+                          {c.dropOff.question}{' '}
+                          <span className="num text-fg-3">({fmt(c.dropOff.members)})</span>
+                        </Link>
+                        {stops[c.dropOff.question]?.label ? (
+                          <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-snug text-fg-2">
+                            {stops[c.dropOff.question]!.label}
+                          </span>
+                        ) : null}
+                        <StopNotes q={stops[c.dropOff.question]} />
+                      </div>
                     ) : (
                       <span className="text-fg-3">—</span>
                     )}
@@ -511,6 +618,7 @@ export function ProfileRows({
           p={open}
           c={bySlug.get(open.slug)}
           canEdit={canEdit}
+          info={stops}
           set={(patch) => set(open.id, patch)}
           onClose={() => setOpenId(null)}
         />
@@ -524,12 +632,14 @@ function ProfilePanel({
   p,
   c,
   canEdit,
+  info,
   set,
   onClose,
 }: {
   p: ProfileRow;
   c?: CompletionRow;
   canEdit: boolean;
+  info: Record<string, StopInfo>;
   set: (patch: Patch) => void;
   onClose: () => void;
 }) {
@@ -597,17 +707,29 @@ function ProfilePanel({
           )}
         </div>
         <div className="grid gap-2 border-b border-border px-5 py-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-3">Where members stop</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-3">
+            First unanswered question
+          </p>
+          <p className="text-[12px] text-fg-3">
+            Of members who started and did not finish. A follow-up or optional question may never have been
+            shown to them, or was skipped.
+          </p>
           {stops.length ? (
             stops.map((s) => (
               <Link
                 key={s.question}
                 href={`/question-bank/${encodeURIComponent(s.question)}`}
-                className="flex items-center justify-between rounded-xl border border-border px-3 py-2 text-[12.5px] hover:border-accent/50"
+                className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-[12.5px] hover:border-accent/50"
               >
-                <span className="font-mono">{s.question}</span>
-                <span className="text-fg-3">
-                  {fmt(s.members)} stopped · <span className="text-accent">open question</span>
+                <span className="min-w-0">
+                  <span className="font-mono">{s.question}</span>
+                  {info[s.question]?.label ? (
+                    <span className="block text-[12px] text-fg-2">{info[s.question]!.label}</span>
+                  ) : null}
+                  <StopNotes q={info[s.question]} />
+                </span>
+                <span className="shrink-0 text-fg-3">
+                  {fmt(s.members)} members · <span className="text-accent">open question</span>
                 </span>
               </Link>
             ))

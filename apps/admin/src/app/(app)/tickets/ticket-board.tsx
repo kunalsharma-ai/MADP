@@ -8,7 +8,6 @@ import { toast } from 'sonner';
 import {
   CheckCheck,
   Clock3,
-  Copy,
   ExternalLink,
   Hand,
   Mail,
@@ -30,6 +29,7 @@ import { Badge, btn, fmtDate, input } from '@/components/ui';
 import { PlaceholderWarning, unfilled } from '@/components/placeholder-warning';
 import { DeleteMember } from '../members/delete-tools';
 import { AssignSelect, assigneeLabel, type Assignee } from './assign-picker';
+import { MaskedValue } from '@/components/masked-value';
 
 export interface TicketRow {
   id: string;
@@ -119,11 +119,13 @@ export function TicketBoard({
   items,
   me,
   canReply,
+  canUnmask,
   assignees = [],
 }: {
   items: TicketRow[];
   me: string;
   canReply: boolean;
+  canUnmask: boolean;
   assignees?: Assignee[];
 }) {
   const router = useRouter();
@@ -281,8 +283,22 @@ export function TicketBoard({
                 </td>
                 <td className="min-w-[14rem] px-3 py-3">
                   <p className="font-medium">{t.from.name || '—'}</p>
-                  <p className="font-mono text-[11px] text-fg-2">{t.from.email}</p>
-                  {t.from.phone ? <p className="font-mono text-[11px] text-fg-2">{t.from.phone}</p> : null}
+                  <MaskedValue
+                    className="flex font-mono text-[11px] text-fg-2"
+                    value={t.from.email}
+                    label="e-mail"
+                    target={{ type: 'ticket', id: t.id, field: 'email' }}
+                    canReveal={canUnmask}
+                  />
+                  {t.from.phone ? (
+                    <MaskedValue
+                      className="flex font-mono text-[11px] text-fg-2"
+                      value={t.from.phone}
+                      label="phone number"
+                      target={{ type: 'ticket', id: t.id, field: 'phone' }}
+                      canReveal={canUnmask}
+                    />
+                  ) : null}
                   <p className="text-[11px] text-fg-3">{t.member?.segment ?? 'not a member'}</p>
                 </td>
                 <td className="px-3 py-3">
@@ -383,6 +399,7 @@ export function TicketBoard({
           id={openId}
           me={me}
           canReply={canReply}
+          canUnmask={canUnmask}
           assignees={assignees}
           onClose={() => setOpenId(null)}
           onChanged={() => router.refresh()}
@@ -397,6 +414,7 @@ function TicketPanel({
   id,
   me,
   canReply,
+  canUnmask,
   assignees,
   onClose,
   onChanged,
@@ -404,6 +422,7 @@ function TicketPanel({
   id: string;
   me: string;
   canReply: boolean;
+  canUnmask: boolean;
   assignees: Assignee[];
   onClose: () => void;
   onChanged: () => void;
@@ -435,7 +454,6 @@ function TicketPanel({
       await load();
       onChanged();
     });
-  const copy = (v: string) => void navigator.clipboard?.writeText(v).then(() => toast.success('Copied'));
 
   // A portal, so the panel sits over the whole window and not inside an animated (transformed) card.
   return createPortal(
@@ -476,22 +494,26 @@ function TicketPanel({
             <section className="grid gap-1 border-b border-border px-5 py-3 text-[13px]">
               <p className="font-medium">{t.from.name}</p>
               {t.from.email ? (
-                <button
-                  className="inline-flex items-center gap-1.5 text-left font-mono text-[12px] text-fg-2 hover:text-fg"
-                  onClick={() => copy(t.from.email)}
-                >
-                  <Mail className="size-3.5" aria-hidden /> {t.from.email}{' '}
-                  <Copy className="size-3" aria-hidden />
-                </button>
+                <p className="inline-flex items-center gap-1.5 font-mono text-[12px] text-fg-2">
+                  <Mail className="size-3.5" aria-hidden />
+                  <MaskedValue
+                    value={t.from.email}
+                    label="e-mail"
+                    target={{ type: 'ticket', id, field: 'email' }}
+                    canReveal={canUnmask}
+                  />
+                </p>
               ) : null}
               {t.from.phone ? (
-                <button
-                  className="inline-flex items-center gap-1.5 text-left font-mono text-[12px] text-fg-2 hover:text-fg"
-                  onClick={() => copy(t.from.phone!)}
-                >
-                  <Phone className="size-3.5" aria-hidden /> {t.from.phone}{' '}
-                  <Copy className="size-3" aria-hidden />
-                </button>
+                <p className="inline-flex items-center gap-1.5 font-mono text-[12px] text-fg-2">
+                  <Phone className="size-3.5" aria-hidden />
+                  <MaskedValue
+                    value={t.from.phone}
+                    label="phone number"
+                    target={{ type: 'ticket', id, field: 'phone' }}
+                    canReveal={canUnmask}
+                  />
+                </p>
               ) : null}
               <div className="mt-1 flex flex-wrap gap-2">
                 {t.member ? (

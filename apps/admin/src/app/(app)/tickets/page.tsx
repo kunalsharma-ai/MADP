@@ -197,6 +197,7 @@ export default async function TicketsPage({
           teensHidden: boolean;
           me: string;
           canReply: boolean;
+          canUnmask?: boolean;
         }>(`/panel/tickets?${qs}`);
         // the assign picker; an older MADP API without it just leaves the picker with "Unassigned" and you
         const people = await api<{ items: Assignee[] }>('/panel/tickets/assignees').catch(() => ({
@@ -438,7 +439,13 @@ export default async function TicketsPage({
                     : 'Try another status or clear the search.'}
                 </EmptyState>
               ) : (
-                <TicketBoard items={d.items} me={d.me} canReply={d.canReply} assignees={assignees} />
+                <TicketBoard
+                  items={d.items}
+                  me={d.me}
+                  canReply={d.canReply}
+                  canUnmask={d.canUnmask ?? false}
+                  assignees={assignees}
+                />
               )}
               <Pager
                 total={d.total}
