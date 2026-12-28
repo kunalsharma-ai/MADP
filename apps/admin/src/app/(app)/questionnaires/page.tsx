@@ -3,6 +3,7 @@ import type { BankOverview } from '@madp/contracts';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { PageHeader } from '@/components/ui';
+import { QuestionScreens } from '@/components/question-screens';
 import type { DraftSummary } from './shared';
 import { StudioHome, type ProfileCard } from './studio-home';
 
@@ -25,10 +26,11 @@ export default async function QuestionnairesPage({
   return (
     <>
       <PageHeader
-        eyebrow="Panel"
+        eyebrow="Questions"
         title="Questionnaire builder"
         description="Change what members are asked in a profile: its pages, its questions and when each one shows. Pick a profile, make your changes, then a second admin approves before anything reaches the panel."
       />
+      <QuestionScreens current="/questionnaires" />
       {await withPanel(async (brand) => {
         const [drafts, profiles, bank] = await Promise.all([
           api<DraftSummary[]>('/questionnaires/drafts'),

@@ -11,6 +11,7 @@ import { TopicInfo } from '@/components/screen-info';
 import { REGISTRY_HELP } from '@/lib/question-editor-help';
 import { cn } from '@/lib/cn';
 import { DownloadMenu } from '@/components/files';
+import { QuestionScreens } from '@/components/question-screens';
 import { scopeText } from '@/lib/export-scope';
 import {
   Badge,
@@ -55,7 +56,7 @@ export default async function QuestionsPage({
   return (
     <>
       <PageHeader
-        eyebrow="Data"
+        eyebrow="Questions"
         title="Question registry"
         description="Every question each panel asks, grouped by segment and profile. Press Edit on a question to change it, or Add a question to ask a new one on T2O, MFR or MHO. The coloured chip shows the shared attribute it feeds: green is linked, purple is a suggestion waiting for approval."
         actions={
@@ -68,6 +69,7 @@ export default async function QuestionsPage({
           </>
         }
       />
+      <QuestionScreens current="/questions" />
       <DemoBanner mode={data.dataMode} />
       <form method="get" className="mb-4 flex flex-wrap items-center gap-2">
         <select

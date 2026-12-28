@@ -102,25 +102,11 @@ export const NAV: NavGroup[] = [
         permission: 'members.read',
         brandScoped: true,
       },
-      {
-        href: '/question-bank',
-        label: 'Question bank',
-        icon: 'ListChecks',
-        permission: 'qb.read',
-        brandScoped: true,
-      },
       { href: '/profiles', label: 'Profiles', icon: 'LayoutList', permission: 'qb.read', brandScoped: true },
       {
         href: '/profile-prompt',
         label: 'Profile pop-up',
         icon: 'BellRing',
-        permission: 'qb.read',
-        brandScoped: true,
-      },
-      {
-        href: '/questionnaires',
-        label: 'Questionnaire builder',
-        icon: 'ListTree',
         permission: 'qb.read',
         brandScoped: true,
       },
@@ -180,6 +166,27 @@ export const NAV: NavGroup[] = [
         label: 'Data requests',
         icon: 'FileX2',
         permission: 'data_requests.manage',
+        brandScoped: true,
+      },
+    ],
+  },
+  /** See, edit, then build: the three question screens in the order they are used (Kunal, 28 Dec 2026). */
+  {
+    label: 'Questions',
+    items: [
+      { href: '/questions', label: 'Question registry', icon: 'ListTree', permission: 'questions.read' },
+      {
+        href: '/question-bank',
+        label: 'Question bank',
+        icon: 'ListChecks',
+        permission: 'qb.read',
+        brandScoped: true,
+      },
+      {
+        href: '/questionnaires',
+        label: 'Questionnaire builder',
+        icon: 'ListTree',
+        permission: 'qb.read',
         brandScoped: true,
       },
     ],
@@ -324,7 +331,6 @@ export const NAV: NavGroup[] = [
   {
     label: 'Data',
     items: [
-      { href: '/questions', label: 'Question registry', icon: 'ListTree', permission: 'questions.read' },
       {
         href: '/mappings',
         label: 'Mapping workbench',
