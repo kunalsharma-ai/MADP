@@ -1,7 +1,7 @@
 # Quality thresholds (2026-12-04)
 
 Kunal asked to manage every quality-score number of all three panels (T2O, MFR, MHO) from MADP. Console:
-**Panel → Quality thresholds** (permission `quality.manage`; viewing needs `members.read`), one brand at a time.
+**Quality & trust → Quality thresholds** (permission `quality.manage`; viewing needs `members.read`), one brand at a time.
 
 ## Where the quality score comes from today
 

@@ -1499,3 +1499,9 @@ MADP had the hold API but no button to make one: the member page's Points ledger
 reward lines; held lines say what the member sees and link to Points approvals & holds to release. Tested in each
 panel's own tests (T2O `test/madpAdminSections.test.js`, MHO `test/madpAdminSections.test.mjs`) and with a stand-in
 panel (`apps/api/test/panel-admin-step3.test.ts`). Not deployed.
+
+## Quality & trust menu group (2026-12-28)
+
+Kunal asked for Points approvals, Quality & referrals, Quality thresholds and Expert verification to sit together. They
+moved from the Panel menu group to their own **Quality & trust** group, right after Panel. Addresses, permissions,
+screens and data are unchanged. Not deployed.
