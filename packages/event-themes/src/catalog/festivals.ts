@@ -1016,7 +1016,7 @@ export const FESTIVALS: EventDef[] = [
     1,
     'chuseok',
     'Chuseok',
-    chinese(8, 15, -1),
+    chinese(8, 15),
     'Happy Chuseok, {name}',
     'Home for the harvest moon.',
     look(
@@ -1030,7 +1030,7 @@ export const FESTIVALS: EventDef[] = [
       'grass:rice:24',
       'fall:persimmon:5',
     ),
-    { in: 'KR', days: 3, match: ['Chuseok'] },
+    { in: 'KR', days: 2, match: ['Chuseok'] },
   ),
   f(
     2,

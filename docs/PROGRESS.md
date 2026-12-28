@@ -15,12 +15,12 @@ from MADP, on and off by itself. How it works: `docs/SPECIAL_EVENTS.md`. Contrac
 - Run together on one machine with DEMO members: the real MADP sent 115 events to the three real panel servers, and each
   member got their own days. Checked in a browser on simulated dates for all nine member dashboards, on desktop and
   phone, with reduced motion, and across midnight without a refresh.
+- The five live Google holiday calendars were read on 2026-12-28: 266 dates checked, 40 of them corrected by a day or
+  two (Holi 2027 to 22 March, Eid al-Fitr 2027 in the UAE to 10 March). If they can't be read, the computed dates stay.
 
 ### Not done
 - Not deployed and not run against a live panel: new panel images first, then MADP, then Check contract on Panel
   connections.
-- The daily read of the holiday calendars is tested with sample files only; the build machine could not reach
-  `calendar.google.com`. Until it can be read, the computed dates are used and the screen says so.
 - The words of the events are in English only.
 
 ## Social Media Rewards (2026-12-28)
