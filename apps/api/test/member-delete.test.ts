@@ -40,12 +40,18 @@ function fakePanel() {
     const body = raw ? JSON.parse(raw) : {};
     seen.push({ method: req.method!, url: req.url!, actor: h('x-madp-actor') });
     const p = new URL(req.url!, 'http://x').pathname;
-    const m = /^\/api\/v1\/admin\/members\/([a-f0-9]{24})(?:\/(delete|undelete|purge))?$/.exec(p);
+    const m = /^\/api\/v1\/admin\/members\/([a-f0-9]{24})(?:\/(delete|undelete|purge|status))?$/.exec(p);
     if (!m) return err(404, 'not_found', 'Not found');
     const key = `${h('x-madp-origin')}:${m[1]}`;
     const cur = state.get(key) ?? { status: 'active' };
     if (cur.status === 'purged') return err(404, 'not_found', 'Member not found');
-    if (!m[2]) return ok({ id: m[1], name: 'Demo', segment: m[1] === TEEN ? 'teen' : 'consumer', status: cur.status });
+    const full = new URL(req.url!, 'http://x').searchParams.get('full') === '1';
+    if (!m[2]) return ok({ id: m[1], name: 'Demo M.', email: full ? `${m[1]}@example.com` : 'a***@example.com', segment: m[1] === TEEN ? 'teen' : 'consumer', status: cur.status });
+    if (m[2] === 'status') {
+      const to = body.action === 'reactivate' ? 'active' : body.action === 'ban' ? 'banned' : 'suspended';
+      state.set(key, { status: to });
+      return ok({ before: { status: cur.status }, after: { status: to } });
+    }
     if (String(body.reason ?? '').trim().length < 5) return err(400, 'reason_required', 'A reason is required');
     if (m[2] === 'delete') {
       if (cur.status === 'deleted') return err(409, 'already_deleted', 'This member is already deleted');
@@ -90,12 +96,23 @@ describe('delete, restore and permanent delete of members', () => {
   const audit = async (action: string, brand: string) =>
     (await sql.query('select target_id, reason, before, after, metadata from audit_event where action = $1 and panel = $2 order by id desc limit 1', [action, brand])).rows[0];
 
+  /** The account mails queued for one member, oldest first. */
+  const mails = async (brand: string, member: string) =>
+    (
+      await sql.query<{ kind: string; subject: string; status: string }>(
+        `select a.metadata->>'kind' as kind, o.subject, o.status from audit_event a join mail_outbox o on o.id::text = a.metadata->>'outboxId'
+          where a.action = 'account_action.mail_queued' and a.panel = $1 and a.target_id = $2 order by a.id`,
+        [brand, member],
+      )
+    ).rows;
+
   it('deletes, restores, deletes again and removes for good with a second admin, on every brand', async () => {
     for (const brand of ['t2o', 'mfr', 'mho'] as const) {
       await request(t.server).post(`/api/v1/panel/members/${A}/delete`).set(bearer(tok.super!, brand)).send({}).expect(400);
       const d = await request(t.server).post(`/api/v1/panel/members/${A}/delete`).set(bearer(tok.super!, brand)).send({ reason: 'Duplicate sign-up' }).expect(201);
       expect(d.body.after).toMatchObject({ status: 'deleted' });
-      expect(panel.seen.at(-1)!.url).toBe(`/api/v1/admin/members/${A}/delete`);
+      expect(panel.seen.filter((x) => x.method === 'POST').at(-1)!.url).toBe(`/api/v1/admin/members/${A}/delete`);
+      expect(d.body.memberMail).toMatchObject({ queued: true });
       expect(await audit('members.delete', brand)).toMatchObject({ target_id: A, reason: 'Duplicate sign-up', after: { status: 'deleted' } });
 
       await request(t.server).post(`/api/v1/panel/members/${A}/undelete`).set(bearer(tok.super!, brand)).send({ reason: 'Deleted by mistake' }).expect(201);
@@ -108,7 +125,24 @@ describe('delete, restore and permanent delete of members', () => {
       expect(same.body).toMatchObject({ code: 'four_eyes' });
       const p = await request(t.server).post(`/api/v1/panel/members/${A}/purge`).set(bearer(tok.super2!, brand)).send({ reason: 'Remove for good' }).expect(201);
       expect(p.body.after).toEqual({ status: 'purged' });
+      expect(p.body.memberMail).toMatchObject({ queued: true });
+      expect((await mails(brand, A)).map((m) => m.kind)).toEqual(['delete', 'reactivate', 'delete', 'purged']);
       expect(await audit('members.purge', brand)).toMatchObject({ target_id: A, reason: 'Remove for good', metadata: { removed: { answers: 4 } } });
+    }
+  });
+
+  it('mails the member on a hold and a reactivation from the member page, not on a ban', async () => {
+    const C = 'dddddddddddddddddddddddd';
+    for (const brand of ['t2o', 'mfr', 'mho'] as const) {
+      const go = (action: string) =>
+        request(t.server).post(`/api/v1/panel/members/${C}/status`).set(bearer(tok.super!, brand)).send({ action, reason: 'Member asked for it' }).expect(201);
+      expect((await go('suspend')).body.memberMail).toMatchObject({ queued: true });
+      expect((await go('reactivate')).body.memberMail).toMatchObject({ queued: true });
+      expect((await go('ban')).body.memberMail).toBeUndefined();
+      const m = await mails(brand, C);
+      expect(m.map((x) => x.kind)).toEqual(['hold', 'reactivate']);
+      expect(m[0]!.subject).toMatch(/on hold/);
+      expect(m[0]!.status).toBe('queued');
     }
   });
 
@@ -125,7 +159,8 @@ describe('delete, restore and permanent delete of members', () => {
       .set(bearer(tok.manager!, 'mho'))
       .send({ action: 'delete', ids: [B, TEEN], reason: 'Fake duplicate sign-ups' })
       .expect(200);
-    expect(r.body.done).toBe(1);
+    expect(r.body).toMatchObject({ done: 1, mailsNotQueued: 0 });
+    expect((await mails('mho', B)).at(-1)).toMatchObject({ kind: 'delete' });
     expect(r.body.skipped).toEqual([{ id: TEEN, why: 'Teen record: needs teen access' }]);
     expect(await audit('members.delete', 'mho')).toMatchObject({ target_id: B, metadata: { bulk: true } });
     await request(t.server).post('/api/v1/member-bulk').set(bearer(tok.support!, 'mho')).send({ action: 'delete', ids: [B], reason: 'Fake duplicate sign-ups' }).expect(403);

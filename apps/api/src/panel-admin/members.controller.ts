@@ -39,6 +39,7 @@ import type { Principal } from '../auth/auth.types.js';
 import { hasOn } from '../auth/access.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { AuditService } from '../audit/audit.service.js';
+import { AccountActions } from './account-actions.js';
 import { PanelAdminService } from './panel-admin.service.js';
 import { PanelDirectory } from '../panels/panel-directory.js';
 import { MemberTypes } from './member-types.js';
@@ -94,6 +95,7 @@ export class MembersController {
     private readonly segments: SegmentDirectory,
     private readonly tagStore: MemberTagStore,
     private readonly copy: MemberCopy,
+    private readonly accounts: AccountActions,
   ) {}
 
   /** Members with a MADP tag: one page of tagged ids, each read from the panel (gone or other-brand ids skipped). */
@@ -407,7 +409,9 @@ export class MembersController {
       after: r.after,
       reason: body.reason,
     });
-    return r;
+    // Ban, archive and un-archive have no mail text; the member hears about a hold and about getting the account back.
+    const kind = body.action === 'suspend' ? 'hold' : body.action === 'reactivate' ? 'reactivate' : null;
+    return kind ? { ...r, memberMail: await this.accounts.notifyStep(brand, p.id, id, kind) } : r;
   }
 
   /**
@@ -465,6 +469,8 @@ export class MembersController {
     await this.guardTeen(p, brand, id, req);
     const route =
       step === 'delete' ? R.memberDelete(id) : step === 'undelete' ? R.memberUndelete(id) : R.memberPurge(id);
+    // A permanent delete removes the address with the account, so it is read first, for the last mail.
+    const contact = step === 'purge' ? await this.accounts.contactForLastMail(brand, p.id, id) : null;
     const r = await this.panel.call<Change & { removed?: Record<string, number> }>(
       brand,
       p.id,
@@ -484,7 +490,10 @@ export class MembersController {
       reason,
       ...(r.removed ? { metadata: { removed: r.removed } } : {}),
     });
-    return r;
+    // A restore can put a member back on hold or banned; only an active account gets the "active again" mail.
+    if (step === 'undelete' && r.after?.status !== 'active') return r;
+    const kind = step === 'delete' ? 'delete' : step === 'purge' ? 'purged' : 'reactivate';
+    return { ...r, memberMail: await this.accounts.notifyStep(brand, p.id, id, kind, contact) };
   }
 
   @RequirePermissions('members.edit', 'segments.manage')

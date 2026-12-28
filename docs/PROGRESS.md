@@ -1543,3 +1543,11 @@ Question registry, Question bank and Questionnaire builder now sit together in t
 Panel. Each of the three screens has one line on how they fit together: registry to see all, bank to edit live
 questions, builder to draft and approve. Profiles and Segments & audiences stay under Panel. Addresses, permissions and
 data are unchanged. Not deployed.
+
+## Member mail on every delete, hold and restore (2026-12-28)
+
+The account mails used to go only from Data requests and a merge. A delete, restore, permanent delete, hold (suspend) or
+reactivate on the member page, a delete in the Members bulk bar or on Duplicates, and the Archive's restore and permanent
+delete now queue the same branded mail on T2O, MFR and MHO (`AccountActions.notifyStep`). It waits for Sending control
+like the others, a mail that can't be queued never undoes the step, and the console says whether it was queued. Ban,
+archive and un-archive send nothing: no text was approved for them. MADP only. Not deployed.

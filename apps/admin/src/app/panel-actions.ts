@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import type { ProfilePromptSave } from '@madp/contracts';
 import { api, ApiError } from '@/lib/api';
+import type { MemberMail } from '@/lib/member-mail';
 
 /** Server actions for the members, question bank and profiles screens. Errors come back as text for a toast. */
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -48,7 +49,7 @@ export async function memberContactAction(
 }
 export async function memberStatusAction(member: string, action: string, reason: string) {
   return run(
-    () => api(`/panel/members/${id(member)}/status`, { method: 'POST', json: { action, reason } }),
+    () => api<{ memberMail?: MemberMail }>(`/panel/members/${id(member)}/status`, { method: 'POST', json: { action, reason } }),
     `/members/${member}`,
   );
 }
@@ -60,7 +61,7 @@ export async function memberDeleteAction(
   brand?: string,
 ) {
   const r = await run(() =>
-    api<{ before: Record<string, unknown>; after: Record<string, unknown> }>(
+    api<{ before: Record<string, unknown>; after: Record<string, unknown>; memberMail?: MemberMail }>(
       `/panel/members/${id(member)}/${step}`,
       { method: 'POST', json: { reason }, ...onBrand(brand) },
     ),
@@ -204,7 +205,7 @@ export type MergeReport = {
   mergeId?: string;
   moved?: Record<string, number>;
   /** After a real merge: whether the "your accounts are merged" mail to the member was queued. */
-  memberMail?: { queued: boolean; to?: string; skipped?: string; error?: string };
+  memberMail?: MemberMail;
 };
 /** Dry run or merge of one pair. The screen calls refreshDuplicates when it is done, once per run. */
 export async function mergeAction(

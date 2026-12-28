@@ -97,7 +97,7 @@ export function BulkBar({
         else
           toast.success(
             mode === 'delete'
-              ? `${done} member${done === 1 ? '' : 's'} deleted. Restore from Archive within 30 days.`
+              ? `${done} member${done === 1 ? '' : 's'} deleted. Restore from Archive within 30 days. Mails to them queued: ${done - (r.data.mailsNotQueued ?? 0)}.`
               : `${done} member${done === 1 ? '' : 's'} updated`,
           );
         clear();

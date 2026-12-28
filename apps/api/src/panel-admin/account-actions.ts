@@ -271,6 +271,33 @@ export class AccountActions implements OnApplicationBootstrap, OnModuleDestroy {
     return this.notify(panel, actor, keptMemberId, { kind: 'merged', at: new Date() });
   }
 
+  /**
+   * The same mail for a step an admin took outside Data requests (Kunal, 28 Dec 2026: "har jagah se mail"): the member
+   * page, the Members bulk bar and the Archive. Never throws; the step is already done on the panel.
+   */
+  notifyStep(
+    panel: PanelCode,
+    actor: string,
+    memberId: string,
+    kind: 'hold' | 'delete' | 'purged' | 'reactivate',
+    known?: MemberContact | null,
+  ): Promise<AccountMailOutcome> {
+    const at = new Date();
+    if (kind === 'purged' && !known)
+      return Promise.resolve({
+        queued: false,
+        skipped: 'error',
+        error: 'The address could not be read before the delete',
+      });
+    const restoreUntil = kind === 'delete' ? new Date(at.getTime() + 30 * DAY) : null;
+    return this.notify(panel, actor, memberId, { kind, at, restoreUntil }, known);
+  }
+
+  /** The address for the last mail, read before a permanent delete removes it. Null when it can't be read. */
+  contactForLastMail(panel: PanelCode, actor: string, memberId: string): Promise<MemberContact | null> {
+    return this.contact(panel, actor, memberId).catch(() => null);
+  }
+
   /** Hold, deactivate, delete or reactivate the member of a data request, then mark the request done. */
   async carryOut(p: Principal, panel: PanelCode, requestId: string, body: DataRequestCarryOut, req: Request) {
     const dr = await this.panel.call<PanelRequest>(panel, p.id, 'GET', R.dataRequest(requestId));

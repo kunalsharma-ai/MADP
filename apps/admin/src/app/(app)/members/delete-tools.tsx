@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { memberDeleteAction, restoreAction, trashAction } from '@/app/panel-actions';
+import { memberMailNote } from '@/lib/member-mail';
 import { btn, input } from '@/components/ui';
 
 /**
@@ -59,7 +60,9 @@ export function DeleteMember({
               const r = await memberDeleteAction(id, 'delete', reason.trim(), brand);
               if (!r.ok) return void toast.error(r.error);
               setDone(true);
-              toast.success(`${name} deleted. Restore it from Archive within 30 days.`);
+              toast.success(`${name} deleted. Restore it from Archive within 30 days.`, {
+                description: memberMailNote(r.data.memberMail),
+              });
             })
           }
         >
@@ -126,7 +129,9 @@ export function DeletedActions({ id, name, canRestore }: { id: string; name: str
             start(async () => {
               const r = await memberDeleteAction(id, mode, reason.trim());
               if (!r.ok) return void toast.error(r.error);
-              toast.success(purge ? `${name} deleted permanently` : `${name} restored`);
+              toast.success(purge ? `${name} deleted permanently` : `${name} restored`, {
+                description: memberMailNote(r.data.memberMail),
+              });
               setMode(null);
             })
           }

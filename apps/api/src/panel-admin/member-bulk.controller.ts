@@ -27,6 +27,7 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CONTENT_TYPE } from '../exports/writers.js';
 import { writeReport } from '../reports/export-writer.js';
+import { AccountActions } from './account-actions.js';
 import { PanelAdminService } from './panel-admin.service.js';
 import { MemberTagStore } from './member-tags.js';
 import { LIST_FIELDS } from './members.controller.js';
@@ -46,6 +47,7 @@ export class MemberBulkController {
     private readonly panel: PanelAdminService,
     private readonly audit: AuditService,
     private readonly tags: MemberTagStore,
+    private readonly accounts: AccountActions,
   ) {}
 
   private async listRow(p: Principal, brand: PanelCode, id: string): Promise<Row | null> {
@@ -75,6 +77,7 @@ export class MemberBulkController {
     const ids = [...new Set(body.ids)];
     const skipped: MemberBulkResult['skipped'] = [];
     let done = 0;
+    let mailsNotQueued = 0;
     // One member at a time: the panel checks each segment change, and a failure never stops the rest.
     for (const id of ids) {
       const m = await this.listRow(p, brand, id);
@@ -107,6 +110,7 @@ export class MemberBulkController {
             reason: body.reason,
             metadata: { bulk: true },
           });
+          if (!(await this.accounts.notifyStep(brand, p.id, id, 'delete')).queued) mailsNotQueued++;
         } else if (body.action === 'segment') {
           const r = await this.panel.call<{
             before: Record<string, unknown>;
@@ -155,7 +159,7 @@ export class MemberBulkController {
         skipped: skipped.length,
       },
     });
-    return { done, skipped };
+    return { done, skipped, ...(body.action === 'delete' ? { mailsNotQueued } : {}) };
   }
 
   @RequirePermissions('members.read', 'export.read')
