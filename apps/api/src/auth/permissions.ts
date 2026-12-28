@@ -11,6 +11,7 @@ export const SUPER_ADMIN_ONLY: Permission[] = [
   'brands.manage',
   'members.impersonate',
   'export.pii',
+  'export.approve',
   'service_clients.manage',
   'support.automation',
 ];

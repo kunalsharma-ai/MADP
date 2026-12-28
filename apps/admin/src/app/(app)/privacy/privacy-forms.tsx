@@ -6,6 +6,7 @@ import { PRIVACY_KINDS } from '@madp/contracts';
 import { createPrivacyRequestAction, privacyStepAction, purgeRetentionAction } from '../../actions';
 import { unwrap, type Result } from '@/lib/result';
 import { Card, CardHeader, btn, input } from '@/components/ui';
+import { RequestDownloadButton } from '@/components/download-request';
 
 function useAct() {
   const [pending, start] = useTransition();
@@ -103,9 +104,13 @@ export function RequestSteps({ id, kind, status }: { id: string; kind: string; s
         </form>
       ) : null}
       {kind === 'access' && (status === 'verified' || status === 'completed') ? (
-        <a className={btn.ghost} href={`/privacy/export/${id}`}>
+        <RequestDownloadButton
+          className={btn.ghost}
+          payload={{ target: 'privacy', id }}
+          title="One member's own data, for their access request (JSON)"
+        >
           Download export
-        </a>
+        </RequestDownloadButton>
       ) : null}
     </div>
   );

@@ -5,6 +5,7 @@ import { ChevronDown, Download, Loader2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ExportScreen, FileFormat, ParsedBlock, ParsedDocument, ParsedTable } from '@madp/contracts';
 import { parseFileAction } from '@/app/file-actions';
+import { ReasonDialog, requestDownload } from './download-request';
 import { TopicInfo, type TopicHelp } from './screen-info';
 
 export type DlColumn = { key: string; label: string; type?: 'text' | 'number' | 'date' | 'money' };
@@ -47,25 +48,6 @@ function useOnScreen(open: boolean, box: React.RefObject<HTMLDivElement | null>,
   return shift;
 }
 
-async function save(res: Response, fallback: string): Promise<string | null> {
-  if (!res.ok) {
-    const b = (await res.json().catch(() => ({}))) as { message?: string };
-    toast.error(b.message ?? 'The download did not work');
-    return null;
-  }
-  const blob = await res.blob();
-  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallback;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return name;
-}
-
 const clean = (rows: DlRow[], columns: DlColumn[]) =>
   rows.slice(0, MAX_ROWS).map((r) =>
     Object.fromEntries(
@@ -81,11 +63,11 @@ const clean = (rows: DlRow[], columns: DlColumn[]) =>
 
 const DOWNLOAD_HELP = (what: string, rows: number): TopicHelp => ({
   why: `Take ${what} out of MADP: share it, print it, or work on it in Excel or Word.`,
-  where: `The file holds exactly what this table shows now (${rows.toLocaleString('en-IN')} rows, with your filters and page). Masked details stay masked, hidden teens stay hidden, DEMO rows say DEMO. Every download is written to the Audit log.`,
+  where: `The file holds exactly what this table shows now (${rows.toLocaleString('en-IN')} rows, with your filters and page). Masked details stay masked, hidden teens stay hidden, DEMO rows say DEMO. Every request, approval and download is written to the Audit log.`,
   how: [
     'Set the filters you want first.',
     'Press Download and pick Excel, CSV, PDF or Word.',
-    'The file lands in your Downloads folder. Lists with personal data need the "export with personal data" permission.',
+    'Say why you need it. A second admin approves it, then you download it once from the Downloads screen, within 24 hours. Lists with personal data also need the "export with personal data" permission.',
   ],
 });
 
@@ -94,6 +76,7 @@ function Menu({
   formats,
   busy,
   onPick,
+  refuse,
   note,
   help,
   title,
@@ -101,12 +84,16 @@ function Menu({
   label: string;
   formats: FileFormat[];
   busy: FileFormat | null;
-  onPick: (f: FileFormat) => void;
+  /** Sends the request for this format; true when it went through. */
+  onPick: (f: FileFormat, reason: string) => Promise<boolean>;
+  /** Checked before the reason is asked; a message stops there. */
+  refuse?: () => string | null;
   note: ReactNode;
   help?: TopicHelp;
   title: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState<FileFormat | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const shift = useOnScreen(open, box, 288);
   useEffect(() => {
@@ -161,7 +148,9 @@ function Menu({
                   disabled={busy !== null}
                   onClick={() => {
                     setOpen(false);
-                    onPick(f);
+                    const no = refuse?.();
+                    if (no) return void toast.error(no);
+                    setAsking(f);
                   }}
                   className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-surface-2 disabled:opacity-50"
                 >
@@ -177,6 +166,13 @@ function Menu({
           </div>
         ) : null}
       </div>
+      {asking ? (
+        <ReasonDialog
+          title={`${title} (${FORMAT[asking].name})`}
+          onClose={() => setAsking(null)}
+          onSend={(reason) => onPick(asking, reason)}
+        />
+      ) : null}
     </span>
   );
 }
@@ -210,36 +206,35 @@ export function DownloadMenu({
   info?: boolean;
 }) {
   const [busy, setBusy] = useState<FileFormat | null>(null);
-  const pick = async (format: FileFormat) => {
+  const pick = async (format: FileFormat, reason: string) => {
     setBusy(format);
     try {
       let all = rows;
       if (load) {
         const r = await load();
-        if (!r.ok) return void toast.error(r.error);
+        if (!r.ok) {
+          toast.error(r.error);
+          return false;
+        }
         all = r.data;
       }
-      const res = await fetch('/files/export', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          kind: 'table',
+      if (all.length > MAX_ROWS)
+        toast.warning(`Only the first ${MAX_ROWS.toLocaleString('en-IN')} rows are in the file.`);
+      return await requestDownload(
+        {
+          target: 'table',
           screen,
           format,
           title,
           subtitle: subtitle?.slice(0, 400) || undefined,
           columns,
           rows: clean(all, columns),
-        }),
-      });
-      const name = await save(res, `madp-${screen}.${format}`);
-      if (name)
-        toast.success(`Downloaded ${name}`, {
-          description:
-            all.length > MAX_ROWS ? `First ${MAX_ROWS.toLocaleString('en-IN')} rows only.` : undefined,
-        });
+        },
+        reason,
+      );
     } catch {
-      toast.error('The download did not work. Check your connection and try again.');
+      toast.error('The download request did not work. Check your connection and try again.');
+      return false;
     } finally {
       setBusy(null);
     }
@@ -254,11 +249,11 @@ export function DownloadMenu({
       help={info ? DOWNLOAD_HELP(title.toLowerCase(), rows.length) : undefined}
       note={
         load ? (
-          'Made fresh when you press it. The download is logged.'
+          'Made fresh when you press it. A second admin approves it first.'
         ) : (
           <>
             {rows.length.toLocaleString('en-IN')} row{rows.length === 1 ? '' : 's'} as shown. Masked stays
-            masked; the download is logged.
+            masked; a second admin approves it first.
           </>
         )
       }
@@ -283,26 +278,13 @@ export function DocumentDownload({
   label?: string;
 }) {
   const [busy, setBusy] = useState<FileFormat | null>(null);
-  const pick = async (format: FileFormat) => {
-    if (!blocks.length) return void toast.error('There is nothing on this page to download yet.');
+  const pick = async (format: FileFormat, reason: string) => {
     setBusy(format);
     try {
-      const res = await fetch('/files/export', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          kind: 'document',
-          screen,
-          format,
-          title,
-          subtitle,
-          blocks: blocks.slice(0, 400),
-        }),
-      });
-      const name = await save(res, `madp-${screen}.${format}`);
-      if (name) toast.success(`Downloaded ${name}`);
-    } catch {
-      toast.error('The download did not work. Check your connection and try again.');
+      return await requestDownload(
+        { target: 'document', screen, format, title, subtitle, blocks: blocks.slice(0, 400) },
+        reason,
+      );
     } finally {
       setBusy(null);
     }
@@ -314,10 +296,11 @@ export function DocumentDownload({
       formats={formats}
       busy={busy}
       onPick={pick}
+      refuse={() => (blocks.length ? null : 'There is nothing on this page to download yet.')}
       help={{
         why: 'Send this page for review, print it, or edit it in Word.',
         where:
-          'The file is made from the text shown here, with the brand and data mode on top. Every download is logged in the Audit log.',
+          'The file is made from the text shown here, with the brand and data mode on top. A second admin approves it first, and every step is in the Audit log.',
         how: [
           'Pick Word to edit it, or PDF to share it as is.',
           'Edited Word files can be uploaded back with Upload Word: the text fills the editor, and nothing is saved until you press Save.',
@@ -328,31 +311,30 @@ export function DocumentDownload({
   );
 }
 
-/** The same menu for downloads the API builds itself from a GET link (reports, whole question bank). */
-export function LinkDownloads({
+/** The same menu for a report, which the API builds itself. */
+export function ReportDownloads({
   title,
-  links,
+  report,
+  formats = ['xlsx', 'csv', 'pdf', 'docx'],
   note,
   help,
 }: {
   title: string;
-  links: Partial<Record<FileFormat, string>>;
+  /** The report's key, panel and period, as on screen. */
+  report: { key: string; panel?: string; from?: string; to?: string };
+  formats?: FileFormat[];
   note?: ReactNode;
   help?: TopicHelp;
 }) {
-  const formats = (Object.keys(FORMAT) as FileFormat[]).filter((f) => links[f]);
   return (
     <Menu
       label="Download"
       title={title}
       formats={formats}
       busy={null}
-      onPick={(f) => {
-        window.location.href = links[f]!;
-        toast.success(`Preparing the ${FORMAT[f].name} file…`);
-      }}
+      onPick={(format, reason) => requestDownload({ target: 'report', ...report, format }, reason)}
       help={help}
-      note={note ?? 'Every row of the report, with the data mode on each. The download is logged.'}
+      note={note ?? 'Every row of the report, with the data mode on each. A second admin approves it first.'}
     />
   );
 }

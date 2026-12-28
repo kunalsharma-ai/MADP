@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { BellRing, Download, ExternalLink, Filter, ShieldCheck, UserRound, Users, X } from 'lucide-react';
 import { btn, fmt, pill } from '@/components/ui';
+import { RequestDownloadButton } from '@/components/download-request';
 import { draftQualityReminder, loadMembers, loadTrustCard } from './actions';
 import { CHECK_HELP, LIGHT, claimOf, type Light, type MemberRow, type PanelQuality, type TrustCard } from './model';
 import { Box, LightBadge, useRun } from './parts';
@@ -42,7 +43,7 @@ export function MembersPanel({
       else n.add(id);
       return n;
     });
-  const download = () => {
+  const csvFile = () => {
     const chosen = (rows ?? []).filter((r) => picked.has(r.personId));
     const csv = [
       'person_id,panel_id_masked,trust,light,problems,panel_quality_score,email_status,country',
@@ -52,10 +53,14 @@ export function MembersPanel({
           .join(','),
       ),
     ].join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = `quality-members-${p.panel}.csv`;
-    a.click();
+    return {
+      target: 'text' as const,
+      screen: 'verification',
+      title: `Members to look at, ${panelName(p.panel)}`,
+      name: `quality-members-${p.panel.replace(/[^a-z0-9_-]/g, '')}.csv`,
+      content: csv,
+      rows: chosen.length,
+    };
   };
 
   return (
@@ -151,9 +156,9 @@ export function MembersPanel({
                   <BellRing className="size-4" aria-hidden /> Reminder draft
                 </button>
               ) : null}
-              <button className={btn.secondary} onClick={download}>
+              <RequestDownloadButton payload={csvFile} title={`${picked.size} ticked members (CSV)`}>
                 <Download className="size-4" aria-hidden /> Download CSV
-              </button>
+              </RequestDownloadButton>
               <button className={`${btn.ghost} ml-auto`} onClick={() => setPicked(new Set())} aria-label="Clear">
                 <X className="size-4" aria-hidden />
               </button>

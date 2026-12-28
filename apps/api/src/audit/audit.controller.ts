@@ -1,9 +1,11 @@
-import { Controller, Get, Header, Query, Req, Res } from '@nestjs/common';
+import { Controller, Get, HttpCode, Query, Req } from '@nestjs/common';
 import { and, desc, eq, gte, like, lt, lte, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { BrandSelection } from '@madp/contracts';
-import type { Request, Response } from 'express';
-import { BrandScoped, CurrentBrand, RequirePermissions } from '../auth/decorators.js';
+import type { Request } from 'express';
+import { BrandScoped, CurrentBrand, CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
+import type { Principal } from '../auth/auth.types.js';
+import { DownloadApprovals, downloadReason } from '../exports/download-approvals.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { Database } from '../db/database.js';
 import { auditEvents } from '../db/schema.js';
@@ -65,6 +67,7 @@ export class AuditController {
   constructor(
     private readonly database: Database,
     private readonly audit: AuditService,
+    private readonly downloads: DownloadApprovals,
   ) {}
 
   private where(q: Filters, brand: BrandSelection): SQL | undefined {
@@ -113,10 +116,11 @@ export class AuditController {
     return result;
   }
 
-  @RequirePermissions('audit.read')
+  /** Every matching entry. Holds names and addresses in old and new values, so it needs export.pii too. */
+  @RequirePermissions('audit.read', 'export.pii')
   @BrandScoped({ allowAll: true })
   @Get('export')
-  @Header('content-type', 'text/csv; charset=utf-8')
+  @HttpCode(202)
   async export(
     @Query(
       new ZodPipe(
@@ -127,30 +131,37 @@ export class AuditController {
     )
     q: Filters,
     @CurrentBrand() brand: BrandSelection,
+    @CurrentPrincipal() p: Principal,
     @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
   ) {
+    const reason = downloadReason(req);
     const rows = await this.database.db
       .select()
       .from(auditEvents)
       .where(this.where(q, brand))
       .orderBy(desc(auditEvents.id))
       .limit(q.limit);
-    await this.audit.record({
-      ...AuditService.fromRequest(req),
-      action: 'audit.export',
-      panel: brand === 'all' ? null : brand,
-      metadata: {
-        rows: rows.length,
-        filters: { ...q, from: q.from?.toISOString(), to: q.to?.toISOString() },
-      },
-    });
-    res.setHeader(
-      'content-disposition',
-      `attachment; filename="madp-audit-${brand}-${new Date().toISOString().slice(0, 10)}.csv"`,
-    );
     const lines = [CSV_COLUMNS.join(',')];
     for (const r of rows) lines.push(CSV_COLUMNS.map((k) => csvCell(r[k])).join(','));
-    return `${lines.join('\r\n')}\r\n`;
+    return this.downloads.submit(p, req, reason, {
+      brand,
+      dataMode: 'live',
+      title: 'Security audit, full CSV',
+      name: `madp-audit-${brand}-${new Date().toISOString().slice(0, 10)}.csv`,
+      contentType: 'text/csv; charset=utf-8',
+      format: 'csv',
+      body: `${lines.join('\r\n')}\r\n`,
+      rows: rows.length,
+      columns: [...CSV_COLUMNS],
+      pii: true,
+      needs: ['audit.read', 'export.pii'],
+      audit: {
+        action: 'audit.export',
+        metadata: {
+          rows: rows.length,
+          filters: { ...q, from: q.from?.toISOString(), to: q.to?.toISOString() },
+        },
+      },
+    });
   }
 }

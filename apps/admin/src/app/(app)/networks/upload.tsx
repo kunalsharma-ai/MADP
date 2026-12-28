@@ -6,10 +6,11 @@ import { toast } from 'sonner';
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, GitMerge, Pencil, PlayCircle, Rocket, UploadCloud, X } from 'lucide-react';
 import { NETWORK_FILE_COLUMNS, type NetworkFileKind, type NetworkUploadResult } from '@madp/contracts';
 import { btn, input } from '@/components/ui';
+import { RequestDownloadButton } from '@/components/download-request';
 import { unwrap } from '@/lib/result';
 import { Confetti } from '../mappings/confetti';
 import { uploadAction } from './actions';
-import { download, parseCsvText, toCsv, type Network } from './model';
+import { parseCsvText, toCsv, type Network } from './model';
 
 const KINDS: { key: NetworkFileKind; label: string; icon: string; hint: string }[] = [
   { key: 'questions', label: 'Questions', icon: '❓', hint: 'Send these first, so answers have a question to belong to' },
@@ -213,13 +214,13 @@ export function Uploader({ n }: { n: Network }) {
         {progress ? (
           <p className="mt-1 text-[11px] text-fg-3">{progress.phase === 'reading' ? 'Reading…' : progress.phase === 'sending' ? 'Checking with MADP…' : 'Ready'}</p>
         ) : null}
-        <a
+        <RequestDownloadButton
           className="mt-2 inline-flex items-center gap-1 text-[12px] text-accent underline"
-          href={`/networks/template/${kind}`}
-          onClick={(e) => e.stopPropagation()}
+          payload={{ target: 'network-template', kind }}
+          title={`Sample ${kind} file (CSV)`}
         >
           <FileSpreadsheet className="size-3.5" aria-hidden /> Download a sample {kind} file
-        </a>
+        </RequestDownloadButton>
       </div>
 
       {/* 3. Match the columns (CSV: in the browser; Excel: after the check) */}
@@ -354,9 +355,19 @@ export function Uploader({ n }: { n: Network }) {
               </ul>
               {table ? (
                 <div className="flex flex-wrap gap-2">
-                  <button className={btn.secondary} onClick={() => download(`failed-rows-${kind}.csv`, toCsv([header, ...failedRows]))}>
+                  <RequestDownloadButton
+                    title={`Failed ${kind} rows (CSV)`}
+                    payload={() => ({
+                      target: 'text',
+                      screen: 'network_rows',
+                      title: `Failed ${kind} rows`,
+                      name: `failed-rows-${kind}.csv`,
+                      content: toCsv([header, ...failedRows]),
+                      rows: failedRows.length,
+                    })}
+                  >
                     <Download className="size-4" aria-hidden /> Download failed rows
-                  </button>
+                  </RequestDownloadButton>
                   <button className={btn.secondary} onClick={() => setFixing(!fixing)}>
                     <Pencil className="size-4" aria-hidden /> Fix them here
                   </button>

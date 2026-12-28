@@ -6,18 +6,18 @@ import {
   HttpCode,
   Post,
   Req,
-  Res,
 } from '@nestjs/common';
 import { z } from 'zod';
 import {
   EXPORT_SCREENS,
   FileParseRequest,
   TableExportRequest,
+  TextExportRequest,
   type BrandSelection,
   type DataMode,
   type Permission,
 } from '@madp/contracts';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import { BrandScoped, CurrentBrand, CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
 import type { Principal } from '../auth/auth.types.js';
 import { hasOn } from '../auth/access.js';
@@ -25,6 +25,7 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import { AuditService } from '../audit/audit.service.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { CONTENT_TYPE, documentToDocx, documentToPdf, fileName, writeTable } from './writers.js';
+import { DownloadApprovals, downloadReason } from './download-approvals.js';
 import { FileProblem, parseDocx, parseTable } from './parse.js';
 
 const Text = (max: number) => z.string().trim().min(1).max(max);
@@ -60,14 +61,15 @@ type DocumentExportRequest = z.infer<typeof DocumentExportRequest>;
 /**
  * Downloads and uploads for every console screen. Downloads write the table (or page) the admin is looking at into
  * Excel, CSV, PDF or Word: the rows are exactly what the screen showed, so masking, teen hiding and MHO health rules
- * still apply; the data mode comes from the brand's connector, not the browser. Every download is audited (screen,
- * format, row count and columns, never the values). Upload parsing only reads the file and writes nothing.
+ * still apply; the data mode comes from the brand's connector, not the browser. Nothing is sent back here: every file
+ * waits for a second admin (download-approvals.ts) and is audited (screen, format, row count and columns, never values). Upload parsing only reads the file and writes nothing.
  */
 @Controller('files')
 export class FilesController {
   constructor(
     private readonly audit: AuditService,
     private readonly registry: ConnectorRegistry,
+    private readonly downloads: DownloadApprovals,
   ) {}
 
   /** DEMO when the brand (or, for every brand, any brand) is not live yet. */
@@ -90,7 +92,7 @@ export class FilesController {
   ) {
     const s = EXPORT_SCREENS[screen];
     const needed: Permission[] = [...(s.pii ? (['export.pii'] as const) : []), ...(s.needs ? [s.needs] : [])];
-    if (hasOn(p, brand, needed)) return;
+    if (hasOn(p, brand, needed)) return needed;
     await this.audit.record({
       ...AuditService.fromRequest(req),
       action: 'authz.denied',
@@ -107,26 +109,18 @@ export class FilesController {
     );
   }
 
-  private send(res: Response, format: keyof typeof CONTENT_TYPE, name: string, body: Buffer) {
-    res.setHeader('content-type', CONTENT_TYPE[format]);
-    res.setHeader('content-disposition', `attachment; filename="${name}"`);
-    res.setHeader('cache-control', 'no-store');
-    res.setHeader('x-content-type-options', 'nosniff');
-    res.send(body);
-  }
-
   @RequirePermissions('export.read')
   @BrandScoped({ allowAll: true })
   @Post('export/table')
-  @HttpCode(200)
+  @HttpCode(202)
   async table(
     @Body(new ZodPipe(TableExportRequest)) body: z.infer<typeof TableExportRequest>,
     @CurrentPrincipal() p: Principal,
     @CurrentBrand() brand: BrandSelection,
     @Req() req: Request,
-    @Res() res: Response,
   ) {
-    await this.check(p, brand, body.screen, req);
+    const needs = await this.check(p, brand, body.screen, req);
+    const reason = downloadReason(req);
     const dataMode = this.mode(brand);
     const generatedAt = new Date().toISOString();
     const file = await writeTable(
@@ -141,37 +135,48 @@ export class FilesController {
       },
       body.format,
     );
-    await this.audit.record({
-      ...AuditService.fromRequest(req),
-      panel: brand === 'all' ? null : brand,
-      action: 'screen.exported',
-      targetType: 'screen',
-      targetId: body.screen,
-      metadata: {
-        format: body.format,
-        rows: body.rows.length,
-        columns: body.columns.map((c) => c.key),
-        scope: body.subtitle ?? null,
-        brand,
-        dataMode,
-        pii: EXPORT_SCREENS[body.screen].pii,
+    return this.downloads.submit(p, req, reason, {
+      brand,
+      dataMode,
+      title: body.title,
+      name: fileName(body.screen, brand, dataMode, generatedAt, body.format),
+      contentType: CONTENT_TYPE[body.format],
+      format: body.format,
+      body: file,
+      rows: body.rows.length,
+      columns: body.columns.map((c) => c.label),
+      scope: body.subtitle ?? null,
+      pii: EXPORT_SCREENS[body.screen].pii,
+      needs: ['export.read', ...needs],
+      audit: {
+        action: 'screen.exported',
+        targetType: 'screen',
+        targetId: body.screen,
+        metadata: {
+          format: body.format,
+          rows: body.rows.length,
+          columns: body.columns.map((c) => c.key),
+          scope: body.subtitle ?? null,
+          brand,
+          dataMode,
+          pii: EXPORT_SCREENS[body.screen].pii,
+        },
       },
     });
-    this.send(res, body.format, fileName(body.screen, brand, dataMode, generatedAt, body.format), file);
   }
 
   @RequirePermissions('export.read')
   @BrandScoped({ allowAll: true })
   @Post('export/document')
-  @HttpCode(200)
+  @HttpCode(202)
   async document(
     @Body(new ZodPipe(DocumentExportRequest)) body: DocumentExportRequest,
     @CurrentPrincipal() p: Principal,
     @CurrentBrand() brand: BrandSelection,
     @Req() req: Request,
-    @Res() res: Response,
   ) {
-    await this.check(p, brand, body.screen, req);
+    const needs = await this.check(p, brand, body.screen, req);
+    const reason = downloadReason(req);
     const dataMode = this.mode(brand);
     const generatedAt = new Date().toISOString();
     const d = {
@@ -183,15 +188,59 @@ export class FilesController {
       blocks: body.blocks,
     };
     const file = body.format === 'pdf' ? await documentToPdf(d) : await documentToDocx(d);
-    await this.audit.record({
-      ...AuditService.fromRequest(req),
-      panel: brand === 'all' ? null : brand,
-      action: 'screen.exported',
-      targetType: 'screen',
-      targetId: body.screen,
-      metadata: { format: body.format, blocks: body.blocks.length, title: body.title, brand, dataMode },
+    return this.downloads.submit(p, req, reason, {
+      brand,
+      dataMode,
+      title: body.title,
+      name: fileName(body.title, brand, dataMode, generatedAt, body.format),
+      contentType: CONTENT_TYPE[body.format],
+      format: body.format,
+      body: file,
+      scope: body.subtitle ?? null,
+      pii: EXPORT_SCREENS[body.screen].pii,
+      needs: ['export.read', ...needs],
+      audit: {
+        action: 'screen.exported',
+        targetType: 'screen',
+        targetId: body.screen,
+        metadata: { format: body.format, blocks: body.blocks.length, title: body.title, brand, dataMode },
+      },
     });
-    this.send(res, body.format, fileName(body.title, brand, dataMode, generatedAt, body.format), file);
+  }
+
+  /** A text file the browser made itself (ticked rows as CSV, a partner guide). Same checks and approval. */
+  @RequirePermissions('export.read')
+  @BrandScoped({ allowAll: true })
+  @Post('export/text')
+  @HttpCode(202)
+  async text(
+    @Body(new ZodPipe(TextExportRequest)) body: TextExportRequest,
+    @CurrentPrincipal() p: Principal,
+    @CurrentBrand() brand: BrandSelection,
+    @Req() req: Request,
+  ) {
+    const needs = await this.check(p, brand, body.screen, req);
+    const reason = downloadReason(req);
+    const csv = body.name.endsWith('.csv');
+    const pii = EXPORT_SCREENS[body.screen].pii;
+    return this.downloads.submit(p, req, reason, {
+      brand,
+      dataMode: this.mode(brand),
+      title: body.title,
+      name: body.name,
+      contentType: csv ? 'text/csv; charset=utf-8' : 'text/markdown; charset=utf-8',
+      format: csv ? 'csv' : 'md',
+      body: body.content,
+      rows: body.rows ?? null,
+      pii,
+      needs: ['export.read', ...needs],
+      audit: {
+        action: 'screen.exported',
+        targetType: 'screen',
+        targetId: body.screen,
+        metadata: { format: csv ? 'csv' : 'md', name: body.name, rows: body.rows ?? null, brand, pii },
+      },
+    });
   }
 
   /** Reads an uploaded spreadsheet or Word file and returns its rows or blocks for a preview. Writes nothing. */

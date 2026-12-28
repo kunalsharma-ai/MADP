@@ -72,6 +72,8 @@ import { BusinessChecks } from './verification/business-checks.service.js';
 import { ReportsService } from './reports/reports.service.js';
 import { ReportsController } from './reports/reports.controller.js';
 import { FilesController } from './exports/files.controller.js';
+import { DownloadsController } from './exports/downloads.controller.js';
+import { DownloadApprovals } from './exports/download-approvals.js';
 import { InsightsService } from './insights/insights.service.js';
 import { InsightsController } from './insights/insights.controller.js';
 import { MailersService } from './mailers/mailers.service.js';
@@ -201,6 +203,7 @@ export class AppModule {
         ChatController,
         ReportsController,
         FilesController,
+        DownloadsController,
         InsightsController,
         MailersController,
         PanelConnectionsController,
@@ -239,6 +242,7 @@ export class AppModule {
         AudienceService,
         IdentityService,
         KeyRotationService,
+        DownloadApprovals,
         WebhookService,
         EngagementService,
         AutomationService,

@@ -6,7 +6,7 @@ import { CheckCircle2, Copy, FlaskConical, XCircle } from 'lucide-react';
 import { NETWORK_FILE_COLUMNS } from '@madp/contracts';
 import { btn } from '@/components/ui';
 import { PushKey } from './network-forms';
-import { download, type Network } from './model';
+import type { Network } from './model';
 
 const copy = (t: string, what: string) =>
   navigator.clipboard.writeText(t).then(
@@ -107,7 +107,7 @@ export function partnerGuide(n: Network, origin: string) {
           .join('\n')}`,
     )
     .join('\n\n');
-  const text = `# Sending data to MADP: ${n.name}
+  return `# Sending data to MADP: ${n.name}
 
 You can send us your members, questions and answers in two ways. Both are safe and private.
 
@@ -130,5 +130,4 @@ We give you the push key through a safe channel, never by e-mail. Keep it secret
 
 Questions? Reply to the person who sent you this guide.
 `;
-  download(`madp-partner-guide-${n.panel}.md`, text, 'text/markdown');
 }

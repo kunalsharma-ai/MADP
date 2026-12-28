@@ -128,7 +128,7 @@ describe('Members bulk actions and export', () => {
   it('exports ticked members or the whole filtered list as CSV or Excel, masked, with a reason in the audit', async () => {
     await request(t.server).post('/api/v1/member-bulk/export').set(bearer(tok.manager!, 't2o')).send({ format: 'csv', reason, ids: [ids[0]] }).expect(403);
     await request(t.server).post('/api/v1/member-bulk/export').set(bearer(tok.super!, 't2o')).send({ format: 'csv', ids: [ids[0]] }).expect(400);
-    const csv = await request(t.server).post('/api/v1/member-bulk/export').set(bearer(tok.super!, 't2o')).send({ format: 'csv', reason, ids: [ids[1], ids[2]] }).expect(200);
+    const csv = await t.release(tok.super!, await request(t.server).post('/api/v1/member-bulk/export').set(bearer(tok.super!, 't2o')).send({ format: 'csv', reason, ids: [ids[1], ids[2]] }).expect(202));
     expect(csv.headers['content-type']).toContain('text/csv');
     expect(csv.headers['content-disposition']).toMatch(/madp-members-t2o.*\.csv/);
     const lines = csv.text.trim().split('\r\n');
@@ -140,12 +140,14 @@ describe('Members bulk actions and export', () => {
     expect(csv.text).not.toContain('Full Secret Name');
     expect(await audit('members.export', 't2o')).toMatchObject({ reason, metadata: { format: 'csv', rows: 2, selected: 2 } });
 
-    const x = await request(t.server).post('/api/v1/member-bulk/export').set(bearer(tok.super!, 'mho'))
-      .send({ format: 'xlsx', reason, filters: { country: 'in', sort: 'age', dir: 'asc' } })
-      .buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on('data', (d: Buffer) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); })
-      .expect(200);
+    const x = await t.release(
+      tok.super!,
+      await request(t.server).post('/api/v1/member-bulk/export').set(bearer(tok.super!, 'mho'))
+        .send({ format: 'xlsx', reason, filters: { country: 'in', sort: 'age', dir: 'asc' } })
+        .expect(202),
+    );
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(x.body as never);
+    await wb.xlsx.load(x.file as never);
     expect(wb.worksheets[0]!.rowCount).toBe(1 + 61); // header + every page, teen included for super admin
     expect(await audit('members.export', 'mho')).toMatchObject({ metadata: { format: 'xlsx', rows: 61, filters: ['country', 'sort', 'dir'] } });
     await request(t.server).post('/api/v1/member-bulk/export').set(bearer(tok.super!, 'mho')).send({ format: 'csv', reason, filters: { gender: 'Nope' } }).expect(400);

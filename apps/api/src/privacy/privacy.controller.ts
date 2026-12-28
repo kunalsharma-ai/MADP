@@ -5,6 +5,7 @@ import { CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
 import type { Principal } from '../auth/auth.types.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { AudienceService } from '../audience/audience.service.js';
+import { DownloadApprovals, downloadReason } from '../exports/download-approvals.js';
 import { PrivacyService } from './privacy.service.js';
 
 const actor = (p: Principal, req: Request) => ({ id: p.id, ip: req.ip ?? null });
@@ -14,6 +15,7 @@ export class PrivacyController {
   constructor(
     private readonly privacy: PrivacyService,
     private readonly audience: AudienceService,
+    private readonly downloads: DownloadApprovals,
   ) {}
 
   @RequirePermissions('privacy.read')
@@ -62,11 +64,29 @@ export class PrivacyController {
     return this.privacy.complete(id, b.note, actor(p, req));
   }
 
-  /** The member's own data, decrypted, for a verified access request. Needs PII and health permissions too. */
+  /**
+   * The member's own data, decrypted, for a verified access request. Needs PII and health permissions too, and a second
+   * admin's approval before the file can be downloaded.
+   */
   @RequirePermissions('privacy.execute', 'panellists.pii.read', 'health.sensitive.read')
   @Get('requests/:id/export')
-  export(@Param('id', new ParseUUIDPipe()) id: string, @CurrentPrincipal() p: Principal, @Req() req: Request) {
-    return this.privacy.exportFor(id, actor(p, req));
+  @HttpCode(202)
+  async export(@Param('id', new ParseUUIDPipe()) id: string, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+    const reason = downloadReason(req);
+    const data = await this.privacy.exportFor(id, actor(p, req));
+    return this.downloads.submit(p, req, reason, {
+      brand: 'all',
+      dataMode: data.dataMode,
+      title: `Access request ${id.slice(0, 8)}: one member's own data`,
+      name: `madp-access-${id}.json`,
+      contentType: 'application/json; charset=utf-8',
+      format: 'json',
+      body: JSON.stringify(data, null, 2),
+      columns: Object.keys(data),
+      pii: true,
+      needs: ['privacy.execute', 'panellists.pii.read', 'health.sensitive.read'],
+      audit: { action: 'privacy.exported', targetType: 'privacy_request', targetId: id, metadata: {} },
+    });
   }
 
   @RequirePermissions('privacy.read')

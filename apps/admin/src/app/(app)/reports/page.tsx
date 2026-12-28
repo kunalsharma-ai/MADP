@@ -20,7 +20,7 @@ import {
   input,
 } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { LinkDownloads } from '@/components/files';
+import { ReportDownloads } from '@/components/files';
 
 export const metadata: Metadata = { title: 'Reports & exports' };
 
@@ -71,8 +71,6 @@ export default async function ReportsPage({
   if (selected?.period && sp.to && DAY.test(sp.to)) params.set('to', sp.to);
   const r = selected ? await api<ReportResult>(`/reports/${selected.key}?${params}`) : null;
   const groups = [...new Set(visible.map((x) => x.group))];
-  const dl = (format: string) =>
-    `/reports/${selected!.key}/export?${new URLSearchParams({ ...Object.fromEntries(params), format })}`;
   return (
     <>
       <PageHeader
@@ -121,13 +119,13 @@ export default async function ReportsPage({
                 hint={selected.description}
                 action={
                   selected.canExport ? (
-                    <LinkDownloads
+                    <ReportDownloads
                       title={selected.title}
-                      links={{ xlsx: dl('xlsx'), csv: dl('csv'), pdf: dl('pdf'), docx: dl('docx') }}
+                      report={{ key: selected.key, ...Object.fromEntries(params) }}
                       help={{
                         why: 'Share this report with your team or a client, or keep a copy for the month.',
                         where:
-                          'The file holds the whole report for the panel and dates picked above, one row per panel, with DEMO or live printed on it. Every download is written to the Audit log.',
+                          'The file holds the whole report for the panel and dates picked above, one row per panel, with DEMO or live printed on it. A second admin approves it first, and every download is written to the Audit log.',
                         how: [
                           'Pick the panel and dates first.',
                           'Press Download and pick Excel, CSV, PDF or Word.',

@@ -51,6 +51,12 @@ const SESSION_ONLY = new Set([
  * the Super Admin role on that brand plus an authenticator code, panel-connections.controller.ts).
  */
 const CHECKED_IN_HANDLER = new Set([
+  // Download requests: every admin sees and downloads only their own; a decision checks export.approve on the
+  // request's brand (exports/download-approvals.ts).
+  'GET /downloads',
+  'GET /downloads/alerts',
+  'POST /downloads/:id/decision',
+  'POST /downloads/:id/file',
   'GET /brands',
   'PUT /brands/:panel/settings',
   'PUT /panel-connections/:panel',

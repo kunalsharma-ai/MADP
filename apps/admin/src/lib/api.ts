@@ -101,7 +101,7 @@ export async function apiPublic<T>(
 export async function apiRaw(
   path: string,
   json?: unknown,
-  opts: { brand?: string; timeoutMs?: number } = {},
+  opts: { brand?: string; timeoutMs?: number; headers?: Record<string, string> } = {},
 ): Promise<Response> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   // A file a page links to names its brand, so switching brands in another tab can't swap it (the API still checks
@@ -115,22 +115,7 @@ export async function apiRaw(
       ...(token ? { authorization: `Bearer ${token}` } : {}),
       ...(brand ? { 'x-madp-brand': brand } : {}),
       ...(json === undefined ? {} : { 'content-type': 'application/json' }),
+      ...opts.headers,
     },
-  });
-}
-
-/** Raw server-side POST with a JSON body (file downloads), with the same session and brand headers. */
-export async function apiRawPost(path: string, json: unknown): Promise<Response> {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const brand = await currentBrand();
-  return fetch(`${API}${path}`, {
-    method: 'POST',
-    cache: 'no-store',
-    headers: {
-      'content-type': 'application/json',
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-      ...(brand ? { 'x-madp-brand': brand } : {}),
-    },
-    body: JSON.stringify(json),
   });
 }

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import request from 'supertest';
 import { signPanelAdmin } from '@madp/connectors';
-import { startTestApp } from './helpers.js';
+import { REASON, startTestApp } from './helpers.js';
 
 /**
  * Super admin step 2 (members, question bank, profiles) through MADP. A stand-in for the panel backend's
@@ -303,7 +303,7 @@ describe('super admin step 2: members and question bank through the panel admin 
       .send(file)
       .expect(201);
     expect((await audit('qb.import')).length).toBe(1);
-    await request(t.server).get('/api/v1/panel/qb/export').set(bearer(qbEditor, 'mfr')).expect(200);
+    await request(t.server).get('/api/v1/panel/qb/export').set(bearer(qbEditor, 'mfr')).set(REASON).expect(202);
     await request(t.server)
       .put('/api/v1/panel/profiles/dddddddddddddddddddddddd')
       .set(bearer(manager, 'mfr'))

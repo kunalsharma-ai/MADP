@@ -122,6 +122,8 @@ export const Permission = z.enum([
   'export.read',
   /** Exports with personal data; audited. */
   'export.pii',
+  /** Approve or reject another admin's download. Every download needs this from a second admin. */
+  'export.approve',
 ]);
 export type Permission = z.infer<typeof Permission>;
 

@@ -5,6 +5,7 @@ import {
   Controller,
   Get,
   Header,
+  HttpCode,
   NotFoundException,
   NotImplementedException,
   Param,
@@ -12,7 +13,6 @@ import {
   Put,
   Query,
   Req,
-  Res,
 } from '@nestjs/common';
 import { z } from 'zod';
 import {
@@ -40,12 +40,13 @@ import {
   type ProfilePromptView,
 } from '@madp/contracts';
 import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import { BrandScoped, CurrentBrand, CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
 import type { Principal } from '../auth/auth.types.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { hasOn } from '../auth/access.js';
 import { AuditService } from '../audit/audit.service.js';
+import { DownloadApprovals, downloadReason } from '../exports/download-approvals.js';
 import { PanelAdminService } from './panel-admin.service.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { bankToXlsx, xlsxToBank } from './bank-workbook.js';
@@ -96,6 +97,7 @@ export class QuestionBankController {
     private readonly panel: PanelAdminService,
     private readonly audit: AuditService,
     private readonly registry: ConnectorRegistry,
+    private readonly downloads: DownloadApprovals,
   ) {}
 
   private log(
@@ -464,27 +466,24 @@ export class QuestionBankController {
     return { ...s.overview, asOf: new Date(s.at).toISOString(), refreshing: s.refreshing };
   }
 
-  /** The whole bank as JSON, in today's Profile / Question / Option export shape. */
+  /** The whole bank as JSON, in today's Profile / Question / Option export shape. Waits for a second admin. */
   @RequirePermissions('qb.read')
   @Get('qb/export')
-  @Header('cache-control', 'no-store')
-  async export(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal, @Req() req: Request) {
-    const brand = b as PanelCode;
-    const r = await this.panel.bankExport<{ counts: unknown }>(brand, p.id);
-    await this.log(req, brand, 'qb.export', 'question_bank', brand, { metadata: { counts: r.counts } });
-    return r;
+  @HttpCode(202)
+  export(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+    return this.bankFile(b as PanelCode, p, req, 'json');
   }
 
-  /** The same export as an Excel workbook (Profile, Question and Option sheets, plus About). Audited like the JSON. */
+  /** The same export as an Excel workbook (Profile, Question and Option sheets, plus About). */
   @RequirePermissions('qb.read')
   @Get('qb/export/xlsx')
-  async exportXlsx(
-    @CurrentBrand() b: BrandSelection,
-    @CurrentPrincipal() p: Principal,
-    @Req() req: Request,
-    @Res() res: Response,
-  ) {
-    const brand = b as PanelCode;
+  @HttpCode(202)
+  exportXlsx(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+    return this.bankFile(b as PanelCode, p, req, 'xlsx');
+  }
+
+  private async bankFile(brand: PanelCode, p: Principal, req: Request, format: 'json' | 'xlsx') {
+    const reason = downloadReason(req);
     const r = await this.panel.bankExport<{
       exportedAt?: string;
       counts?: unknown;
@@ -493,14 +492,25 @@ export class QuestionBankController {
       Option?: Record<string, unknown>[];
     }>(brand, p.id);
     const dataMode = this.registry.get(brand).dataMode;
-    await this.log(req, brand, 'qb.export', 'question_bank', brand, {
-      metadata: { counts: r.counts, format: 'xlsx', dataMode },
+    return this.downloads.submit(p, req, reason, {
+      brand,
+      dataMode,
+      title: 'Whole question bank',
+      name: `question-bank-${brand}${dataMode === 'demo' ? '-DEMO' : ''}-${new Date().toISOString().slice(0, 10)}.${format}`,
+      contentType: format === 'xlsx' ? XLSX : 'application/json',
+      format,
+      body: format === 'xlsx' ? await bankToXlsx(r, { brand, dataMode }) : JSON.stringify(r),
+      rows: r.Question?.length ?? null,
+      columns: ['Profile', 'Question', 'Option'],
+      pii: false,
+      needs: ['qb.read'],
+      audit: {
+        action: 'qb.export',
+        targetType: 'question_bank',
+        targetId: brand,
+        metadata: { counts: r.counts, format, dataMode },
+      },
     });
-    const name = `question-bank-${brand}${dataMode === 'demo' ? '-DEMO' : ''}-${new Date().toISOString().slice(0, 10)}.xlsx`;
-    res.setHeader('content-type', XLSX);
-    res.setHeader('content-disposition', `attachment; filename="${name}"`);
-    res.setHeader('cache-control', 'no-store');
-    res.send(await bankToXlsx(r, { brand, dataMode }));
   }
 
   /** Dry run (qb.edit) shows adds, changes, duplicates and refusals; writing (dryRun=0) needs qb.publish. */

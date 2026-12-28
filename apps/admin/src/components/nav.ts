@@ -69,6 +69,13 @@ export const NAV: NavGroup[] = [
       },
       { href: '/insights', label: 'AI insights', icon: 'Sparkles', permission: 'insights.read' },
       { href: '/reports', label: 'Reports & exports', icon: 'FileSpreadsheet', permission: 'reports.read' },
+      {
+        href: '/downloads',
+        label: 'Download approvals',
+        icon: 'FileCheck2',
+        permission: 'dashboard.read',
+        brandScoped: true,
+      },
     ],
   },
   {

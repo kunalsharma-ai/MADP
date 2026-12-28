@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ConnectorRegistry } from '../src/connectors/connector-registry.js';
 import { IngestionService } from '../src/ingestion/ingestion.service.js';
 import { signWebhook } from '../src/webhooks/signature.js';
-import { startTestApp } from './helpers.js';
+import { REASON, startTestApp } from './helpers.js';
 
 /** A network on other software: members arrive by CSV/Excel upload or the signed push API, and the sync reads them. */
 describe('networks on other software', () => {
@@ -55,11 +55,8 @@ describe('networks on other software', () => {
     await t?.stop();
   });
 
-  it('refuses data until live sync is approved, and serves a template', async () => {
+  it('refuses data until live sync is approved', async () => {
     await upload('members', b64('member_id,category\ndemo-1,b2c\n'), true).expect(409);
-    const tpl = await request(t.server).get('/api/v1/networks/template/members').set(as(boss.token)).expect(200);
-    expect(tpl.text.split('\n')[0]).toContain('member_id,category,email');
-    expect(tpl.text).toContain('@example.invalid');
     await request(t.server)
       .put('/api/v1/panel-connections/netz')
       .set(as(boss.token))
@@ -217,5 +214,11 @@ describe('networks on other software', () => {
     expect(list.body.networks[0].schedule).toMatchObject({ everyDays: 7, status: 'approved' });
     const analyst = await t.adminToken('read_only_analyst');
     await request(t.server).post('/api/v1/networks/netz/schedule').set(as(analyst.token)).send({ everyDays: 7 }).expect(403);
+  });
+
+  it('serves a sample file, once a second admin approves the download', async () => {
+    const tpl = await t.release(boss.token, await request(t.server).get('/api/v1/networks/template/members').set(as(boss.token)).set(REASON).expect(202));
+    expect(tpl.text.split('\n')[0]).toContain('member_id,category,email');
+    expect(tpl.text).toContain('@example.invalid');
   });
 });

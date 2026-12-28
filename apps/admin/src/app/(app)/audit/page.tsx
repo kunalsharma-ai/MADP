@@ -16,6 +16,7 @@ import {
   fmtDate,
   input,
 } from '@/components/ui';
+import { RequestDownloadButton } from '@/components/download-request';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { VerifyChain } from './verify-chain';
 import { DownloadMenu } from '@/components/files';
@@ -52,13 +53,14 @@ export default async function AuditPage({
         actions={
           <div className="flex gap-2">
             {canVerify ? <VerifyChain /> : null}
-            <a
-              className={btn.secondary}
-              href={`/audit/export?${exportQs}`}
-              title="Every matching entry, not only this page"
-            >
-              Full CSV
-            </a>
+            {me.permissions.includes('export.pii') ? (
+              <RequestDownloadButton
+                payload={{ target: 'audit', query: String(exportQs) }}
+                title="Every matching audit entry (CSV)"
+              >
+                Full CSV
+              </RequestDownloadButton>
+            ) : null}
             <DownloadMenu
               screen="audit"
               title="Security audit"

@@ -74,10 +74,3 @@ export function parseCsvText(text: string): string[][] {
 
 export const toCsv = (rows: string[][]) =>
   rows.map((r) => r.map((v) => (/[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v)).join(',')).join('\n') + '\n';
-
-export function download(name: string, text: string, type = 'text/csv') {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type }));
-  a.download = name;
-  a.click();
-}

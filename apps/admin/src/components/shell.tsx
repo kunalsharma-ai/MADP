@@ -14,6 +14,7 @@ import { setBrand } from '@/app/super-admin-actions';
 import { BrandLogo } from './brand-logo';
 import { PanelsProvider } from './panels-context';
 import { NewMembersBell, NewMembersNavBadge, NewMembersProvider } from './new-members';
+import { DownloadAlert } from './download-alert';
 import { FraudAlert } from './fraud-alert';
 import { RuleAlert } from './rule-alert';
 import { SupportAlert } from './support-alert';
@@ -258,6 +259,7 @@ export function Shell({
               <RuleAlert />
               <SupportAlert />
               <FraudAlert />
+              <DownloadAlert />
               <NewMembersBell />
               <ThemeToggle />
               <Link
