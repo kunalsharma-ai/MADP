@@ -1655,8 +1655,8 @@ a plain function from a client file again. MADP only; T2O and MHO still have no 
 
 ## Connect (SampConnect) in every dashboard, run from MADP (2026-12-28)
 
-Contract 1.20.0, capability `admin.connect`. SampConnect runs as a separate installation for panel members; MADP is its
-only identity and its only admin.
+Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's one Network with everybody else
+(owner, 2026-12-29); MADP is their only identity and their only admin, and their protection holds against everybody.
 
 - **MADP** (`apps/api/src/connect`, migration `0057_connect`, screens under Panel, Connect): address and key, the three
   panels, accounts with a dry run first, people, sections, messaging and files, publishing, communities, reports,
@@ -1667,6 +1667,6 @@ only identity and its only admin.
 - **Tested with DEMO data**: `apps/api/test/connect.test.ts`; against a real local SampConnect 1,479 DEMO accounts were made
   and none failed; in a browser with local copies of all three panels: open, notice, opt-out, join, parent's yes, connect,
   message, unread badge, switching one panel off.
-- **Not done**: not deployed, no real account made, every switch is off. Before switching on: the new installation's web
+- **Not done**: not deployed, no real account made, every switch is off. Before switching on: the web
   address, updated privacy pages on T2O, MFR and MHO, names of the people handling reports, and the owner's yes.
 - **Known limit**: erasing a person in MADP closes their Connect account but does not yet erase what SampConnect stores.

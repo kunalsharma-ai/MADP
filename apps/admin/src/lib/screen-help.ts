@@ -284,7 +284,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/connect/open': {
     why: 'The team has Connect too: Administrator and Team accounts open it as themselves, without another password.',
     where:
-      'It opens the SampConnect installation in a new tab with an address that works once, for one minute. Only your name is passed on.',
+      'It opens Connect in a new tab with an address that works once, for one minute. Only your name is passed on.',
     how: [
       'Press Open Connect. The first time, press Join there if you want members to find you.',
       'Admins who may publish can also hold official live sessions.',

@@ -75,12 +75,12 @@ export const CONNECT_ACTOR = '00000000-0000-0000-0000-000000000005';
 const DEFAULT_NOTICE = {
   title: 'Meet people in Connect',
   message:
-    'Connect is a new place in your dashboard to meet other members, chat with people you accept, play games and follow our news. Your name will be shown to other members. Your e-mail, phone, answers and rewards are never shown. You can say no now, or leave at any time.',
+    'Connect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Your name will be shown to everyone on SampConnect, also people from outside this site. Your e-mail, phone, answers and rewards are never shown. You can say no now, or leave at any time.',
 };
 const JOIN_NOTICE = {
   title: 'Try Connect, if you like',
   message:
-    'Connect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Nobody sees you there unless you press Join. Which site you come from, your answers and your health information are never shown.',
+    'Connect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Nobody sees you there unless you press Join. Then everyone on SampConnect can find your name, also people from outside this site. Which site you come from, your answers and your health information are never shown.',
 };
 
 type Setting = typeof connectSettings.$inferSelect;

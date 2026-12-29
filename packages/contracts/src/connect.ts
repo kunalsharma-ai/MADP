@@ -4,8 +4,8 @@ import { PanelCode } from './panels.js';
 /**
  * Connect (SampConnect) inside the panels' dashboards, run from MADP (approved by Kunal on 28 Dec 2026).
  *
- * SampConnect is a separate installation without sign-up or admins of its own: MADP makes the accounts, one per person,
- * and holds every setting. The shapes below follow SampConnect's `packages/contracts/src/panel-network.ts` and
+ * Panel members are in SampConnect's one Network together with its workspaces and personal accounts, but without a
+ * sign-up or admins of their own: MADP makes their accounts, one per person, and holds every setting. The shapes below follow SampConnect's `packages/contracts/src/panel-network.ts` and
  * `panel-content.ts`; its docs are in `docs/panel-network.md` there.
  */
 
