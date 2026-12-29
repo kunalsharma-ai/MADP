@@ -12,6 +12,7 @@ import {
   ProjectStateSet,
   ReservationCreate,
   RewardDecisions,
+  SurveyQuestionAnswer,
   Supply360Release,
   ServiceClientCreate,
   ServiceClientDelivery,
@@ -769,6 +770,13 @@ export function openApiDocument() {
       },
       '/supply360/projects/state': {
         post: service('Survey name, and whether the project is open, on hold or closed', 'invitations.send', ProjectStateSet),
+      },
+      '/supply360/questions/{id}/answer': {
+        post: service(
+          'Answer a member’s survey question: kept as a draft reply for a MADP agent to send',
+          'invitations.send',
+          SurveyQuestionAnswer,
+        ),
       },
       '/supply360/consent/check': {
         post: service('Consent state per ref and purpose', 'consent.check', ConsentCheck),
