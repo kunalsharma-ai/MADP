@@ -270,15 +270,28 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     ],
   },
   '/connect': {
-    why: 'SampConnect sits in every member dashboard: people, messages, games, learning and official posts. This is its only control room, so nobody needs a second admin account.',
+    why: 'SampConnect sits in every member dashboard: people, messages, games and learning. This is its only control room, so nobody needs a second admin account.',
     where:
-      'MADP makes one account per person from its own people, however many panels they are on, and passes every setting to SampConnect and the panels (Panel API Contract 1.20.0). SampConnect never learns an e-mail, a phone number, an answer or the name of a member type. Messages can’t be read here. Every change is in the audit log.',
+      'MADP makes one account per person from its own people, however many panels they are on, and passes every setting to SampConnect and the panels (Panel API Contract 1.21.0). SampConnect never learns an e-mail, a phone number, an answer or the name of a member type. Messages can’t be read here. Every change is in the audit log.',
     how: [
       'Settings: save the address and key, then choose what members can do. The main switch opens SampConnect for everyone.',
       'Panels: update the privacy page of a panel, confirm it, then switch the panel on. Health panels are always Join only.',
       'Accounts: do a dry run first. It only counts. Then make the accounts, and switch on “by themselves” for new members.',
-      'Publish, Vibe and Communities: write for adults, teens or some member types. Members can only react, vote and save.',
-      'Reports: close a report, remove the content, or suspend the person in SampConnect.',
+      'Active accounts: how many used SampConnect in the last 24 hours, 7 days and 30 days, by panel.',
+      'Reports: SampConnect checks every status by itself and hides what looks wrong until you decide. Look at the photo or video, then press “It’s fine”, remove it, or suspend the person.',
+    ],
+  },
+  '/connect-access': {
+    why: 'Here you decide who may use SampConnect: by country, by panel, by member type, by any mix of these, and for single members. Their panel account, surveys and points are never touched.',
+    where:
+      'MADP decides and the servers carry it out. Who may not use SampConnect has no menu, button, bell or pop-up for it, a direct link is refused, and nobody finds them there. Nothing is deleted, so switching on again brings everything back. New members follow the same settings.',
+    how: [
+      'Tick countries on or off, one by one or a whole region, then press “Save changes”. Members notice nothing yet.',
+      'The box “Saved, not live yet” shows what changes and for how many people. Write a reason and press “Apply settings”.',
+      'Combined rules are for a mix, such as “off for HCP in Germany”. The most exact rule decides.',
+      'Single members: always on or always off for people you name, alone or as a group. It works at once.',
+      'Country check shows who opened SampConnect from another country than their profile says. It closes nobody.',
+      'Teens are off and see nothing of SampConnect. To open it for them, switch Teens on under “Panels & member types”, or add a rule that names Teens and a country. Before it goes live you confirm a warning, and each teen needs a parent’s yes.',
     ],
   },
   '/connect-support': {
@@ -290,6 +303,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Open a chat, read the question and its file, write the answer and press Send, or Send and close.',
       'The member sees it in SampConnect, and the bell of their dashboard says there is an answer.',
       'A closed chat opens again by itself when the member writes.',
+    ],
+  },
+  '/connect-grievances': {
+    why: 'Members can complain to the Grievance Officer in SampConnect, under Settings. Each complaint gets a ticket number, and the law gives it a time limit.',
+    where:
+      'Read live from SampConnect; MADP keeps no copy. The first answer is due within 24 hours and the solution within 7 days. The member sees “Grievance Officer”, never your name. Every look and answer is in the audit log, without the words.',
+    how: [
+      '“Open” shows what is due first. “Late” shows what passed its time.',
+      'Open a complaint, write the answer and press Send. The first answer acknowledges it.',
+      'When it is settled, write what was done and press “Send and mark as solved”.',
+      'The member sees the answer in SampConnect, and the bell of their dashboard says so.',
     ],
   },
   '/connect/open': {

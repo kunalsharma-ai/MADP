@@ -11,12 +11,14 @@ import {
 
 /** Rights over accounts, sign-ins, panels and money switches stay out of the ready-made roles. */
 const OWNER_SECTIONS: SectionKey[] = ['users', 'sessions', 'brands', 'switches', 'downloads'];
+/** Added after migration 0060: hidden in the ready-made roles until someone ticks them. */
+const LATER_SECTIONS: SectionKey[] = ['connect_grievances', 'connect_access'];
 
 type Rule = AccessAction[] | 'all';
 function matrix(pick: (s: (typeof SECTIONS)[number]) => Rule | null): AccessMatrix {
   const sections: AccessMatrix['sections'] = {};
   for (const s of SECTIONS) {
-    const rule = OWNER_SECTIONS.includes(s.key) ? null : pick(s);
+    const rule = [...OWNER_SECTIONS, ...LATER_SECTIONS].includes(s.key) ? null : pick(s);
     if (!rule) continue;
     sections[s.key] = rule === 'all' ? allActions(s.key) : rule.filter((a) => s.actions[a]);
   }
@@ -48,7 +50,7 @@ export const SECTION_ROLES: Record<string, SectionRole> = {
     description: 'Runs the daily work on every panel. No users, sign-in rules, brand settings or switches.',
     access: matrix((s) =>
       // The SampConnect key, accounts and rules stay with a Super Admin until someone ticks them.
-      s.superAdminOnly ? ['view'] : s.key === 'connect' ? ['view', 'create', 'edit'] : 'all',
+      s.superAdminOnly ? ['view'] : s.key === 'connect' ? ['view'] : 'all',
     ),
     defaultBrands: null,
   },
@@ -98,7 +100,16 @@ export const SECTION_ROLES: Record<string, SectionRole> = {
     name: 'Standard Member',
     description: 'Looks at the main screens. Changes and downloads nothing.',
     access: matrix(
-      some(['view'], 'dashboard', 'activity', 'daily_summary', 'audience', 'questions', 'surveys', 'sampconnect'),
+      some(
+        ['view'],
+        'dashboard',
+        'activity',
+        'daily_summary',
+        'audience',
+        'questions',
+        'surveys',
+        'sampconnect',
+      ),
     ),
     defaultBrands: null,
   },

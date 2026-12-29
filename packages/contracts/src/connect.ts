@@ -6,33 +6,27 @@ import { PanelCode } from './panels.js';
  *
  * Panel members are in SampConnect's one Network together with its workspaces and personal accounts, but without a
  * sign-up or admins of their own: MADP makes their accounts, one per person, and holds every setting. The shapes below follow SampConnect's `packages/contracts/src/panel-network.ts` and
- * `panel-content.ts`; its docs are in `docs/panel-network.md` there.
+ * `sam-terms.ts`; its docs are in `docs/panel-network.md` there.
  */
 
-/** The 16 sections, in menu order. The names are fixed. */
+/** The sections, in menu order. The names are fixed. */
 export const CONNECT_SECTIONS = {
+  messages: 'Messages',
+  network: 'Network',
   'my-space': 'My Space',
   'my-calendar': 'My Calendar',
   'my-journey': 'My Journey',
-  live: 'Live',
-  vibe: 'Vibe',
   'streaks-rewards': 'Streaks & Rewards',
   'avatar-studio': 'Avatar Studio',
-  publish: 'Publish',
   celebration: 'Celebration',
   insights: 'Insights',
-  communities: 'Communities',
   games: 'Games',
   'brain-arena': 'Brain Arena',
   'learning-hub': 'Learning Hub',
-  network: 'Network',
-  messages: 'Messages',
 } as const;
 export type ConnectSection = keyof typeof CONNECT_SECTIONS;
 export const ConnectSection = z.enum(Object.keys(CONNECT_SECTIONS) as [ConnectSection, ...ConnectSection[]]);
-/** The most a teen can ever get; SampConnect refuses anything else on its side too. */
-export const TEEN_CONNECT_SECTIONS = ['games', 'publish'] as const satisfies readonly ConnectSection[];
-/** No attachment over 1 MB. The limit can be lowered, never raised. */
+/** No file over 1 MB (profile photo, calendar, the support chat). The limit can be lowered, never raised. */
 export const CONNECT_MAX_FILE_BYTES = 1024 * 1024;
 
 const Reason = z.string().trim().min(5, 'Say why, in a few words').max(500);
@@ -45,7 +39,6 @@ const WebAddress = z
     /^https:\/\/[a-z0-9.-]+(:\d+)?$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
     'Use https://address, without a path',
   );
-const Id = z.string().regex(/^[a-f0-9]{24}$/i, 'an id');
 
 /** Where SampConnect runs, MADP's key for it, and how names are given. */
 /**
@@ -95,11 +88,9 @@ export type ConnectConnectionSave = z.infer<typeof ConnectConnectionSave>;
 /** What everybody can do in Connect. */
 export const ConnectRules = z.object({
   enabled: z.boolean(),
-  sectionsOff: z.array(ConnectSection).max(16),
-  teenSections: z.array(z.enum(TEEN_CONNECT_SECTIONS)).max(2),
+  sectionsOff: z.array(ConnectSection).max(12),
   connectionRequests: z.boolean(),
   messaging: z.boolean(),
-  attachments: z.boolean(),
   maxFileBytes: z
     .number()
     .int()
@@ -112,10 +103,9 @@ export type ConnectRules = z.infer<typeof ConnectRules>;
 export const ConnectRulesSave = ConnectRules.partial().extend({ reason: Reason }).strict();
 export type ConnectRulesSave = z.infer<typeof ConnectRulesSave>;
 
-/** Whole segments (Consumer, HCP, Teen…) in or out, and sections hidden for one segment. */
+/** Sections hidden for one member type. Whether the type has SampConnect at all is in connect-access.ts. */
 export const ConnectSegmentSave = z.object({
-  enabled: z.boolean(),
-  sectionsOff: z.array(ConnectSection).max(16),
+  sectionsOff: z.array(ConnectSection).max(12),
   reason: Reason,
 });
 export type ConnectSegmentSave = z.infer<typeof ConnectSegmentSave>;
@@ -138,8 +128,6 @@ export const ConnectPanelSave = z.object({
   /** The addresses of the panel's site that may show Connect inside their page. */
   origins: z.array(WebAddress).min(1).max(10),
   notice: ConnectNotice,
-  /** The panel may e-mail a parent when a teen asks for their yes. Off until the owner agrees to these mails. */
-  guardianMails: z.boolean(),
   /** The owner confirms that the panel's published privacy page describes Connect. Needed to switch a panel on. */
   privacyPageUpdated: z.boolean(),
   reason: Reason,
@@ -172,7 +160,6 @@ export type ConnectPeopleQuery = z.infer<typeof ConnectPeopleQuery>;
 
 export interface ConnectPersonRow {
   personId: string;
-  audience: 'adult' | 'teen';
   /** pending: not sent yet · done · failed: tried again by itself · held: MADP can't tell the age or segment yet. */
   sync: 'pending' | 'done' | 'failed' | 'held';
   state: ConnectAccountState | null;
@@ -218,7 +205,6 @@ export interface ConnectPanelView {
   listing: 'join' | 'notice';
   origins: string[];
   notice: ConnectNotice;
-  guardianMails: boolean;
   privacyPageUpdated: boolean;
   keySet: boolean;
   /** People with an account on this panel. */
@@ -226,7 +212,6 @@ export interface ConnectPanelView {
   /** What members answered there, as last read. */
   noticed: number;
   optedOut: number;
-  guardianYes: number;
   readAt: string | null;
   problem: string | null;
 }
@@ -259,77 +244,12 @@ export interface ConnectOverview {
   segments: {
     key: string;
     label: string;
-    minors: boolean;
     enabled: boolean;
     sectionsOff: ConnectSection[];
     people: number;
   }[];
   rules: ConnectRules | null;
   runs: ConnectRunView[];
-}
-
-/** Official content. Members read, react, vote and save. */
-export const ConnectPlace = z.enum(['publish', 'vibe', 'community']);
-const PostBase = z.object({
-  title: z.string().trim().max(120),
-  body: z.string().trim().max(4000),
-  mediaIds: z.array(Id).max(6),
-  options: z.array(z.string().trim().min(1).max(80)).max(6),
-  audience: z.object({
-    adults: z.boolean(),
-    teens: z.boolean(),
-    /** MADP segments; empty: everyone. SampConnect only ever sees neutral codes for them. */
-    segments: z.array(z.string().max(40)).max(20),
-  }),
-  publishAt: z.iso.datetime().nullable(),
-  pinned: z.boolean(),
-});
-export const ConnectPostCreate = PostBase.extend({
-  place: ConnectPlace,
-  communityId: Id.nullable(),
-  status: z.enum(['draft', 'published']),
-});
-export type ConnectPostCreate = z.infer<typeof ConnectPostCreate>;
-export const ConnectPostUpdate = PostBase.extend({ status: z.enum(['draft', 'published', 'removed']) })
-  .partial()
-  .strict();
-export type ConnectPostUpdate = z.infer<typeof ConnectPostUpdate>;
-export interface ConnectPostView {
-  postId: string;
-  place: 'publish' | 'vibe' | 'community';
-  communityId: string | null;
-  title: string;
-  body: string;
-  media: { mediaId: string; url: string; kind: 'image' | 'video' }[];
-  pinned: boolean;
-  publishedAt: string;
-  reactions: Record<string, number>;
-  options: { id: number; text: string; votes: number | null }[];
-  status: 'draft' | 'scheduled' | 'published' | 'removed';
-  publishAt: string | null;
-  audience: { adults: boolean; teens: boolean; segments: string[] };
-  saves: number;
-  createdBy: string;
-  updatedAt: string;
-}
-
-export const ConnectCommunitySave = z.object({
-  name: z.string().trim().min(2).max(60),
-  description: z.string().trim().max(500),
-  emoji: z.string().trim().min(1).max(8),
-  segments: z.array(z.string().max(40)).max(20),
-  open: z.boolean(),
-});
-export type ConnectCommunitySave = z.infer<typeof ConnectCommunitySave>;
-export interface ConnectCommunityView {
-  communityId: string;
-  name: string;
-  description: string;
-  emoji: string;
-  segments: string[];
-  open: boolean;
-  members: number;
-  createdAt: string;
 }
 
 export const ConnectReportAction = z.object({
@@ -353,6 +273,12 @@ export interface ConnectReport {
   alsoReported: number;
   createdAt: string;
   resolution: { action: string; note: string; by: string; at: string } | null;
+  /** Held by SampConnect's own check, not reported by a person. */
+  automatic: boolean;
+  /** The photo or video of a reported status; MADP shows it at `/connect/reports/:id/media`. */
+  media: { mimeType: string } | null;
+  /** How many other things of this person were taken down before. */
+  removedBefore: number;
 }
 export interface ConnectReportQueue {
   reports: ConnectReport[];
@@ -369,18 +295,84 @@ export interface ConnectAuditPage {
   }[];
   next: string | null;
 }
+/** How many accounts were used in the last 24 hours, 7 days and 30 days. */
+export interface ConnectActiveCount {
+  accounts: number;
+  day: number;
+  week: number;
+  month: number;
+}
 /** Totals only, never about one person. */
 export interface ConnectAnalytics {
-  days: { day: string; opened: number; connections: number; messages: number; reactions: number }[];
+  days: { day: string; opened: number; connections: number; messages: number }[];
   totals: {
     listed: number;
     connections: number;
     pendingRequests: number;
     messages: number;
-    posts: number;
-    communities: number;
     openReports: number;
   };
+  /** Somebody on two panels has one account and counts once in `all`. Missing from an older SampConnect. */
+  activity?: {
+    at: string;
+    all: ConnectActiveCount;
+    panels: (ConnectActiveCount & { panel: string; name: string })[];
+    /** Accounts that never opened SampConnect. */
+    never: number;
+    states: Record<ConnectAccountState, number>;
+    /** Deleted by the member; no longer part of any number above. */
+    deleted: number;
+  };
+}
+
+// ---- complaints to the Grievance Officer, sent in SampConnect and answered from MADP ----
+export const CONNECT_GRIEVANCE_KINDS = {
+  person: 'A person or their behaviour',
+  content: 'Something that was shown',
+  privacy: 'Privacy or data',
+  account: 'The account',
+  other: 'Something else',
+} as const;
+/** The number the member is told: SC-2026-000042. */
+export const ConnectTicket = z.string().regex(/^SC-\d{4}-\d{6,9}$/, 'a ticket number');
+export const ConnectGrievanceList = z.object({
+  state: z.enum(['open', 'overdue', 'resolved', 'all']).default('open'),
+  q: z.string().trim().max(80).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export type ConnectGrievanceList = z.infer<typeof ConnectGrievanceList>;
+export const ConnectGrievanceAnswer = z.object({
+  /** The same id twice is one answer. */
+  clientId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
+  text: z.string().trim().min(1, 'Write an answer').max(3000),
+  resolve: z.boolean().default(false),
+});
+export type ConnectGrievanceAnswer = z.infer<typeof ConnectGrievanceAnswer>;
+export interface ConnectGrievance {
+  ticket: string;
+  /** MADP's code of the panel, and the member's id there. */
+  panel: PanelCode;
+  memberId: string;
+  displayName: string;
+  kind: keyof typeof CONNECT_GRIEVANCE_KINDS;
+  text: string;
+  state: 'new' | 'acknowledged' | 'resolved';
+  createdAt: string;
+  /** The first answer is due by then, the solution by `dueAt`. */
+  ackDueAt: string;
+  dueAt: string;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  overdue: boolean;
+  /** `by` is for MADP only; the member sees "Grievance Officer". */
+  replies: { text: string; at: string; by: string }[];
+}
+export interface ConnectGrievancePage {
+  items: ConnectGrievance[];
+  total: number;
+  page: number;
+  limit: number;
+  counts: { open: number; overdue: number; resolved: number };
 }
 
 // ---- the support chat every member has in SampConnect ("T2O Support Team"), answered from MADP ----
@@ -415,7 +407,6 @@ export interface ConnectSupportChat {
   /** The member's id on that panel. */
   memberId: string;
   displayName: string;
-  audience: 'adult' | 'teen';
   state: 'open' | 'closed';
   waiting: boolean;
   unread: number;

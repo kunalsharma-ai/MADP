@@ -34,9 +34,10 @@ export class ConnectClient {
     );
   }
 
-  async media(key: string): Promise<{ type: string; bytes: Buffer } | null> {
+  /** The photo or video of a reported status. `path` is the signed link SampConnect gave a moment ago. */
+  async reviewFile(path: string): Promise<{ type: string; bytes: Buffer } | null> {
     try {
-      const res = await fetch(`${this.baseUrl}/api/v1/connect/media/${key}`, {
+      const res = await fetch(`${this.baseUrl}/api${path}`, {
         redirect: 'error',
         signal: AbortSignal.timeout(this.timeoutMs),
       });

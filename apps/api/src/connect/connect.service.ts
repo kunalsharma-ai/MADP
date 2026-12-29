@@ -13,6 +13,12 @@ import {
 import { and, desc, eq, inArray, isNotNull, notInArray, or, sql } from 'drizzle-orm';
 import type { ApiEnv } from '@madp/config';
 import {
+  CONNECT_ACCESS_DEFAULT,
+  CONNECT_ACCOUNT_STATES,
+  accessRulesInOrder,
+  type ConnectAccess,
+  type ConnectCountryChecks,
+  CONNECT_SECTIONS,
   PanelConnectMembers,
   readConnectCode,
   type BrandSelection,
@@ -24,18 +30,17 @@ import {
   type ConnectAccountState,
   type ConnectAnalytics,
   type ConnectAuditPage,
-  type ConnectCommunitySave,
-  type ConnectCommunityView,
   type ConnectConnectionSave,
+  type ConnectGrievance,
+  type ConnectGrievanceAnswer,
+  type ConnectGrievanceList,
+  type ConnectGrievancePage,
   type ConnectOverview,
   type ConnectPanelSave,
   type ConnectPanelView,
   type ConnectPeoplePage,
   type ConnectPeopleQuery,
   type ConnectPersonRow,
-  type ConnectPostCreate,
-  type ConnectPostUpdate,
-  type ConnectPostView,
   type ConnectReportQueue,
   type ConnectRules,
   type ConnectRunView,
@@ -71,6 +76,8 @@ import { ConnectClient } from './connect-client.js';
 import { connectPanelId, readPeople, type ConnectPerson, type ConnectScope } from './connect-people.js';
 
 const TICK_MS = 5 * 60_000;
+/** Panels from this contract version on know countries, rules and single members themselves. */
+const ACCESS_CONTRACT = '1.21.0';
 /** How often MADP asks who opened SampConnect before their account was there. */
 const DOOR_MS = 10_000;
 /** A panel is not synced more often than this for somebody at the door. */
@@ -94,12 +101,12 @@ export const CONNECT_ACTOR = '00000000-0000-0000-0000-000000000005';
 const DEFAULT_NOTICE = {
   title: 'New: SampConnect, your own network',
   message:
-    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Everyone on SampConnect, also people from outside this site, can see your name, photo and city. Your e-mail, phone, answers and rewards are never shown. You can say no now, or leave at any time.',
+    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and learn something new. Everyone on SampConnect, also people from outside this site, can see your name, photo and city. Your e-mail, phone, answers and rewards are never shown. You can say no now, or leave at any time.',
 };
 const JOIN_NOTICE = {
   title: 'New: SampConnect, if you like',
   message:
-    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Nobody sees you there unless you press Join. Then everyone on SampConnect, also people from outside this site, can see your name, photo and city. Which site you come from, your answers and your health information are never shown.',
+    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and learn something new. Nobody sees you there unless you press Join. Then everyone on SampConnect, also people from outside this site, can see your name, photo and city. Which site you come from, your answers and your health information are never shown.',
 };
 
 type Setting = typeof connectSettings.$inferSelect;
@@ -108,7 +115,7 @@ type PanelRow = typeof connectPanels.$inferSelect;
 interface Knock {
   panel: string;
   externalUserId: string;
-  state: 'missing' | 'guardian';
+  state: string;
   at: string;
 }
 interface Outcome {
@@ -117,11 +124,11 @@ interface Outcome {
   state: ConnectAccountState | null;
   error: string | null;
 }
-type RemotePost = Omit<ConnectPostView, 'audience'> & {
-  audience: { adults: boolean; teens: boolean; groups: string[] };
-};
 type RemoteSupportChat = Omit<ConnectSupportChat, 'memberId'> & { externalUserId: string };
-type RemoteCommunity = Omit<ConnectCommunityView, 'segments'> & { groups: string[] };
+type RemoteGrievance = Omit<ConnectGrievance, 'memberId'> & { externalUserId: string };
+type RemoteReport = Omit<ConnectReportQueue['reports'][number], 'media'> & {
+  media?: { url: string; mimeType: string } | null;
+};
 type RemoteRules = ConnectRules & { sectionsOffFor: Record<string, ConnectSection[]> };
 
 export const messageOf = (e: unknown) => {
@@ -267,18 +274,159 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async scope(s: Setting): Promise<ConnectScope> {
-    const rows = await this.panelRows();
-    const dataMode = this.modeOf(rows);
+    const dataMode = await this.dataMode();
+    const segments = await this.segments();
     return {
       dataMode,
-      panels: rows
-        .filter((p) => p.enabled && this.registry.get(p.panel).dataMode === dataMode)
-        .map((p) => p.panel),
-      segments: new Map(
-        (await this.segments()).map((x) => [x.key, { code: `g${x.no}`, enabled: x.enabled }]),
-      ),
+      segments: new Map(segments.map((x) => [x.key, `g${x.no}`])),
+      minors: new Set(segments.filter((x) => x.minors).map((x) => x.key)),
+      access: await this.access(),
+      exceptions: await this.exceptions(dataMode),
       nameStyle: s.nameStyle === 'full' ? 'full' : 'initial',
     };
+  }
+
+  // ---- who may use it ----------------------------------------------------------------------------------------------
+  async dataMode(): Promise<DataMode> {
+    return this.modeOf(await this.panelRows());
+  }
+  /** The access settings as they are live: one place for the accounts, the panels and the counts. */
+  async access(): Promise<ConnectAccess> {
+    const [s, rows, segments] = [await this.setting(), await this.panelRows(), await this.segments()];
+    const mode = this.modeOf(rows);
+    return {
+      ...CONNECT_ACCESS_DEFAULT,
+      ...s.access,
+      panelsOff: rows
+        .filter((p) => !p.enabled || this.registry.get(p.panel).dataMode !== mode)
+        .map((p) => p.panel)
+        .sort(),
+      segmentsOff: segments
+        .filter((x) => !x.enabled && !x.minors)
+        .map((x) => x.key)
+        .sort(),
+    };
+  }
+  /** Always in or always out, by today's person: an exception follows its member through merges, and "out" wins. */
+  async exceptions(dataMode: DataMode): Promise<Map<string, boolean>> {
+    const { rows } = await this.db.execute<{ id: string; allow: boolean }>(sql`
+      with recursive x(id, allow) as (
+        select person_id, allow from connect_access_exception where data_mode = ${dataMode}
+        union
+        select e.to_person_id, x.allow from x join master_person p on p.id = x.id and p.status = 'merged'
+          join identity_link_event e on e.from_person_id = x.id and e.action = 'merge'
+      )
+      select id, bool_and(allow) as allow from x where id is not null group by id`);
+    return new Map(rows.map((r) => [r.id, r.allow]));
+  }
+  /** Everything the access screen needs to know about panels, types and people. */
+  async accessFacts() {
+    const [rows, segments] = [await this.panelRows(), await this.segments()];
+    const c = this.clientOf(await this.setting());
+    return {
+      rows,
+      segments: new Map(segments.map((x) => [x.key, `g${x.no}`])),
+      minors: new Set(segments.filter((x) => x.minors).map((x) => x.key)),
+      name: (panel: PanelCode) => this.directory.all().find((x) => x.code === panel)?.name ?? panel,
+      supported: (panel: PanelCode) => this.supported(panel, ACCESS_CONTRACT),
+      connected: Boolean(c),
+      open: c
+        ? await c.admin<RemoteRules>(CONNECT_ACTOR, 'GET', 'settings').then(
+            (r) => r.enabled,
+            () => null,
+          )
+        : null,
+    };
+  }
+  /** Puts the access settings live: the panels' menus first, then the accounts of the people it changes. */
+  async applyAccess(to: ConnectAccess, actor: string): Promise<Record<string, string | null>> {
+    const rows = await this.panelRows();
+    const on = (p: PanelRow) => !to.panelsOff.includes(p.panel);
+    const off = (await this.access()).panelsOff;
+    const changed = rows.filter((p) => off.includes(p.panel) === on(p));
+    if (changed.length) await this.client();
+    for (const p of changed.filter(on)) {
+      const why = this.cantSwitchOn(p);
+      if (why) throw new ConflictException({ code: 'panel', message: `${p.panel.toUpperCase()}: ${why}` });
+    }
+    await this.db
+      .update(connectSettings)
+      .set({
+        access: {
+          countriesOff: to.countriesOff,
+          noCountry: to.noCountry,
+          rules: to.rules,
+          teensOn: to.teensOn,
+        },
+      })
+      .where(eq(connectSettings.id, 'connect'));
+    const known = (await this.segments()).filter((x) => !x.minors).map((x) => x.key);
+    for (const key of known)
+      await this.db
+        .update(connectSegments)
+        .set({ enabled: !to.segmentsOff.includes(key), updatedBy: actor, updatedAt: new Date() })
+        .where(
+          and(eq(connectSegments.segment, key), eq(connectSegments.enabled, to.segmentsOff.includes(key))),
+        );
+    for (const p of changed)
+      await this.savePanel(
+        p.panel,
+        {
+          enabled: on(p),
+          listing: p.listing === 'join' ? 'join' : 'notice',
+          origins: p.origins,
+          notice: { title: p.noticeTitle, message: p.noticeMessage },
+          privacyPageUpdated: p.privacyPageUpdated,
+          reason: 'Access settings applied',
+        },
+        actor,
+      );
+    return this.enforce(actor);
+  }
+  /** People SampConnect saw in another country than their profile says. Null from a build that does not look yet. */
+  async countryChecks(actor: string, page: number) {
+    const c = await this.client();
+    return c
+      .admin<Omit<ConnectCountryChecks, 'supported'>>(actor, 'GET', `country-checks?page=${page}`)
+      .catch((e) => {
+        if (isUnknownRoute(e)) return null;
+        throw e;
+      });
+  }
+  /** Why a panel can't be switched on from the access screen, in words. */
+  cantSwitchOn(p: { panel: PanelCode; privacyPageUpdated: boolean; origins: string[] }): string | null {
+    if (!this.supported(p.panel)) return 'its build does not know SampConnect yet';
+    if (!p.privacyPageUpdated)
+      return 'confirm in SampConnect control → Panels that its privacy page describes SampConnect';
+    return p.origins.length ? null : 'its addresses are missing in SampConnect control → Panels';
+  }
+  /**
+   * After a change of who may use it. The panels hide or show the menu at once; the accounts follow in the background.
+   * With automatic accounts off nobody new gets one, but who may not use it any more is closed all the same.
+   */
+  async enforce(actor: string): Promise<Record<string, string | null>> {
+    const c = this.clientOf(await this.setting());
+    if (!c) return {};
+    const rules = await c.admin<RemoteRules>(actor, 'GET', 'settings').catch(() => null);
+    const told = rules ? await this.pushAll(actor, rules) : {};
+    this.enforcing = this.enforcing.then(() => this.enforceAccounts()).catch(() => undefined);
+    return told;
+  }
+  /** The accounts' part of the last change; tests wait for it. */
+  enforcing: Promise<unknown> = Promise.resolve();
+  private async enforceAccounts() {
+    // a run that is going on may have read the old settings, so this waits for its own turn
+    for (let i = 0; i < 40; i++) {
+      const done = await this.locked(async () => {
+        await this.provision('provision', null, undefined, !(await this.setting()).auto);
+        return true;
+      }).catch((e) => {
+        this.log.warn(`access: ${messageOf(e)}`); // the next round of the worker does it
+        return true;
+      });
+      if (done) return;
+      await new Promise((r) => setTimeout(r, 15_000).unref?.());
+    }
   }
 
   // ---- settings --------------------------------------------------------------------------------------------------
@@ -343,7 +491,6 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
               listing: p.listing === 'join' ? 'join' : 'notice',
               origins: p.origins,
               notice: { title: p.noticeTitle, message: p.noticeMessage },
-              guardianMails: p.guardianMails,
               privacyPageUpdated: p.privacyPageUpdated,
               reason: 'Set up when SampConnect was connected',
             },
@@ -381,12 +528,13 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
 
   async saveSegment(key: string, body: ConnectSegmentSave, actor: string) {
     const c = await this.client();
-    const all = await this.segments();
+    // a teen's sections are the same few for everyone (SampConnect: TEEN_CONNECT_SECTIONS)
+    const all = (await this.segments()).filter((x) => !x.minors);
     const seg = all.find((x) => x.key === key);
     if (!seg) throw new BadRequestException('Unknown segment');
     await this.db
       .update(connectSegments)
-      .set({ enabled: body.enabled, sectionsOff: body.sectionsOff, updatedBy: actor, updatedAt: new Date() })
+      .set({ sectionsOff: body.sectionsOff, updatedBy: actor, updatedAt: new Date() })
       .where(eq(connectSegments.segment, key));
     const now = await this.segments();
     const rules = await c.admin<RemoteRules>(actor, 'PATCH', 'settings', {
@@ -396,8 +544,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     });
     const told = await this.pushAll(actor, rules);
     return {
-      before: { enabled: seg.enabled, sectionsOff: seg.sectionsOff },
-      after: { enabled: body.enabled, sectionsOff: body.sectionsOff },
+      before: { sectionsOff: seg.sectionsOff },
+      after: { sectionsOff: body.sectionsOff },
       panels: told,
     };
   }
@@ -436,7 +584,6 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       origins: body.origins,
       noticeTitle: body.notice.title,
       noticeMessage: body.notice.message,
-      guardianMails: body.guardianMails,
       privacyPageUpdated: body.privacyPageUpdated,
       keyEnc,
       updatedBy: actor,
@@ -457,7 +604,6 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       origins: p.origins,
       noticeTitle: p.noticeTitle,
       noticeMessage: p.noticeMessage,
-      guardianMails: p.guardianMails,
       privacyPageUpdated: p.privacyPageUpdated,
     });
     return { before: shown(cur), after: shown({ ...cur, ...values }), problem };
@@ -505,9 +651,12 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     );
   }
 
-  private supported(panel: PanelCode) {
+  private supported(panel: PanelCode, since = '1.20.0') {
+    const { capabilities, version } = this.registry.contract(panel);
     return (
-      this.panel.configured(panel) && this.registry.contract(panel).capabilities.includes('admin.connect')
+      this.panel.configured(panel) &&
+      capabilities.includes('admin.connect') &&
+      (version ?? '').localeCompare(since, 'en', { numeric: true }) >= 0
     );
   }
 
@@ -516,6 +665,72 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     const out: Record<string, string | null> = {};
     for (const { panel } of rows) out[panel] = await this.push(panel, actor, rules);
     return out;
+  }
+
+  /**
+   * Who may use it, in the panel's own words: its category values instead of MADP's member types, and only the rules
+   * that are about this panel. The panel decides from it for each member, also for one who signed up a minute ago.
+   */
+  private async panelAccess(panel: PanelCode) {
+    const a = await this.access();
+    const rules = await this.db
+      .select({ value: segmentRules.sourceValue, segment: segmentRules.segment, minor: segmentRules.minor })
+      .from(segmentRules)
+      .where(and(eq(segmentRules.panel, panel), eq(segmentRules.status, 'active')));
+    const known = new Map((await this.segments()).map((x) => [x.key, x.minors]));
+    const values = new Map<string, string[]>();
+    for (const r of rules) values.set(r.value, [...(values.get(r.value) ?? []), r.segment]);
+    // a value MADP has no type for is not for SampConnect
+    for (const r of rules) if (!known.has(r.segment)) values.delete(r.value);
+    const teen = new Set(rules.filter((r) => r.minor || known.get(r.segment)).map((r) => r.value));
+    // a value for teens counts only as that, never as the type for adults it also belongs to, and only for a build that
+    // knows teens are off unless they are named
+    const teens = this.supported(panel, ACCESS_CONTRACT);
+    for (const v of teen) {
+      const minors = teens ? (values.get(v) ?? []).filter((x) => known.get(x)) : [];
+      if (minors.length) values.set(v, minors);
+      else values.delete(v);
+    }
+    const named = a.rules.filter((r) => r.allow && (!r.panels.length || r.panels.includes(panel)));
+    const mayHave = (v: string, segments: string[]) =>
+      !teen.has(v) ||
+      segments.some((x) => a.teensOn.includes(x) || named.some((r) => r.segments.includes(x)));
+    const of = (keep: (segments: string[], value: string) => boolean) =>
+      [...values].flatMap(([v, x]) => (mayHave(v, x) && keep(x, v) ? [v] : [])).sort();
+    const { rows } = await this.db.execute<{ id: string; allow: boolean }>(sql`
+      select s.source_member_id as id, x.allow from (values ${sql.join(
+        [...(await this.exceptions(await this.dataMode()))]
+          .map(([id, allow]) => sql`(${id}::uuid, ${allow}::boolean)`)
+          .concat(sql`(null::uuid, false)`),
+        sql`, `,
+      )}) x(person, allow) join source_identity s on s.master_person_id = x.person and s.panel = ${panel}
+      order by s.source_member_id limit 20000`);
+    return {
+      categories: of((s, v) =>
+        teen.has(v) ? s.every((x) => a.teensOn.includes(x)) : !s.some((x) => a.segmentsOff.includes(x)),
+      ),
+      // the parent's yes comes first, and the panel asks for it when the teen presses the button
+      guardianMails: of((_, v) => teen.has(v)).length > 0,
+      access: {
+        types: of(() => true),
+        countriesOff: a.countriesOff,
+        noCountry: a.noCountry,
+        rules: accessRulesInOrder(a.rules)
+          .filter((r) => !r.panels.length || r.panels.includes(panel))
+          .map((r) => ({
+            allow: r.allow,
+            countries: r.countries,
+            categories: r.segments.length ? of((s) => s.some((x) => r.segments.includes(x))) : null,
+          }))
+          // a rule about types this panel doesn't have fits nobody here
+          .filter((r) => r.categories === null || r.categories.length)
+          .map((r) => ({ ...r, categories: r.categories ?? [] })),
+        members: {
+          on: rows.filter((r) => r.allow).map((r) => r.id),
+          off: rows.filter((r) => !r.allow).map((r) => r.id),
+        },
+      },
+    };
   }
 
   /** Tells the panel's backend what to show. Its problem is kept and shown, and the worker tries again. */
@@ -528,23 +743,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       if (!this.supported(panel))
         problem = 'The panel’s build does not know SampConnect yet (Panel API Contract 1.20.0)';
       else {
-        const on = (await this.segments()).filter(
-          (x) => x.enabled && (!x.minors || rules.teenSections.length),
-        );
-        const categories = on.length
-          ? await this.db
-              .selectDistinct({ v: segmentRules.sourceValue })
-              .from(segmentRules)
-              .where(
-                and(
-                  eq(segmentRules.panel, panel),
-                  inArray(
-                    segmentRules.segment,
-                    on.map((x) => x.key),
-                  ),
-                ),
-              )
-          : [];
+        const { categories, access, guardianMails } = await this.panelAccess(panel);
         await this.panel.call(panel, actor, 'PUT', R.connectSettings, undefined, {
           live: row.enabled && rules.enabled,
           url: s.baseUrl,
@@ -552,8 +751,9 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
           listing: row.listing,
           noticeDays: rules.noticeDays,
           notice: { title: row.noticeTitle, message: row.noticeMessage },
-          categories: categories.map((c) => c.v).sort(),
-          guardianMails: row.guardianMails,
+          categories,
+          access,
+          guardianMails,
           reason: 'Set in MADP',
         });
       }
@@ -602,7 +802,11 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (!knocks.length) return { made: 0, refused: 0, unknown: 0 };
     const scope = await this.scope(s);
     if (await this.foreignAccounts(scope.dataMode)) return null;
-    const codes = new Map(scope.panels.map((p) => [connectPanelId(p), p]));
+    const codes = new Map(
+      (await this.panelRows())
+        .filter((p) => !scope.access.panelsOff.includes(p.panel))
+        .map((p) => [connectPanelId(p.panel), p.panel]),
+    );
     const mine = knocks.flatMap((k) => {
       const panel = codes.get(k.panel);
       return panel ? [{ ...k, code: panel }] : [];
@@ -687,7 +891,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   async start(kind: 'dry_run' | 'provision', actor: string): Promise<{ id: string; done: Promise<void> }> {
     await this.client();
     const scope = await this.scope(await this.setting());
-    if (!scope.panels.length)
+    if (!(await this.panelRows()).some((p) => !scope.access.panelsOff.includes(p.panel)))
       throw new ConflictException({ code: 'no_panel', message: 'Switch on at least one panel first' });
     if (await this.foreignAccounts(scope.dataMode))
       throw new ConflictException({
@@ -722,14 +926,19 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
    * Goes over every person once. A run an admin started sends everybody, so the states shown in MADP are right again;
    * the automatic one sends only who changed or failed. Safe to repeat and to stop halfway: the person id is the key.
    */
-  private async provision(kind: 'dry_run' | 'provision', actor: string | null, runId?: string) {
+  private async provision(
+    kind: 'dry_run' | 'provision',
+    actor: string | null,
+    runId?: string,
+    knownOnly = false,
+  ) {
     const s = await this.setting();
     const c = await this.client();
     const scope = await this.scope(s);
     const counts = emptyCounts();
     const by = actor ?? CONNECT_ACTOR;
     const startedAt = new Date();
-    if (!actor && (!scope.panels.length || (await this.foreignAccounts(scope.dataMode)))) return counts;
+    if (!actor && (await this.foreignAccounts(scope.dataMode))) return counts;
     const save = async (status: 'running' | 'succeeded' | 'failed', error: string | null = null) => {
       const set = { status, counts, error, ...(status === 'running' ? {} : { finishedAt: new Date() }) };
       if (runId) await this.db.update(connectRuns).set(set).where(eq(connectRuns.id, runId));
@@ -745,7 +954,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
         if (!last) break;
         after = last;
         try {
-          await this.sendBatch(c, by, scope, people, kind === 'dry_run', Boolean(actor), counts);
+          await this.sendBatch(c, by, scope, people, kind === 'dry_run', Boolean(actor), counts, knownOnly);
           misses = 0;
         } catch (e) {
           // one slow or broken batch does not keep the others waiting; its people are sent again next time
@@ -772,6 +981,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     dryRun: boolean,
     everybody: boolean,
     counts: ReturnType<typeof emptyCounts>,
+    knownOnly = false,
   ) {
     const now = new Date();
     const saved = new Map(
@@ -805,7 +1015,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
         if (had) await this.forget(p.personId);
         continue;
       }
-      if (p.held && !p.accounts.length) continue;
+      if ((p.held && !p.accounts.length) || (knownOnly && !sent)) continue;
       counts.total++;
       const hash = this.crypto.valueHash('connect-person', JSON.stringify(p.payload))!;
       const due = everybody || (hash !== had?.sentHash && (!had?.nextTryAt || had.nextTryAt <= now));
@@ -998,8 +1208,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   // ---- MADP's own team -------------------------------------------------------------------------------------------
-  /** Opens SampConnect for an admin, with an account made on the spot. `host`: may hold official live sessions. */
-  async openForStaff(adminId: string, host: boolean) {
+  /** Opens SampConnect for an admin, with an account made on the spot. */
+  async openForStaff(adminId: string) {
     const [admin] = await this.db
       .select({ id: adminUsers.id, displayName: adminUsers.displayName })
       .from(adminUsers)
@@ -1026,7 +1236,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
         .where(eq(connectSettings.id, 'connect'));
     }
     const { outcomes } = await c.admin<{ outcomes: Outcome[] }>(admin.id, 'POST', 'people', {
-      people: [this.staffPerson(admin.id, admin.displayName, true, host)],
+      people: [this.staffPerson(admin.id, admin.displayName, true)],
     });
     if (outcomes[0]?.result === 'failed')
       throw new ConflictException(outcomes[0].error ?? 'No account could be made');
@@ -1035,14 +1245,14 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     );
     return c.launch(this.crypto.decrypt(s.staffKeyEnc)!, admin.id);
   }
-  private staffPerson(id: string, name: string, active: boolean, host: boolean) {
+  private staffPerson(id: string, name: string, active: boolean) {
     return {
       personId: `staff-${id}`,
       displayName: name.replace(/@.*$/, '').trim().slice(0, 80) || 'Team',
       audience: 'adult',
       active,
       accounts: [{ panel: STAFF_PANEL, externalUserId: id }],
-      host,
+      host: false,
     };
   }
   private async closeStaff(c: ConnectClient, s: Setting) {
@@ -1054,7 +1264,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     const left = s.staff.filter((id) => !active.some((a) => a.id === id));
     if (!left.length) return;
     await c.admin(CONNECT_ACTOR, 'POST', 'people', {
-      people: left.map((id) => this.staffPerson(id, 'Team', false, false)),
+      people: left.map((id) => this.staffPerson(id, 'Team', false)),
     });
     await this.db
       .update(connectSettings)
@@ -1088,23 +1298,23 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     };
     const [sync, states, facts, byPanel, bySegment, answers, runs, segments] = await Promise.all([
       n(
-        sql`select sync as k, count(*)::int as n from connect_account where data_mode = ${dataMode} group by 1`,
+        sql`select sync as k, count(*)::int as n from connect_account where data_mode = ${dataMode} and (audience = 'adult' or active) group by 1`,
       ),
       n(
-        sql`select coalesce(state, '') as k, count(*)::int as n from connect_account where data_mode = ${dataMode} group by 1`,
+        sql`select coalesce(state, '') as k, count(*)::int as n from connect_account where data_mode = ${dataMode} and (audience = 'adult' or active) group by 1`,
       ),
-      n(sql`select 'provisioned' as k, count(*) filter (where sent_hash is not null and active)::int as n from connect_account where data_mode = ${dataMode}
-        union all select 'eligible', count(*) filter (where active)::int from connect_account where data_mode = ${dataMode}
+      n(sql`select 'provisioned' as k, count(*) filter (where sent_hash is not null and active)::int as n from connect_account where data_mode = ${dataMode} and (audience = 'adult' or active)
+        union all select 'eligible', count(*) filter (where active)::int from connect_account where data_mode = ${dataMode} and (audience = 'adult' or active)
         union all select 'matched', count(*) filter (where active and sent_hash is not null and
-          (select count(distinct a->>'panel') from jsonb_array_elements(accounts) a) > 1)::int from connect_account where data_mode = ${dataMode}
+          (select count(distinct a->>'panel') from jsonb_array_elements(accounts) a) > 1)::int from connect_account where data_mode = ${dataMode} and (audience = 'adult' or active)
         union all select 'duplicates', count(*)::int from identity_match_candidate where data_mode = ${dataMode} and status = 'pending'`),
       n(sql`select a->>'panel' as k, count(distinct person_id)::int as n from connect_account, jsonb_array_elements(accounts) a
-        where data_mode = ${dataMode} and active and sent_hash is not null group by 1`),
+        where data_mode = ${dataMode} and (audience = 'adult' or active) and active and sent_hash is not null group by 1`),
       n(
-        sql`select x as k, count(*)::int as n from connect_account, unnest(segments) x where data_mode = ${dataMode} and active group by 1`,
+        sql`select x as k, count(*)::int as n from connect_account, unnest(segments) x where data_mode = ${dataMode} and (audience = 'adult' or active) and active group by 1`,
       ),
-      this.db.execute<{ panel: string; noticed: number; out: number; yes: number }>(sql`
-        select panel, count(notice_at)::int as noticed, count(opted_out_at)::int as out, count(guardian_consent_at)::int as yes
+      this.db.execute<{ panel: string; noticed: number; out: number }>(sql`
+        select panel, count(notice_at)::int as noticed, count(opted_out_at)::int as out
         from connect_answer group by 1`),
       this.db.select().from(connectRuns).orderBy(desc(connectRuns.startedAt)).limit(10),
       this.segments(),
@@ -1129,10 +1339,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       held: sync.get('held') ?? 0,
       failed: sync.get('failed') ?? 0,
       states: Object.fromEntries(
-        (['listed', 'waiting', 'left', 'teen', 'guardian', 'suspended', 'off'] as const).map((k) => [
-          k,
-          counts?.byState[k] ?? states.get(k) ?? 0,
-        ]),
+        CONNECT_ACCOUNT_STATES.map((k) => [k, counts?.byState[k] ?? states.get(k) ?? 0]),
       ) as Record<ConnectAccountState, number>,
       panels: rows.map((p): ConnectPanelView => {
         const info = this.directory.all().find((x) => x.code === p.panel)!;
@@ -1146,25 +1353,24 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
           listing: p.listing === 'join' ? 'join' : 'notice',
           origins: p.origins,
           notice: { title: p.noticeTitle, message: p.noticeMessage },
-          guardianMails: p.guardianMails,
           privacyPageUpdated: p.privacyPageUpdated,
           keySet: Boolean(p.keyEnc),
           people: byPanel.get(p.panel) ?? 0,
           noticed: a?.noticed ?? 0,
           optedOut: a?.out ?? 0,
-          guardianYes: a?.yes ?? 0,
           readAt: p.readAt?.toISOString() ?? null,
           problem: p.problem,
         };
       }),
-      segments: segments.map((x) => ({
-        key: x.key,
-        label: x.label,
-        minors: x.minors,
-        enabled: x.enabled,
-        sectionsOff: x.sectionsOff as ConnectSection[],
-        people: bySegment.get(x.key) ?? 0,
-      })),
+      segments: segments
+        .filter((x) => !x.minors)
+        .map((x) => ({
+          key: x.key,
+          label: x.label,
+          enabled: x.enabled,
+          sectionsOff: known(x.sectionsOff),
+          people: bySegment.get(x.key) ?? 0,
+        })),
       rules: remote ? rulesOf(remote) : null,
       runs: runs.map((r): ConnectRunView => ({
         id: r.id,
@@ -1184,6 +1390,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(q.q);
     const where = and(
       eq(connectAccounts.dataMode, dataMode),
+      // a closed account of a teen is not shown
+      or(eq(connectAccounts.audience, 'adult'), eq(connectAccounts.active, true)),
       q.show === 'all'
         ? undefined
         : ['failed', 'held', 'pending'].includes(q.show)
@@ -1211,7 +1419,6 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       pageSize: PEOPLE_PAGE,
       items: items.map((r): ConnectPersonRow => ({
         personId: r.personId,
-        audience: r.audience === 'teen' ? 'teen' : 'adult',
         sync: r.sync as ConnectPersonRow['sync'],
         state: r.state as ConnectAccountState | null,
         accounts: r.accounts,
@@ -1247,9 +1454,9 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private supportChat({ externalUserId, ...c }: RemoteSupportChat): ConnectSupportChat {
-    const { chatId, displayName, audience, state, waiting, unread, last } = c;
+    const { chatId, displayName, state, waiting, unread, last } = c;
     const panel = this.supportPanels('all').get(c.panel) ?? c.panel;
-    return { chatId, panel, memberId: externalUserId, displayName, audience, state, waiting, unread, last };
+    return { chatId, panel, memberId: externalUserId, displayName, state, waiting, unread, last };
   }
 
   async supportList(
@@ -1282,20 +1489,10 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       'GET',
       `support/${encodeURIComponent(id)}${before ? `?before=${encodeURIComponent(before)}` : ''}`,
     );
-    const ids = [...new Set(r.messages.flatMap((m) => m.by ?? []))].filter((x) => /^[0-9a-f-]{36}$/i.test(x));
-    const names = new Map(
-      ids.length
-        ? (
-            await this.db
-              .select({ id: adminUsers.id, name: adminUsers.displayName })
-              .from(adminUsers)
-              .where(inArray(adminUsers.id, ids))
-          ).map((a) => [a.id, a.name])
-        : [],
-    );
+    const names = await this.adminNames(r.messages.map((m) => m.by));
     return {
       ...this.supportChat(r),
-      messages: r.messages.map((m) => ({ ...m, by: m.by ? (names.get(m.by) ?? 'Team') : null })),
+      messages: r.messages.map((m) => ({ ...m, by: m.by ? (names.get(idOf(m.by)) ?? 'Team') : null })),
       before: r.before,
       seenAt: r.seenAt,
     };
@@ -1315,92 +1512,108 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     return f;
   }
 
-  // ---- official content, moderation, log -------------------------------------------------------------------------
-  private async codes() {
-    const list = await this.segments();
-    const code = new Map(list.map((x) => [x.key, `g${x.no}`]));
-    const key = new Map(list.map((x) => [`g${x.no}`, x.key]));
+  // ---- complaints to the Grievance Officer (docs of SampConnect: panel-network.md → Complaints) -------------------
+  private grievance({ externalUserId, ...g }: RemoteGrievance): ConnectGrievance {
+    const { ticket, displayName, kind, text, state, createdAt, ackDueAt, dueAt } = g;
+    const { acknowledgedAt, resolvedAt, overdue, replies } = g;
     return {
-      toCodes: (segments: string[]) =>
-        segments.map((s) => {
-          const c = code.get(s);
-          if (!c) throw new BadRequestException(`Unknown segment ${s}`);
-          return c;
-        }),
-      toKeys: (groups: string[]) => groups.map((g) => key.get(g) ?? g),
-    };
-  }
-  private async mediaUrl() {
-    const base = (await this.setting()).baseUrl;
-    return (url: string) => `${base}/api${url}`;
-  }
-  private async postView(p: RemotePost): Promise<ConnectPostView> {
-    const [{ toKeys }, at] = await Promise.all([this.codes(), this.mediaUrl()]);
-    const { groups, ...audience } = p.audience;
-    return {
-      ...p,
-      media: p.media.map((m) => ({ ...m, url: at(m.url) })),
-      audience: { ...audience, segments: toKeys(groups) },
+      ticket,
+      panel: this.supportPanels('all').get(g.panel) ?? g.panel,
+      memberId: externalUserId,
+      displayName,
+      kind,
+      text,
+      state,
+      createdAt,
+      ackDueAt,
+      dueAt,
+      acknowledgedAt,
+      resolvedAt,
+      overdue,
+      replies,
     };
   }
 
-  async posts(actor: string, place: string, before?: string) {
-    const c = await this.client();
-    const q = new URLSearchParams({ place, ...(before ? { before } : {}) });
-    const r = await c.admin<{ items: RemotePost[]; next: string | null }>(actor, 'GET', `posts?${q}`);
-    return { items: await Promise.all(r.items.map((p) => this.postView(p))), next: r.next };
-  }
-  async createPost(actor: string, { audience, ...body }: ConnectPostCreate) {
-    const c = await this.client();
-    const { segments, ...who } = audience;
-    const groups = (await this.codes()).toCodes(segments);
-    return this.postView(
-      await c.admin<RemotePost>(actor, 'POST', 'posts', { ...body, audience: { ...who, groups } }),
-    );
-  }
-  async updatePost(actor: string, id: string, { audience, ...body }: ConnectPostUpdate) {
-    const c = await this.client();
-    let who: object = {};
-    if (audience) {
-      const { segments, ...rest } = audience;
-      who = { audience: { ...rest, groups: (await this.codes()).toCodes(segments) } };
-    }
-    return this.postView(await c.admin<RemotePost>(actor, 'PATCH', `posts/${id}`, { ...body, ...who }));
-  }
-  async addMedia(actor: string, bytes: Buffer) {
+  async grievances(
+    actor: string,
+    brand: BrandSelection,
+    q: ConnectGrievanceList,
+  ): Promise<ConnectGrievancePage> {
+    const query = new URLSearchParams({
+      state: q.state,
+      page: String(q.page),
+      panels: [...this.supportPanels(brand).keys()].join(','),
+      ...(q.q ? { q: q.q } : {}),
+    });
     const r = await (
       await this.client()
-    ).admin<{ mediaId: string; url: string }>(actor, 'POST', 'media', bytes);
-    return { mediaId: r.mediaId, url: (await this.mediaUrl())(r.url) };
+    ).admin<Omit<ConnectGrievancePage, 'items'> & { items: RemoteGrievance[] }>(
+      actor,
+      'GET',
+      `grievances?${query}`,
+    );
+    return { ...r, items: r.items.map((g) => this.grievance(g)) };
   }
 
-  /** Official content behind an address nobody can guess; only pictures and MP4 videos are passed on. */
-  async openMedia(key: string) {
-    const r = await (await this.client()).media(key);
-    if (!r || !/^(image\/(png|jpeg|webp)|video\/mp4)$/.test(r.type)) throw new NotFoundException();
-    return r;
-  }
-
-  private async communityView({ groups, ...c }: RemoteCommunity): Promise<ConnectCommunityView> {
-    return { ...c, segments: (await this.codes()).toKeys(groups) };
-  }
-  async communities(actor: string) {
-    const list = await (await this.client()).admin<RemoteCommunity[]>(actor, 'GET', 'communities');
-    return Promise.all(list.map((x) => this.communityView(x)));
-  }
-  async saveCommunity(actor: string, id: string | null, { segments, ...body }: ConnectCommunitySave) {
-    const c = await this.client();
-    const groups = (await this.codes()).toCodes(segments);
-    return this.communityView(
-      await c.admin<RemoteCommunity>(actor, id ? 'PUT' : 'POST', id ? `communities/${id}` : 'communities', {
-        ...body,
-        groups,
-      }),
+  /** One complaint with the names of the admins who answered. */
+  async openGrievance(actor: string, ticket: string): Promise<ConnectGrievance> {
+    return this.withNames(
+      await (await this.client()).admin<RemoteGrievance>(actor, 'GET', `grievances/${ticket}`),
     );
   }
 
-  async reports(actor: string, status: string) {
-    return (await this.client()).admin<ConnectReportQueue>(actor, 'GET', `reports?status=${status}`);
+  async answerGrievance(actor: string, ticket: string, body: ConnectGrievanceAnswer) {
+    return this.withNames(
+      await (await this.client()).admin<RemoteGrievance>(actor, 'POST', `grievances/${ticket}/answers`, body),
+    );
+  }
+
+  private async withNames(r: RemoteGrievance): Promise<ConnectGrievance> {
+    const g = this.grievance(r);
+    const names = await this.adminNames(g.replies.map((x) => x.by));
+    return { ...g, replies: g.replies.map((x) => ({ ...x, by: names.get(idOf(x.by)) ?? 'Team' })) };
+  }
+
+  /** The display names of the admins behind `madp:<id>` or a bare id. */
+  private async adminNames(by: (string | null)[]): Promise<Map<string, string>> {
+    const ids = [...new Set(by.map((x) => idOf(x ?? '')).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))];
+    if (!ids.length) return new Map();
+    const rows = await this.db
+      .select({ id: adminUsers.id, name: adminUsers.displayName })
+      .from(adminUsers)
+      .where(inArray(adminUsers.id, ids));
+    return new Map(rows.map((a) => [a.id, a.name]));
+  }
+
+  // ---- moderation, log, numbers ----------------------------------------------------------------------------------
+  private async queue(actor: string, status: string) {
+    return (await this.client()).admin<{ reports: RemoteReport[]; counts: Record<string, number> }>(
+      actor,
+      'GET',
+      `reports?status=${status}`,
+    );
+  }
+  async reports(actor: string, status: string): Promise<ConnectReportQueue> {
+    const r = await this.queue(actor, status);
+    return {
+      counts: r.counts,
+      reports: r.reports.map((x) => ({
+        ...x,
+        automatic: x.automatic ?? false,
+        removedBefore: x.removedBefore ?? 0,
+        // the link opens the file for anyone who has it: it stays here
+        media: x.media ? { mimeType: x.media.mimeType } : null,
+      })),
+    };
+  }
+  /** The photo or video of a reported status, for MADP's own screen, which loads nothing from other sites. */
+  async reportMedia(actor: string, id: string, status: string) {
+    const media = (await this.queue(actor, status)).reports.find((x) => x.reportId === id)?.media;
+    const path = /\/v1\/files\/[\w-]+\/[\w-]+\?exp=\d+&sig=[\w-]+$/.exec(media?.url ?? '')?.[0];
+    const f = path ? await (await this.client()).reviewFile(path) : null;
+    if (!f || !/^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm|quicktime))$/.test(f.type))
+      throw new NotFoundException('This photo or video is not available any more');
+    return f;
   }
   async actOnReport(actor: string, id: string, body: { action: string; note: string }) {
     return (await this.client()).admin<{ ok: true }>(
@@ -1415,33 +1628,26 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     const r = await (
       await this.client()
     ).admin<ConnectAuditPage>(actor, 'GET', `audit${before ? `?before=${encodeURIComponent(before)}` : ''}`);
-    const ids = [...new Set(r.items.flatMap((x) => /^madp:([0-9a-f-]{36})$/.exec(x.by ?? '')?.[1] ?? []))];
-    const names = new Map(
-      ids.length
-        ? (
-            await this.db
-              .select({ id: adminUsers.id, name: adminUsers.displayName })
-              .from(adminUsers)
-              .where(inArray(adminUsers.id, ids))
-          ).map((a) => [`madp:${a.id}`, a.name])
-        : [],
-    );
-    names.set(`madp:${CONNECT_ACTOR}`, 'MADP, by itself');
-    return { ...r, items: r.items.map((x) => ({ ...x, by: names.get(x.by ?? '') ?? x.by })) };
+    const names = await this.adminNames(r.items.map((x) => x.by));
+    names.set(CONNECT_ACTOR, 'MADP, by itself');
+    return { ...r, items: r.items.map((x) => ({ ...x, by: names.get(idOf(x.by ?? '')) ?? x.by })) };
   }
   async analytics(actor: string) {
     return (await this.client()).admin<ConnectAnalytics>(actor, 'GET', 'analytics');
   }
 }
 
+const known = (s: string[]) => s.filter((x): x is ConnectSection => x in CONNECT_SECTIONS);
+/** `madp:<id>` and a bare id are the same admin. */
+const idOf = (by: string) => by.replace(/^madp:/, '');
+
 function rulesOf(r: RemoteRules): ConnectRules {
   return {
     enabled: r.enabled,
-    sectionsOff: r.sectionsOff,
-    teenSections: r.teenSections,
+    // an older SampConnect still names sections that are gone
+    sectionsOff: known(r.sectionsOff),
     connectionRequests: r.connectionRequests,
     messaging: r.messaging,
-    attachments: r.attachments,
     maxFileBytes: r.maxFileBytes,
     noticeDays: r.noticeDays,
   };

@@ -428,6 +428,20 @@
       "when": 1798520296600,
       "tag": "0060_users_and_rights",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798554839571,
+      "tag": "0061_connect_redesign",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798556051710,
+      "tag": "0062_connect_access",
+      "breakpoints": true
     }
   ]
 }

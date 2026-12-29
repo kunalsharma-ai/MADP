@@ -2,12 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type {
   ConnectAccountState,
+  ConnectActiveCount,
   ConnectAnalytics,
   ConnectAuditPage,
-  ConnectCommunityView,
   ConnectOverview,
   ConnectPeoplePage,
-  ConnectPostView,
   ConnectReportQueue,
 } from '@madp/contracts';
 import { api } from '@/lib/api';
@@ -29,33 +28,29 @@ import {
   input,
   pill,
 } from '@/components/ui';
-import { CommunityEditor, CommunityRow, NewBox, PostEditor, PostRow } from './content';
-import { PersonAction, ReportActions } from './people-actions';
+import { PersonAction, ReportActions, ReportMedia } from './people-actions';
 import { AutoSwitch, ConnectionForm, PanelForm, RulesForm, RunButtons, SegmentCard } from './settings';
 
 export const metadata: Metadata = { title: 'SampConnect' };
 
-type View = ConnectOverview & { can: { manage: boolean; publish: boolean; moderate: boolean } };
+type View = ConnectOverview & { can: { manage: boolean; moderate: boolean } };
 const TABS = [
   ['overview', 'Accounts'],
+  ['numbers', 'Active accounts'],
   ['people', 'People'],
   ['panels', 'Panels'],
   ['settings', 'Settings'],
-  ['publish', 'Publish'],
-  ['vibe', 'Vibe'],
-  ['communities', 'Communities'],
   ['reports', 'Reports'],
-  ['numbers', 'Numbers'],
   ['log', 'Log'],
 ] as const;
 const STATE: Record<ConnectAccountState, { name: string; hint: string }> = {
   listed: { name: 'Listed', hint: 'In the Network; everything is open' },
   waiting: { name: 'Not joined yet', hint: 'Has an account, not shown to anyone' },
-  left: { name: 'Said no', hint: 'Opted out, or left inside SampConnect' },
-  teen: { name: 'Teen side', hint: 'With a parent’s yes' },
-  guardian: { name: 'Waiting for a parent', hint: 'Closed until a parent says yes' },
+  left: { name: 'Said no', hint: 'Said no to the notice, or deactivated SampConnect' },
+  teen: { name: 'Teens', hint: 'A parent said yes: games and the support team only' },
+  guardian: { name: 'Teens waiting', hint: 'Waiting for a parent’s yes' },
   suspended: { name: 'Suspended', hint: 'By a moderator' },
-  off: { name: 'Closed', hint: 'Not active on any panel that is on' },
+  off: { name: 'Closed', hint: 'Not active on any panel that is on, or deleted by the member' },
 };
 const SYNC = {
   pending: { name: 'Waiting', tone: 'neutral' },
@@ -93,7 +88,7 @@ export default async function ConnectPage({
       <PageHeader
         eyebrow="SampConnect"
         title="SampConnect control"
-        description="SampConnect in every member dashboard, run from here: accounts, switches, official posts, reports and the log. It has no other admin."
+        description="SampConnect in every member dashboard, run from here: accounts, switches, reports and the log. It has no other admin."
       />
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -161,10 +156,8 @@ export default async function ConnectPage({
           <Reports status={sp.status} />
         ) : tab === 'numbers' ? (
           <Numbers />
-        ) : tab === 'log' ? (
-          <Log before={sp.before} />
         ) : (
-          <Content place={tab === 'communities' ? 'community' : tab} before={sp.before} v={v} />
+          <Log before={sp.before} />
         )}
       </div>
     </>
@@ -326,7 +319,6 @@ async function People({ sp, canAct }: { sp: { show?: string; q?: string; page?: 
                 >
                   {p.personId.slice(0, 8)}
                 </Link>
-                {p.audience === 'teen' ? <Badge tone="accent">teen</Badge> : null}
               </td>
               <td className="px-5 py-2.5 text-[12.5px]">
                 {p.accounts.map((a) => (
@@ -374,101 +366,19 @@ function Settings({ v }: { v: View }) {
       {v.rules ? <RulesForm key={JSON.stringify(v.rules)} view={v.rules} ro={ro} /> : null}
       <Card>
         <CardHeader
-          title="Member types"
-          hint="Take a whole type out, or hide sections for it. SampConnect only sees a neutral code, never the word patient or caregiver."
+          title="Sections by member type"
+          hint="Hide sections for a type. SampConnect only sees a neutral code, never the word patient or caregiver."
+          action={
+            <Link className={btn.secondary} href="/connect-access">
+              Who may use it
+            </Link>
+          }
         />
         <ul className="divide-y divide-border">
           {v.segments.map((s) => (
             <SegmentCard key={`${s.key}:${s.enabled}:${s.sectionsOff.join()}`} s={s} ro={ro || !v.rules} />
           ))}
         </ul>
-      </Card>
-    </>
-  );
-}
-
-async function Content({
-  place,
-  before,
-  v,
-}: {
-  place: 'publish' | 'vibe' | 'community';
-  before?: string;
-  v: View;
-}) {
-  const q = new URLSearchParams({ place, ...(before && /^[a-f0-9]{24}$/i.test(before) ? { before } : {}) });
-  const [posts, communities] = await Promise.all([
-    api<{ items: ConnectPostView[]; next: string | null }>(`/connect/posts?${q}`),
-    place === 'community' ? api<ConnectCommunityView[]>('/connect/communities') : [],
-  ]);
-  const segments = v.segments.filter((s) => s.enabled).map(({ key, label }) => ({ key, label }));
-  const adults = v.segments.filter((s) => s.enabled && !s.minors).map(({ key, label }) => ({ key, label }));
-  const tab = place === 'community' ? 'communities' : place;
-  return (
-    <>
-      {place === 'community' ? (
-        <>
-          {v.can.publish ? (
-            <NewBox
-              title="New community"
-              hint="Only the team makes communities. Adults join them, read, react and vote."
-            >
-              <CommunityEditor segments={adults} />
-            </NewBox>
-          ) : null}
-          <Card>
-            <CardHeader title={`${fmt(communities.length)} communities`} />
-            {communities.length ? (
-              <ul className="divide-y divide-border">
-                {communities.map((c) => (
-                  <CommunityRow
-                    key={`${c.communityId}:${JSON.stringify(c)}`}
-                    c={c}
-                    segments={v.segments}
-                    canEdit={v.can.publish}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <EmptyState title="No community yet" />
-            )}
-          </Card>
-        </>
-      ) : null}
-      {v.can.publish ? (
-        <NewBox
-          title={
-            place === 'vibe' ? 'New question' : place === 'community' ? 'New post in a community' : 'New post'
-          }
-          hint="Only the team publishes. Members read, react, vote and save; they can’t write in public."
-        >
-          <PostEditor place={place} communities={communities} segments={segments} />
-        </NewBox>
-      ) : null}
-      <Card>
-        <CardHeader title={place === 'vibe' ? 'Questions' : 'Posts'} hint="Newest first" />
-        {posts.items.length ? (
-          <ul className="divide-y divide-border">
-            {posts.items.map((p) => (
-              <PostRow
-                key={`${p.postId}:${p.updatedAt}`}
-                post={p}
-                communities={communities}
-                segments={v.segments}
-                canEdit={v.can.publish}
-              />
-            ))}
-          </ul>
-        ) : (
-          <EmptyState title="Nothing here yet" />
-        )}
-        {posts.next ? (
-          <p className="px-5 py-4">
-            <Link className={btn.secondary} href={`/connect?tab=${tab}&before=${posts.next}`}>
-              Older
-            </Link>
-          </p>
-        ) : null}
       </Card>
     </>
   );
@@ -485,8 +395,8 @@ async function Reports({ status }: { status?: string }) {
   return (
     <Card>
       <CardHeader
-        title="Reports from members"
-        hint="What people reported about others. Suspending closes SampConnect for that person at once; their panel account stays."
+        title="Reports and checks"
+        hint="What people reported, and photos, videos and words SampConnect held back by itself. Nobody sees a held status until you decide. Suspending closes SampConnect for that person at once; their panel account stays."
         action={
           <span className="flex gap-2">
             {REPORT_TABS.map(([k, name]) => (
@@ -504,8 +414,15 @@ async function Reports({ status }: { status?: string }) {
               <p className="flex flex-wrap items-center gap-2 text-[13.5px] font-medium">
                 {x.subject?.displayName ?? 'Someone who left'}
                 <Badge tone="danger">{x.reason.replaceAll('_', ' ')}</Badge>
+                {x.automatic ? <Badge tone="accent">held by itself</Badge> : null}
+                {x.removedBefore ? (
+                  <Badge tone="danger">{fmt(x.removedBefore)} taken down before</Badge>
+                ) : null}
                 <span className="text-xs font-normal text-fg-3">
-                  {x.targetType} · reported by {x.reporter?.displayName ?? 'someone who left'} ·{' '}
+                  {x.targetType}
+                  {x.automatic
+                    ? ''
+                    : ` · reported by ${x.reporter?.displayName ?? 'someone who left'}`} ·{' '}
                   {fmtDate(x.createdAt)}
                   {x.alsoReported ? ` · ${fmt(x.alsoReported)} more reports about it` : ''}
                 </span>
@@ -524,6 +441,9 @@ async function Reports({ status }: { status?: string }) {
                   {x.snapshot}
                 </blockquote>
               ) : null}
+              {x.media ? (
+                <ReportMedia id={x.reportId} status={picked} video={x.media.mimeType.startsWith('video/')} />
+              ) : null}
               {x.resolution ? (
                 <p className="text-xs text-fg-3">
                   {x.resolution.action.replaceAll('_', ' ')}: {x.resolution.note} ({fmtDate(x.resolution.at)})
@@ -541,32 +461,98 @@ async function Reports({ status }: { status?: string }) {
   );
 }
 
+const share = (n: number, of: number) =>
+  of ? `${Math.round((n / of) * 100)}% of ${fmt(of)}` : 'No account yet';
+const TIMES = [
+  ['day', 'last 24 hours'],
+  ['week', 'last 7 days'],
+  ['month', 'last 30 days'],
+] as const;
+
 async function Numbers() {
   const a = await api<ConnectAnalytics>('/connect/analytics');
-  const sum = (k: 'opened' | 'connections' | 'messages' | 'reactions') =>
-    a.days.reduce((n, d) => n + d[k], 0);
+  const sum = (k: 'opened' | 'connections' | 'messages') => a.days.reduce((n, d) => n + d[k], 0);
+  const x = a.activity;
+  const rows: [string, ConnectActiveCount][] = x
+    ? x.panels.map((p): [string, ConnectActiveCount] => [p.name, p])
+    : [];
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Stat label="In the Network" value={fmt(a.totals.listed)} tone="teal" />
-        <Stat
-          label="Connections"
-          value={fmt(a.totals.connections)}
-          hint={`${fmt(a.totals.pendingRequests)} requests wait`}
-        />
-        <Stat label="Messages" value={fmt(a.totals.messages)} hint="Counted only. MADP can’t read them." />
-        <Stat label="Posts" value={fmt(a.totals.posts)} hint={`${fmt(a.totals.communities)} communities`} />
-      </div>
+      {x ? (
+        <>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <Stat label="Accounts" value={fmt(x.all.accounts)} hint={`${fmt(x.never)} never opened it`} />
+            {TIMES.map(([k, name]) => (
+              <Stat
+                key={k}
+                label={`Active, ${name}`}
+                value={fmt(x.all[k])}
+                tone={k === 'day' ? 'teal' : 'accent'}
+                hint={share(x.all[k], x.all.accounts)}
+              />
+            ))}
+          </div>
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <Card>
+              <CardHeader
+                title="Active by panel"
+                hint={`Active: opened or used SampConnect in that time. Someone on two panels counts in both, and once in the total. Counted ${fmtDate(x.at)}.`}
+              />
+              <Table head={['', 'Accounts', '24 hours', '7 days', '30 days']}>
+                {rows.map(([name, c]) => (
+                  <tr key={name}>
+                    <td className="px-5 py-2.5 font-medium">{name}</td>
+                    {[c.accounts, c.day, c.week, c.month].map((n, i) => (
+                      <td key={i} className="num px-5 py-2.5">
+                        {fmt(n)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </Table>
+            </Card>
+            <Card>
+              <CardHeader
+                title="Where the accounts stand"
+                hint="Panel accounts are not touched by any of these"
+              />
+              <dl className="grid gap-y-2 px-5 py-4 text-[13px]">
+                {(
+                  [
+                    ['Listed in the Network', x.states.listed],
+                    ['Not joined yet', x.states.waiting],
+                    ['Said no or deactivated', x.states.left],
+                    ['Suspended by the team', x.states.suspended],
+                    ['Closed with the panel account', x.states.off],
+                    ['Deleted by the member', x.deleted],
+                  ] as const
+                ).map(([name, n]) => (
+                  <div key={name} className="flex justify-between gap-3 border-b border-border pb-1.5">
+                    <dt className="text-fg-2">{name}</dt>
+                    <dd className="num font-semibold">{fmt(n)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          </div>
+        </>
+      ) : (
+        <Card>
+          <EmptyState title="Active accounts need the new SampConnect">
+            Update SampConnect to its newest build, then the numbers appear here by themselves.
+          </EmptyState>
+        </Card>
+      )}
       <Card>
         <CardHeader
           title={`Last ${a.days.length} days`}
-          hint={`${fmt(sum('opened'))} visits, ${fmt(sum('connections'))} new connections, ${fmt(sum('messages'))} messages, ${fmt(sum('reactions'))} reactions. Totals only, never about one person.`}
+          hint={`${fmt(sum('opened'))} visits, ${fmt(sum('connections'))} new connections, ${fmt(sum('messages'))} messages. In all ${fmt(a.totals.connections)} connections, ${fmt(a.totals.pendingRequests)} waiting requests and ${fmt(a.totals.messages)} messages. Counted only: MADP can’t read messages.`}
         />
-        <Table head={['Day', 'People who opened it', 'New connections', 'Messages', 'Reactions']}>
+        <Table head={['Day', 'People who opened it', 'New connections', 'Messages']}>
           {[...a.days].reverse().map((d) => (
             <tr key={d.day}>
               <td className="px-5 py-2">{d.day}</td>
-              {[d.opened, d.connections, d.messages, d.reactions].map((n, i) => (
+              {[d.opened, d.connections, d.messages].map((n, i) => (
                 <td key={i} className="num px-5 py-2">
                   {fmt(n)}
                 </td>

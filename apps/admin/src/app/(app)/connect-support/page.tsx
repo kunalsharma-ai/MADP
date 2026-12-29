@@ -142,7 +142,6 @@ export default async function ConnectSupportScreen({
                           {c.displayName}
                         </strong>
                         <Badge tone="teal">{c.panel.toUpperCase()}</Badge>
-                        {c.audience === 'teen' ? <Badge tone="neutral">teen</Badge> : null}
                         {c.unread ? <Badge tone="accent">{c.unread} new</Badge> : null}
                         {c.state === 'closed' ? <Badge tone="neutral">closed</Badge> : null}
                         <span className="ml-auto text-[11px] text-fg-3">
@@ -176,7 +175,7 @@ export default async function ConnectSupportScreen({
             <Card>
               <CardHeader
                 title={open.displayName}
-                hint={`Writes to ${team(open.panel)}${open.audience === 'teen' ? ' · teen' : ''} · ${open.state}`}
+                hint={`Writes to ${team(open.panel)} · ${open.state}`}
                 action={
                   <span className="flex gap-3 text-[12.5px]">
                     {brand === open.panel ? (

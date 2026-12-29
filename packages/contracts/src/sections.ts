@@ -463,6 +463,15 @@ const DEFS = [
     actions: { view: ['support.read'], edit: ['support.reply'] },
   },
   {
+    // What members write to the Grievance Officer: not for every support agent.
+    key: 'connect_grievances',
+    group: 'Support',
+    label: 'SampConnect complaints',
+    paths: ['/connect-grievances'],
+    scope: 'brand',
+    actions: { view: ['connect.moderate'], edit: ['connect.moderate'] },
+  },
+  {
     key: 'messages',
     group: 'Support',
     label: 'Portal messages',
@@ -515,13 +524,13 @@ const DEFS = [
     actions: { view: ['content.manage'], edit: ['content.manage'] },
   },
   {
-    // The team's own SampConnect. "Manage" may hold official live sessions there.
+    // The team's own SampConnect.
     key: 'sampconnect',
     group: 'SampConnect',
     label: 'SampConnect',
     paths: ['/connect/open'],
     scope: 'any',
-    actions: { view: [], manage: ['connect.publish'] },
+    actions: { view: [] },
   },
   {
     key: 'connect',
@@ -531,10 +540,17 @@ const DEFS = [
     scope: 'all',
     actions: {
       view: ['connect.read'],
-      create: ['connect.publish'],
-      edit: ['connect.publish'],
       manage: ['connect.manage', 'connect.moderate', 'audit.read'],
     },
+  },
+  {
+    // Who may use SampConnect: countries, panels, member types, single members.
+    key: 'connect_access',
+    group: 'SampConnect',
+    label: 'SAM Connect Access & Eligibility',
+    paths: ['/connect-access'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
   },
   {
     key: 'support_inbox',

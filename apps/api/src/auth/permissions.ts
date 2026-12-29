@@ -60,7 +60,6 @@ export const DEFAULT_ROLES: Record<
       'insights.read',
       'insights.review',
       'connect.read',
-      'connect.publish',
     ],
   },
   question_bank_editor: {
