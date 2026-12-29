@@ -125,7 +125,7 @@ export default async function ConnectSupportScreen({
         <div className={open ? 'grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]' : ''}>
           <Card>
             <CardHeader
-              title={`${fmt(r.total)} chats`}
+              title={`${fmt(r.total)} ${r.total === 1 ? 'chat' : 'chats'}`}
               hint={`${!brand || brand === 'all' ? 'All panels' : brand.toUpperCase()} · ${state === 'waiting' ? 'waiting longest first' : 'newest first'}`}
             />
             {r.items.length ? (
