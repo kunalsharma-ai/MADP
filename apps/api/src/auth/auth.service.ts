@@ -72,6 +72,17 @@ export class AuthService {
       await tx
         .insert(adminRoleGrants)
         .values(grants.map((g) => ({ adminId: row!.id, roleKey: g.role, brands: g.brands })));
+      // On a new database the first Super Admin of every brand is the Primary Super Admin.
+      if (grants.some((g) => g.role === 'super_admin' && !g.brands?.length))
+        await tx
+          .update(adminUsers)
+          .set({ isPrimary: true })
+          .where(
+            and(
+              eq(adminUsers.id, row!.id),
+              sql`not exists (select 1 from ${adminUsers} p where p.is_primary)`,
+            ),
+          );
       return row!.id;
     });
   }
@@ -279,6 +290,7 @@ export class AuthService {
       brandPermissions: p.brandPermissions,
       brands: p.brands,
       mfaEnabled: user.mfaEnabled,
+      isPrimary: user.isPrimary,
     };
   }
 

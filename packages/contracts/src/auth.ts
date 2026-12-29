@@ -216,6 +216,8 @@ export const SessionUser = z.object({
   /** Brands the admin may pick in the brand switcher. */
   brands: z.array(PanelCode),
   mfaEnabled: z.boolean(),
+  /** The Primary Super Admin: the one account no other admin can change. */
+  isPrimary: z.boolean(),
 });
 export type SessionUser = z.infer<typeof SessionUser>;
 

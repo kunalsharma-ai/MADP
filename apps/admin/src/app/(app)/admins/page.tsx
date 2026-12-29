@@ -13,6 +13,7 @@ interface AdminRow {
   email: string;
   displayName: string;
   isActive: boolean;
+  isPrimary: boolean;
   mfaEnabled: boolean;
   lastLoginAt: string | null;
   lockedUntil: string | null;
@@ -98,7 +99,10 @@ export default async function AdminsPage() {
             {admins.map((a) => (
               <tr key={a.id} className="align-top">
                 <td className="px-5 py-2.5">
-                  <p className="text-fg">{a.displayName}</p>
+                  <p className="flex flex-wrap items-center gap-1.5 text-fg">
+                    {a.displayName}
+                    {a.isPrimary ? <Badge tone="accent">Primary Super Admin</Badge> : null}
+                  </p>
                   <p className="font-mono text-[11px] text-fg-3">{a.email}</p>
                 </td>
                 <td className="px-5 py-2.5 text-[12px]">
@@ -122,14 +126,22 @@ export default async function AdminsPage() {
                   ) : null}
                 </td>
                 <td className="px-5 py-2.5">
-                  <AdminRowActions
-                    id={a.id}
-                    email={a.email}
-                    isActive={a.isActive}
-                    isSelf={a.id === me.id}
-                    grants={a.grants}
-                    roles={roles.map((r) => ({ key: r.key, name: r.name }))}
-                  />
+                  {a.isPrimary ? (
+                    <p className="max-w-52 text-right text-[12px] text-fg-3">
+                      {a.id === me.id
+                        ? 'This is you. Nobody else can change this account.'
+                        : 'Only the owner can change this account.'}
+                    </p>
+                  ) : (
+                    <AdminRowActions
+                      id={a.id}
+                      email={a.email}
+                      isActive={a.isActive}
+                      isSelf={a.id === me.id}
+                      grants={a.grants}
+                      roles={roles.map((r) => ({ key: r.key, name: r.name }))}
+                    />
+                  )}
                 </td>
               </tr>
             ))}

@@ -1652,3 +1652,12 @@ archive and un-archive send nothing: no text was approved for them. MADP only. N
 Opening any chat on Support, Team chat showed "This screen could not load": the server page called `assigneeLabel()` from
 a client file. The helper now sits in `tickets/assignee.ts`, and `client-boundary.test.ts` fails if a server file imports
 a plain function from a client file again. MADP only; T2O and MHO still have no team chat. Not deployed.
+
+## Primary Super Admin (2026-12-29)
+
+Kunal asked for the existing login to be the Primary Super Admin. Migration 0057 marks the oldest active Super Admin of
+every brand (`admin_user.is_primary`, one at most by a unique index); on a new database the first one made is it. No
+other admin can rename, re-role, disable, reset or sign out that account: the API refuses it whatever they hold and
+audits changes and resets that were tried. The owner keeps full control over everyone else. The console shows a
+**Primary Super Admin** badge on Admins & roles and in the menu. No API route sets it; the server's
+`reset-admin-password` command still works if the owner loses access. MADP only. Not deployed.
