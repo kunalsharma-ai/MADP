@@ -450,3 +450,139 @@ export const PanelConnectMembers = z.object({
   ),
 });
 export type PanelConnectMembers = z.infer<typeof PanelConnectMembers>;
+
+// ---- profiles: attributes, status badges and checked titles --------------------------------------------------------
+
+/** Who somebody is on SampConnect ("Sales Executive", "Cardiologist"). The person picks; MADP keeps the list. */
+export const CONNECT_ATTRIBUTE_GROUPS = {
+  consumer: 'Everyday life',
+  professional: 'Work and business',
+  healthcare: 'Healthcare professionals',
+  caregiver: 'Caregivers',
+  patient: 'Living with a condition',
+} as const;
+export type ConnectAttributeGroup = keyof typeof CONNECT_ATTRIBUTE_GROUPS;
+const attributeGroups = Object.keys(CONNECT_ATTRIBUTE_GROUPS) as [ConnectAttributeGroup];
+export const CONNECT_BADGE_COLORS = {
+  green: 'Green',
+  blue: 'Blue',
+  violet: 'Violet',
+  pink: 'Pink',
+  orange: 'Orange',
+  red: 'Red',
+  slate: 'Grey',
+  gold: 'Gold',
+} as const;
+export type ConnectBadgeColor = keyof typeof CONNECT_BADGE_COLORS;
+const badgeColors = Object.keys(CONNECT_BADGE_COLORS) as [ConnectBadgeColor];
+/** What a badge counts as in search and for job news. */
+export const CONNECT_BADGE_MEANINGS = {
+  open_to_work: 'Open to work',
+  freelance: 'Freelance',
+  part_time: 'Part-time',
+  full_time: 'Full-time',
+  consulting: 'Consulting',
+  hiring: 'Hiring',
+  collaboration: 'Collaboration',
+  partnership: 'Partnership',
+  networking: 'Networking',
+  internship: 'Internship',
+  offering_internship: 'Offers an internship',
+  none: 'Nothing special',
+} as const;
+export type ConnectBadgeMeaning = keyof typeof CONNECT_BADGE_MEANINGS;
+const badgeMeanings = Object.keys(CONNECT_BADGE_MEANINGS) as [ConnectBadgeMeaning];
+
+export const ConnectOptionId = z
+  .string()
+  .min(2)
+  .max(60)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+/** The id a new one gets from its name. */
+export const connectOptionId = (label: string) =>
+  label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 60)
+    .replace(/^-|-$/g, '');
+const plain = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(2)
+    .max(max)
+    .regex(/^[^<>@]*$/, 'Leave out < > and @');
+
+export const ConnectAttributeSave = z.strictObject({
+  label: plain(60),
+  group: z.enum(attributeGroups),
+  /** A title somebody needs proof for: "Self-declared" stands beside it until it is checked. */
+  credential: z.boolean(),
+  active: z.boolean(),
+  /** Other words people search for. */
+  words: z.array(z.string().trim().min(1).max(40)).max(12),
+  /** The name is new: refused when the id is taken. */
+  add: z.boolean().default(false),
+  reason: Reason,
+});
+export type ConnectAttributeSave = z.input<typeof ConnectAttributeSave>;
+export const ConnectBadgeSave = z.strictObject({
+  label: plain(40),
+  color: z.enum(badgeColors),
+  meanings: z.array(z.enum(badgeMeanings)).max(4),
+  active: z.boolean(),
+  add: z.boolean().default(false),
+  reason: Reason,
+});
+export type ConnectBadgeSave = z.input<typeof ConnectBadgeSave>;
+export const ConnectProfileSwitches = z.strictObject({
+  badgesOn: z.boolean().optional(),
+  customBadges: z.boolean().optional(),
+  verificationOn: z.boolean().optional(),
+  reason: Reason,
+});
+export type ConnectProfileSwitches = z.infer<typeof ConnectProfileSwitches>;
+
+export interface ConnectAttribute {
+  id: string;
+  label: string;
+  group: ConnectAttributeGroup;
+  credential: boolean;
+  active: boolean;
+  words: string[];
+}
+export interface ConnectBadgeOption {
+  id: string;
+  label: string;
+  meanings: ConnectBadgeMeaning[];
+  color: ConnectBadgeColor;
+  active: boolean;
+}
+export interface ConnectProfileOptions {
+  attributes: ConnectAttribute[];
+  badges: ConnectBadgeOption[];
+  badgesOn: boolean;
+  customBadges: boolean;
+  verificationOn: boolean;
+}
+
+/** Somebody asks to have a title checked; `note` is what they wrote about it. */
+export interface ConnectTitleCheck {
+  id: string;
+  displayName: string;
+  label: string;
+  note: string;
+  askedAt: string;
+  state: 'waiting' | 'verified' | 'refused';
+  decidedAt: string | null;
+  decidedBy: string | null;
+  answer: string | null;
+}
+export const ConnectTitleCheckId = z.string().regex(/^[a-f0-9]{24}:[a-z0-9-]{2,60}$/);
+export const ConnectTitleDecision = z.strictObject({
+  verified: z.boolean(),
+  /** The member reads this. */
+  note: z.string().trim().max(300).optional(),
+  reason: Reason,
+});
+export type ConnectTitleDecision = z.infer<typeof ConnectTitleDecision>;

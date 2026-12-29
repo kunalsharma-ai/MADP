@@ -15,6 +15,8 @@ import { Connect } from '../src/connect/connect.service.js';
 import { ConnectAccessControl } from '../src/connect/connect-access.service.js';
 import { ConnectorRegistry } from '../src/connectors/connector-registry.js';
 import { FieldCrypto } from '../src/crypto/field-crypto.js';
+import { IngestionService } from '../src/ingestion/ingestion.service.js';
+import { Mongo } from '../src/mongo/mongo.js';
 import { startTestApp } from './helpers.js';
 
 /**
@@ -92,6 +94,33 @@ function fakeConnect() {
     checks: null as object[] | null,
     mediaAt: 'https://connect.example.invalid/api',
     mediaType: 'image/png',
+    wanted: [] as string[],
+    /** Those who are not in SampConnect after all. */
+    notJoined: new Set<string>(),
+  };
+  const options = {
+    attributes: [
+      { id: 'gamer', label: 'Gamer', group: 'consumer', credential: false, active: true, words: ['games'] },
+    ] as Record<string, unknown>[],
+    badges: [
+      { id: 'hiring', label: 'Hiring', meanings: ['hiring'], color: 'violet', active: true },
+    ] as Record<string, unknown>[],
+    badgesOn: true,
+    customBadges: true,
+    verificationOn: true,
+  };
+  const check = {
+    id: `${'a'.repeat(24)}:cardiologist`,
+    userId: 'a'.repeat(24),
+    displayName: 'Demo Member',
+    attributeId: 'cardiologist',
+    label: 'Cardiologist',
+    note: 'Register number 123',
+    askedAt: '2026-12-29T03:00:00.000Z',
+    state: 'waiting',
+    decidedAt: null as string | null,
+    decidedBy: null as string | null,
+    answer: null as string | null,
   };
   const AT = '2026-12-29T03:00:00.000Z';
   const grievances = ['t2o', 'mfr', 'mho'].map((panel, i) => ({
@@ -162,6 +191,28 @@ function fakeConnect() {
     if (p === 'knocks' && !ctl.old) return send(200, { knocks: ctl.door });
     if (p.startsWith('country-checks') && ctl.checks)
       return send(200, { total: ctl.checks.length, page: 1, pageSize: 50, items: ctl.checks });
+    if (p === 'basics/wanted' && !ctl.old) return send(200, { personIds: ctl.wanted });
+    if (p === 'basics')
+      return send(200, {
+        outcomes: (json.people as { personId: string }[]).map(({ personId }) => {
+          ctl.wanted = ctl.wanted.filter((x) => x !== personId);
+          return { personId, result: ctl.notJoined.has(personId) ? 'not_joined' : 'saved' };
+        }),
+      });
+    if (p === 'profile-options' && !ctl.old) {
+      if (req.method === 'PATCH') Object.assign(options, json);
+      return send(200, options);
+    }
+    if (p === 'verifications') return send(200, { items: [check] });
+    if (p === `verifications/${encodeURIComponent(check.id)}`) {
+      Object.assign(check, {
+        state: json.verified ? 'verified' : 'refused',
+        decidedAt: check.askedAt,
+        decidedBy: `madp:${String(req.headers['x-madp-actor'])}`,
+        answer: json.note ?? null,
+      });
+      return send(200, { ok: true });
+    }
     if (p === 'knocks/answers') {
       for (const a of json.answers)
         ctl.door = ctl.door.filter((k) => k.panel !== a.panel || k.externalUserId !== a.externalUserId);
@@ -292,7 +343,7 @@ function fakeConnect() {
     }
     return no(404, 'Not found');
   });
-  return { server, people, panels, keys, settings, calls, ctl };
+  return { server, people, panels, keys, settings, calls, ctl, options };
 }
 
 /** The panels' side of contract 1.21.0. */
@@ -1175,6 +1226,238 @@ describe('Connect, run from MADP', () => {
     }).expect(200);
     expect(sc.calls.at(-1)!.body).toEqual({ action: 'remove_content', note: 'Not allowed' });
     expect(await audit('connect.report.remove_content')).toMatchObject({ reason: 'Not allowed' });
+  });
+
+  describe('the basic profile', () => {
+    type Sent = {
+      people: { personId: string; fields: Record<string, { value: string; verified: boolean }> }[];
+    };
+    const sent = () => sc.calls.filter((c) => c.path === '/admin/basics').map((c) => c.body as Sent);
+    let who: string;
+    const answer = (panel: Brand, member: string, question: string, values: string[], at: string) =>
+      t.app.get(Mongo).profileAnswers.updateOne(
+        { panel, dataMode: 'live', sourceMemberId: member, sourceQuestionId: question },
+        {
+          $set: {
+            personId: who,
+            questionVersion: 1,
+            values,
+            sensitivity: 'standard',
+            sourceUpdatedAt: new Date(at),
+            ingestedAt: new Date(),
+            importJobId: 'x',
+          },
+        },
+        { upsert: true },
+      );
+    beforeAll(async () => {
+      // an earlier test may have changed what is on: everything open again
+      await setAccess({ panelsOff: [] });
+      await call('put', '/auto', { on: true, reason: REASON }).expect(200);
+      who = await person({ t2o: 'b1', mfr: 'b2', mho: 'b3' });
+      await sql.query(
+        `update source_identity set phone_verification = 'verified', gender = 'female', phone_enc = $2, source_updated_at = '2026-01-01' where master_person_id = $1 and panel = 'mfr'`,
+        [who, t.app.get(FieldCrypto).encrypt('+15550002222')],
+      );
+      await run('provision');
+      await t.app.get(Mongo).questionVersions.insertOne({
+        panel: 'mho',
+        dataMode: 'live',
+        sourceQuestionId: 'patient-jobrole',
+        version: 1,
+        contentHash: 'x',
+        label: 'Job title',
+        type: 'select',
+        parent: null,
+        sourceCategories: [],
+        options: [{ value: '3d-artist', label: '3D artist', parentValues: [], isExclusive: false }],
+        questionnaires: [],
+        sensitivity: 'special_category',
+        firstSeenAt: new Date(),
+        importJobId: 'x',
+      });
+      await answer('mho', 'b3', 'patient-jobrole', ['3d-artist'], '2026-06-01');
+      await answer('t2o', 'b1', 'jobrole', ['Painter'], '2026-01-01');
+      await answer('t2o', 'b1', 'hobbies', ['Acting', 'Chess'], '2026-01-01');
+      await answer('mho', 'b3', 'sector', ['Private'], '2026-01-01');
+      // MADP keeps no copy of this list
+      await answer('mho', 'b3', 'employment-department', ['human-resources'], '2026-01-01');
+      for (const q of ['religion', 'ethnicity', 'hhi', 'diabetes-type', 'cg-condition'])
+        await answer('mho', 'b3', q, ['SECRET'], '2026-06-01');
+    }, 60_000);
+    beforeEach(() => {
+      sc.ctl.wanted = [];
+      sc.ctl.notJoined.clear();
+    });
+
+    it('goes only for those SampConnect asks for, and never a health or survey answer', async () => {
+      await connect.tick();
+      expect(sent()).toHaveLength(0);
+      sc.ctl.wanted = [who];
+      expect(await connect.sendWantedBasics()).toBe(1);
+      const [{ people }] = sent() as [Sent];
+      expect(people).toHaveLength(1);
+      const { fields } = people[0]!;
+      expect(Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v.value]))).toMatchObject({
+        firstName: 'Asha',
+        lastName: 'Devi',
+        dateOfBirth: '1990-01-01',
+        gender: 'Female',
+        country: 'IN',
+        city: 'Pune',
+        state: 'Maharashtra',
+        occupation: '3D artist',
+        hobbies: 'Acting, Chess',
+        department: 'Human resources',
+      });
+      // the number a panel checked wins, and says so
+      expect(fields.mobile).toMatchObject({ value: '+15550002222', verified: true });
+      expect(fields.email!.verified).toBe(false);
+      expect(fields).not.toHaveProperty('specialisation');
+      expect(JSON.stringify(fields)).not.toMatch(/SECRET|mho|t2o|mfr|patient/);
+      const row = (await sql.query('select * from connect_basics where person_id = $1', [who])).rows[0];
+      expect(JSON.stringify(row)).not.toMatch(/Asha|555/);
+    });
+
+    it('follows a change on the panel, and nothing goes twice', async () => {
+      await connect.refreshBasics();
+      expect(sent()).toHaveLength(0);
+      await answer('t2o', 'b1', 'hobbies', ['Chess'], '2026-07-01');
+      expect(await connect.refreshBasics()).toBe(1);
+      expect(sent()[0]!.people[0]!.fields.hobbies!.value).toBe('Chess');
+    });
+
+    it('takes the alternate contact encrypted, never into MongoDB', async () => {
+      const ingest = t.app.get(IngestionService) as unknown as {
+        ingestAnswers: (...a: unknown[]) => Promise<number>;
+      };
+      const say = (q: string, v: string) => ({
+        sourceMemberId: 'b1',
+        sourceQuestionId: q,
+        values: v ? [v] : [],
+        sourceUpdatedAt: null,
+      });
+      const take = (answers: object[]) =>
+        ingest.ingestAnswers('t2o', 'live', 'x', answers, new Map([['b1', who]]), new Map());
+      const three = [
+        say('alternate-email', 'other@example.invalid'),
+        say('alternate-phone', '15550003333'),
+        say('zipcode', '411001'),
+        say('mail', 'main@example.invalid'),
+      ];
+      expect(await take(three)).toBe(1);
+      expect(await take(three)).toBe(0);
+      const kept = await t.app.get(Mongo).profileAnswers.find({ sourceMemberId: 'b1' }).toArray();
+      expect(JSON.stringify(kept)).not.toMatch(/example\.invalid|1555000|411001/);
+      const enc = (
+        await sql.query(
+          `select extra_contact_enc e from source_identity where panel = 't2o' and source_member_id = 'b1'`,
+        )
+      ).rows[0].e as string;
+      expect(enc).not.toContain('411001');
+      await connect.refreshBasics();
+      expect(sent()[0]!.people[0]!.fields).toMatchObject({
+        altEmail: { value: 'other@example.invalid', verified: false },
+        altMobile: { value: '15550003333' },
+        postalCode: { value: '411001' },
+      });
+      await take([say('zipcode', '')]);
+      sc.calls.length = 0;
+      await connect.refreshBasics();
+      expect(sent()[0]!.people[0]!.fields).not.toHaveProperty('postalCode');
+    });
+
+    it('stops for who left, and leaves an older SampConnect alone', async () => {
+      sc.ctl.notJoined.add(who);
+      await answer('t2o', 'b1', 'hobbies', ['Acting'], '2026-08-01');
+      await connect.refreshBasics();
+      expect((await sql.query('select 1 from connect_basics where person_id = $1', [who])).rowCount).toBe(0);
+      sc.ctl.old = true;
+      try {
+        expect(await connect.sendWantedBasics()).toBeNull();
+      } finally {
+        sc.ctl.old = false;
+      }
+      const asked = sc.calls.length;
+      expect(await connect.sendWantedBasics()).toBeNull();
+      expect(sc.calls).toHaveLength(asked);
+    });
+  });
+
+  describe('attributes, badges and titles', () => {
+    const attribute = {
+      label: 'Sales Executive',
+      group: 'professional',
+      credential: false,
+      active: true,
+      words: ['selling'],
+      reason: REASON,
+    };
+    it('are read by who sees SampConnect and changed by a Super Admin only, one at a time', async () => {
+      expect((await call('get', '/profiles', undefined, 'manager').expect(200)).body.attributes).toHaveLength(
+        1,
+      );
+      await call('put', '/profiles/attributes/sales-executive', attribute, 'manager').expect(403);
+      await call('get', '/profiles/checks', undefined, 'manager').expect(403);
+      await call('put', '/profiles/attributes/sales-executive', attribute).expect(404);
+      await call('put', '/profiles/attributes/sales-executive', { ...attribute, add: true }).expect(200);
+      await call('put', '/profiles/attributes/sales-executive', { ...attribute, add: true }).expect(409);
+      await call('put', '/profiles/attributes/gamer', { ...attribute, group: 'consumer' }).expect(409);
+      await call('put', '/profiles/attributes/x-y', { ...attribute, label: '<b>', add: true }).expect(400);
+      await call('put', '/profiles/attributes/sales-executive', { ...attribute, active: false }).expect(200);
+      expect(sc.options.attributes).toEqual([
+        expect.objectContaining({ id: 'gamer' }),
+        expect.objectContaining({ id: 'sales-executive', active: false, words: ['selling'] }),
+      ]);
+      expect(sc.options.attributes[1]).not.toHaveProperty('reason');
+      expect(await audit('connect.profiles.attribute')).toMatchObject({
+        target_id: 'sales-executive',
+        before: { active: true },
+        after: { active: false },
+        reason: REASON,
+      });
+    });
+
+    it('switch badges off for everyone, and add one with its meaning', async () => {
+      const badge = {
+        label: 'Mentor',
+        color: 'gold',
+        meanings: ['networking'],
+        active: true,
+        reason: REASON,
+      };
+      await call('put', '/profiles/badges/mentor', { ...badge, add: true }).expect(200);
+      expect(sc.options.badges.at(-1)).toMatchObject({ id: 'mentor', meanings: ['networking'] });
+      await call('patch', '/profiles/switches', { customBadges: false, reason: REASON }).expect(200);
+      expect(sc.options).toMatchObject({ badgesOn: true, customBadges: false });
+      expect(await audit('connect.profiles.switches')).toMatchObject({
+        before: { customBadges: true },
+        after: { customBadges: false },
+      });
+    });
+
+    it('check a title with a reason, and show who decided', async () => {
+      const { items } = (await call('get', '/profiles/checks').expect(200)).body;
+      expect(items[0]).toMatchObject({ label: 'Cardiologist', state: 'waiting' });
+      expect(items[0]).not.toHaveProperty('userId');
+      const path = `/profiles/checks/${encodeURIComponent(items[0].id)}`;
+      await call('post', path, { verified: true }).expect(400);
+      await call('post', path, { verified: true, note: 'Found', reason: REASON }).expect(200);
+      expect(sc.calls.at(-1)!.body).toEqual({ verified: true, note: 'Found' });
+      const after = (await call('get', '/profiles/checks').expect(200)).body.items[0];
+      expect(after.state).toBe('verified');
+      expect(after.decidedBy).not.toMatch(/madp:|^An admin$/);
+      expect(await audit('connect.profiles.title_verified')).toMatchObject({ reason: REASON });
+    });
+
+    it('say it when SampConnect is an older build', async () => {
+      sc.ctl.old = true;
+      try {
+        expect((await call('get', '/profiles').expect(409)).body.message).toMatch(/newest build/);
+      } finally {
+        sc.ctl.old = false;
+      }
+    });
   });
 
   describe('complaints to the Grievance Officer', () => {

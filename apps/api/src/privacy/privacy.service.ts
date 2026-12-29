@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { DataMode, PanelCode, PrivacyRequestCreate } from '@madp/contracts';
+import { extraOf } from '../connect/connect-basics.js';
 import { Database } from '../db/database.js';
 import { Mongo } from '../mongo/mongo.js';
 import { contactPreferences, erasureHolds, privacyRequestEvents, privacyRequests } from '../db/schema.js';
@@ -248,6 +249,7 @@ export class PrivacyService implements OnModuleInit {
     const identities = (
       await this.db.execute<Record<string, string | null>>(sql`
       select si.panel, si.source_member_id, si.email_enc, si.phone_enc, si.first_name_enc, si.last_name_enc, si.date_of_birth_enc,
+        si.extra_contact_enc,
         si.country, si.state, si.city, si.gender, si.timezone, pm.status as membership_status, pm.joined_at
       from source_identity si join panel_membership pm on pm.source_identity_id = si.id
       where pm.master_person_id = ${personId} and pm.data_mode = ${mode} and si.panel = any(${list}::text[])`)
@@ -261,6 +263,7 @@ export class PrivacyService implements OnModuleInit {
       firstName: this.crypto.decrypt(i.first_name_enc),
       lastName: this.crypto.decrypt(i.last_name_enc),
       dateOfBirth: this.crypto.decrypt(i.date_of_birth_enc),
+      otherContact: extraOf(this.crypto, i.extra_contact_enc ?? null),
       country: i.country,
       state: i.state,
       city: i.city,

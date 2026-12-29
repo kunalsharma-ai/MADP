@@ -37,7 +37,8 @@ export interface ConnectPerson {
   segments: string[];
   /**
    * What goes to SampConnect: name, photo, city and country, as on the panel. No e-mail, phone, date of birth, panel
-   * answers or segment names; of a teen only the first name.
+   * answers or segment names; of a teen only the first name. The basic profile follows once a member agreed to
+   * SampConnect's terms (connect-basics.ts).
    */
   payload: {
     personId: string;

@@ -7,9 +7,11 @@ import type {
   ConnectAuditPage,
   ConnectOverview,
   ConnectPeoplePage,
+  ConnectProfileOptions,
   ConnectReportQueue,
+  ConnectTitleCheck,
 } from '@madp/contracts';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { panelName } from '@/lib/panel-names';
 import {
   Badge,
@@ -29,6 +31,7 @@ import {
   pill,
 } from '@/components/ui';
 import { PersonAction, ReportActions, ReportMedia } from './people-actions';
+import { AttributeList, BadgeList, ProfileSwitches, TitleChecks } from './profiles';
 import { AutoSwitch, ConnectionForm, PanelForm, RulesForm, RunButtons, SegmentCard } from './settings';
 
 export const metadata: Metadata = { title: 'SampConnect' };
@@ -39,6 +42,7 @@ const TABS = [
   ['numbers', 'Active accounts'],
   ['people', 'People'],
   ['panels', 'Panels'],
+  ['profiles', 'Profiles'],
   ['settings', 'Settings'],
   ['reports', 'Reports'],
   ['log', 'Log'],
@@ -152,6 +156,8 @@ export default async function ConnectPage({
               {v.connection.problem ?? 'Paste its code in Settings first.'}
             </EmptyState>
           </Card>
+        ) : tab === 'profiles' ? (
+          <Profiles canEdit={v.can.manage} />
         ) : tab === 'reports' ? (
           <Reports status={sp.status} />
         ) : tab === 'numbers' ? (
@@ -380,6 +386,38 @@ function Settings({ v }: { v: View }) {
           ))}
         </ul>
       </Card>
+    </>
+  );
+}
+
+async function Profiles({ canEdit }: { canEdit: boolean }) {
+  let options: ConnectProfileOptions;
+  let checks: ConnectTitleCheck[] = [];
+  try {
+    [options, checks] = await Promise.all([
+      api<ConnectProfileOptions>('/connect/profiles'),
+      canEdit
+        ? api<{ items: ConnectTitleCheck[] }>('/connect/profiles/checks').then((r) => r.items)
+        : Promise.resolve([]),
+    ]);
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    return (
+      <Card>
+        <EmptyState title="Profiles can’t be managed right now">{e.message}</EmptyState>
+      </Card>
+    );
+  }
+  return (
+    <>
+      {canEdit ? <TitleChecks items={checks} /> : null}
+      <ProfileSwitches
+        key={JSON.stringify([options.badgesOn, options.customBadges, options.verificationOn])}
+        o={options}
+        ro={!canEdit}
+      />
+      <AttributeList items={options.attributes} ro={!canEdit} />
+      <BadgeList items={options.badges} ro={!canEdit} />
     </>
   );
 }

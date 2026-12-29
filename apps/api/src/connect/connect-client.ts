@@ -20,7 +20,8 @@ export class ConnectClient {
 
   /** MADP's own calls. `by` is the admin's id, for the log on the other side. */
   admin<T>(by: string, method: string, path: string, body?: unknown): Promise<T> {
-    const wait = path === 'people' ? Math.max(this.timeoutMs, PEOPLE_TIMEOUT_MS) : this.timeoutMs;
+    const wait =
+      path === 'people' || path === 'basics' ? Math.max(this.timeoutMs, PEOPLE_TIMEOUT_MS) : this.timeoutMs;
     return this.send<T>(`/admin/${path}`, method, { 'x-madp-actor': by }, body, wait);
   }
 
