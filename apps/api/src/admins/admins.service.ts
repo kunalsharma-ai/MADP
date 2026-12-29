@@ -152,6 +152,7 @@ export class AdminsService {
       email: u.email,
       displayName: u.displayName,
       isActive: u.isActive,
+      isPrimary: u.isPrimary,
       mfaEnabled: u.mfaEnabled,
       lastLoginAt: u.lastLoginAt,
       lockedUntil: u.lockedUntil,
@@ -159,6 +160,25 @@ export class AdminsService {
         .filter((g) => g.adminId === u.id)
         .map((g) => ({ role: g.roleKey, brands: g.brands?.length ? g.brands : null })),
     }));
+  }
+
+  /** The Primary Super Admin's account is changed only by its owner, whatever the other admin holds. */
+  private async assertNotPrimary(
+    actor: Principal,
+    user: typeof adminUsers.$inferSelect,
+    action: string,
+    req: Request,
+  ) {
+    if (!user.isPrimary || user.id === actor.id) return;
+    await this.audit.record({
+      ...AuditService.fromRequest(req),
+      action,
+      outcome: 'denied',
+      targetType: 'admin_user',
+      targetId: user.id,
+      metadata: { reason: 'primary_super_admin' },
+    });
+    throw new ForbiddenException('Nobody else can change the Primary Super Admin');
   }
 
   /** New admin with a one-time password, shown once. Two-factor enrolment is forced at first sign-in. */
@@ -188,6 +208,7 @@ export class AdminsService {
   async updateAdmin(actor: Principal, id: string, body: AdminUpdate, req: Request) {
     const user = await this.database.db.query.adminUsers.findFirst({ where: eq(adminUsers.id, id) });
     if (!user) throw new NotFoundException();
+    await this.assertNotPrimary(actor, user, 'admins.update', req);
     if (id === actor.id && (body.grants || body.isActive === false))
       throw new ForbiddenException('Ask another Super Admin to change your own roles or status');
     const current = await this.auth.accessOf(id);
@@ -242,6 +263,7 @@ export class AdminsService {
     if (id === actor.id) throw new ForbiddenException('Change your own password under My account');
     const user = await this.database.db.query.adminUsers.findFirst({ where: eq(adminUsers.id, id) });
     if (!user) throw new NotFoundException();
+    await this.assertNotPrimary(actor, user, 'admins.password_reset', req);
     if (!covers(actor, await this.auth.accessOf(id)))
       throw new ForbiddenException('This admin holds permissions you do not');
     const oneTimePassword = randomBytes(15).toString('base64url');

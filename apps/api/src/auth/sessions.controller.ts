@@ -10,7 +10,7 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
-import { and, desc, eq, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne, notInArray, or } from 'drizzle-orm';
 import {
   SessionPolicyUpdate,
   SessionRevoke,
@@ -138,7 +138,7 @@ export class SessionsController {
       }));
   }
 
-  /** Signs out one session, or everyone except the admin pressing the button. */
+  /** Signs out one session, or everyone except the admin pressing the button and the Primary Super Admin. */
   @RequirePermissions('admins.manage')
   @Post('sessions/revoke')
   @HttpCode(200)
@@ -152,6 +152,13 @@ export class SessionsController {
     let ended: number;
     if ('sessionId' in b) {
       if (b.sessionId === p.sessionId) throw new ForbiddenException('Use Sign out to end your own session');
+      const [owner] = await db
+        .select({ id: adminUsers.id, isPrimary: adminUsers.isPrimary })
+        .from(adminSessions)
+        .innerJoin(adminUsers, eq(adminUsers.id, adminSessions.adminId))
+        .where(eq(adminSessions.id, b.sessionId));
+      if (owner?.isPrimary && owner.id !== p.id)
+        throw new ForbiddenException('Nobody else can sign out the Primary Super Admin');
       const r = await db
         .update(adminSessions)
         .set({ revokedAt: new Date() })
@@ -163,7 +170,20 @@ export class SessionsController {
       const r = await db
         .update(adminSessions)
         .set({ revokedAt: new Date() })
-        .where(and(isNull(adminSessions.revokedAt), ne(adminSessions.id, p.sessionId)))
+        .where(
+          and(
+            isNull(adminSessions.revokedAt),
+            ne(adminSessions.id, p.sessionId),
+            // The Primary Super Admin stays signed in unless they press the button themselves.
+            or(
+              eq(adminSessions.adminId, p.id),
+              notInArray(
+                adminSessions.adminId,
+                db.select({ id: adminUsers.id }).from(adminUsers).where(eq(adminUsers.isPrimary, true)),
+              ),
+            ),
+          ),
+        )
         .returning({ id: adminSessions.id });
       ended = r.length;
     }
