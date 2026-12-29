@@ -131,7 +131,6 @@ export const Permission = z.enum([
   /** The connection, accounts, switches, rules and panels. Super Admin only by default. */
   'connect.manage',
   /** Publish, Vibe questions and Communities. */
-  'connect.publish',
   /** Reports about members, suspending and restoring in Connect. */
   'connect.moderate',
 ]);

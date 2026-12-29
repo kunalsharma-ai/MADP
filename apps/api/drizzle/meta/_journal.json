@@ -435,6 +435,20 @@
       "when": 1798566347362,
       "tag": "0061_survey_questions",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798575902285,
+      "tag": "0062_connect_redesign",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798575903640,
+      "tag": "0063_connect_access",
+      "breakpoints": true
     }
   ]
 }

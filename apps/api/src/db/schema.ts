@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { AccessMatrix, Look } from '@madp/contracts';
+import type { AccessMatrix, ConnectAccess, Look } from '@madp/contracts';
 import {
   bigint,
   bigserial,
@@ -2095,9 +2095,39 @@ export const connectSettings = pgTable('connect_setting', {
     .array()
     .notNull()
     .default(sql`'{}'::uuid[]`),
+  /**
+   * Who may use it (ConnectAccess), as applied; null is everybody. Which panels and member types are on is kept in
+   * connect_panel and connect_segment, so there is one switch for each.
+   */
+  access: jsonb('access').$type<Pick<ConnectAccess, 'countriesOff' | 'noCountry' | 'rules' | 'teensOn'>>(),
+  accessAppliedAt: timestamp('access_applied_at', { withTimezone: true }),
+  accessAppliedBy: uuid('access_applied_by'),
+  /** Saved and not applied yet. */
+  accessDraft: jsonb('access_draft').$type<ConnectAccess>(),
+  accessDraftBy: uuid('access_draft_by'),
+  /** Goes up with every save and every apply, so two admins never overwrite each other. */
+  accessVersion: integer('access_version').notNull().default(0),
   updatedBy: uuid('updated_by'),
   updatedAt: updated(),
 });
+
+/** Members for whom SampConnect is always open or always closed, whatever the general settings say. No teen gets in by it. */
+export const connectExceptions = pgTable(
+  'connect_access_exception',
+  {
+    personId: uuid('person_id')
+      .primaryKey()
+      .references(() => masterPersons.id, { onDelete: 'cascade' }),
+    dataMode: dataMode('data_mode').notNull(),
+    allow: boolean('allow').notNull(),
+    /** Members put in together share a name, so they can be taken out together. */
+    grp: text('grp').notNull().default(''),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by'),
+    createdAt: created(),
+  },
+  (t) => [index('connect_access_exception_group_idx').on(t.dataMode, t.grp)],
+);
 
 /** One panel's part in Connect: the switch, how its members are listed, the notice, its launch key. */
 export const connectPanels = pgTable('connect_panel', {

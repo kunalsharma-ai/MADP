@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   Clapperboard,
   Send,
@@ -65,23 +66,28 @@ import {
 } from 'lucide-react';
 import { NAV } from './nav';
 
-/** The logo of SampConnect, in the place of an icon. */
+/** The logo of SampConnect, two people linking arms, in the place of an icon. */
 export function SampConnectLogo({ className }: { className?: string }) {
+  const id = useId();
   return (
     <svg viewBox="0 0 120 120" className={className} aria-hidden fill="none">
-      <path
-        d="M60 12C90 12 108 30 108 54C108 78 90 94 62 94C56 94 50 93 45 91L22 104L29 85C18 77 12 66 12 54C12 30 30 12 60 12Z"
-        fill="#0f6b4f"
-        stroke="#fff"
-        strokeWidth="6"
-      />
-      <path
-        d="M73 38C69 31 49 30 47 40C45 50 75 49 73 61C71 72 51 72 46 65"
-        stroke="#fff"
-        strokeWidth="11"
-        strokeLinecap="round"
-      />
-      <circle cx="92" cy="24" r="12" fill="#f5b83d" stroke="#fff" strokeWidth="4" />
+      <defs>
+        <linearGradient id={`${id}l`} gradientUnits="userSpaceOnUse" x1="24" y1="16" x2="62" y2="96">
+          <stop stopColor="#2bdca6" />
+          <stop offset="1" stopColor="#0a8060" />
+        </linearGradient>
+        <linearGradient id={`${id}r`} gradientUnits="userSpaceOnUse" x1="52" y1="16" x2="98" y2="92">
+          <stop stopColor="#ffcb52" />
+          <stop offset="1" stopColor="#ff8a2e" />
+        </linearGradient>
+      </defs>
+      <rect width="120" height="120" rx="34" fill="#fff" />
+      <g transform="translate(12 15.2) scale(.8)" strokeWidth="13" strokeLinecap="round">
+        <path d="M45 57V59A29 29 0 0 0 103 59V57" stroke={`url(#${id}r)`} />
+        <circle cx="79" cy="31" r="13" fill={`url(#${id}r)`} />
+        <path d="M17 57V59A29 29 0 0 0 75 59V57" stroke={`url(#${id}l)`} />
+        <circle cx="41" cy="31" r="13" fill={`url(#${id}l)`} />
+      </g>
     </svg>
   );
 }

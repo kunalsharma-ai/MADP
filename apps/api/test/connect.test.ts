@@ -3,16 +3,23 @@ import type { AddressInfo } from 'node:net';
 import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  CONNECT_ACCESS_DEFAULT,
+  type ConnectAccess,
+  type ConnectAccessHistory,
+  type ConnectAccessView,
+} from '@madp/contracts';
 import { CORE_CAPABILITIES, SHARED_BACKEND_CAPABILITIES } from '@madp/panel-contract';
 import { ageOn, connectName } from '../src/connect/connect-people.js';
 import { Connect } from '../src/connect/connect.service.js';
+import { ConnectAccessControl } from '../src/connect/connect-access.service.js';
 import { ConnectorRegistry } from '../src/connectors/connector-registry.js';
 import { FieldCrypto } from '../src/crypto/field-crypto.js';
 import { startTestApp } from './helpers.js';
 
 /**
  * Connect (SampConnect) run from MADP for T2O, MFR and MHO. A stand-in for SampConnect keeps its admin API's shapes
- * (its docs/panel-network.md) and one for the panels keeps contract 1.20.0. What is tested is MADP's part: who gets an
+ * (its docs/panel-network.md) and one for the panels keeps contract 1.21.0. What is tested is MADP's part: who gets an
  * account, one per person, what leaves MADP, the switches, retries, roles and the audit trail. People are made up.
  */
 const BRANDS = ['t2o', 'mfr', 'mho'] as const;
@@ -41,6 +48,12 @@ interface Person {
   host: boolean;
   mergedFrom: string[];
 }
+interface SentAccess {
+  types: string[];
+  countriesOff: string[];
+  rules: { allow: boolean; countries: string[]; categories: string[] }[];
+  members: { on: string[]; off: string[] };
+}
 const readBody = (req: IncomingMessage) =>
   new Promise<Buffer>((r) => {
     const c: Buffer[] = [];
@@ -56,12 +69,12 @@ function fakeConnect() {
   const people = new Map<string, Person>();
   const panels = new Map<string, Record<string, unknown>>();
   const keys = new Map<string, string>();
-  const posts: Record<string, unknown>[] = [];
   const settings: Record<string, unknown> = {
     enabled: false,
     sectionsOff: [],
     sectionsOffFor: {},
-    teenSections: ['games', 'publish'],
+    // an older SampConnect still names what is gone
+    teenSections: ['games'],
     connectionRequests: true,
     messaging: true,
     attachments: true,
@@ -76,8 +89,29 @@ function fakeConnect() {
     answeredBy: '',
     door: [] as { panel: string; externalUserId: string; state: string; at: string }[],
     old: false,
+    checks: null as object[] | null,
+    mediaAt: 'https://connect.example.invalid/api',
+    mediaType: 'image/png',
   };
   const AT = '2026-12-29T03:00:00.000Z';
+  const grievances = ['t2o', 'mfr', 'mho'].map((panel, i) => ({
+    ticket: `SC-2026-00000${i + 1}`,
+    panel,
+    externalUserId: `demo-${panel}`,
+    personId: 'demo-person',
+    displayName: 'Demo Member',
+    audience: 'adult',
+    kind: 'privacy',
+    text: 'Demo complaint words',
+    state: 'new',
+    createdAt: AT,
+    ackDueAt: AT,
+    dueAt: AT,
+    acknowledgedAt: null,
+    resolvedAt: null,
+    overdue: true,
+    replies: [] as { text: string; at: string; by: string }[],
+  }));
   const support = ['t2o', 'mfr', 'mho'].map((panel) => ({
     chatId: `${panel}:demo-${panel}`,
     panel,
@@ -103,6 +137,10 @@ function fakeConnect() {
     const path = req.url!.replace('/api/v1/panel-network', '');
     const json =
       req.headers['content-type'] === 'application/json' && raw.length ? JSON.parse(raw.toString()) : raw;
+    if (req.url === '/api/v1/files/t1/a-1?exp=99&sig=ab_c') {
+      res.writeHead(200, { 'content-type': ctl.mediaType });
+      return res.end('photo');
+    }
     if (path === '/launch') {
       const panel = [...keys].find(([, k]) => k === auth)?.[0];
       if (!panel) return no(401, 'Unknown key');
@@ -122,6 +160,8 @@ function fakeConnect() {
       return send(200, settings);
     }
     if (p === 'knocks' && !ctl.old) return send(200, { knocks: ctl.door });
+    if (p.startsWith('country-checks') && ctl.checks)
+      return send(200, { total: ctl.checks.length, page: 1, pageSize: 50, items: ctl.checks });
     if (p === 'knocks/answers') {
       for (const a of json.answers)
         ctl.door = ctl.door.filter((k) => k.panel !== a.panel || k.externalUserId !== a.externalUserId);
@@ -173,29 +213,50 @@ function fakeConnect() {
       return people.has(m[1]!)
         ? send(200, { state: m[2] === 'suspend' ? 'suspended' : 'waiting' })
         : no(404, 'Person not found');
-    if (p === 'posts' && req.method === 'POST') {
-      const post = {
-        ...json,
-        postId: (posts.length + 1).toString(16).padStart(24, 'a'),
-        media: json.mediaIds.map((id: string) => ({
-          mediaId: id,
-          url: `/v1/connect/media/k${id}`,
-          kind: 'image',
-        })),
-        options: [],
-        reactions: {},
-        publishedAt: '',
-        saves: 0,
-        createdBy: 'madp:x',
-        updatedAt: '',
-      };
-      posts.push(post);
-      return send(201, post);
-    }
-    if (p.startsWith('posts?')) return send(200, { items: posts, next: null });
-    if (p === 'media') return send(201, { mediaId: 'b'.repeat(24), url: `/v1/connect/media/${raw.length}` });
     if (p.startsWith('reports?'))
-      return send(200, { counts: { open: 0, actioned: 0, dismissed: 0 }, reports: [] });
+      return send(200, {
+        counts: { open: 1, actioned: 0, dismissed: 0 },
+        reports: [
+          {
+            reportId: 'demo-report-1',
+            targetType: 'status',
+            reason: 'inappropriate',
+            snapshot: 'Demo words',
+            subjectPersonId: 'demo-person',
+            automatic: true,
+            removedBefore: 2,
+            media: { url: `${ctl.mediaAt}/v1/files/t1/a-1?exp=99&sig=ab_c`, mimeType: 'image/png' },
+            resolution: null,
+          },
+        ],
+      });
+    if (/^reports\/[\w-]+\/action$/.test(p)) return send(200, { ok: true });
+    if (p === 'analytics')
+      return send(200, {
+        days: [],
+        totals: {},
+        activity: { all: { accounts: 3, day: 1, week: 2, month: 3 } },
+      });
+    if (p.startsWith('grievances?')) {
+      const asked = new URL(p, 'http://x').searchParams.get('panels')!.split(',');
+      const items = grievances.filter((g) => asked.includes(g.panel));
+      return send(200, {
+        items,
+        total: items.length,
+        page: 1,
+        limit: 30,
+        counts: { open: items.length, overdue: 0, resolved: 0 },
+      });
+    }
+    if ((m = /^grievances\/([\w-]+)(\/answers)?$/.exec(p))) {
+      const g = grievances.find((x) => x.ticket === m![1]);
+      if (!g) return no(404, 'Complaint not found');
+      if (m[2]) {
+        g.state = json.resolve ? 'resolved' : 'acknowledged';
+        g.replies.push({ text: json.text, at: AT, by: String(req.headers['x-madp-actor']) });
+      }
+      return send(200, g);
+    }
     if (p.startsWith('support?')) {
       const asked = new URL(p, 'http://x').searchParams.get('panels')!.split(',');
       const items = support.filter((c) => asked.includes(c.panel));
@@ -231,12 +292,12 @@ function fakeConnect() {
     }
     return no(404, 'Not found');
   });
-  return { server, people, panels, keys, settings, calls, ctl, posts };
+  return { server, people, panels, keys, settings, calls, ctl };
 }
 
-/** The panels' side of contract 1.20.0. */
+/** The panels' side of contract 1.21.0. */
 function fakePanels() {
-  const saved: Record<string, Record<string, unknown>> = {};
+  const saved: Record<string, Record<string, unknown> & { access?: SentAccess }> = {};
   const answers: Record<string, Record<string, string | null>[]> = { t2o: [], mfr: [], mho: [] };
   const ctl = { contract: false };
   const server = createServer(async (req, res) => {
@@ -261,7 +322,7 @@ function fakePanels() {
         status: 'success',
         data: {
           contract: 'madp-panel-api',
-          version: '1.20.0',
+          version: '1.21.0',
           implementation: { name: 'demo-panel', version: 'demo' },
           brands: [{ origin: 'www.myhealthopinions.com' }],
           capabilities: [...new Set(capabilities)],
@@ -309,11 +370,21 @@ describe('Connect, run from MADP', () => {
     listing: 'notice',
     origins: ['https://www.example.invalid'],
     notice: NOTICE,
-    guardianMails: false,
     privacyPageUpdated: true,
     reason: REASON,
     ...more,
   });
+  /** Saves and applies, and waits until the accounts followed. Panels stay as they are. */
+  const setAccess = async (more: Partial<ConnectAccess>) => {
+    const v = (await call('get', '/access').expect(200)).body as ConnectAccessView;
+    const access = { ...CONNECT_ACCESS_DEFAULT, panelsOff: v.live.panelsOff, ...more };
+    const teens = Boolean(more.teensOn?.length);
+    await call('put', '/access/draft', { access, version: v.version }).expect(200);
+    const now = (await call('get', '/access').expect(200)).body as ConnectAccessView;
+    if (now.draft)
+      await call('post', '/access/apply', { version: now.version, reason: REASON, teens }).expect(200);
+    await connect.enforcing;
+  };
   const run = async (kind: 'dry_run' | 'provision') => {
     const { done, id } = await connect.start(kind, '00000000-0000-4000-8000-000000000001');
     await done;
@@ -327,7 +398,7 @@ describe('Connect, run from MADP', () => {
   const offer = (brand: Brand, on: boolean) =>
     (t.app.get(ConnectorRegistry) as unknown as { contracts: Map<string, unknown> }).contracts.set(brand, {
       source: 'discovered',
-      version: on ? '1.20.0' : '1.18.0',
+      version: on ? '1.21.0' : '1.18.0',
       capabilities: [...SHARED_BACKEND_CAPABILITIES, ...(on ? ['admin.connect'] : [])],
     });
 
@@ -343,6 +414,7 @@ describe('Connect, run from MADP', () => {
       first?: string;
       last?: string;
       photo?: string;
+      country?: string | null;
     } = {},
   ) {
     const enc = (v: string) => t.app.get(FieldCrypto).encrypt(v);
@@ -351,7 +423,7 @@ describe('Connect, run from MADP', () => {
     for (const [panel, member] of Object.entries(accounts)) {
       await sql.query(
         `insert into source_identity (data_mode, panel, source_member_id, master_person_id, source_category, email_enc, phone_enc, first_name_enc, last_name_enc, date_of_birth_enc, source_active, country, state, city, photo_path_enc)
-         values ('live', $1, $2, $3, 'x', $4, $5, $6, $7, $8, $9, 'in', 'IN-MH', 'Pune', $10)`,
+         values ('live', $1, $2, $3, 'x', $4, $5, $6, $7, $8, $9, $11, 'IN-MH', 'Pune', $10)`,
         [
           panel,
           member,
@@ -363,6 +435,7 @@ describe('Connect, run from MADP', () => {
           enc(o.dob ?? '1990-01-01'),
           o.active ?? true,
           enc(o.photo ?? `/storage/1/images/${member}.webp`),
+          o.country === undefined ? 'in' : o.country,
         ],
       );
       if (o.category !== null)
@@ -438,7 +511,6 @@ describe('Connect, run from MADP', () => {
     await call('get', '', undefined, 'mfrOnly').expect(403);
     expect((await call('get', '', undefined, 'manager').expect(200)).body.can).toEqual({
       manage: false,
-      publish: true,
       moderate: false,
     });
     await call('patch', '/rules', { enabled: true, reason: REASON }, 'manager').expect(403);
@@ -508,13 +580,15 @@ describe('Connect, run from MADP', () => {
     });
   });
 
-  it('refuses files over 1 MB and more than games and posts for teens', async () => {
+  it('refuses files over 1 MB and anything for teens, and knows nothing of the sections that are gone', async () => {
     await call('patch', '/rules', { maxFileBytes: 1048577, reason: REASON }).expect(400);
-    await call('patch', '/rules', { teenSections: ['messages'], reason: REASON }).expect(400);
-    await call('post', '/media', { data: Buffer.alloc(1048577).toString('base64') }).expect(413);
-    expect(
-      (await call('post', '/media', { data: Buffer.alloc(1048576).toString('base64') }).expect(201)).body.url,
-    ).toBe(`${base}/api/v1/connect/media/1048576`);
+    await call('patch', '/rules', { teenSections: ['games'], reason: REASON }).expect(400);
+    await call('patch', '/rules', { attachments: true, reason: REASON }).expect(400);
+    for (const gone of ['live', 'vibe', 'publish', 'communities'])
+      await call('patch', '/rules', { sectionsOff: [gone], reason: REASON }).expect(400);
+    const o = (await call('get', '').expect(200)).body;
+    expect(JSON.stringify([o.rules, o.segments])).not.toMatch(/teen|minor/i);
+    for (const path of ['/posts?place=publish', '/communities']) await call('get', path).expect(404);
   });
 
   let multi: string;
@@ -530,29 +604,31 @@ describe('Connect, run from MADP', () => {
 
     expect(await run('dry_run')).toMatchObject({
       status: 'succeeded',
-      counts: { total: 5, created: 3, failed: 0, held: 2 },
+      counts: { total: 3, created: 2, failed: 0, held: 1 },
     });
     expect(sc.people.size).toBe(0);
     expect((await sql.query('select count(*)::int n from connect_account')).rows[0].n).toBe(0);
 
     expect(await run('provision')).toMatchObject({
       status: 'succeeded',
-      counts: { created: 3, failed: 0, held: 2 },
+      counts: { created: 2, failed: 0, held: 1 },
     });
-    expect([...sc.people.keys()].sort()).toEqual([multi, patient, teen].sort());
+    expect([...sc.people.keys()].sort()).toEqual([multi, patient].sort());
     expect(sc.people.get(multi)!.accounts).toEqual([
       { panel: 'mfr', externalUserId: 'u2' },
       { panel: 'mho', externalUserId: 'u3' },
       { panel: 't2o', externalUserId: 'u1' },
     ]);
     expect(await account(closed)).toBeUndefined();
-    expect((await account(untyped)).problem).toMatch(/adult from a teen/);
-    expect((await account(child)).problem).toMatch(/13/);
+    expect((await account(untyped)).problem).toMatch(/whether they are an adult/);
+    // teens are off at the start: nothing is sent and nothing is noted
+    expect(await account(teen)).toBeUndefined();
+    expect(await account(child)).toBeUndefined();
     // again: nobody twice
-    expect(await run('provision')).toMatchObject({ counts: { created: 0, updated: 0, unchanged: 3 } });
+    expect(await run('provision')).toMatchObject({ counts: { created: 0, updated: 0, unchanged: 2 } });
     const o = (await call('get', '').expect(200)).body;
-    expect(o).toMatchObject({ provisioned: 3, matched: 1, held: 2, failed: 0, dataMode: 'live' });
-    expect(o.panels.map((p: { people: number }) => p.people)).toEqual([1, 2, 2]);
+    expect(o).toMatchObject({ provisioned: 2, matched: 1, held: 1, failed: 0, dataMode: 'live' });
+    expect(o.panels.map((p: { people: number }) => p.people)).toEqual([1, 1, 2]);
   });
 
   it('sends the name, photo, city and country of the panel profile, and no more', () => {
@@ -564,13 +640,6 @@ describe('Connect, run from MADP', () => {
       displayName: 'Asha Devi',
       place: { country: 'IN', city: 'Pune' },
       photo: { path: expect.stringMatching(/^\/storage\/1\/images\/\w+\.webp$/) },
-    });
-    expect(sc.people.get(teen)).toMatchObject({
-      displayName: 'Asha',
-      audience: 'teen',
-      guardianConsentAt: null,
-      place: null,
-      photo: null,
     });
     expect(sc.people.get(patient)!.groups[0]).toMatch(/^g\d+$/);
   });
@@ -591,20 +660,11 @@ describe('Connect, run from MADP', () => {
       { id: 'u2', ...none, noticeAt: at },
     ];
     panels.answers.t2o = [{ id: 'u1', ...none, optedOutAt: at }];
-    expect(await connect.tick()).toMatchObject({ created: 1, updated: 2, unchanged: 1 });
+    expect(await connect.tick()).toMatchObject({ created: 1, updated: 1, unchanged: 1 });
     expect(sc.people.has(fresh)).toBe(true);
     expect(sc.people.get(multi)).toMatchObject({ noticeAt: at, optedOutAt: at });
-    expect((await account(teen)).state).toBe('teen');
-    // a parent's later no wins
-    panels.answers.mfr.push({
-      id: 'u5',
-      ...none,
-      guardianConsentAt: at,
-      guardianDeclinedAt: '2026-12-28T11:00:00.000Z',
-      changedAt: '2026-12-28T11:00:00.000Z',
-    });
-    await connect.tick();
-    expect((await account(teen)).state).toBe('guardian');
+    // a parent's yes from before opens nothing while teens are off
+    expect(sc.people.has(teen)).toBe(false);
     sc.calls.length = 0;
     expect(await connect.tick()).toMatchObject({ created: 0, updated: 0 });
     expect(sc.calls.filter((c) => c.path.endsWith('/people'))).toEqual([]);
@@ -633,7 +693,7 @@ describe('Connect, run from MADP', () => {
     ).toEqual([early]);
     expect(sc.calls.find((c) => c.path.endsWith('/knocks/answers'))?.body).toEqual({
       answers: [
-        { panel: 't2o', externalUserId: 'd51', reason: 'held' },
+        { panel: 't2o', externalUserId: 'd51', reason: 'left_out' },
         { panel: 't2o', externalUserId: 'd52', reason: 'left_out' },
       ],
     });
@@ -731,22 +791,297 @@ describe('Connect, run from MADP', () => {
 
   it('takes a segment out, hides sections for it, and closes a whole panel', async () => {
     const list = (await call('get', '').expect(200)).body.segments as { key: string }[];
-    expect(list.map((s) => s.key)).toEqual(expect.arrayContaining(['consumer', 'patient', 'teen']));
-    await call('put', '/segments/patient', { enabled: false, sectionsOff: [], reason: REASON }).expect(200);
-    await call('put', '/segments/consumer', { enabled: true, sectionsOff: ['live'], reason: REASON }).expect(
-      200,
-    );
-    expect(Object.values(sc.settings.sectionsOffFor as object)).toEqual([['live']]);
+    expect(list.map((s) => s.key)).toEqual(expect.arrayContaining(['consumer', 'patient']));
+    expect(list.map((s) => s.key)).not.toContain('teen');
+    await setAccess({ segmentsOff: ['patient'] });
+    await call('put', '/segments/consumer', {
+      sectionsOff: ['insights'],
+      reason: REASON,
+    }).expect(200);
+    expect(Object.values(sc.settings.sectionsOffFor as object)).toEqual([['insights']]);
     await connect.tick();
     expect(sc.people.get(patient)!.active).toBe(false);
     await call('put', '/panels/mfr', panelBody({ enabled: false })).expect(200);
     expect(panels.saved.mfr).toMatchObject({ live: false });
     await connect.tick();
-    expect(sc.people.get(teen)!.active).toBe(false);
     expect(sc.people.get(multi)!.accounts.map((a) => a.panel)).toEqual(['mho', 't2o']);
     await call('put', '/panels/mfr', panelBody()).expect(200);
+    await setAccess({});
+    expect(sc.people.get(patient)!.active).toBe(true);
+    expect(sc.people.get(multi)!.accounts).toHaveLength(3);
+  });
+
+  it('closes the account of a teen from before, and starts afresh with 18', async () => {
+    const was = await person({ t2o: 'grown1' }, { dob: '2008-06-01' });
+    const from = (at: string) =>
+      sql.query(
+        `insert into connect_answer (data_mode, panel, member_id, notice_at, changed_at) values ('live', 't2o', 'grown1', $1, now())
+         on conflict (data_mode, panel, member_id) do update set notice_at = excluded.notice_at`,
+        [at],
+      );
+    await from('2026-05-01T00:00:00Z'); // seen at 17, with an older build
     await connect.tick();
-    expect(sc.people.get(teen)!.active).toBe(true);
+    expect(sc.people.get(was)).toMatchObject({ audience: 'adult', noticeAt: null });
+    await from('2026-07-01T00:00:00Z');
+    await connect.tick();
+    expect(sc.people.get(was)!.noticeAt).toBe('2026-07-01T00:00:00.000Z');
+    // it turns out they are a teen: closed, not deleted, and gone from the screens
+    await sql.query(`update category_membership set is_minor = true where master_person_id = $1`, [was]);
+    await connect.tick();
+    expect(sc.people.get(was)).toMatchObject({ active: false, audience: 'teen', place: null, photo: null });
+    const seen = await call('get', `/people?q=grown1`).expect(200);
+    expect(seen.body.items).toEqual([]);
+  });
+
+  describe('who may use it', () => {
+    const view = async () => (await call('get', '/access').expect(200)).body as ConnectAccessView;
+    let cn: string;
+    let us: string;
+    let hcp: string;
+    it('counts first, changes nothing until it is applied, and then closes and hides at once', async () => {
+      cn = await person({ t2o: 'cn1' }, { country: 'cn' });
+      us = await person({ t2o: 'us1' }, { country: 'us' });
+      hcp = await person({ mho: 'hcp1' }, { country: 'us', category: 'healthcare_professional' });
+      await connect.tick();
+      // the counts are kept for a minute; the tests before this one looked at them too
+      (t.app.get(ConnectAccessControl) as unknown as { population: null }).population = null;
+      const v = await view();
+      expect(v).toMatchObject({
+        open: true,
+        draft: null,
+        live: { countriesOff: [], noCountry: true, rules: [] },
+      });
+      expect(v.segments).toContainEqual(expect.objectContaining({ key: 'teen', minors: true }));
+      expect(v.counts.live.teens.people).toBeGreaterThan(1);
+      expect(v.counts.live.teens.open).toBe(0);
+      const access = { ...v.live, countriesOff: ['CN'] };
+      await call('put', '/access/draft', { access, version: v.version }).expect(200);
+      const d = await view();
+      expect(d.draft).toEqual(access);
+      expect(d.counts.draft!.total.open).toBe(d.counts.live.total.open - 1);
+      expect(d.counts.draft!.countries.CN).toEqual({ people: 1, open: 0 });
+      await connect.tick();
+      expect(sc.people.get(cn)!.active).toBe(true);
+      // somebody who still has the old page open can't overwrite it
+      await call('put', '/access/draft', { access: v.live, version: v.version }).expect(409);
+      await call('post', '/access/apply', { version: v.version, reason: REASON }).expect(409);
+      await call('post', '/access/apply', { version: d.version, reason: 'no' }).expect(400);
+      expect(
+        (await call('post', '/access/apply', { version: d.version, reason: REASON }).expect(200)).body,
+      ).toEqual({
+        problem: null,
+      });
+      expect(panels.saved.t2o!.access).toMatchObject({
+        types: expect.arrayContaining(['b2c']),
+        countriesOff: ['CN'],
+      });
+      expect(JSON.stringify(panels.saved.t2o!.access)).not.toMatch(/minor/);
+      await connect.enforcing;
+      expect(sc.people.get(cn)).toMatchObject({ active: false, accounts: [{ externalUserId: 'cn1' }] });
+      expect(sc.people.get(us)!.active).toBe(true);
+      expect((await view()).draft).toBeNull();
+      expect(await audit('connect.access.apply')).toMatchObject({
+        reason: REASON,
+        after: { countriesOff: 'CN' },
+      });
+    });
+
+    it('mixes countries, panels and member types; the most exact rule decides', async () => {
+      const rule = (id: string, allow: boolean, more: object) => ({
+        id,
+        allow,
+        countries: [],
+        panels: [],
+        segments: [],
+        ...more,
+      });
+      await setAccess({
+        countriesOff: ['CN', 'US'],
+        rules: [
+          rule('all-hcp', false, { segments: ['healthcare_professional'] }),
+          rule('us-b2c', true, { countries: ['US'], segments: ['consumer'] }),
+          rule('cn-t2o', false, { countries: ['CN'], panels: ['t2o'] }),
+        ],
+      });
+      expect([cn, us, hcp].map((x) => sc.people.get(x)!.active)).toEqual([false, true, false]);
+      expect(panels.saved.t2o!.access!.rules.map((r) => [r.allow, r.countries])).toEqual([
+        [false, ['CN']],
+        [true, ['US']],
+      ]);
+      expect(panels.saved.mho!.access!.rules).toEqual([
+        { allow: false, countries: [], categories: ['healthcare professional'] },
+      ]);
+      // a new member is judged by the same rules, without anybody doing anything
+      const late = await person({ t2o: 'cn2' }, { country: 'cn' });
+      const fine = await person({ t2o: 'us2' }, { country: 'us' });
+      await connect.tick();
+      expect([sc.people.has(late), sc.people.has(fine)]).toEqual([false, true]);
+      const bad = await view();
+      const send = (access: object) =>
+        call('put', '/access/draft', { access: { ...bad.live, ...access }, version: bad.version });
+      await send({ rules: [rule('none1', true, {})] }).expect(400);
+      await send({ segmentsOff: ['teen'] }).expect(400);
+      await send({ teensOn: ['consumer'] }).expect(400);
+      await send({ countriesOff: ['china'] }).expect(400);
+    });
+
+    it('keeps single members in or out, alone or as a group, never a teen, and undoes it', async () => {
+      const r = await call('post', '/access/members', {
+        ids: ['cn1', 'grown1', 'nobody'],
+        allow: true,
+        group: 'Testers',
+        reason: REASON,
+      }).expect(200);
+      expect(r.body).toMatchObject({ people: 2, unknown: ['nobody'] });
+      await call('post', '/access/members', { ids: [us], allow: false, reason: REASON }).expect(200);
+      await connect.enforcing;
+      expect([cn, us].map((x) => sc.people.get(x)!.active)).toEqual([true, false]);
+      expect(
+        [...sc.people.values()].find((p) => p.accounts.some((a) => a.externalUserId === 'grown1'))!.active,
+      ).toBe(false);
+      expect(panels.saved.t2o!.access!.members).toEqual({ on: ['cn1', 'grown1'], off: ['us1'] });
+      const page = (await call('get', '/access/members').expect(200)).body;
+      expect(page).toMatchObject({ total: 3, groups: [{ name: 'Testers', people: 2 }] });
+      await call('post', '/access/members/reset', { group: 'Testers', reason: REASON }).expect(200);
+      await call('post', '/access/members/reset', { personIds: [us], reason: REASON }).expect(200);
+      await call('post', '/access/members/reset', { personIds: [us], reason: REASON }).expect(404);
+      await connect.enforcing;
+      expect([cn, us].map((x) => sc.people.get(x)!.active)).toEqual([false, true]);
+    });
+
+    it('opens for teens only by name and with a confirmation, sends a first name and the parent’s yes, and closes again', async () => {
+      const tina = await person(
+        { mfr: 'tn1' },
+        { country: 'in', category: 'teen', minor: true, dob: '2011-05-05' },
+      );
+      const pan = await person(
+        { mfr: 'tn2' },
+        { country: 'es', category: 'teen', minor: true, dob: '2011-05-05' },
+      );
+      const kid = await person(
+        { mfr: 'tn3' },
+        { country: 'in', category: 'teen', minor: true, dob: '2020-05-05' },
+      );
+      const here = () => [tina, pan, kid].map((x) => sc.people.get(x)?.active ?? null);
+      const rule = (more: object) => ({
+        id: 'rule1',
+        allow: true,
+        countries: ['IN'],
+        panels: [],
+        segments: [],
+        ...more,
+      });
+      await setAccess({ rules: [rule({})] }); // for everybody in India: never means teens
+      expect(here()).toEqual([null, null, null]);
+      expect(panels.saved.mfr).toMatchObject({ guardianMails: false });
+      expect(JSON.stringify([panels.saved.mfr!.categories, panels.saved.mfr!.access])).not.toMatch(/minor/);
+
+      const v = await view();
+      const access = { ...v.live, rules: [rule({ segments: ['teen'] })] };
+      await call('put', '/access/draft', { access, version: v.version }).expect(200);
+      const no = await call('post', '/access/apply', { version: v.version + 1, reason: REASON }).expect(409);
+      expect(no.body.code).toBe('confirm_teens');
+      expect(here()).toEqual([null, null, null]);
+      await call('post', '/access/apply', { version: v.version + 1, reason: REASON, teens: true }).expect(
+        200,
+      );
+      await connect.enforcing;
+      expect(here()).toEqual([true, null, null]);
+      expect(await audit('connect.access.apply')).toMatchObject({ metadata: { teensConfirmed: true } });
+      const sent = sc.people.get(tina)!;
+      expect(sent).toMatchObject({
+        audience: 'teen',
+        teenAccess: true,
+        guardianConsentAt: null,
+        place: null,
+        photo: null,
+      });
+      expect(sent.displayName).not.toContain(' ');
+      expect(panels.saved.mfr!.access!.rules).toEqual([
+        { allow: true, countries: ['IN'], categories: ['b2c-minor', 'minor'] },
+      ]);
+      expect(panels.saved.mfr!.access!.types).toContain('b2c-minor');
+      expect(panels.saved.mfr).toMatchObject({ guardianMails: true });
+      expect(panels.saved.mfr!.categories).not.toContain('b2c-minor');
+      // the parent said yes on the panel
+      const at = '2026-12-29T12:00:00.000Z';
+      panels.answers.mfr = [
+        {
+          id: 'tn1',
+          noticeAt: null,
+          optedOutAt: null,
+          guardianConsentAt: at,
+          guardianDeclinedAt: null,
+          changedAt: at,
+        },
+      ];
+      await connect.tick();
+      expect(sc.people.get(tina)!.guardianConsentAt).toBe(at);
+
+      await setAccess({ teensOn: ['teen'], countriesOff: ['ES'] });
+      expect(here()).toEqual([true, null, null]);
+      expect(panels.saved.mfr!.categories).toContain('b2c-minor');
+      const kidRow = await account(kid);
+      expect(kidRow.problem).toMatch(/Younger than 13/);
+      const open = await view();
+      expect(open.counts.live.segments.teen!.open).toBe(open.counts.live.teens.open);
+      // changing something else asks nothing again
+      const w = await view();
+      await call('put', '/access/draft', {
+        access: { ...w.live, countriesOff: [] },
+        version: w.version,
+      }).expect(200);
+      await call('post', '/access/apply', { version: w.version + 1, reason: REASON }).expect(200);
+      await connect.enforcing;
+      expect(here()).toEqual([true, true, null]);
+      await setAccess({});
+      expect(here()).toEqual([false, false, null]);
+      expect(sc.people.get(tina)).toMatchObject({ audience: 'teen', teenAccess: false });
+    });
+
+    it('closes accounts also while new ones are not made by themselves', async () => {
+      await call('put', '/auto', { on: false, reason: REASON }).expect(200);
+      const fresh = await person({ t2o: 'us3' }, { country: 'us' });
+      await setAccess({ countriesOff: ['US'] });
+      expect([sc.people.get(us)!.active, sc.people.has(fresh)]).toEqual([false, false]);
+      await setAccess({});
+      expect([sc.people.get(us)!.active, sc.people.get(cn)!.active, sc.people.has(fresh)]).toEqual([
+        true,
+        true,
+        false,
+      ]);
+      await call('put', '/auto', { on: true, reason: REASON }).expect(200);
+    });
+
+    it('shows who changed what, and who came from another country', async () => {
+      const h = (await call('get', '/access/history').expect(200)).body as ConnectAccessHistory;
+      expect(h.items[0]).toMatchObject({
+        action: 'applied',
+        reason: REASON,
+        before: { countriesOff: ['US'] },
+        after: { countriesOff: [] },
+      });
+      expect(h.items.map((x) => x.action)).toEqual(
+        expect.arrayContaining(['saved', 'member_open', 'member_closed', 'member_reset']),
+      );
+      expect((await call('get', '/access/country-checks').expect(200)).body).toMatchObject({
+        supported: false,
+      });
+      sc.ctl.checks = [{ personId: us, profile: 'US', seen: 'IN', at: '2026-12-29T10:00:00.000Z' }];
+      expect((await call('get', '/access/country-checks').expect(200)).body).toMatchObject({
+        supported: true,
+        items: [{ seen: 'IN', accounts: [{ panel: 't2o', memberId: 'us1' }] }],
+      });
+      sc.ctl.checks = null;
+    });
+
+    it('is for those with the right only', async () => {
+      const v = await view();
+      await call('put', '/access/draft', { access: v.live, version: v.version }, 'support').expect(403);
+      await call('post', '/access/members', { ids: ['us1'], allow: true, reason: REASON }, 'support').expect(
+        403,
+      );
+    });
   });
 
   it('waits for a panel whose build does not know Connect yet', async () => {
@@ -769,7 +1104,7 @@ describe('Connect, run from MADP', () => {
       expect(r.body.problem).toBeNull();
       expect(t.app.get(ConnectorRegistry).contract('mho')).toMatchObject({
         source: 'discovered',
-        version: '1.20.0',
+        version: '1.21.0',
       });
     } finally {
       panels.ctl.contract = false;
@@ -783,30 +1118,6 @@ describe('Connect, run from MADP', () => {
     await mode('demo');
     await call('post', '/runs', { kind: 'dry_run', reason: REASON }).expect(409);
     await mode('live');
-  });
-
-  it('publishes with segments as neutral codes, and only publishers may', async () => {
-    const post = {
-      place: 'publish',
-      communityId: null,
-      title: 'Welcome',
-      body: 'Hello',
-      mediaIds: ['b'.repeat(24)],
-      options: [],
-      audience: { adults: true, teens: false, segments: ['patient'] },
-      status: 'published',
-      publishAt: null,
-      pinned: false,
-    };
-    await call('post', '/posts', post, 'support').expect(403);
-    const r = (await call('post', '/posts', post, 'manager').expect(201)).body;
-    expect(r.audience).toEqual({ adults: true, teens: false, segments: ['patient'] });
-    expect(r.media[0].url).toBe(`${base}/api/v1/connect/media/k${'b'.repeat(24)}`);
-    expect(JSON.stringify(sc.posts[0])).not.toContain('patient');
-    await call('post', '/posts', { ...post, audience: { ...post.audience, segments: ['nobody'] } }).expect(
-      400,
-    );
-    expect(await audit('connect.post.create')).toMatchObject({ target_id: r.postId });
   });
 
   it('suspends and restores with a reason, on the record', async () => {
@@ -828,10 +1139,87 @@ describe('Connect, run from MADP', () => {
     expect(sc.people.get(`staff-${id}`)).toMatchObject({ host: false, audience: 'adult', active: true });
     expect(JSON.stringify(sc.people.get(`staff-${id}`))).not.toContain('@');
     await call('post', '/open', {}).expect(200);
-    expect([...sc.people.values()].filter((p) => p.host)).toHaveLength(1);
+    expect([...sc.people.values()].filter((p) => p.host)).toHaveLength(0);
     await sql.query('update admin_user set is_active = false where id = $1', [id]);
     await connect.tick();
     expect(sc.people.get(`staff-${id}`)!.active).toBe(false);
+  });
+
+  it('says how many accounts are active, in numbers only', async () => {
+    const a = (await call('get', '/analytics', undefined, 'manager').expect(200)).body;
+    expect(a.activity.all).toEqual({ accounts: 3, day: 1, week: 2, month: 3 });
+    expect((await call('get', '/analytics', undefined, 'mfrOnly')).status).toBe(403);
+  });
+
+  it('shows a held status with its photo to a moderator only, and never the link to it', async () => {
+    await call('get', '/reports', undefined, 'manager').expect(403);
+    await call('get', '/reports/demo-report-1/media', undefined, 'manager').expect(403);
+    const q = await call('get', '/reports').expect(200);
+    expect(q.body.reports[0]).toMatchObject({
+      automatic: true,
+      removedBefore: 2,
+      media: { mimeType: 'image/png' },
+    });
+    expect(q.text).not.toContain('sig=');
+    // read from SampConnect's own saved address, whatever host the link names
+    const f = await call('get', '/reports/demo-report-1/media').expect(200);
+    expect(f.headers['content-type']).toBe('image/png');
+    expect(f.headers['cache-control']).toContain('no-store');
+    expect(await audit('connect.report.media')).toMatchObject({ target_id: 'demo-report-1' });
+    sc.ctl.mediaType = 'text/html';
+    await call('get', '/reports/demo-report-1/media').expect(404);
+    await call('get', '/reports/demo-report-2/media').expect(404);
+    await call('post', '/reports/demo-report-1/action', {
+      action: 'remove_content',
+      note: 'Not allowed',
+    }).expect(200);
+    expect(sc.calls.at(-1)!.body).toEqual({ action: 'remove_content', note: 'Not allowed' });
+    expect(await audit('connect.report.remove_content')).toMatchObject({ reason: 'Not allowed' });
+  });
+
+  describe('complaints to the Grievance Officer', () => {
+    beforeAll(async () => {
+      tok.lead = (await t.adminToken('support_lead', 'c.lead@example.invalid')).token;
+      tok.agent = (await t.adminToken('support_agent', 'c.agent@example.invalid')).token;
+    });
+    const ask = (method: 'get' | 'post', path: string, who: string, brand: string, body?: object) =>
+      call(method, `/grievances${path}`, body, who).set('x-madp-brand', brand);
+    const ONE = '/SC-2026-000002';
+
+    it('are for who may moderate, on the panel picked at the top or all of them', async () => {
+      expect((await ask('get', '', 'agent', 'all')).status).toBe(403);
+      const all = await ask('get', '?state=overdue', 'lead', 'all');
+      expect(all.status, JSON.stringify(all.body)).toBe(200);
+      expect(all.body.items).toHaveLength(3);
+      expect(all.body.items[1]).toMatchObject({ panel: 'mfr', memberId: 'demo-mfr', overdue: true });
+      expect((await ask('get', '', 'lead', 'mho')).body.items).toHaveLength(1);
+      expect((await ask('get', ONE, 'lead', 'mfr')).status).toBe(200);
+      expect((await ask('get', ONE, 'lead', 't2o')).status).toBe(403);
+      expect((await ask('get', '/SC-2026-999999', 'lead', 'all')).status).toBe(404);
+      expect((await ask('get', '/x', 'lead', 'all')).status).toBe(400);
+    });
+
+    it('are answered with the admin’s name only in MADP, and audited without the words', async () => {
+      const body = { clientId: 'demo-answer-1', text: 'We looked into it.', resolve: false };
+      expect((await ask('post', `${ONE}/answers`, 'agent', 'all', body)).status).toBe(403);
+      expect((await ask('post', `${ONE}/answers`, 'lead', 'mho', body)).status).toBe(403);
+      expect(
+        (await ask('post', `${ONE}/answers`, 'lead', 'all', { ...body, text: 'Hello {name}' })).status,
+      ).toBe(422);
+      const r = await ask('post', `${ONE}/answers`, 'lead', 'all', body);
+      expect(r.body.state).toBe('acknowledged');
+      expect(r.body.replies[0].by).not.toMatch(/^[0-9a-f-]{36}$/);
+      const row = await audit('connect.grievance.answer');
+      expect(row).toMatchObject({ panel: 'mfr', target_id: 'SC-2026-000002' });
+      expect(JSON.stringify(row)).not.toContain('looked into');
+      const done = await ask('post', `${ONE}/answers`, 'lead', 'mfr', {
+        ...body,
+        clientId: 'demo-answer-2',
+        resolve: true,
+      });
+      expect(done.body.state).toBe('resolved');
+      expect(await audit('connect.grievance.resolve')).toBeTruthy();
+    });
   });
 
   describe('the support chat', () => {

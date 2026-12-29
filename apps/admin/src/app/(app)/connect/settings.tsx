@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import {
   CONNECT_SECTIONS,
-  TEEN_CONNECT_SECTIONS,
   readConnectCode,
   type ConnectOverview,
   type ConnectPanelView,
@@ -136,7 +135,7 @@ export function ConnectionForm({ view, ro }: { view: ConnectOverview['connection
           </select>
           <span className="mt-1 block text-[12.5px] font-normal text-muted">
             Photo, city and country come along. E-mail, phone, date of birth, health and survey answers never
-            do. Of a teen only the first name.
+            do. Members under 18 have no SampConnect.
           </span>
         </label>
         {view.problem ? <p className="text-[12.5px] text-danger md:col-span-2">{view.problem}</p> : null}
@@ -173,11 +172,7 @@ export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
   const { pending, run } = useChange();
   const [d, setD] = useState(view);
   const set = (v: Partial<ConnectRules>) => setD((x) => ({ ...x, ...v }));
-  const line = (
-    key: 'enabled' | 'connectionRequests' | 'messaging' | 'attachments',
-    title: string,
-    hint: string,
-  ) => (
+  const line = (key: 'enabled' | 'connectionRequests' | 'messaging', title: string, hint: string) => (
     <li className="flex items-center justify-between gap-4 px-5 py-3">
       <div>
         <p className="text-[13.5px] font-medium">{title}</p>
@@ -215,9 +210,8 @@ export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
         {line(
           'messaging',
           'Messages',
-          'Only ever between two people who accepted a connection. A follow or a waiting request is not enough.',
+          'Text only, and only between two people who accepted a connection. Files go to the Support Team alone.',
         )}
-        {line('attachments', 'Files in messages', 'Pictures, video, audio and documents.')}
       </ul>
       <div className="grid gap-4 border-t border-border px-5 py-4 md:grid-cols-2">
         <label className="block text-[13px] font-medium">
@@ -232,7 +226,8 @@ export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
             onChange={(e) => set({ maxFileBytes: Math.round(Number(e.target.value) * 1024) })}
           />
           <span className="mt-1 block text-xs font-normal text-fg-3">
-            1024 KB (1 MB) at most, for everyone.
+            Profile photos, the calendar and files to the Support Team. 1024 KB (1 MB) at most. A status photo
+            or video has its own limit: 10 MB, video 30 seconds.
           </span>
         </label>
         <label className="block text-[13px] font-medium">
@@ -265,24 +260,6 @@ export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
             ))}
           </div>
         </fieldset>
-        <fieldset className="md:col-span-2" disabled={ro}>
-          <legend className="mb-2 text-[13px] font-medium">For teens, after a parent’s yes</legend>
-          <div className="flex flex-wrap gap-2">
-            {TEEN_CONNECT_SECTIONS.map((k) => (
-              <Chip
-                key={k}
-                on={d.teenSections.includes(k)}
-                disabled={ro}
-                onClick={() => set({ teenSections: flip(d.teenSections, k) })}
-              >
-                {k === 'games' ? 'Games against the computer' : 'Posts marked for teens'}
-              </Chip>
-            ))}
-          </div>
-          <p className="mt-2 text-xs text-fg-3">
-            Teens never see other people, never get messages and are never listed. That can’t be switched on.
-          </p>
-        </fieldset>
       </div>
       {ro ? null : (
         <SaveBar
@@ -305,32 +282,22 @@ export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
 
 export function SegmentCard({ s, ro }: { s: ConnectOverview['segments'][number]; ro: boolean }) {
   const { pending, run } = useChange();
-  const [enabled, setEnabled] = useState(s.enabled);
   const [off, setOff] = useState<ConnectSection[]>(s.sectionsOff);
   const [open, setOpen] = useState(false);
-  const changed = enabled !== s.enabled || !same([...off].sort(), [...s.sectionsOff].sort());
+  const changed = !same([...off].sort(), [...s.sectionsOff].sort());
   return (
     <li>
       <div className="flex flex-wrap items-center gap-3 px-5 py-3">
-        <Toggle
-          on={enabled}
-          readOnly={ro}
-          pending={enabled !== s.enabled}
-          label={`${s.label} in SampConnect`}
-          onClick={() => setEnabled(!enabled)}
-        />
         <p className="min-w-40 flex-1 text-[13.5px] font-medium">
           {s.label}
           <span className="ml-2 text-xs font-normal text-fg-3">
-            {fmt(s.people)} people{s.minors ? ' · teen side only' : ''}
+            {fmt(s.people)} people{s.enabled ? '' : ' · SampConnect is off for them'}
             {s.sectionsOff.length ? ` · ${s.sectionsOff.length} sections hidden` : ''}
           </span>
         </p>
-        {s.minors ? null : (
-          <button type="button" className={btn.ghost} aria-expanded={open} onClick={() => setOpen(!open)}>
-            Sections
-          </button>
-        )}
+        <button type="button" className={btn.ghost} aria-expanded={open} onClick={() => setOpen(!open)}>
+          Sections
+        </button>
       </div>
       {open ? (
         <div className="flex flex-wrap gap-2 px-5 pb-4">
@@ -345,11 +312,7 @@ export function SegmentCard({ s, ro }: { s: ConnectOverview['segments'][number];
         <SaveBar
           pending={pending}
           onSave={(reason, clear) =>
-            run(
-              () => saveSegmentAction(s.key, { enabled, sectionsOff: off, reason }),
-              `Saved for ${s.label}`,
-              clear,
-            )
+            run(() => saveSegmentAction(s.key, { sectionsOff: off, reason }), `Saved for ${s.label}`, clear)
           }
         />
       ) : null}
@@ -364,13 +327,12 @@ export function PanelForm({ p, ro }: { p: ConnectPanelView; ro: boolean }) {
     listing: p.listing,
     origins: p.origins.join('\n'),
     notice: p.notice,
-    guardianMails: p.guardianMails,
     privacyPageUpdated: p.privacyPageUpdated,
   };
   const [d, setD] = useState(first);
   const set = (v: Partial<typeof d>) => setD((x) => ({ ...x, ...v }));
   const problem = d.enabled && !d.privacyPageUpdated ? 'Confirm the privacy page first.' : null;
-  const tick = (key: 'guardianMails' | 'privacyPageUpdated', text: string) => (
+  const tick = (key: 'privacyPageUpdated', text: string) => (
     <label className="inline-flex items-start gap-2 text-[13px]">
       <input
         type="checkbox"
@@ -388,7 +350,7 @@ export function PanelForm({ p, ro }: { p: ConnectPanelView; ro: boolean }) {
         title={p.name}
         hint={
           p.supported
-            ? `${fmt(p.people)} accounts · ${fmt(p.noticed)} saw the notice · ${fmt(p.optedOut)} said no · ${fmt(p.guardianYes)} parents said yes · read ${fmtDate(p.readAt)}`
+            ? `${fmt(p.people)} accounts · ${fmt(p.noticed)} saw the notice · ${fmt(p.optedOut)} said no · read ${fmtDate(p.readAt)}`
             : 'This panel’s build does not know SampConnect yet. Update it, then press Check contract on Panel connections.'
         }
         action={
@@ -456,7 +418,6 @@ export function PanelForm({ p, ro }: { p: ConnectPanelView; ro: boolean }) {
         </label>
         <div className="grid gap-2 md:col-span-2">
           {tick('privacyPageUpdated', 'The panel’s published privacy page describes SampConnect')}
-          {tick('guardianMails', 'The panel may e-mail a parent when a teen asks for their yes')}
         </div>
       </div>
       {ro ? null : (
