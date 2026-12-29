@@ -280,7 +280,7 @@ export default async function PanellistPage({
           />
           <div className="grid gap-4 border-b border-border px-5 py-4 md:grid-cols-3">
             {engagement.panels.map((e) => {
-              const [from, to] = PANEL_TONES[e.panel] ?? ['#818cf8', '#6366f1'];
+              const [from, to] = PANEL_TONES[e.panel] ?? ['var(--v1-soft)', 'var(--v1)'];
               return (
                 <div key={e.panel} className="flex items-center gap-4 rounded-xl bg-surface-2/60 p-3">
                   <Ring

@@ -101,7 +101,7 @@ export function FraudAlert() {
           aria-label="Possible duplicate accounts"
           className="pop-in fixed inset-x-4 top-16 z-40 overflow-hidden sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[22rem] rounded-2xl border border-border bg-surface shadow-2xl"
         >
-          <div className="flex items-center gap-2 bg-gradient-to-r from-[#ef4444] to-[#f97316] px-4 py-2.5 text-white">
+          <div className="flex items-center gap-2 bg-gradient-to-r from-[#ef4444] to-[var(--v4)] px-4 py-2.5 text-white">
             <ShieldAlert className="size-4" aria-hidden />
             <p className="text-[13px] font-bold">Possible duplicate accounts</p>
             <TopicInfo

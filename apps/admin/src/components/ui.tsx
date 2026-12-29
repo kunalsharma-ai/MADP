@@ -11,6 +11,7 @@ import { cn } from '@/lib/cn';
 import { ScreenInfo } from './screen-info';
 import { PageHero, ScreenIcon, ShortDescription } from './page-header-parts';
 import { CountUp, TiltCard } from './dashboard/fx';
+import { mixIn } from '@/lib/look';
 
 export function Card({ className, children, id }: { className?: string; children: ReactNode; id?: string }) {
   return (
@@ -156,12 +157,12 @@ export function DemoBanner({ mode }: { mode: DataMode }) {
 }
 
 const STAT_TINTS: [string, string][] = [
-  ['#6366f1', '#8b5cf6'],
-  ['#ec4899', '#f43f5e'],
+  ['var(--v1)', 'var(--v2)'],
+  ['var(--v3)', '#f43f5e'],
   ['#f97316', '#f59e0b'],
   ['#10b981', '#14b8a6'],
   ['#0ea5e9', '#3b82f6'],
-  ['#a855f7', '#d946ef'],
+  ['var(--v2)', 'var(--v2b)'],
   ['#06b6d4', '#10b981'],
 ];
 /** A stable colour pair for a tile, picked from its label, so the same tile keeps its colour on every visit. */
@@ -210,7 +211,7 @@ export function Stat({
             className="size-2 shrink-0 rounded-full"
             style={{
               backgroundImage: `linear-gradient(135deg, ${from}, ${to})`,
-              boxShadow: `0 0 0 3px ${from}22`,
+              boxShadow: `0 0 0 3px ${mixIn(from, 13)}`,
             }}
             aria-hidden
           />
@@ -234,8 +235,8 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
   return (
     <div className="ev-card rounded-2xl px-6 py-14 text-center">
       <span className="relative mx-auto mb-4 block size-14" aria-hidden>
-        <span className="ping-soft absolute inset-0 rounded-2xl bg-[#a78bfa]/30" />
-        <span className="float-icon icon-3d relative grid size-full place-items-center rounded-2xl bg-gradient-to-br from-[#818cf8] via-[#a855f7] to-[#ec4899] text-white shadow-[0_16px_28px_-14px_#a855f7]">
+        <span className="ping-soft absolute inset-0 rounded-2xl bg-[var(--v2-soft)]/30" />
+        <span className="float-icon icon-3d relative grid size-full place-items-center rounded-2xl bg-gradient-to-br from-[var(--v1-soft)] via-[var(--v2)] to-[var(--v3)] text-white shadow-[0_16px_28px_-14px_var(--v2)]">
           <span className="absolute inset-x-1.5 top-1 h-1/2 rounded-t-xl bg-gradient-to-b from-white/45 to-transparent" />
           <Sparkles className="relative size-6" />
         </span>
@@ -248,7 +249,7 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
 
 export const btn = {
   primary:
-    'btn-shine inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] px-3.5 py-2 text-sm font-medium text-white shadow-[0_6px_16px_-8px_rgba(99,102,241,0.8)] transition hover:-translate-y-px hover:brightness-110 disabled:opacity-50',
+    'btn-shine inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] px-3.5 py-2 text-sm font-medium text-white shadow-[0_6px_16px_-8px_rgba(99,102,241,0.8)] transition hover:-translate-y-px hover:brightness-110 disabled:opacity-50',
   secondary:
     'inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-fg shadow-soft transition hover:-translate-y-px hover:bg-surface-2 disabled:opacity-50',
   ghost:
@@ -259,7 +260,7 @@ export const pill = (active: boolean) =>
   cn(
     'inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[12.5px] font-medium transition hover:-translate-y-px',
     active
-      ? 'border-transparent bg-gradient-to-r from-[#4f5bd5] via-[#8b5cf6] to-[#ec4899] text-white shadow-[0_8px_18px_-10px_rgba(139,92,246,0.9)]'
+      ? 'border-transparent bg-gradient-to-r from-[var(--v1-ink)] via-[var(--v2)] to-[var(--v3)] text-white shadow-[0_8px_18px_-10px_rgba(139,92,246,0.9)]'
       : 'border-border bg-surface text-fg-2 shadow-soft hover:border-accent/40 hover:text-fg',
   );
 
@@ -387,7 +388,7 @@ export function Pager({
                 className={cn(
                   'grid h-8 min-w-9 place-items-center rounded-lg px-2 text-[12px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                   s === size
-                    ? 'bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow-soft'
+                    ? 'bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft'
                     : 'border border-border bg-surface text-fg-2 hover:bg-surface-2',
                 )}
               >
@@ -416,7 +417,7 @@ export function Pager({
                   aria-label={`Page ${n}`}
                   className={cn(
                     cell,
-                    n === shown ? 'bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow-soft' : plain,
+                    n === shown ? 'bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft' : plain,
                   )}
                 >
                   {n}
@@ -455,7 +456,7 @@ export function ChipCheck({
   dot?: string;
 }) {
   return (
-    <label className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-fg-2 transition hover:border-accent/50 has-[:checked]:border-transparent has-[:checked]:bg-gradient-to-r has-[:checked]:from-[#4f5bd5] has-[:checked]:to-[#8b5cf6] has-[:checked]:text-white has-[:checked]:shadow-soft has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent">
+    <label className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] font-medium text-fg-2 transition hover:border-accent/50 has-[:checked]:border-transparent has-[:checked]:bg-gradient-to-r has-[:checked]:from-[var(--v1-ink)] has-[:checked]:to-[var(--v2)] has-[:checked]:text-white has-[:checked]:shadow-soft has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent">
       <input type="checkbox" name={name} value={value} defaultChecked={defaultChecked} className="sr-only" />
       {dot ? (
         <span className="size-2 rounded-full ring-2 ring-white/60" style={{ background: dot }} aria-hidden />
@@ -475,7 +476,7 @@ export function BarList({
 }) {
   if (!rows.length) return <p className="px-5 py-6 text-sm text-fg-3">{empty}</p>;
   const max = Math.max(1, ...rows.map((r) => r.value ?? 0));
-  const tints = ['#6366f1', '#ec4899', '#f97316', '#10b981', '#0ea5e9', '#a855f7', '#eab308'];
+  const tints = ['var(--v1)', 'var(--v3)', '#f97316', '#10b981', '#0ea5e9', 'var(--v2)', '#eab308'];
   return (
     <ul className="space-y-3 px-5 py-4">
       {rows.map((r, i) => (
@@ -491,7 +492,7 @@ export function BarList({
               className="grow-x h-full rounded-full"
               style={{
                 width: `${((r.value ?? 0) / max) * 100}%`,
-                backgroundImage: `linear-gradient(90deg, ${tints[i % tints.length]}99, ${tints[i % tints.length]})`,
+                backgroundImage: `linear-gradient(90deg, ${mixIn(tints[i % tints.length], 60)}, ${tints[i % tints.length]})`,
                 animationDelay: `${i * 60}ms`,
               }}
             />

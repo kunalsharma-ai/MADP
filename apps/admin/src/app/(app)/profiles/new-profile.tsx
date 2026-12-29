@@ -2,11 +2,12 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { profileCreateAction } from '@/app/panel-actions';
 import { btn, input } from '@/components/ui';
 import { SmallModal } from '@/components/small-modal';
+import { MadpSpin } from '@/components/madp-logo';
 
 const slugOf = (s: string) =>
   s
@@ -145,7 +146,7 @@ export function NewProfile({
                 Cancel
               </button>
               <button type="button" className={btn.primary} disabled={!ok || pending} onClick={save}>
-                {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+                {pending ? <MadpSpin className="size-4" /> : null}
                 Add profile
               </button>
             </div>

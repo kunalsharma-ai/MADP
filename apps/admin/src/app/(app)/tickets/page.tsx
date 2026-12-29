@@ -97,7 +97,7 @@ interface Handover {
  */
 function Handovers({ rows, total }: { rows: Handover[]; total: number }) {
   return (
-    <Card className="border-[#8b5cf6]/40">
+    <Card className="border-[var(--v2)]/40">
       <CardHeader
         title={`${fmt(total)} handed over by automation`}
         hint="Support inbox tickets automation could not solve, or where the member asked for the team. Open one to reply; the member sees it on the panel's Help page."

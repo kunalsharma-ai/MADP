@@ -71,7 +71,7 @@ export function FocusMode({
       <Confetti fire={fire} />
       <div className="mx-auto max-w-3xl">
         <div className="mb-4 flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-[#f59e0b] to-[#ec4899] text-white shadow-lg">
+          <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-[#f59e0b] to-[var(--v3)] text-white shadow-lg">
             <Target className="size-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
@@ -87,7 +87,7 @@ export function FocusMode({
         </div>
         <div className="mb-5 h-2.5 overflow-hidden rounded-full bg-surface-2">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#6366f1] via-[#8b5cf6] to-[#ec4899] transition-all duration-500"
+            className="h-full rounded-full bg-gradient-to-r from-[var(--v1)] via-[var(--v2)] to-[var(--v3)] transition-all duration-500"
             style={{ width: `${batch.length ? ((batch.length - left.length) / batch.length) * 100 : 100}%` }}
           />
         </div>
@@ -119,7 +119,7 @@ export function FocusMode({
           </div>
         ) : (
           <div className="pop-in rounded-3xl border border-border bg-surface p-10 text-center shadow-soft">
-            <PartyPopper className="mx-auto size-12 text-[#ec4899]" aria-hidden />
+            <PartyPopper className="mx-auto size-12 text-[var(--v3)]" aria-hidden />
             <h3 className="mt-3 text-xl font-semibold text-fg">Batch finished!</h3>
             <p className="mt-1 text-[13px] text-fg-3">
               You decided {done} question{done === 1 ? '' : 's'}

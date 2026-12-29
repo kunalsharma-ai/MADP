@@ -113,7 +113,7 @@ export function MembersPanel({
               className="rise flex items-center gap-2.5 rounded-2xl border border-border px-2.5 py-2 hover:border-accent/50"
               style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}
             >
-              <input type="checkbox" className="size-4 accent-[#6366f1]" checked={picked.has(r.personId)} onChange={() => toggle(r.personId)} aria-label={`Pick ${r.sourceMember}`} />
+              <input type="checkbox" className="size-4 accent-[var(--v1)]" checked={picked.has(r.personId)} onChange={() => toggle(r.personId)} aria-label={`Pick ${r.sourceMember}`} />
               <span
                 className="grid size-9 shrink-0 place-items-center rounded-full text-[12px] font-bold text-white"
                 style={{ background: `linear-gradient(135deg, ${LIGHT[r.light].from}, ${LIGHT[r.light].to})` }}
@@ -143,7 +143,7 @@ export function MembersPanel({
       {picked.size && typeof document !== 'undefined'
         ? createPortal(
             <div className="slide-in fixed inset-x-3 bottom-4 z-[70] mx-auto flex max-w-2xl flex-wrap items-center gap-2 rounded-2xl border border-border p-2.5 shadow-2xl" style={{ background: 'var(--surface)' }}>
-              <span className="rounded-full bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] px-2.5 py-1 text-[12px] font-semibold text-white">{picked.size} picked</span>
+              <span className="rounded-full bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] px-2.5 py-1 text-[12px] font-semibold text-white">{picked.size} picked</span>
               <Link className={btn.secondary} href="/identity">
                 <Users className="size-4" aria-hidden /> Identity review
               </Link>

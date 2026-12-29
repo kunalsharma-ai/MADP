@@ -7,6 +7,7 @@ import { NAV } from './nav';
 import { ICONS, tintFor } from './nav-icons';
 import { helpFor } from '@/lib/screen-help';
 import { cn } from '@/lib/cn';
+import { mixIn } from '@/lib/look';
 
 function useScreenTint(): {
   item: (typeof NAV)[number]['items'][number] | undefined;
@@ -32,7 +33,7 @@ export function ScreenIcon() {
     <span className="relative hidden size-16 shrink-0 sm:block" aria-hidden>
       <span
         className="orbit absolute -inset-2 rounded-full border-2 border-dashed"
-        style={{ borderColor: `${from}88` }}
+        style={{ borderColor: `${mixIn(from, 53)}` }}
       />
       <span className="float-icon absolute inset-1 block">
         <span
@@ -48,7 +49,7 @@ export function ScreenIcon() {
       </span>
       <span
         className="icon-floor absolute -bottom-2 left-1/2 h-2 w-10 -translate-x-1/2 rounded-full blur-[5px]"
-        style={{ background: `${to}66` }}
+        style={{ background: `${mixIn(to, 40)}` }}
       />
     </span>
   );

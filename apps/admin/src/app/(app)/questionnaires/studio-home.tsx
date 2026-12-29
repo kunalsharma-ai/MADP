@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Clock,
   FileStack,
-  Loader2,
   MousePointerClick,
   PencilRuler,
   Search,
@@ -32,6 +31,8 @@ import {
 } from '../question-bank/bank-meta';
 import { STATUS_LABEL, type DraftSummary } from './shared';
 import { minutesFor } from './timing';
+import { mixIn } from '@/lib/look';
+import { MadpSpin } from '@/components/madp-logo';
 
 export interface ProfileCard {
   id: string;
@@ -78,7 +79,7 @@ export function StepGuide({ at }: { at: 0 | 1 | 2 | 3 }) {
                 done
                   ? 'bg-gradient-to-br from-[#34d399] to-[#059669]'
                   : now
-                    ? 'bg-gradient-to-br from-[#818cf8] to-[#7c3aed]'
+                    ? 'bg-gradient-to-br from-[var(--v1-soft)] to-[var(--v2-ink)]'
                     : 'bg-gradient-to-br from-[#cbd5e1] to-[#94a3b8]',
               )}
             >
@@ -110,7 +111,7 @@ const COLUMNS: {
   from: string;
   to: string;
 }[] = [
-  { key: 'draft', title: 'Being changed', statuses: ['draft', 'rejected'], from: '#818cf8', to: '#6366f1' },
+  { key: 'draft', title: 'Being changed', statuses: ['draft', 'rejected'], from: 'var(--v1-soft)', to: 'var(--v1)' },
   { key: 'review', title: 'Waiting for approval', statuses: ['review'], from: '#fbbf24', to: '#f97316' },
   {
     key: 'approved',
@@ -308,7 +309,7 @@ export function StudioHome({
                 className="rise group relative overflow-hidden rounded-2xl border border-border/70 p-4 transition hover:-translate-y-0.5 hover:shadow-lift"
                 style={{
                   animationDelay: `${Math.min(i, 12) * 30}ms`,
-                  backgroundImage: `linear-gradient(135deg, ${from}1f, ${to}0a)`,
+                  backgroundImage: `linear-gradient(135deg, ${mixIn(from, 12)}, ${mixIn(to, 4)})`,
                 }}
               >
                 <span
@@ -359,7 +360,7 @@ export function StudioHome({
                     <button
                       type="button"
                       onClick={() => setPicked(p)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#8b5cf6] px-3 py-1.5 text-[12.5px] font-semibold text-white shadow-lift transition hover:-translate-y-px"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[var(--v1)] to-[var(--v2)] px-3 py-1.5 text-[12.5px] font-semibold text-white shadow-lift transition hover:-translate-y-px"
                     >
                       <Sparkles className="size-4" aria-hidden /> Change this profile
                     </button>
@@ -515,7 +516,7 @@ function EmptyGuide() {
   ];
   return (
     <div className="grid place-items-center gap-4 px-4 py-8 text-center">
-      <span className="float-icon grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-[#818cf8] to-[#7c3aed] text-white shadow-lift">
+      <span className="float-icon grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-[var(--v1-soft)] to-[var(--v2-ink)] text-white shadow-lift">
         <Sparkles className="size-7" aria-hidden />
       </span>
       <div>
@@ -529,7 +530,7 @@ function EmptyGuide() {
             className="rise rounded-2xl border border-border/80 bg-surface-2/50 p-4 text-left text-[13px] text-fg-2"
             style={{ animationDelay: `${300 + i * 400}ms` }}
           >
-            <span className="mb-2 grid size-8 place-items-center rounded-full bg-gradient-to-br from-[#6366f1] to-[#8b5cf6] text-[13px] font-bold text-white">
+            <span className="mb-2 grid size-8 place-items-center rounded-full bg-gradient-to-br from-[var(--v1)] to-[var(--v2)] text-[13px] font-bold text-white">
               {n}
             </span>
             {t}
@@ -576,7 +577,7 @@ function StartDraft({ p, add, onClose }: { p: ProfileCard; add?: string; onClose
         }}
         className="pop-in w-full max-w-lg overflow-hidden rounded-2xl bg-surface shadow-2xl"
       >
-        <header className="bg-gradient-to-r from-[#6366f1] to-[#8b5cf6] px-5 py-4 text-white">
+        <header className="bg-gradient-to-r from-[var(--v1)] to-[var(--v2)] px-5 py-4 text-white">
           <p className="text-[12px] font-semibold uppercase tracking-wide opacity-80">Start a draft</p>
           <p className="text-[17px] font-semibold">
             {cap(p.name)} · {segmentName(p.category)}
@@ -620,7 +621,7 @@ function StartDraft({ p, add, onClose }: { p: ProfileCard; add?: string; onClose
             ))}
           </div>
           {p.category && isTeen(p.category) ? (
-            <p className="rounded-xl bg-[#fdf2f8] px-3 py-2 text-[12px] text-[#9d174d]">
+            <p className="rounded-xl bg-[var(--p3)] px-3 py-2 text-[12px] text-[#9d174d]">
               Teen profile: tobacco, nicotine, alcohol, health, cosmetic and vehicle questions are refused.
             </p>
           ) : null}
@@ -641,7 +642,7 @@ function StartDraft({ p, add, onClose }: { p: ProfileCard; add?: string; onClose
           </button>
           <button className={btn.primary} disabled={pending}>
             {pending ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden />
+              <MadpSpin className="size-4" />
             ) : (
               <Sparkles className="size-4" aria-hidden />
             )}

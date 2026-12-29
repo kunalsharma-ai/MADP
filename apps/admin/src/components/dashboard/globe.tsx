@@ -8,6 +8,7 @@ import type { GeometryCollection, Topology } from 'topojson-specification';
 import countries from 'i18n-iso-countries';
 import world from 'world-atlas/countries-110m.json';
 import { useDarkLook } from '@/components/event-theme';
+import { realColor, rgbOf, useLookKey } from './look-colors';
 
 const topo = world as unknown as Topology<{ countries: GeometryCollection<{ name: string }> }>;
 const shapes = feature(topo, topo.objects.countries) as FeatureCollection<Geometry, { name: string }>;
@@ -20,6 +21,7 @@ const graticule = geoGraticule10();
 export function SpinningGlobe({ values, size = 300 }: { values: { key: string; value: number | null }[]; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const dark = useDarkLook();
+  const look = useLookKey();
   const valueKey = values.map((v) => `${v.key}:${v.value}`).join();
 
   useEffect(() => {
@@ -51,15 +53,16 @@ export function SpinningGlobe({ values, size = 300 }: { values: { key: string; v
     let last: [number, number] | null = null;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    const glow = ['--v1', '--v2', '--v3'].map((v) => rgbOf(`var(${v})`)) as [number[], number[], number[]];
+    const c3 = glow[2];
     const mix = (t: number) => {
-      // indigo → violet → pink
-      const a = [99, 102, 241];
-      const b = [168, 85, 247];
-      const c = [236, 72, 153];
+      // The theme's three colours, first to third
+      const [a, b, c] = glow;
       const [p, q, u] = t < 0.5 ? [a, b, t * 2] : [b, c, (t - 0.5) * 2];
       return `rgb(${p.map((x, i) => Math.round(x + (q[i]! - x) * u)).join(',')})`;
     };
 
+    const land = realColor(`color-mix(in oklab, var(--v1) ${dark ? 30 : 22}%, ${dark ? '#10182e' : '#ffffff'})`);
     let raf = 0;
     const draw = (time: number) => {
       ctx.clearRect(0, 0, size, size);
@@ -80,7 +83,7 @@ export function SpinningGlobe({ values, size = 300 }: { values: { key: string; v
       // land
       ctx.beginPath();
       for (const f of shapes.features) path(f);
-      ctx.fillStyle = dark ? '#26335c' : '#c9d3f5';
+      ctx.fillStyle = land;
       ctx.fill();
       for (const { f, v } of lit) {
         ctx.beginPath();
@@ -102,10 +105,10 @@ export function SpinningGlobe({ values, size = 300 }: { values: { key: string; v
         // hide points on the far side of the globe
         if (geoDistance(c, [-rot[0], -rot[1]]) > Math.PI / 2 - 0.05) continue;
         const base = 2.5 + 4 * Math.sqrt(v / max);
-        const pulse = still ? 0 : (time / 1400 + c[0] / 90) % 1;
+        const pulse = still ? 0 : (time / 1400 + c[0] / 90 + 4) % 1;
         ctx.beginPath();
         ctx.arc(dot[0], dot[1], base + pulse * 10, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(236,72,153,${0.35 * (1 - pulse)})`;
+        ctx.fillStyle = `rgba(${c3.join(',')},${0.35 * (1 - pulse)})`;
         ctx.fill();
         ctx.beginPath();
         ctx.arc(dot[0], dot[1], base, 0, Math.PI * 2);
@@ -157,7 +160,7 @@ export function SpinningGlobe({ values, size = 300 }: { values: { key: string; v
       canvas.removeEventListener('pointercancel', up);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- values are captured through valueKey
-  }, [valueKey, dark, size]);
+  }, [valueKey, dark, look, size]);
 
   return (
     <div className="relative mx-auto" style={{ width: size, height: size }}>

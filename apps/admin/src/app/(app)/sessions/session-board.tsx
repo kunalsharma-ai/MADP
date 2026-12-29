@@ -98,8 +98,8 @@ export function SessionBoard({ policy, sessions }: { policy: SessionPolicy; sess
       <div className="grid gap-3 sm:grid-cols-3">
         <Tile
           icon={Timer}
-          from="#6366f1"
-          to="#8b5cf6"
+          from="var(--v1)"
+          to="var(--v2)"
           label="Sign out after no activity"
           value={minutesText(policy.idleMinutes)}
         />
@@ -113,7 +113,7 @@ export function SessionBoard({ policy, sessions }: { policy: SessionPolicy; sess
         <Tile
           icon={Users}
           from="#f97316"
-          to="#ec4899"
+          to="var(--v3)"
           label="Signed in now"
           value={
             <>
@@ -128,7 +128,7 @@ export function SessionBoard({ policy, sessions }: { policy: SessionPolicy; sess
 
       <section className="rise relative rounded-2xl border border-border/80 bg-surface p-5 shadow-soft has-[[role=dialog]]:z-40">
         <header className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#6366f1] to-[#a855f7] text-white shadow-lift">
+          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[var(--v1)] to-[var(--v2)] text-white shadow-lift">
             <ShieldCheck className="size-5" aria-hidden />
           </span>
           <h2 className="text-[16px] font-semibold text-fg">Console sign-in</h2>
@@ -289,7 +289,7 @@ function Picker({
             className={cn(
               'inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[13px] font-medium transition',
               value === o
-                ? 'border-transparent bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow-soft'
+                ? 'border-transparent bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft'
                 : 'border-border bg-surface text-fg-2 hover:-translate-y-px hover:border-accent/50',
             )}
           >
@@ -359,7 +359,7 @@ function Sessions({ sessions, now }: { sessions: AdminSessionRow[]; now: number 
   return (
     <section className="rise rounded-2xl border border-border/80 bg-surface shadow-soft">
       <header className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-3">
-        <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#f97316] to-[#ec4899] text-white shadow-lift">
+        <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[var(--v4)] to-[var(--v3)] text-white shadow-lift">
           <Users className="size-5" aria-hidden />
         </span>
         <h2 className="mr-auto text-[16px] font-semibold text-fg">Signed in now</h2>

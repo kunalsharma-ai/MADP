@@ -8,7 +8,7 @@ import { unwrap } from '@/lib/result';
 import type { Result } from '@/lib/result';
 import { LIGHT, type Light } from './model';
 
-export const tones = (p: string) => PANEL_TONES[p] ?? (['#818cf8', '#6366f1'] as [string, string]);
+export const tones = (p: string) => PANEL_TONES[p] ?? (['var(--v1-soft)', 'var(--v1)'] as [string, string]);
 
 export function Box({
   id,
@@ -17,8 +17,8 @@ export function Box({
   icon: I,
   children,
   action,
-  from = '#818cf8',
-  to = '#8b5cf6',
+  from = 'var(--v1-soft)',
+  to = 'var(--v2)',
 }: {
   id?: string;
   title: string;

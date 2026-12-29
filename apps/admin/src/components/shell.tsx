@@ -4,8 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Command } from 'cmdk';
-import { useTheme } from 'next-themes';
-import { KeyRound, LogOut, Menu, Moon, Search, Sun } from 'lucide-react';
+import { KeyRound, LogOut, Menu, Search } from 'lucide-react';
 import { ICONS, tintFor } from './nav-icons';
 import type { PanelInfo, SessionUser } from '@madp/contracts';
 import { NAV, PLANNED, canOpen } from './nav';
@@ -20,6 +19,10 @@ import { RuleAlert } from './rule-alert';
 import { SupportAlert } from './support-alert';
 import { SyncAlert } from './sync-alert';
 import { CopyGuard } from './copy-guard';
+import { Busy } from './busy';
+import { Intro } from './intro';
+import { LookPicker } from './look-picker';
+import { MadpLogo } from './madp-logo';
 import { EventBanner, EventThemeProvider } from './event-theme';
 
 const BRAND_LABEL: Record<string, string> = {
@@ -87,21 +90,17 @@ export function Shell({
   return (
     <PanelsProvider panels={panels}>
       <CopyGuard />
+      <Busy />
+      <Intro name={user.displayName.split(' ')[0]!} seen={user.introSeen} />
       <NewMembersProvider>
         <EventThemeProvider name={user.displayName.split(' ')[0]!}>
           <div className="aurora" aria-hidden />
           <aside className="ev-side hidden w-[17rem] shrink-0 border-r border-side-border bg-side backdrop-blur-xl lg:block">
             <div className="sticky top-0 flex h-dvh flex-col">
-              <Link href="/" className="flex items-center gap-3 px-5 pt-5 pb-6">
-                <div className="relative grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-[#6366f1] via-[#a855f7] to-[#ec4899] text-[15px] font-bold text-white shadow-[0_8px_20px_-6px_rgba(168,85,247,0.6)]">
-                  M
-                  <span
-                    className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-surface bg-[#22c55e]"
-                    aria-hidden
-                  />
-                </div>
+              <Link href="/" className="group flex items-center gap-3 px-5 pt-5 pb-6">
+                <MadpLogo size={44} motion="hover" label="" />
                 <div>
-                  <p className="text-[15px] font-bold tracking-tight text-fg">MADP</p>
+                  <p className="text-[18px] font-extrabold leading-tight tracking-tight text-fg">MADP</p>
                   <p className="text-[11px] text-fg-3">Master Audience Data Platform</p>
                 </div>
               </Link>
@@ -180,7 +179,7 @@ export function Shell({
                 ) : null}
               </nav>
               <div className="ev-user m-3 flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 shadow-soft">
-                <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#f97316] to-[#ec4899] text-[13px] font-bold text-white">
+                <div className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[var(--v4)] to-[var(--v3)] text-[13px] font-bold text-white">
                   {user.displayName.slice(0, 1).toUpperCase()}
                 </div>
                 <div className="min-w-0">
@@ -209,7 +208,8 @@ export function Shell({
           <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
             <header className="ev-top sticky top-0 z-30 flex h-16 items-center gap-1.5 sm:gap-3 border-b border-border/70 bg-bg/70 px-4 backdrop-blur-xl sm:px-8">
               <nav aria-label="Breadcrumb" className="min-w-0 flex-1 truncate text-[13px] text-fg-3">
-                <Link href="/" className="hover:text-fg">
+                <Link href="/" className="inline-flex items-center gap-1.5 align-middle hover:text-fg">
+                  <MadpLogo size={22} label="" className="lg:hidden" />
                   MADP
                 </Link>
                 {current ? (
@@ -264,16 +264,16 @@ export function Shell({
               <FraudAlert />
               <DownloadAlert />
               <NewMembersBell />
-              <ThemeToggle />
+              <LookPicker saved={user.look} />
               <Link
                 href="/account"
-                className="rounded-md p-2 text-fg-3 hover:bg-surface-2 hover:text-fg"
+                className="hidden rounded-md p-2 sm:block text-fg-3 hover:bg-surface-2 hover:text-fg"
                 aria-label="My account and password"
                 title="My account and password"
               >
                 <KeyRound className="size-4" aria-hidden />
               </Link>
-              <form action={signOut}>
+              <form action={signOut} className="hidden sm:block">
                 <button
                   className="rounded-md p-2 text-fg-3 hover:bg-surface-2 hover:text-fg"
                   aria-label="Sign out"
@@ -331,27 +331,33 @@ export function Shell({
                       ))}
                   </Command.Group>
                 ))}
+                {/* A phone's header has no room for these two. */}
+                <Command.Group
+                  heading="You"
+                  className="text-[11px] text-fg-3 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5"
+                >
+                  {[
+                    { label: 'My account and password', go: () => router.push('/account') },
+                    { label: 'Sign out', go: () => void signOut() },
+                  ].map((i) => (
+                    <Command.Item
+                      key={i.label}
+                      value={`You ${i.label}`}
+                      onSelect={() => {
+                        setOpen(false);
+                        i.go();
+                      }}
+                      className="cursor-pointer rounded-md px-2 py-2 text-sm text-fg data-[selected=true]:bg-accent-soft data-[selected=true]:text-accent"
+                    >
+                      {i.label}
+                    </Command.Item>
+                  ))}
+                </Command.Group>
               </Command.List>
             </div>
           </Command.Dialog>
         </EventThemeProvider>
       </NewMembersProvider>
     </PanelsProvider>
-  );
-}
-
-function ThemeToggle() {
-  const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const dark = mounted && resolvedTheme === 'dark';
-  return (
-    <button
-      onClick={() => setTheme(dark ? 'light' : 'dark')}
-      className="rounded-md p-2 text-fg-3 hover:bg-surface-2 hover:text-fg"
-      aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
-    >
-      {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
-    </button>
   );
 }

@@ -44,12 +44,12 @@ export interface TypeMeta {
 }
 
 const KIND: Record<TypeMeta['kind'], Omit<TypeMeta, 'kind'>> = {
-  single: { label: 'Single choice', icon: CircleDot, from: '#818cf8', to: '#6366f1' },
+  single: { label: 'Single choice', icon: CircleDot, from: 'var(--v1-soft)', to: 'var(--v1)' },
   multi: { label: 'Multiple choice', icon: ListChecks, from: '#34d399', to: '#059669' },
   text: { label: 'Written answer', icon: Type, from: '#fbbf24', to: '#f97316' },
   number: { label: 'Number', icon: Hash, from: '#38bdf8', to: '#0284c7' },
-  date: { label: 'Date', icon: CalendarDays, from: '#f472b6', to: '#db2777' },
-  contact: { label: 'Contact detail', icon: Phone, from: '#a78bfa', to: '#7c3aed' },
+  date: { label: 'Date', icon: CalendarDays, from: 'var(--v3-soft)', to: 'var(--v3-ink)' },
+  contact: { label: 'Contact detail', icon: Phone, from: 'var(--v2-soft)', to: 'var(--v2-ink)' },
   grid: { label: 'Grid', icon: Grid3x3, from: '#2dd4bf', to: '#0d9488' },
   other: { label: 'Other', icon: HelpCircle, from: '#94a3b8', to: '#64748b' },
 };
@@ -107,12 +107,12 @@ export const folderIcon = (group: string): LucideIcon =>
 
 /** Bright, light-theme friendly pairs for folders, picked by the folder name so each keeps its colour. */
 const PALETTE: [string, string][] = [
-  ['#818cf8', '#6366f1'],
+  ['var(--v1-soft)', 'var(--v1)'],
   ['#34d399', '#059669'],
   ['#fbbf24', '#f97316'],
   ['#38bdf8', '#0284c7'],
-  ['#f472b6', '#db2777'],
-  ['#a78bfa', '#7c3aed'],
+  ['var(--v3-soft)', 'var(--v3-ink)'],
+  ['var(--v2-soft)', 'var(--v2-ink)'],
   ['#2dd4bf', '#0d9488'],
   ['#fb7185', '#e11d48'],
   ['#facc15', '#ca8a04'],
@@ -143,7 +143,7 @@ export const segmentName = (c: string) => SEGMENTS[c] ?? c;
 export const isTeen = (c: string) => c.includes('minor');
 export const segmentTone = (c: string) =>
   isTeen(c)
-    ? 'bg-[#fdf2f8] text-[#be185d] ring-[#fbcfe8]'
+    ? 'bg-[var(--p3)] text-[#be185d] ring-[var(--v3-pale)]'
     : c === 'b2b'
       ? 'bg-[#eff6ff] text-[#1d4ed8] ring-[#bfdbfe]'
       : c === 'b2c'

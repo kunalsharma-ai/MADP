@@ -92,12 +92,12 @@ export function SupportAlert() {
         title="Support tickets that need a person"
         className={cn(
           'relative grid size-9 place-items-center rounded-xl border bg-surface shadow-soft transition hover:-translate-y-px',
-          n ? 'border-[#8b5cf6]/50 text-[#7c3aed]' : 'border-border text-fg-2 hover:text-fg',
+          n ? 'border-[var(--v2)]/50 text-[var(--v2-ink)]' : 'border-border text-fg-2 hover:text-fg',
         )}
       >
         <Headset className={cn('size-[18px]', n ? 'bell-swing' : '')} aria-hidden />
         {n ? (
-          <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-gradient-to-br from-[#8b5cf6] to-[#6d28d9] px-1.5 text-[11px] font-bold text-white shadow-[0_4px_10px_-2px_rgba(139,92,246,0.7)]">
+          <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-gradient-to-br from-[var(--v2)] to-[var(--v2-ink)] px-1.5 text-[11px] font-bold text-white shadow-[0_4px_10px_-2px_rgba(139,92,246,0.7)]">
             {n > 99 ? '99+' : n}
           </span>
         ) : null}
@@ -109,7 +109,7 @@ export function SupportAlert() {
           aria-label="Support tickets that need a person"
           className="pop-in fixed inset-x-4 top-16 z-40 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[24rem]"
         >
-          <div className="flex items-center gap-2 bg-gradient-to-r from-[#8b5cf6] to-[#ec4899] px-4 py-2.5 text-white">
+          <div className="flex items-center gap-2 bg-gradient-to-r from-[var(--v2)] to-[var(--v3)] px-4 py-2.5 text-white">
             <Headset className="size-4" aria-hidden />
             <p className="text-[13px] font-bold">Needs a person</p>
             <TopicInfo
@@ -140,12 +140,12 @@ export function SupportAlert() {
                       {panelName(p.panel, panels)}
                     </span>
                     <span className="block text-[11px] text-fg-2">
-                      <strong className={p.needsPerson ? 'text-[#7c3aed]' : ''}>{fmtN(p.needsPerson)}</strong>{' '}
+                      <strong className={p.needsPerson ? 'text-[var(--v2-ink)]' : ''}>{fmtN(p.needsPerson)}</strong>{' '}
                       handed over by automation
                       {p.breached ? (
                         <span className="text-danger"> ({fmtN(p.breached)} late)</span>
                       ) : null} ·{' '}
-                      <strong className={p.deskNew ? 'text-[#7c3aed]' : ''}>
+                      <strong className={p.deskNew ? 'text-[var(--v2-ink)]' : ''}>
                         {p.deskNew === null ? '?' : fmtN(p.deskNew)}
                       </strong>{' '}
                       new on Ticket desk · {fmtN(p.newToday)} automated today

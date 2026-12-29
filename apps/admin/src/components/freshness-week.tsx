@@ -31,7 +31,7 @@ export async function FreshnessWeekCard() {
   const alert = panels.some((p) => p.belowGoal);
   return (
     <section
-      className={`rise mb-6 rounded-3xl border p-4 shadow-soft ${alert ? 'border-[#fecdd3] bg-gradient-to-r from-[#fff1f2] to-[#fff7ed]' : monday ? 'border-[#c7d2fe] bg-gradient-to-r from-[#eef2ff] to-[#fdf2f8]' : 'border-border bg-surface'}`}
+      className={`rise mb-6 rounded-3xl border p-4 shadow-soft ${alert ? 'border-[#fecdd3] bg-gradient-to-r from-[#fff1f2] to-[#fff7ed]' : monday ? 'border-[var(--v1-pale)] bg-gradient-to-r from-[var(--p1)] to-[var(--p3)]' : 'border-border bg-surface'}`}
     >
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2.5">
@@ -49,7 +49,7 @@ export async function FreshnessWeekCard() {
         </div>
         <ul className="flex flex-1 flex-wrap gap-2">
           {panels.map((p) => {
-            const [a, b] = PANEL_TONES[p.panel] ?? ['#818cf8', '#6366f1'];
+            const [a, b] = PANEL_TONES[p.panel] ?? ['var(--v1-soft)', 'var(--v1)'];
             const Arrow =
               p.change === null || p.change === 0 ? Minus : p.change > 0 ? ArrowUpRight : ArrowDownRight;
             return (

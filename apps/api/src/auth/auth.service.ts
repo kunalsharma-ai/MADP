@@ -14,6 +14,7 @@ import {
   Permission,
   type AdminRole,
   type LoginRequest,
+  type Look,
   type RoleGrant,
   type SessionUser,
 } from '@madp/contracts';
@@ -291,6 +292,8 @@ export class AuthService {
       brands: p.brands,
       mfaEnabled: user.mfaEnabled,
       isPrimary: user.isPrimary,
+      look: user.look ?? null,
+      introSeen: user.introSeenAt !== null,
     };
   }
 
@@ -381,6 +384,18 @@ export class AuthService {
   async me(p: Principal): Promise<SessionUser> {
     const user = await this.database.db.query.adminUsers.findFirst({ where: eq(adminUsers.id, p.id) });
     return this.toSessionUser(user!, p);
+  }
+
+  /** The admin's own look of the console. A preference, so it is not audited. */
+  async setLook(p: Principal, look: Look) {
+    await this.database.db.update(adminUsers).set({ look }).where(eq(adminUsers.id, p.id));
+  }
+
+  async introSeen(p: Principal) {
+    await this.database.db
+      .update(adminUsers)
+      .set({ introSeenAt: new Date() })
+      .where(and(eq(adminUsers.id, p.id), isNull(adminUsers.introSeenAt)));
   }
 
   /** Step 1 of MFA enrolment: store a new (unconfirmed) secret, return the otpauth URI for the authenticator app. */

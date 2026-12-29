@@ -147,8 +147,8 @@ export default async function PanelConnectionsPage() {
                 max={steps(c).length}
                 size={64}
                 stroke={8}
-                from={PANEL_TONES[c.panel]?.[0] ?? '#6366f1'}
-                to={PANEL_TONES[c.panel]?.[1] ?? '#a855f7'}
+                from={PANEL_TONES[c.panel]?.[0] ?? 'var(--v1)'}
+                to={PANEL_TONES[c.panel]?.[1] ?? 'var(--v2)'}
                 label={`${steps(c).filter(Boolean).length} of ${steps(c).length} steps done`}
               >
                 <span className="text-[13px] font-bold">

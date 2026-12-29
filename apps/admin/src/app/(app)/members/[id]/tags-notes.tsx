@@ -58,7 +58,7 @@ export function TagsNotes({
 
   return (
     <section aria-label="Tags and notes" className="overflow-hidden rounded-2xl border border-border bg-surface shadow-soft">
-      <div className="flex items-center gap-2 bg-gradient-to-r from-[#f59e0b] via-[#f97316] to-[#ec4899] px-4 py-2.5 text-white">
+      <div className="flex items-center gap-2 bg-gradient-to-r from-[#f59e0b] via-[var(--v4)] to-[var(--v3)] px-4 py-2.5 text-white">
         <StickyNote className="size-4" aria-hidden />
         <h2 className="text-[14px] font-bold">Tags and notes</h2>
         <TopicInfo
@@ -157,7 +157,7 @@ export function TagsNotes({
                 <label className="inline-flex items-center gap-1.5 text-[12px] text-fg-2">
                   <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Pin
                 </label>
-                <button disabled={pending || body.trim().length < 2} className="ml-auto inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[#ec4899] px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm disabled:opacity-50">
+                <button disabled={pending || body.trim().length < 2} className="ml-auto inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#f59e0b] to-[var(--v3)] px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm disabled:opacity-50">
                   <Plus className="size-3.5" aria-hidden /> Add note
                 </button>
               </div>

@@ -13,7 +13,7 @@ export function Goals({ p, panelName, canReview }: { p: PanelQuality; panelName:
   const [val, setVal] = useState(80);
   const now: Record<GoalMetric, number> = { score: p.score, email_verified: p.emailVerifiedPct, clean: p.clean };
   return (
-    <Box id="goals" title="Goals" icon={Target} from="#a78bfa" to="#7c3aed" hint={`Targets the team sets for ${panelName(p.panel)}.`}>
+    <Box id="goals" title="Goals" icon={Target} from="var(--v2-soft)" to="var(--v2-ink)" hint={`Targets the team sets for ${panelName(p.panel)}.`}>
       <ul className="space-y-2.5">
         {(Object.keys(GOAL_LABEL) as GoalMetric[]).map((m) => {
           const g = p.goals.find((x) => x.metric === m);
@@ -43,7 +43,7 @@ export function Goals({ p, panelName, canReview }: { p: PanelQuality; panelName:
               </div>
               {edit === m ? (
                 <div className="pop-in mt-2 flex items-center gap-2 text-[12px]">
-                  <input type="range" min={1} max={100} value={val} onChange={(e) => setVal(Number(e.target.value))} className="flex-1 accent-[#7c3aed]" aria-label="Goal" />
+                  <input type="range" min={1} max={100} value={val} onChange={(e) => setVal(Number(e.target.value))} className="flex-1 accent-[var(--v2-ink)]" aria-label="Goal" />
                   <b className="w-8">{val}</b>
                   <button className={btn.secondary} disabled={pending} onClick={() => run(() => setQualityGoal(p.panel, m, val), 'Goal saved', () => setEdit(null))}>
                     Save
@@ -119,9 +119,9 @@ export function RuleBuilder({
   const waiting = data.rules.filter((r) => r.status === 'draft');
   const live = data.rules.filter((r) => r.status === 'approved');
   return (
-    <Box id="rules" title="Score rules" icon={Gavel} from="#f472b6" to="#db2777" hint="Write a rule like a sentence. Only approved rules change scores; no AI, no guessing.">
+    <Box id="rules" title="Score rules" icon={Gavel} from="var(--v3-soft)" to="var(--v3-ink)" hint="Write a rule like a sentence. Only approved rules change scores; no AI, no guessing.">
       {canReview ? (
-        <div className="rounded-2xl border border-dashed border-[#f9a8d4] bg-[#fdf2f8]/60 p-3 text-[13px] leading-8">
+        <div className="rounded-2xl border border-dashed border-[#f9a8d4] bg-[var(--p3)]/60 p-3 text-[13px] leading-8">
           When a member of{' '}
           <select value={scope} onChange={(e) => setScope(e.target.value)} className="rounded-lg border border-border bg-surface px-1.5 py-0.5">
             <option value="*">any panel</option>
@@ -238,7 +238,7 @@ export function Team({ team, meId }: { team: TeamRow[]; meId: string | null }) {
         <ul className="space-y-1.5">
           {team.map((t, i) => (
             <li key={t.adminId} className={`rise flex items-center gap-2.5 rounded-2xl border px-2.5 py-2 ${t.adminId === meId ? 'border-accent/50 bg-accent/5' : 'border-border'}`} style={{ animationDelay: `${i * 50}ms` }}>
-              <span className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-[#fbbf24] to-[#f97316] text-[12px] font-bold text-white">
+              <span className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-[#fbbf24] to-[var(--v4)] text-[12px] font-bold text-white">
                 {i === 0 ? <Medal className="size-4" aria-hidden /> : i + 1}
               </span>
               <div className="min-w-0 flex-1">

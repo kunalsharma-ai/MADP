@@ -3,7 +3,8 @@
 import * as echarts from 'echarts/core';
 import { FunnelChart } from 'echarts/charts';
 import type { CustomSeriesRenderItemAPI } from 'echarts';
-import { CAT_TONES, axis, tooltip, useChart } from './charts3d';
+import { realColor } from './look-colors';
+import { CAT_TONES, catFill, axis, tooltip, useChart } from './charts3d';
 
 echarts.use([FunnelChart]);
 
@@ -13,6 +14,7 @@ echarts.use([FunnelChart]);
  */
 
 const nf = new Intl.NumberFormat('en-IN');
+const real = (t?: [string, string]): [string, string] | undefined => t && [realColor(t[0]), realColor(t[1])];
 export type Point = { label: string; value: number };
 
 /** One 3D column per item: a lit front face, a shaded side and a top. Each column gets its own colour unless `tint` is set. */
@@ -61,7 +63,7 @@ export function Columns3D({
           animationDelay: (i: number) => i * 50,
           renderItem: (params: { dataIndex: number }, api: CustomSeriesRenderItemAPI) => {
             const i = params.dataIndex;
-            const [light, deep] = tint ?? CAT_TONES[i % CAT_TONES.length]!;
+            const [light, deep] = real(tint) ?? CAT_TONES[i % CAT_TONES.length]!;
             const [cx, y1] = api.coord([api.value(0), api.value(1)]) as [number, number];
             const y0 = (api.coord([api.value(0), 0]) as [number, number])[1];
             const band = (api.size!([1, 0]) as number[])[0]!;
@@ -133,7 +135,7 @@ export function Wave({
   rows,
   label,
   height = 220,
-  tint = ['#a5b4fc', '#6366f1'],
+  tint: asked = ['var(--v1-pale)', 'var(--v1)'],
 }: {
   rows: Point[];
   label: string;
@@ -142,7 +144,9 @@ export function Wave({
 }) {
   const key = rows.map((r) => `${r.label}:${r.value}`).join();
   const ref = useChart(
-    (dark) => ({
+    (dark) => {
+      const tint = real(asked)!;
+      return {
       aria: { enabled: true, label: { description: label } },
       tooltip: { ...tooltip(dark), trigger: 'axis' },
       grid: { left: 44, right: 14, top: 18, bottom: 28 },
@@ -181,8 +185,9 @@ export function Wave({
           animationEasing: 'cubicOut',
         },
       ],
-    }),
-    [key, tint.join()],
+    };
+    },
+    [key, asked.join()],
   );
   return <div ref={ref} className="w-full" style={{ height }} role="img" aria-label={label} />;
 }
@@ -248,7 +253,7 @@ export function Donut3D({ rows, label, centre }: { rows: Point[]; label: string;
             <span
               className="size-2.5 shrink-0 rounded-full"
               style={{
-                background: `linear-gradient(135deg, ${CAT_TONES[i % CAT_TONES.length]![0]}, ${CAT_TONES[i % CAT_TONES.length]![1]})`,
+                background: catFill(i),
               }}
               aria-hidden
             />
@@ -307,7 +312,7 @@ export function Funnel3D({
               `${p.name}  ${Math.round((p.value / first) * 100)}%`,
           },
           data: rows.map((r, i) => {
-            const [a, b] = tint ?? CAT_TONES[i % CAT_TONES.length]!;
+            const [a, b] = real(tint) ?? CAT_TONES[i % CAT_TONES.length]!;
             return {
               name: r.label,
               value: r.value,

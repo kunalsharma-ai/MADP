@@ -15,7 +15,7 @@ import { PANEL_TONES } from '@/lib/panel-tones';
 import { cn } from '@/lib/cn';
 
 const STEP_ICON = { welcome: PartyPopper, profile_recovery: UserRoundPen, survey_reminder: ClipboardList } as const;
-const STEP_TINT = { welcome: '#6366f1', profile_recovery: '#ec4899', survey_reminder: '#14b8a6' } as const;
+const STEP_TINT = { welcome: 'var(--v1)', profile_recovery: 'var(--v3)', survey_reminder: '#14b8a6' } as const;
 
 function state(p: WelcomeJourneyPanel): { label: string; tone: string; icon: typeof Rocket } {
   if (!p.automation) return { label: 'Not set up', tone: '#94a3b8', icon: Sparkles };
@@ -45,7 +45,7 @@ export function WelcomeJourney({ panels: list, canManage }: { panels: WelcomeJou
 
   return (
     <section aria-label="Welcome journey" className="mb-4 overflow-hidden rounded-2xl border border-border bg-surface shadow-soft">
-      <div className="flex flex-wrap items-center gap-2 bg-gradient-to-r from-[#6366f1] via-[#a855f7] to-[#ec4899] px-5 py-3 text-white">
+      <div className="flex flex-wrap items-center gap-2 bg-gradient-to-r from-[var(--v1)] via-[var(--v2)] to-[var(--v3)] px-5 py-3 text-white">
         <Rocket className="size-4" aria-hidden />
         <h2 className="text-[15px] font-bold">Welcome journey for new members</h2>
         <TopicInfo
@@ -65,7 +65,7 @@ export function WelcomeJourney({ panels: list, canManage }: { panels: WelcomeJou
       <div className="grid gap-3 p-4 lg:grid-cols-3">
         {list.map((p) => {
           const s = state(p);
-          const [a, b] = PANEL_TONES[p.panel] ?? ['#a78bfa', '#7c3aed'];
+          const [a, b] = PANEL_TONES[p.panel] ?? ['var(--v2-soft)', 'var(--v2-ink)'];
           const missing = p.steps.filter((x) => !x.template);
           return (
             <div key={p.panel} className="relative overflow-hidden rounded-2xl border border-border p-4">

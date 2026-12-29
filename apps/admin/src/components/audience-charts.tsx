@@ -3,9 +3,10 @@
 import type { AgeBand, AudienceGender, CountCell } from '@madp/contracts';
 import { Badge, fmt } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { mixIn } from '@/lib/look';
 
 /** Charts shared by the Audience explorer, Audience segments and Geography screens. */
-export const TINTS = ['#6366f1', '#ec4899', '#f97316', '#10b981', '#0ea5e9', '#a855f7', '#eab308', '#14b8a6'];
+export const TINTS = ['var(--v1)', 'var(--v3)', '#f97316', '#10b981', '#0ea5e9', 'var(--v2)', '#eab308', '#14b8a6'];
 export const AGE_LABEL: Record<AgeBand, string> = {
   'under-18': 'Under 18',
   '18-24': '18–24',
@@ -23,8 +24,8 @@ export const GENDER_LABEL: Record<AudienceGender, string> = {
   unknown: 'Not given',
 };
 export const GENDER_TINT: Record<AudienceGender, string> = {
-  female: '#ec4899',
-  male: '#6366f1',
+  female: 'var(--v3)',
+  male: 'var(--v1)',
   other: '#f59e0b',
   unknown: '#94a3b8',
 };
@@ -74,13 +75,13 @@ export function Columns({
               <span
                 className="absolute inset-0 rounded-b-sm"
                 style={{
-                  backgroundImage: `linear-gradient(90deg, ${TINTS[i % TINTS.length]} 0%, ${TINTS[i % TINTS.length]}dd 62%, ${TINTS[i % TINTS.length]}99 62%, ${TINTS[i % TINTS.length]}77 100%)`,
-                  boxShadow: `0 10px 18px -8px ${TINTS[i % TINTS.length]}aa`,
+                  backgroundImage: `linear-gradient(90deg, ${TINTS[i % TINTS.length]} 0%, ${mixIn(TINTS[i % TINTS.length], 87)} 62%, ${mixIn(TINTS[i % TINTS.length], 60)} 62%, ${mixIn(TINTS[i % TINTS.length], 47)} 100%)`,
+                  boxShadow: `0 10px 18px -8px ${mixIn(TINTS[i % TINTS.length], 67)}`,
                 }}
               />
               <span
                 className="absolute inset-x-0 -top-1.5 h-3 rounded-[50%]"
-                style={{ background: `linear-gradient(90deg, ${TINTS[i % TINTS.length]}66, #ffffffcc)` }}
+                style={{ background: `linear-gradient(90deg, ${mixIn(TINTS[i % TINTS.length], 40)}, #ffffffcc)` }}
               />
             </span>
             <span className={cn('truncate text-[10.5px]', on ? 'font-semibold text-accent' : 'text-fg-3')}>
@@ -178,7 +179,7 @@ export function Donut({
 /** A small area chart for a weekly series, drawn with a gradient fill that sweeps in. */
 export function Sparkline({
   values,
-  color = '#6366f1',
+  color = 'var(--v1)',
   height = 36,
 }: {
   values: number[];

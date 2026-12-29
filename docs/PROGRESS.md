@@ -1,5 +1,23 @@
 # Progress
 
+## MADP logo, loader, welcome intro with music, and colour themes (2026-12-29)
+
+### Completed and tested
+- An animated MADP logo on every screen, the browser tab and the sign-in page. It is also the loading screen for pages,
+  and a small "Working…" sign appears when an action takes longer than 0.4 seconds.
+- A half-minute intro at an admin's first sign-in and a short "Welcome back" later. Both write out "Master Audience Data
+  Platform" letter by letter, can be skipped, and can be replayed from My account. Reduced motion shows one still page.
+- Its music is an original piece the browser plays from notes (`components/intro-music.ts`): no audio file, no licence.
+  The Music button is remembered in that browser. After a page reload without a click, browsers hold sound back; it
+  joins at the first click.
+- A Look button in the header: light, dark or same as the device, 13 ready themes and one from the admin's own colour,
+  saved on their account (`PUT /auth/look`). A special-day theme covers it on its day, with a button to turn that off.
+- Checked in a browser with DEMO data on nine screens and nine themes on a desktop, and on a phone, without sideways
+  scrolling. API test: `apps/api/test/admin-look.test.ts`.
+
+### Not done
+- Not deployed.
+
 ## Special-day themes on every dashboard (2026-12-28)
 
 The owner wants every dashboard to dress itself for festivals, national days, UN days, professional and health days, run

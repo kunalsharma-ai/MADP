@@ -3,12 +3,13 @@ import { ChevronRight, FolderOpen, Link2, Pencil, Sparkles, Unlink } from 'lucid
 import type { SegmentRuleInfo } from '@madp/contracts';
 import type { Attribute, QuestionRow } from '@/lib/types';
 import { Badge, PanelChip, fmt } from '@/components/ui';
+import { mixIn } from '@/lib/look';
 
 const pretty = (s: string) => {
   const t = s.replace(/[-_]+/g, ' ').replace(/\d+$/, '').trim();
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
-const TINTS = ['#6366f1', '#ec4899', '#f97316', '#10b981', '#0ea5e9', '#a855f7', '#eab308', '#14b8a6'];
+const TINTS = ['var(--v1)', 'var(--v3)', '#f97316', '#10b981', '#0ea5e9', 'var(--v2)', '#eab308', '#14b8a6'];
 
 /**
  * Questions grouped the way people think about them: segment, then profile, then each question with the shared
@@ -54,7 +55,7 @@ export function GroupedQuestions({
         <span className="inline-flex items-center gap-1 rounded-full bg-[#10b981]/12 px-2 py-0.5 font-semibold text-[#047857] dark:text-[#34d399]">
           <Link2 className="size-3" aria-hidden /> linked attribute
         </span>
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#a855f7]/12 px-2 py-0.5 font-semibold text-[#7c3aed]">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--v2)]/12 px-2 py-0.5 font-semibold text-[var(--v2-ink)]">
           <Sparkles className="size-3" aria-hidden /> suggested, not approved yet
         </span>
         <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 font-semibold text-fg-3">
@@ -68,7 +69,7 @@ export function GroupedQuestions({
         return (
           <details key={seg || 'none'} className="group/seg rise overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-soft" open={si === 0}>
             <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4">
-              <span className="grid size-10 place-items-center rounded-xl text-white" style={{ backgroundImage: `linear-gradient(135deg, ${tint}aa, ${tint})` }}>
+              <span className="grid size-10 place-items-center rounded-xl text-white" style={{ backgroundImage: `linear-gradient(135deg, ${mixIn(tint, 67)}, ${tint})` }}>
                 <FolderOpen className="size-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
@@ -87,7 +88,7 @@ export function GroupedQuestions({
                     <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3">
                       <ChevronRight className="size-4 text-fg-3 transition group-open/pro:rotate-90" aria-hidden />
                       <span className="text-[14px] font-semibold text-fg">{profile ? pretty(profile) : 'Not in a profile'}</span>
-                      <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: `${tint}1a`, color: tint }}>
+                      <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: `${mixIn(tint, 10)}`, color: tint }}>
                         {fmt(qs.length)} questions
                       </span>
                       <span className="ml-auto text-[12px] text-fg-3">
@@ -146,7 +147,7 @@ function AttributeChip({ q, label }: { q: QuestionRow; label: Map<string, string
     return (
       <Link
         href={`/mappings?panel=${q.panel}`}
-        className="inline-flex items-center gap-1 rounded-full bg-[#a855f7]/12 px-2.5 py-1 text-[12px] font-semibold text-[#7c3aed] hover:underline"
+        className="inline-flex items-center gap-1 rounded-full bg-[var(--v2)]/12 px-2.5 py-1 text-[12px] font-semibold text-[var(--v2-ink)] hover:underline"
         title="Suggested. Approve it in the Mapping workbench."
       >
         <Sparkles className="size-3.5" aria-hidden /> {label.get(m.suggestedAttributeKey) ?? m.suggestedAttributeKey}
@@ -233,7 +234,7 @@ export function AttributeMatrix({
                                 ))}
                                 {sg.map((q) => (
                                   <li key={q.sourceQuestionId} className="flex gap-1.5 text-fg-2">
-                                    <Sparkles className="mt-0.5 size-3.5 shrink-0 text-[#a855f7]" aria-label="suggested" />
+                                    <Sparkles className="mt-0.5 size-3.5 shrink-0 text-[var(--v2)]" aria-label="suggested" />
                                     <Link href={`/mappings?panel=${q.panel}`} className="hover:underline">
                                       {q.label}
                                     </Link>

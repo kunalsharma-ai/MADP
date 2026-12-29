@@ -198,7 +198,7 @@ export function Uploader({ n }: { n: Network }) {
         className={`grid cursor-pointer place-items-center rounded-3xl border-2 border-dashed p-6 text-center transition ${drag ? 'scale-[1.01] border-accent bg-accent/10' : 'border-border hover:border-accent/50 hover:bg-surface-2/50'}`}
       >
         <input ref={picker} type="file" accept=".csv,.xlsx,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void take(e.target.files[0])} />
-        <span className="float-icon grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-[#38bdf8] to-[#6366f1] text-white shadow-lg">
+        <span className="float-icon grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-[#38bdf8] to-[var(--v1)] text-white shadow-lg">
           <UploadCloud className="size-7" aria-hidden />
         </span>
         <p className="mt-2 text-[14px] font-semibold text-fg">{file ? file.name : 'Drop a CSV or Excel file here'}</p>
@@ -206,7 +206,7 @@ export function Uploader({ n }: { n: Network }) {
         {progress ? (
           <div className="mt-3 h-2 w-64 overflow-hidden rounded-full bg-surface-2">
             <span
-              className={`block h-2 rounded-full bg-gradient-to-r from-[#38bdf8] to-[#6366f1] transition-all ${progress.phase === 'sending' ? 'animate-pulse' : ''}`}
+              className={`block h-2 rounded-full bg-gradient-to-r from-[#38bdf8] to-[var(--v1)] transition-all ${progress.phase === 'sending' ? 'animate-pulse' : ''}`}
               style={{ width: `${Math.round(progress.p * 100)}%` }}
             />
           </div>
@@ -228,7 +228,7 @@ export function Uploader({ n }: { n: Network }) {
         <div className="rounded-2xl border border-border p-3">
           <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-fg">
             Match the columns
-            {n.savedMapping[kind] ? <span className="rounded-full bg-[#ede9fe] px-2 text-[11px] font-medium text-[#6d28d9]">remembered from last time</span> : null}
+            {n.savedMapping[kind] ? <span className="rounded-full bg-[#ede9fe] px-2 text-[11px] font-medium text-[var(--v2-ink)]">remembered from last time</span> : null}
           </p>
           {missing.length ? (
             <p className="mb-2 flex items-center gap-1.5 rounded-xl bg-[#fff1f2] px-2.5 py-1.5 text-[12px] text-[#be123c]">
@@ -245,7 +245,7 @@ export function Uploader({ n }: { n: Network }) {
               .map((h) => {
                 const f = cols.find((c) => c.field === mapping[h]);
                 return (
-                  <label key={h} className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 text-[12px] ${f ? (f.required ? 'border-[#a5b4fc] bg-[#eef2ff]' : 'border-[#a7f3d0] bg-[#ecfdf5]') : 'border-border'}`}>
+                  <label key={h} className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 text-[12px] ${f ? (f.required ? 'border-[var(--v1-pale)] bg-[var(--p1)]' : 'border-[#a7f3d0] bg-[#ecfdf5]') : 'border-border'}`}>
                     <span className="min-w-0 flex-1 truncate font-mono" title={h}>
                       {h}
                     </span>

@@ -33,7 +33,7 @@ import { LIGHT, checklist, daysSince, lightOf, overdue, type Light, type Network
 import { Uploader } from './upload';
 import { PushSetup, partnerGuide } from './push';
 
-const tone = (p: string) => PANEL_TONES[p] ?? (['#a78bfa', '#7c3aed'] as [string, string]);
+const tone = (p: string) => PANEL_TONES[p] ?? (['var(--v2-soft)', 'var(--v2-ink)'] as [string, string]);
 type Tab = 'upload' | 'push' | 'compare' | 'history' | 'setup';
 const TABS: { key: Tab; label: string; icon: typeof Upload }[] = [
   { key: 'upload', label: 'Upload a file', icon: Upload },
@@ -78,7 +78,7 @@ export function NetworksBoard({
   return (
     <div className="space-y-5">
       {/* Steps a new network goes through. */}
-      <ol className="grid gap-2 rounded-3xl border border-border bg-gradient-to-r from-[#eef2ff] via-surface to-[#fdf2f8] p-3 sm:grid-cols-5">
+      <ol className="grid gap-2 rounded-3xl border border-border bg-gradient-to-r from-[var(--p1)] via-surface to-[var(--p3)] p-3 sm:grid-cols-5">
         {[
           ['🧩', 'Add the network', 'Name and website'],
           ['✅', 'Approve live sync', 'On Panel connections'],
@@ -102,7 +102,7 @@ export function NetworksBoard({
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
-          { label: 'Networks', value: networks.length, from: '#818cf8', to: '#6366f1' },
+          { label: 'Networks', value: networks.length, from: 'var(--v1-soft)', to: 'var(--v1)' },
           { label: 'Members from networks', value: networks.reduce((s, x) => s + x.members, 0), from: '#34d399', to: '#059669' },
           { label: 'Records in the last 7 days', value: week, from: '#38bdf8', to: '#0ea5e9' },
           { label: 'Need attention', value: late.length, from: '#fb7185', to: '#e11d48' },
@@ -168,7 +168,7 @@ export function NetworksBoard({
 
       {networks.length === 0 ? (
         <div className="pop-in grid place-items-center rounded-3xl border border-dashed border-border bg-surface p-10 text-center">
-          <span className="float-icon grid size-16 place-items-center rounded-3xl bg-gradient-to-br from-[#818cf8] to-[#ec4899] text-white shadow-lg">
+          <span className="float-icon grid size-16 place-items-center rounded-3xl bg-gradient-to-br from-[var(--v1-soft)] to-[var(--v3)] text-white shadow-lg">
             <NetworkIcon className="size-8" aria-hidden />
           </span>
           <p className="mt-3 text-lg font-bold text-fg">No networks yet</p>
@@ -340,7 +340,7 @@ function HistoryTab({ n }: { n: Network }) {
       <ol className="relative space-y-2 border-l-2 border-border pl-4">
         {n.batches.map((b) => (
           <li key={b.batch} className="relative text-[12.5px]">
-            <span className="absolute top-1 -left-[1.4rem] grid size-4 place-items-center rounded-full bg-gradient-to-br from-[#818cf8] to-[#6366f1] text-white">
+            <span className="absolute top-1 -left-[1.4rem] grid size-4 place-items-center rounded-full bg-gradient-to-br from-[var(--v1-soft)] to-[var(--v1)] text-white">
               {b.source === 'push' ? <Radio className="size-2.5" aria-hidden /> : <Upload className="size-2.5" aria-hidden />}
             </span>
             <span className="font-semibold text-fg">{fmt(b.records)} records</span> · {b.kind} · {b.source === 'push' ? 'live push' : 'upload'}
@@ -385,7 +385,7 @@ function Setup({ n, canEdit, meId }: { n: Network; canEdit: boolean; meId: strin
       </ul>
       <div className="rounded-2xl border border-border p-3">
         <p className="flex items-center gap-2 text-[13px] font-semibold text-fg">
-          <CalendarClock className="size-4 text-[#8b5cf6]" aria-hidden /> Upload schedule
+          <CalendarClock className="size-4 text-[var(--v2)]" aria-hidden /> Upload schedule
         </p>
         <p className="text-[11.5px] text-fg-3">
           How often this network should send data. When it is late, this page shows a red alert. A second Super Admin approves it; it imports and
@@ -450,7 +450,7 @@ function AddNetwork({ onClose }: { onClose: () => void }) {
       <button className="absolute inset-0" style={{ background: 'rgba(15,23,42,0.45)' }} aria-label="Close" onClick={onClose} />
       <div className="pop-in relative w-full max-w-lg rounded-3xl border border-border p-5 shadow-2xl" style={{ background: 'var(--surface)' }}>
         <div className="mb-3 flex items-center gap-2">
-          <span className="grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-[#818cf8] to-[#ec4899] text-white shadow">
+          <span className="grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-[var(--v1-soft)] to-[var(--v3)] text-white shadow">
             <NetworkIcon className="size-5" aria-hidden />
           </span>
           <h2 className="flex-1 text-[16px] font-bold text-fg">Add a network</h2>

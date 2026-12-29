@@ -62,7 +62,7 @@ export function TrendChart({
             })
             .filter((v): v is readonly [number, number] => !!v);
           if (!pts.length) return null;
-          const [a, b] = PANEL_TONES[p] ?? ['#818cf8', '#6366f1'];
+          const [a, b] = PANEL_TONES[p] ?? ['var(--v1-soft)', 'var(--v1)'];
           return (
             <g key={p}>
               <defs>

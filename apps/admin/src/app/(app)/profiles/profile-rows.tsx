@@ -99,12 +99,12 @@ const ICONS: [RegExp, LucideIcon][] = [
   [/read|news/, BookOpen],
 ];
 const HUES = [
-  '#6366f1',
+  'var(--v1)',
   '#0ea5e9',
   '#14b8a6',
   '#f59e0b',
-  '#ec4899',
-  '#8b5cf6',
+  'var(--v3)',
+  'var(--v2)',
   '#ef4444',
   '#22c55e',
   '#f97316',

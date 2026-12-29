@@ -345,7 +345,7 @@ function Places({ view }: { view: SpecialEventsView }) {
           <li key={p.place} className="flex flex-wrap items-center gap-3 px-5 py-3">
             {p.place === 'console' ? (
               <span
-                className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[#6366f1] to-[#ec4899] text-[13px] font-bold text-white"
+                className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[var(--v1)] to-[var(--v3)] text-[13px] font-bold text-white"
                 aria-hidden
               >
                 M

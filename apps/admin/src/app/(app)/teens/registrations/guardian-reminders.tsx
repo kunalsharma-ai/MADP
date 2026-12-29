@@ -301,7 +301,7 @@ export function GuardianReminders({ view, waiting }: { view: GuardianReminderVie
 
   return (
     <Card className="overflow-hidden">
-      <div className="h-1 bg-gradient-to-r from-[#4f5bd5] via-[#8b5cf6] to-[#ec4899]" aria-hidden />
+      <div className="h-1 bg-gradient-to-r from-[var(--v1-ink)] via-[var(--v2)] to-[var(--v3)]" aria-hidden />
       <CardHeader
         title={
           <span className="inline-flex flex-wrap items-center gap-2">

@@ -33,7 +33,7 @@ interface Insight {
 const LEVEL: Record<Insight['severity'], { label: string; Icon: LucideIcon; from: string; to: string; soft: string }> = {
   critical: { label: 'Urgent', Icon: AlertOctagon, from: '#f43f5e', to: '#e11d48', soft: 'rgba(244,63,94,0.08)' },
   warning: { label: 'Important', Icon: AlertTriangle, from: '#f59e0b', to: '#ea580c', soft: 'rgba(245,158,11,0.09)' },
-  info: { label: 'Good to know', Icon: Lightbulb, from: '#60a5fa', to: '#4f5bd5', soft: 'rgba(79,91,213,0.07)' },
+  info: { label: 'Good to know', Icon: Lightbulb, from: '#60a5fa', to: 'var(--v1-ink)', soft: 'rgba(79,91,213,0.07)' },
 };
 const human = (k: string) => {
   const s = k.replace(/([A-Z])/g, ' $1').replaceAll('_', ' ').toLowerCase().trim();
@@ -92,7 +92,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
           );
         })}
         <div className="rise flex items-center gap-4 rounded-2xl border border-border/80 bg-surface p-4 shadow-soft">
-          <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[#a855f7] to-[#6366f1] text-white">
+          <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[var(--v2)] to-[var(--v1)] text-white">
             <Sparkles className="size-6" aria-hidden />
           </span>
           <div className="text-[13px]">
@@ -122,7 +122,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
       <div className="space-y-4">
         {items.length === 0 ? (
           <Card className="px-6 py-12 text-center">
-            <PartyPopper className="mx-auto size-10 text-[#a855f7]" aria-hidden />
+            <PartyPopper className="mx-auto size-10 text-[var(--v2)]" aria-hidden />
             <p className="mt-3 text-base font-semibold text-fg">
               {r.lastRefreshedAt ? 'All clear. Nothing needs your attention.' : 'No checks yet'}
             </p>
@@ -203,7 +203,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
 
         <details className="group rounded-2xl border border-border/80 bg-surface shadow-soft">
           <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4 text-sm font-semibold text-fg">
-            <HelpCircle className="size-5 text-[#a855f7]" aria-hidden />
+            <HelpCircle className="size-5 text-[var(--v2)]" aria-hidden />
             How does this page work?
             <span className="ml-auto text-xs font-medium text-fg-3 group-open:hidden">Show</span>
             <span className="ml-auto hidden text-xs font-medium text-fg-3 group-open:inline">Hide</span>

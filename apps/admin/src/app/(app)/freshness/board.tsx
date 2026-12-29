@@ -55,8 +55,9 @@ import {
   type Metric,
   type PanelFreshness,
 } from './model';
+import { mixIn } from '@/lib/look';
 
-const tones = (p: string) => PANEL_TONES[p] ?? (['#818cf8', '#6366f1'] as [string, string]);
+const tones = (p: string) => PANEL_TONES[p] ?? (['var(--v1-soft)', 'var(--v1)'] as [string, string]);
 
 export function FreshnessBoard({
   data,
@@ -187,7 +188,7 @@ export function FreshnessBoard({
             onMouseUp={() => days !== data.staleDays && go({ staleDays: String(days) })}
             onTouchEnd={() => days !== data.staleDays && go({ staleDays: String(days) })}
             onKeyUp={() => days !== data.staleDays && go({ staleDays: String(days) })}
-            className="w-32 accent-[#6366f1]"
+            className="w-32 accent-[var(--v1)]"
             aria-label="Days before an answer counts as old"
           />
           <b className="w-16 text-fg">{days} days</b>
@@ -420,7 +421,7 @@ function Box({
   return (
     <section className="rise rounded-3xl border border-border bg-surface p-4 shadow-soft">
       <header className="mb-3 flex items-start gap-2.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#818cf8] to-[#8b5cf6] text-white shadow">
+        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[var(--v1-soft)] to-[var(--v2)] text-white shadow">
           <I className="size-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
@@ -628,7 +629,7 @@ function Goals({ p, panelName }: { p: PanelFreshness; panelName: (c: string) => 
                       max={100}
                       value={val}
                       onChange={(e) => setVal(Number(e.target.value))}
-                      className="w-40 accent-[#6366f1]"
+                      className="w-40 accent-[var(--v1)]"
                     />
                     <b>{val}</b>
                     <button className={btn.primary} disabled={pending} onClick={() => save(m, val)}>
@@ -769,7 +770,7 @@ function Topics({
                       step={15}
                       value={val}
                       onChange={(e) => setVal(Number(e.target.value))}
-                      className="flex-1 accent-[#6366f1]"
+                      className="flex-1 accent-[var(--v1)]"
                     />
                     <b className="w-14">{val} days</b>
                   </label>
@@ -827,7 +828,7 @@ function Bands({ p }: { p: PanelFreshness }) {
             className="grow-y w-full rounded-t-xl shadow-md"
             style={{
               height: `${Math.max(4, (b.members / max) * 120)}px`,
-              background: `linear-gradient(180deg, ${colours[i]}, ${colours[i]}aa)`,
+              background: `linear-gradient(180deg, ${colours[i]}, ${mixIn(colours[i], 67)})`,
             }}
           />
           <span className="text-center text-[10.5px] text-fg-3">{b.band}</span>
@@ -1017,7 +1018,7 @@ function Reminders({
                 <div className="mt-1.5 flex items-center gap-2 text-[11.5px] text-fg-2">
                   <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
                     <span
-                      className="block h-full rounded-full bg-gradient-to-r from-[#818cf8] to-[#ec4899]"
+                      className="block h-full rounded-full bg-gradient-to-r from-[var(--v1-soft)] to-[var(--v3)]"
                       style={{ width: `${rate * 100}%` }}
                     />
                   </span>
@@ -1132,7 +1133,7 @@ function Offers({
               key={o.id}
               className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[12.5px]"
             >
-              <Gift className="size-4 text-[#ec4899]" aria-hidden />
+              <Gift className="size-4 text-[var(--v3)]" aria-hidden />
               <span className="min-w-0 flex-1">
                 <b>{fmt(o.points)} points</b> for updating {o.topic ? folderName(o.topic) : 'any old answer'}
                 {o.note ? <span className="block truncate text-[11px] text-fg-3">{o.note}</span> : null}

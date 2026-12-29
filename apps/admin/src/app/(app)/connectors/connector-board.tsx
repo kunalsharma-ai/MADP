@@ -18,7 +18,6 @@ import {
   FlaskConical,
   Hourglass,
   Info,
-  Loader2,
   PlugZap,
   RefreshCw,
   ShieldCheck,
@@ -39,6 +38,8 @@ import { importJob, refreshConnectors, retryDeadLetters, runImport, runSync } fr
 import { unwrap } from '@/lib/result';
 import { olderJobsAction } from './actions';
 import { explain } from '@/lib/sync-errors';
+import { mixIn } from '@/lib/look';
+import { MadpSpin } from '@/components/madp-logo';
 
 /* ------------------------------------------------------------------ plain words */
 
@@ -152,7 +153,7 @@ function changes(j: { kind: string; counts: Record<string, unknown> | null }) {
 const STATUS = {
   succeeded: { label: 'Done', tone: 'teal', color: '#10b981' },
   failed: { label: 'Failed', tone: 'danger', color: '#ef4444' },
-  running: { label: 'Running', tone: 'accent', color: '#6366f1' },
+  running: { label: 'Running', tone: 'accent', color: 'var(--v1)' },
   queued: { label: 'Waiting', tone: 'neutral', color: '#94a3b8' },
   cancelled: { label: 'Feed not available', tone: 'warn', color: '#f59e0b' },
 } as const;
@@ -409,7 +410,7 @@ function RetryButton({ panel }: { panel: string }) {
       }
     >
       {pending ? (
-        <Loader2 className="size-4 animate-spin" aria-hidden />
+        <MadpSpin className="size-4" />
       ) : (
         <RefreshCw className="size-4" aria-hidden />
       )}
@@ -467,7 +468,7 @@ function PanelCard({
     return () => document.removeEventListener('pointerdown', close);
   }, [menu]);
   const [preview, setPreview] = useState<Record<string, unknown> | null>(null);
-  const [a, b] = PANEL_TONES[c.panel] ?? ['#a5b4fc', '#6366f1'];
+  const [a, b] = PANEL_TONES[c.panel] ?? ['var(--v1-pale)', 'var(--v1)'];
   const ready = c.capabilities.filter((x) => x.status === 'verified').length;
   const health = {
     healthy: { label: 'Connected', sub: 'Data is coming in', color: '#10b981' },
@@ -558,7 +559,7 @@ function PanelCard({
       {/* Header band in the panel's colours */}
       <div
         className="relative rounded-t-3xl px-5 pb-4 pt-5"
-        style={{ backgroundImage: `linear-gradient(135deg, ${a}33, ${b}14)` }}
+        style={{ backgroundImage: `linear-gradient(135deg, ${mixIn(a, 20)}, ${mixIn(b, 8)})` }}
       >
         <div className="flex items-start gap-3">
           <span className="rounded-2xl bg-white p-1.5 shadow-lift">
@@ -630,7 +631,7 @@ function PanelCard({
           <Progress run={run} now={now} />
         ) : run?.kind === 'sync' ? (
           <div className="flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2.5 text-accent">
-            <Loader2 className="size-4 animate-spin" aria-hidden /> Checking {c.shortName} for changes…
+            <MadpSpin className="size-4" /> Checking {c.shortName} for changes…
             <span className="ml-auto h-1.5 w-20 overflow-hidden rounded-full bg-white/60">
               <span className="block h-full w-1/2 indeterminate rounded-full bg-accent" />
             </span>
@@ -717,7 +718,7 @@ function PanelCard({
         <div className="relative mt-auto flex flex-wrap items-center gap-2 pt-1">
           <button type="button" className={btn.primary} disabled={busy} onClick={() => void doSync()}>
             {run?.kind === 'sync' ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden />
+              <MadpSpin className="size-4" />
             ) : (
               <RefreshCw className="size-4" aria-hidden />
             )}
@@ -820,7 +821,7 @@ function Progress({ run, now }: { run: Extract<RunState, { kind: 'import' }>; no
   return (
     <div className="rounded-xl border border-accent/30 bg-accent-soft/50 p-3">
       <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-accent">
-        <Loader2 className="size-4 animate-spin" aria-hidden />
+        <MadpSpin className="size-4" />
         {run.dryRun ? 'Test run' : 'Import'} running · keeps going if you leave this page
       </p>
       <ol className="mt-2.5 flex items-center gap-1">
@@ -934,7 +935,7 @@ function Today({ activity, connectors }: { activity: ImportActivity; connectors:
         const people = runs.reduce((s, r) => s + r.people, 0);
         const answers = runs.reduce((s, r) => s + r.answers, 0);
         const failed = runs.filter((r) => r.status === 'failed').length;
-        const [a, b] = PANEL_TONES[c.panel] ?? ['#a5b4fc', '#6366f1'];
+        const [a, b] = PANEL_TONES[c.panel] ?? ['var(--v1-pale)', 'var(--v1)'];
         const bits = [
           people ? `${fmt(people)} member${people === 1 ? '' : 's'} updated` : '',
           answers ? `${fmt(answers)} answer${answers === 1 ? '' : 's'} changed` : '',
@@ -990,7 +991,7 @@ function Timeline({
   return (
     <section className="rise rounded-2xl border border-border/80 bg-surface p-4 shadow-soft xl:col-span-3">
       <header className="mb-2 flex items-center gap-2">
-        <span className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[#6366f1] to-[#a855f7] text-white shadow-lift">
+        <span className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[var(--v1)] to-[var(--v2)] text-white shadow-lift">
           <Clock className="size-4" aria-hidden />
         </span>
         <h2 className="font-semibold text-fg">Last 24 hours</h2>
@@ -1039,7 +1040,7 @@ function Timeline({
           ))}
           {connectors.map((c, i) => {
             const y = 26 + i * 44;
-            const [a, b] = PANEL_TONES[c.panel] ?? ['#a5b4fc', '#6366f1'];
+            const [a, b] = PANEL_TONES[c.panel] ?? ['var(--v1-pale)', 'var(--v1)'];
             const runs = activity.recent.filter(
               (r) => r.panel === c.panel && r.dataMode === c.dataMode && Date.parse(r.at) >= start,
             );
@@ -1139,7 +1140,7 @@ function Week({ activity, connectors }: { activity: ImportActivity; connectors: 
           <span key={p.panel} className="flex items-center gap-1.5 text-fg-2">
             <span
               className="size-2.5 rounded-full"
-              style={{ background: (PANEL_TONES[p.panel] ?? ['#a5b4fc', '#6366f1'])[1] }}
+              style={{ background: (PANEL_TONES[p.panel] ?? ['var(--v1-pale)', 'var(--v1)'])[1] }}
             />
             {p.shortName}{' '}
             <b className="num text-fg">
@@ -1156,7 +1157,7 @@ function Week({ activity, connectors }: { activity: ImportActivity; connectors: 
                 {connectors.map((p) => {
                   const v = cell(d, p);
                   const n = (v?.people ?? 0) + (v?.answers ?? 0);
-                  const [a, b] = PANEL_TONES[p.panel] ?? ['#a5b4fc', '#6366f1'];
+                  const [a, b] = PANEL_TONES[p.panel] ?? ['var(--v1-pale)', 'var(--v1)'];
                   return (
                     <span
                       key={p.panel}
@@ -1241,7 +1242,7 @@ function History({
   return (
     <section className="rise rounded-2xl border border-border/80 bg-surface shadow-soft">
       <header className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
-        <span className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[#f97316] to-[#ec4899] text-white shadow-lift">
+        <span className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[var(--v4)] to-[var(--v3)] text-white shadow-lift">
           <RefreshCw className="size-4" aria-hidden />
         </span>
         <h2 className="mr-auto font-semibold text-fg">Sync history</h2>
@@ -1359,7 +1360,7 @@ function History({
         {fmt(jobs.length)} runs loaded
         {more ? (
           <button type="button" onClick={loadMore} disabled={loading} className={btn.secondary}>
-            {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null} Load older
+            {loading ? <MadpSpin className="size-4" /> : null} Load older
           </button>
         ) : null}
       </div>
@@ -1387,7 +1388,7 @@ function Chip({
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition',
         on
-          ? 'border-transparent bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow-soft'
+          ? 'border-transparent bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft'
           : 'border-border bg-surface text-fg-2 hover:border-accent/50',
       )}
     >
@@ -1410,7 +1411,7 @@ function RunRow({
 }) {
   const s = statusOf(j.status);
   const ch = changes(j);
-  const [a, b] = PANEL_TONES[j.panel] ?? ['#a5b4fc', '#6366f1'];
+  const [a, b] = PANEL_TONES[j.panel] ?? ['var(--v1-pale)', 'var(--v1)'];
   return (
     <li>
       <button

@@ -65,7 +65,7 @@ curl -X POST '${url}' \\
       </div>
       <details className="rounded-2xl border border-border p-3">
         <summary className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-fg">
-          <FlaskConical className="size-4 text-[#8b5cf6]" aria-hidden /> Test a signature
+          <FlaskConical className="size-4 text-[var(--v2)]" aria-hidden /> Test a signature
         </summary>
         <p className="mt-1 text-[11.5px] text-fg-3">
           When the partner says “MADP rejects our push”, paste what they send. The signature is worked out here in your browser; the key never

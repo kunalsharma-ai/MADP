@@ -15,10 +15,10 @@ import { PANEL_TONES } from '@/lib/panel-tones';
 const POLL_MS = 20_000;
 type Kind = ActivityItem['kind'];
 const KINDS: { kind: Kind; label: string; icon: typeof UserPlus; tint: string }[] = [
-  { kind: 'signup', label: 'Sign-ups', icon: UserPlus, tint: '#ec4899' },
+  { kind: 'signup', label: 'Sign-ups', icon: UserPlus, tint: 'var(--v3)' },
   { kind: 'survey_complete', label: 'Survey completes', icon: ClipboardCheck, tint: '#14b8a6' },
   { kind: 'redemption', label: 'Redemptions', icon: Gift, tint: '#f59e0b' },
-  { kind: 'ticket', label: 'New tickets', icon: LifeBuoy, tint: '#6366f1' },
+  { kind: 'ticket', label: 'New tickets', icon: LifeBuoy, tint: 'var(--v1)' },
 ];
 const META = Object.fromEntries(KINDS.map((k) => [k.kind, k])) as Record<Kind, (typeof KINDS)[number]>;
 
@@ -103,9 +103,9 @@ export function LiveFeed() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 shadow-soft">
         <span className="relative mr-1 inline-flex items-center gap-2 text-[13px] font-semibold text-fg">
-          <span className="relative grid size-7 place-items-center rounded-lg bg-gradient-to-br from-[#f43f5e] to-[#ec4899] text-white">
+          <span className="relative grid size-7 place-items-center rounded-lg bg-gradient-to-br from-[#f43f5e] to-[var(--v3)] text-white">
             <Radio className="size-3.5" aria-hidden />
-            {!paused ? <span className="ping-soft absolute inset-0 rounded-lg bg-[#ec4899]" aria-hidden /> : null}
+            {!paused ? <span className="ping-soft absolute inset-0 rounded-lg bg-[var(--v3)]" aria-hidden /> : null}
           </span>
           {paused ? 'Paused' : 'Live'}
         </span>
@@ -195,7 +195,7 @@ export function LiveFeed() {
           <ol className="relative divide-y divide-border">
             {items.map((i) => {
               const m = META[i.kind];
-              const [a, b] = PANEL_TONES[i.panel] ?? ['#a78bfa', '#7c3aed'];
+              const [a, b] = PANEL_TONES[i.panel] ?? ['var(--v2-soft)', 'var(--v2-ink)'];
               return (
                 <li key={i.id} className={cn('relative', fresh.has(i.id) ? 'rise bg-[color-mix(in_oklab,#ec4899_6%,transparent)]' : '')}>
                   <button type="button" onClick={() => open(i)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-surface-2 sm:px-5">
@@ -211,7 +211,7 @@ export function LiveFeed() {
                       </span>
                     </span>
                     {fresh.has(i.id) ? (
-                      <span className="hidden rounded-full bg-gradient-to-r from-[#f43f5e] to-[#ec4899] px-2 py-0.5 text-[10px] font-bold uppercase text-white sm:inline">New</span>
+                      <span className="hidden rounded-full bg-gradient-to-r from-[#f43f5e] to-[var(--v3)] px-2 py-0.5 text-[10px] font-bold uppercase text-white sm:inline">New</span>
                     ) : null}
                     <span className="shrink-0 text-[12px] text-fg-3">{ago(i.at)}</span>
                   </button>

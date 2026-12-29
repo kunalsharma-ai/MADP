@@ -82,11 +82,11 @@ export default async function Dashboard() {
       <SyncAlertCard />
       <FreshnessWeekCard />
       {/* Hero: greeting, quick actions, and a 3D orb holding the headline number. */}
-      <section className="rise relative z-10 mb-6 rounded-[28px] border border-white/60 bg-gradient-to-br from-[#eef0ff] via-[#f6ecff] to-[#ffeef6] p-6 shadow-soft sm:p-8 dark:border-border dark:from-[#141c3a] dark:via-[#1c1838] dark:to-[#2a1630]">
+      <section className="rise relative z-10 mb-6 rounded-[28px] border border-white/60 bg-gradient-to-br from-[var(--p1)] via-[var(--p2)] to-[var(--p3)] p-6 shadow-soft sm:p-8 dark:border-border dark:from-[var(--d1)] dark:via-[var(--d2)] dark:to-[var(--d3)]">
         {/* The orbs sit in their own clipped layer, so the "i" card can open past the hero's edge. */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" aria-hidden>
-          <div className="float-a absolute -right-10 -top-16 size-64 rounded-full bg-[radial-gradient(circle_at_30%_30%,#c7d2fe,#818cf8_55%,#6366f1)] opacity-40 blur-2xl" />
-          <div className="float-b absolute -bottom-20 left-1/3 size-56 rounded-full bg-[radial-gradient(circle_at_30%_30%,#fbcfe8,#f472b6_60%)] opacity-30 blur-2xl" />
+          <div className="float-a absolute -right-10 -top-16 size-64 rounded-full bg-[radial-gradient(circle_at_30%_30%,var(--v1-pale),#818cf8_55%,var(--v1))] opacity-40 blur-2xl" />
+          <div className="float-b absolute -bottom-20 left-1/3 size-56 rounded-full bg-[radial-gradient(circle_at_30%_30%,var(--v3-pale),#f472b6_60%)] opacity-30 blur-2xl" />
         </div>
         <div className="relative grid items-center gap-8 lg:grid-cols-[1fr_auto]">
           <div>
@@ -111,10 +111,10 @@ export default async function Dashboard() {
                 href="/audience"
                 Icon={Globe2}
                 label="Explore audience"
-                from="#6366f1"
-                to="#8b5cf6"
+                from="var(--v1)"
+                to="var(--v2)"
               />
-              <QuickLink href="/reports" Icon={FileSpreadsheet} label="Reports" from="#ec4899" to="#f43f5e" />
+              <QuickLink href="/reports" Icon={FileSpreadsheet} label="Reports" from="var(--v3)" to="#f43f5e" />
               <QuickLink
                 href="/question-bank"
                 Icon={ListChecks}
@@ -133,12 +133,12 @@ export default async function Dashboard() {
             </div>
           </div>
           <div className="relative mx-auto grid size-56 place-items-center [perspective:800px]" aria-hidden>
-            <div className="orbit absolute inset-0 rounded-full border-2 border-dashed border-[#a855f7]/40">
-              <span className="absolute -top-1.5 left-1/2 size-3 rounded-full bg-[#ec4899] shadow-[0_0_12px_#ec4899]" />
-              <span className="absolute -bottom-1.5 left-1/3 size-2.5 rounded-full bg-[#6366f1] shadow-[0_0_12px_#6366f1]" />
+            <div className="orbit absolute inset-0 rounded-full border-2 border-dashed border-[var(--v2)]/40">
+              <span className="absolute -top-1.5 left-1/2 size-3 rounded-full bg-[var(--v3)] shadow-[0_0_12px_var(--v3)]" />
+              <span className="absolute -bottom-1.5 left-1/3 size-2.5 rounded-full bg-[var(--v1)] shadow-[0_0_12px_var(--v1)]" />
               <span className="absolute left-[-6px] top-1/2 size-2 rounded-full bg-[#14b8a6] shadow-[0_0_10px_#14b8a6]" />
             </div>
-            <div className="spin-slow absolute inset-5 rounded-full bg-[conic-gradient(from_0deg,#6366f1,#a855f7,#ec4899,#f97316,#14b8a6,#6366f1)] opacity-90 blur-[1px]" />
+            <div className="spin-slow absolute inset-5 rounded-full bg-[conic-gradient(from_0deg,var(--v1),var(--v2),var(--v3),#f97316,#14b8a6,var(--v1))] opacity-90 blur-[1px]" />
             <div className="absolute inset-7 rounded-full bg-[radial-gradient(circle_at_32%_28%,#ffffff,#eef0ff_45%,#dcd6ff)] shadow-[inset_-10px_-14px_30px_rgba(99,102,241,0.25),0_20px_40px_-12px_rgba(99,102,241,0.5)] dark:bg-[radial-gradient(circle_at_32%_28%,#2b3566,#18204a_50%,#10173a)]" />
             <div className="relative text-center">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-fg-3">Unique people</p>
@@ -168,8 +168,8 @@ export default async function Dashboard() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi
           Icon={Users}
-          from="#6366f1"
-          to="#8b5cf6"
+          from="var(--v1)"
+          to="var(--v2)"
           label="Unique people"
           value={c.uniquePeople}
           hint="Distinct master persons with an active membership"
@@ -186,8 +186,8 @@ export default async function Dashboard() {
         />
         <Kpi
           Icon={GitCompareArrows}
-          from="#ec4899"
-          to="#a855f7"
+          from="var(--v3)"
+          to="var(--v2)"
           label="Segment memberships"
           value={c.categoryMemberships}
           hint="A person can belong to several segments"
@@ -232,7 +232,7 @@ export default async function Dashboard() {
             <Action
               href="/identity"
               Icon={UserRoundCheck}
-              from="#ec4899"
+              from="var(--v3)"
               to="#f43f5e"
               label="Identity matches to review"
               value={d.kpis.pendingIdentityMatches}
@@ -241,8 +241,8 @@ export default async function Dashboard() {
             <Action
               href="/geo"
               Icon={GitCompareArrows}
-              from="#6366f1"
-              to="#8b5cf6"
+              from="var(--v1)"
+              to="var(--v2)"
               label="People in more than one panel"
               value={d.kpis.multiPanelPeople}
             />
@@ -262,7 +262,7 @@ export default async function Dashboard() {
         <CardHeader title="By panel" hint="Unique people per panel, and each panel's share of everyone" />
         <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
           {panelCells.map(({ panel, i, cell, conn }) => {
-            const [from, to] = PANEL_TONES[panel.code] ?? (['#c4b5fd', '#7c3aed'] as [string, string]);
+            const [from, to] = PANEL_TONES[panel.code] ?? (['var(--v2-soft)', 'var(--v2-ink)'] as [string, string]);
             const v = cell?.value ?? 0;
             return (
               <TiltCard
@@ -352,7 +352,7 @@ export default async function Dashboard() {
                       </div>
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2">
                         <div
-                          className="grow-x h-full rounded-full bg-gradient-to-r from-[#6366f1] via-[#a855f7] to-[#ec4899]"
+                          className="grow-x h-full rounded-full bg-gradient-to-r from-[var(--v1)] via-[var(--v2)] to-[var(--v3)]"
                           style={{ width: `${((x.value ?? 0) / max) * 100}%`, animationDelay: `${i * 80}ms` }}
                         />
                       </div>

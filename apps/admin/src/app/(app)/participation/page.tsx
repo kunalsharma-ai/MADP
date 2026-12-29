@@ -121,7 +121,7 @@ export default async function ParticipationPage({
           [...sum.panels]
             .sort((a, b) => order(a.panel) - order(b.panel))
             .map((p) => {
-              const [from, to] = PANEL_TONES[p.panel] ?? ['#818cf8', '#6366f1'];
+              const [from, to] = PANEL_TONES[p.panel] ?? ['var(--v1-soft)', 'var(--v1)'];
               const rate = p.completeRate === null ? null : Math.round(p.completeRate * 100);
               return (
                 <Card key={p.panel} className="p-5">

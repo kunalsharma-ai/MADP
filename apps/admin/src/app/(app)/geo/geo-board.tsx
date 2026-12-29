@@ -12,7 +12,6 @@ import {
   Clock,
   Globe2,
   Layers,
-  Loader2,
   MapPin,
   MapPinOff,
   Telescope,
@@ -29,6 +28,8 @@ import { panelShort } from '@/lib/panel-names';
 import { PANEL_TONES } from '@/lib/panel-tones';
 import { cn } from '@/lib/cn';
 import { saveAudienceAction } from '../audience/actions';
+import { MadpSpin } from '@/components/madp-logo';
+import { mixIn } from '@/lib/look';
 
 const place = (k: string) => (k === 'unknown' ? 'Not given' : k);
 
@@ -120,7 +121,7 @@ export function GeoBoard({
           ))}
         </ChipGroup>
         <span className="ml-auto flex items-center gap-2 text-[12px] text-fg-3">
-          {pending ? <Loader2 className="size-4 animate-spin text-accent" aria-hidden /> : null}
+          {pending ? <MadpSpin className="size-4" /> : null}
           {filters.panels.length || filters.categories.length ? (
             <button
               type="button"
@@ -137,8 +138,8 @@ export function GeoBoard({
       <div className={cn('grid grid-cols-2 gap-3 lg:grid-cols-5', pending && 'opacity-70')}>
         <Tile
           icon={Users}
-          from="#6366f1"
-          to="#a855f7"
+          from="var(--v1)"
+          to="var(--v2)"
           label={`People in ${where}`}
           value={view.uniquePeople}
         />
@@ -146,7 +147,7 @@ export function GeoBoard({
         <Tile
           icon={Trophy}
           from="#f97316"
-          to="#ec4899"
+          to="var(--v3)"
           label={top ? `Top: ${country ? place(top.key) : countryName(top.key)}` : 'Top place'}
           value={
             top?.uniquePeople
@@ -155,7 +156,7 @@ export function GeoBoard({
           }
           suffix="%"
         />
-        <Tile icon={Layers} from="#a855f7" to="#ec4899" label="In 2 or more panels" value={multi} />
+        <Tile icon={Layers} from="var(--v2)" to="var(--v3)" label="In 2 or more panels" value={multi} />
         <Tile icon={MapPinOff} from="#94a3b8" to="#64748b" label="Location not given" value={unknown ?? 0} />
       </div>
 
@@ -276,7 +277,7 @@ function Pill({
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] font-medium transition',
         on
-          ? 'border-transparent bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow-soft'
+          ? 'border-transparent bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft'
           : 'border-border bg-surface text-fg-2 hover:border-accent/50',
       )}
     >
@@ -521,8 +522,8 @@ function Venn({ overlap, panels }: { overlap: OverlapResponse; panels: PanelInfo
           <defs>
             {C.map((k) => (
               <radialGradient key={k.code} id={`venn-${k.code}`} cx="35%" cy="30%" r="80%">
-                <stop offset="0%" stopColor={PANEL_TONES[k.code!]?.[0] ?? '#a5b4fc'} stopOpacity="0.75" />
-                <stop offset="100%" stopColor={PANEL_TONES[k.code!]?.[1] ?? '#6366f1'} stopOpacity="0.4" />
+                <stop offset="0%" stopColor={PANEL_TONES[k.code!]?.[0] ?? 'var(--v1-pale)'} stopOpacity="0.75" />
+                <stop offset="100%" stopColor={PANEL_TONES[k.code!]?.[1] ?? 'var(--v1)'} stopOpacity="0.4" />
               </radialGradient>
             ))}
           </defs>
@@ -544,7 +545,7 @@ function Venn({ overlap, panels }: { overlap: OverlapResponse; panels: PanelInfo
                 cy={k.y}
                 r="98"
                 fill="none"
-                stroke={PANEL_TONES[k.code!]?.[1] ?? '#6366f1'}
+                stroke={PANEL_TONES[k.code!]?.[1] ?? 'var(--v1)'}
                 strokeWidth="1.5"
               />
             </g>
@@ -557,7 +558,7 @@ function Venn({ overlap, panels }: { overlap: OverlapResponse; panels: PanelInfo
               textAnchor="middle"
               fontSize="13"
               fontWeight="700"
-              fill={PANEL_TONES[k.code!]?.[1] ?? '#6366f1'}
+              fill={PANEL_TONES[k.code!]?.[1] ?? 'var(--v1)'}
             >
               {panelShort(k.code!, panels)}
             </text>
@@ -649,7 +650,7 @@ function SegmentOverlap({
                     className="grow-x block h-full rounded-full"
                     style={{
                       width: `${share * 100}%`,
-                      backgroundImage: `linear-gradient(90deg, ${TINTS[i % TINTS.length]}99, ${TINTS[i % TINTS.length]})`,
+                      backgroundImage: `linear-gradient(90deg, ${mixIn(TINTS[i % TINTS.length], 60)}, ${TINTS[i % TINTS.length]})`,
                     }}
                   />
                 </span>

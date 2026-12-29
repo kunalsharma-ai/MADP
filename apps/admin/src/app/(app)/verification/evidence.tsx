@@ -8,6 +8,7 @@ import { findMembers, type MemberHit } from '../freshness/actions';
 import { decideEvidence, recordEvidence } from './actions';
 import { CLAIMS, METHODS, claimOf, daysUntil, type Evidence } from './model';
 import { Box, tones, useRun } from './parts';
+import { mixIn } from '@/lib/look';
 
 /** Three steps: find the member, pick what is being proved, say where the proof is kept. */
 export function EvidenceWizard({ panels, panelName }: { panels: string[]; panelName: (c: string) => string }) {
@@ -36,7 +37,7 @@ export function EvidenceWizard({ panels, panelName }: { panels: string[]; panelN
         {['Find the member', 'What is proved', 'Proof details'].map((t, i) => (
           <li key={t} className="flex flex-1 items-center gap-2">
             <span
-              className={`grid size-7 shrink-0 place-items-center rounded-full text-[12px] font-bold ${step > i + 1 ? 'bg-[#10b981] text-white' : step === i + 1 ? 'bg-gradient-to-br from-[#4f5bd5] to-[#8b5cf6] text-white shadow' : 'bg-surface-2 text-fg-3'}`}
+              className={`grid size-7 shrink-0 place-items-center rounded-full text-[12px] font-bold ${step > i + 1 ? 'bg-[#10b981] text-white' : step === i + 1 ? 'bg-gradient-to-br from-[var(--v1-ink)] to-[var(--v2)] text-white shadow' : 'bg-surface-2 text-fg-3'}`}
             >
               {step > i + 1 ? <Check className="size-4" aria-hidden /> : i + 1}
             </span>
@@ -203,8 +204,8 @@ export function EvidenceBoard({
       id="evidence"
       title="Proof board"
       icon={ShieldCheck}
-      from="#818cf8"
-      to="#6366f1"
+      from="var(--v1-soft)"
+      to="var(--v1)"
       hint="Whoever added a proof cannot approve it. Proofs that run out within 30 days move to the red column."
       action={
         <div className="flex gap-1.5">
@@ -255,7 +256,7 @@ function EvidenceCard({ e, mine, canReview, panelName }: { e: Evidence; mine: bo
   return (
     <li className="rise rounded-xl border border-border bg-surface p-2 text-[12px] shadow-soft">
       <div className="flex items-center gap-2">
-        <span className="grid size-7 place-items-center rounded-lg text-base" style={{ background: `linear-gradient(135deg, ${c.from}33, ${c.to}33)` }} aria-hidden>
+        <span className="grid size-7 place-items-center rounded-lg text-base" style={{ background: `linear-gradient(135deg, ${mixIn(c.from, 20)}, ${mixIn(c.to, 20)})` }} aria-hidden>
           {c.icon}
         </span>
         <div className="min-w-0 flex-1">

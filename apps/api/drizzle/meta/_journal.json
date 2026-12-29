@@ -414,6 +414,13 @@
       "when": 1798518398973,
       "tag": "0058_connect",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798520193692,
+      "tag": "0059_admin_look",
+      "breakpoints": true
     }
   ]
 }

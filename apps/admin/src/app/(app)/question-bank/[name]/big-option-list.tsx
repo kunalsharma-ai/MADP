@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, PenLine, Plus, Search, Undo2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, PenLine, Plus, Search, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { btn, fmt, input } from '@/components/ui';
 import { SmallModal } from '@/components/small-modal';
 import { optionAddAction, optionChangeAction, optionRetireAction } from '@/app/panel-actions';
 import { optionsPageAction, type OptionsPage } from '../actions';
+import { MadpSpin } from '@/components/madp-logo';
 
 type Item = OptionsPage['items'][number];
 type Editing = { kind: 'add' } | { kind: 'change'; item: Item } | { kind: 'retire'; item: Item } | null;
@@ -144,7 +145,7 @@ export function BigOptionList({ name, total }: { name: string; total: number }) 
       </div>
       <div className="flex items-center justify-between gap-2 text-[13px] text-fg-2">
         <span className="inline-flex items-center gap-2">
-          {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+          {loading ? <MadpSpin className="size-4" /> : null}
           {data
             ? `${fmt(data.matched)} ${q ? 'matching' : 'answers'} · page ${fmt(data.page)} of ${fmt(data.pages)}`
             : 'Loading…'}
@@ -307,7 +308,7 @@ function AnswerForm({
             Cancel
           </button>
           <button type="button" className={btn.primary} disabled={!ok || pending} onClick={save}>
-            {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+            {pending ? <MadpSpin className="size-4" /> : null}
             {editing.kind === 'add'
               ? 'Add answer'
               : editing.kind === 'change'

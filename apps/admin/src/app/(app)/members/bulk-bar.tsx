@@ -107,7 +107,7 @@ export function BulkBar({
     <div className={`sticky top-16 z-20 rounded-2xl border px-4 py-2.5 shadow-soft backdrop-blur transition ${count ? 'border-accent/40 bg-[color-mix(in_oklab,var(--accent)_8%,var(--surface))]' : 'border-border bg-surface/95'}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-fg">
-          <span className="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-[#0ea5e9] to-[#6366f1] text-white shadow-sm">
+          <span className="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-[#0ea5e9] to-[var(--v1)] text-white shadow-sm">
             <ListChecks className="size-3.5" aria-hidden />
           </span>
           {count ? `${count} ticked` : 'Bulk actions'}
@@ -127,7 +127,7 @@ export function BulkBar({
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {canEdit ? (
             <>
-              <button type="button" disabled={!count} onClick={() => open('tag_add')} className={`${chip} bg-gradient-to-r from-[#f59e0b] to-[#ec4899] text-white`}>
+              <button type="button" disabled={!count} onClick={() => open('tag_add')} className={`${chip} bg-gradient-to-r from-[#f59e0b] to-[var(--v3)] text-white`}>
                 <Tag className="size-3.5" aria-hidden /> Add tag
               </button>
               <button type="button" disabled={!count} onClick={() => open('tag_remove')} className={`${chip} border border-border bg-surface text-fg-2`}>
@@ -146,7 +146,7 @@ export function BulkBar({
             </button>
           ) : null}
           {canExport ? (
-            <button type="button" onClick={() => open('export')} className={`${chip} bg-gradient-to-r from-[#6366f1] to-[#a855f7] text-white`} title="Download as Excel or CSV">
+            <button type="button" onClick={() => open('export')} className={`${chip} bg-gradient-to-r from-[var(--v1)] to-[var(--v2)] text-white`} title="Download as Excel or CSV">
               <Download className="size-3.5" aria-hidden /> Download
             </button>
           ) : null}

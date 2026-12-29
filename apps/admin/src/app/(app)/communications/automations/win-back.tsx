@@ -62,7 +62,7 @@ export function WinBack({ panels: list, canManage }: { panels: WinBackPanel[]; c
 
   return (
     <section aria-label="Win-back journey" className="mb-4 overflow-hidden rounded-2xl border border-border bg-surface shadow-soft">
-      <div className="flex flex-wrap items-center gap-2 bg-gradient-to-r from-[#f59e0b] via-[#f97316] to-[#ef4444] px-5 py-3 text-white">
+      <div className="flex flex-wrap items-center gap-2 bg-gradient-to-r from-[#f59e0b] via-[var(--v4)] to-[#ef4444] px-5 py-3 text-white">
         <RefreshCcw className="size-4" aria-hidden />
         <h2 className="text-[15px] font-bold">Win back quiet members</h2>
         <TopicInfo

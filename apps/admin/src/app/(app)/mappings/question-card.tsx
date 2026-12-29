@@ -264,7 +264,7 @@ export function QuestionCard({
             type="checkbox"
             checked={!!selected}
             onChange={(e) => onSelect(e.target.checked)}
-            className="mt-1 size-4 accent-[#6366f1]"
+            className="mt-1 size-4 accent-[var(--v1)]"
             aria-label={`Select ${item.label ?? item.sourceQuestionId}`}
           />
         ) : null}
@@ -323,7 +323,7 @@ export function QuestionCard({
         <div className="space-y-3 border-t border-border px-4 py-3 pl-5">
           {item.suggestions.length ? (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#7c3aed]">
+              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--v2-ink)]">
                 <Sparkles className="size-3.5" aria-hidden /> Suggested
               </span>
               {item.suggestions.map((s) => {

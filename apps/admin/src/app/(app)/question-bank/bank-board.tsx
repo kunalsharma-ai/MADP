@@ -15,7 +15,6 @@ import {
   Languages,
   Layers,
   ListTree,
-  Loader2,
   Pencil,
   Plus,
   Rows3,
@@ -46,6 +45,8 @@ import {
   typeMeta,
   type TypeMeta,
 } from './bank-meta';
+import { mixIn } from '@/lib/look';
+import { MadpSpin } from '@/components/madp-logo';
 
 const PAGE = 30;
 const ISSUE: Record<BankIssue, { label: string; why: string }> = {
@@ -153,7 +154,7 @@ export function BankBoard({
   }, [all]);
 
   const tiles: { key: Tile; label: string; value: number; icon: LucideIcon; from: string; to: string }[] = [
-    { key: 'all', label: 'All questions', value: all.length, icon: Layers, from: '#818cf8', to: '#7c3aed' },
+    { key: 'all', label: 'All questions', value: all.length, icon: Layers, from: 'var(--v1-soft)', to: 'var(--v2-ink)' },
     ...(['single', 'multi', 'text'] as const).map((k) => {
       const m = KINDS.find((x) => x.kind === k)!;
       return {
@@ -170,8 +171,8 @@ export function BankBoard({
       label: 'Teens see',
       value: all.filter((q) => q.category.some(isTeen)).length,
       icon: Smile,
-      from: '#f472b6',
-      to: '#db2777',
+      from: 'var(--v3-soft)',
+      to: 'var(--v3-ink)',
     },
     {
       key: 'attention',
@@ -263,7 +264,7 @@ export function BankBoard({
                 )}
                 style={{
                   animationDelay: `${Math.min(i, 12) * 30}ms`,
-                  backgroundImage: `linear-gradient(135deg, ${from}1f, ${to}0d)`,
+                  backgroundImage: `linear-gradient(135deg, ${mixIn(from, 12)}, ${mixIn(to, 5)})`,
                 }}
               >
                 <span
@@ -602,7 +603,7 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
             className={cn(
               'grid size-9 place-items-center rounded-xl text-[13px] font-semibold transition',
               n === page
-                ? 'bg-gradient-to-br from-[#6366f1] to-[#8b5cf6] text-white shadow-lift'
+                ? 'bg-gradient-to-br from-[var(--v1)] to-[var(--v2)] text-white shadow-lift'
                 : 'text-fg-2 hover:bg-surface-2',
             )}
           >
@@ -803,7 +804,7 @@ function Preview({
           <div className="mx-auto w-full max-w-[300px] rounded-[2rem] border-[6px] border-[#1f2937] bg-[#1f2937] shadow-2xl">
             <div className="mx-auto mb-1 h-1.5 w-16 rounded-full bg-[#4b5563]" aria-hidden />
             <div className="min-h-[300px] rounded-[1.5rem] bg-gradient-to-b from-[#f8fafc] to-white p-4">
-              <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-[#6366f1]">
+              <p className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--v1)]">
                 What the member sees
               </p>
               <p className="mb-3 text-[14px] font-semibold leading-snug text-[#111827]">
@@ -812,7 +813,7 @@ function Preview({
               </p>
               {loading && !data ? (
                 <p className="flex items-center gap-2 text-[12px] text-[#6b7280]">
-                  <Loader2 className="size-4 animate-spin" aria-hidden /> Loading the answers
+                  <MadpSpin className="size-4" /> Loading the answers
                 </p>
               ) : error ? (
                 <p className="text-[12px] text-[#b91c1c]">{error}</p>
@@ -826,14 +827,14 @@ function Preview({
                       >
                         <span
                           className={cn(
-                            'size-4 shrink-0 border-2 border-[#a5b4fc]',
+                            'size-4 shrink-0 border-2 border-[var(--v1-pale)]',
                             multi ? 'rounded' : 'rounded-full',
                           )}
                           aria-hidden
                         />
                         <span className="min-w-0 flex-1 truncate">{o.label}</span>
                         {o.parentValue?.length ? (
-                          <span className="shrink-0 rounded-full bg-[#eef2ff] px-1.5 text-[10px] font-semibold text-[#4f46e5]">
+                          <span className="shrink-0 rounded-full bg-[var(--p1)] px-1.5 text-[10px] font-semibold text-[var(--v1-ink)]">
                             if {o.parentValue.join(', ')}
                           </span>
                         ) : null}
@@ -855,7 +856,7 @@ function Preview({
                   {m.kind === 'date' ? 'DD / MM / YYYY' : m.kind === 'number' ? '0' : 'Type your answer'}
                 </div>
               ) : null}
-              <div className="mt-4 h-9 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#8b5cf6] text-center text-[12.5px] font-semibold leading-9 text-white">
+              <div className="mt-4 h-9 rounded-xl bg-gradient-to-r from-[var(--v1)] to-[var(--v2)] text-center text-[12.5px] font-semibold leading-9 text-white">
                 Next
               </div>
             </div>
