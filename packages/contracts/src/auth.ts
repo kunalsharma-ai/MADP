@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { PanelCode } from './panels.js';
+import { SectionAccessShape } from './section-shape.js';
 
 /**
  * Built-in roles, seeded by migration 0009. Roles are rows in the `admin_role` table, so new roles are made in the
@@ -157,37 +158,6 @@ export const RoleGrant = z.object({
 });
 export type RoleGrant = z.infer<typeof RoleGrant>;
 
-export const RoleDefinition = z.object({
-  key: RoleKey,
-  name: z.string().min(2).max(80),
-  description: z.string().max(500).default(''),
-  permissions: z.array(Permission),
-  /** Built-in roles cannot be deleted; super_admin cannot be edited. */
-  system: z.boolean().default(false),
-});
-export type RoleDefinition = z.infer<typeof RoleDefinition>;
-
-export const RoleUpsert = RoleDefinition.omit({ system: true, key: true }).extend({
-  permissions: z.array(Permission).max(200),
-});
-export type RoleUpsert = z.infer<typeof RoleUpsert>;
-
-export const AdminCreate = z.object({
-  email: z.string().email(),
-  displayName: z.string().min(2).max(120),
-  grants: z.array(RoleGrant).min(1).max(20),
-});
-export type AdminCreate = z.infer<typeof AdminCreate>;
-
-export const AdminUpdate = z.object({
-  displayName: z.string().min(2).max(120).optional(),
-  isActive: z.boolean().optional(),
-  grants: z.array(RoleGrant).min(1).max(20).optional(),
-  /** Required for every change to another admin. */
-  reason: z.string().trim().min(5).max(500),
-});
-export type AdminUpdate = z.infer<typeof AdminUpdate>;
-
 /** Passwords are 12 to 200 characters (issue #94). */
 export const AdminPassword = z.string().min(12, 'Use at least 12 characters').max(200);
 
@@ -253,6 +223,8 @@ export const SessionUser = z.object({
   brandPermissions: z.partialRecord(PanelCode, z.array(Permission)),
   /** Brands the admin may pick in the brand switcher. */
   brands: z.array(PanelCode),
+  /** Rights per section on each panel (sections.ts): what the menu shows, locks and hides. */
+  sections: z.partialRecord(PanelCode, SectionAccessShape),
   mfaEnabled: z.boolean(),
   /** The Primary Super Admin: the one account no other admin can change. */
   isPrimary: z.boolean(),

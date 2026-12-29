@@ -89,6 +89,8 @@ import {
 } from './supply360/supply360.controller.js';
 import { AdminsController } from './admins/admins.controller.js';
 import { AdminsService } from './admins/admins.service.js';
+import { InvitesController } from './admins/invites.controller.js';
+import { InvitesService } from './admins/invites.service.js';
 import { BrandsController } from './brands/brands.controller.js';
 import { AbuseService } from './common/abuse.service.js';
 import { PanelAdminService } from './panel-admin/panel-admin.service.js';
@@ -173,6 +175,7 @@ export class AppModule {
         DashboardController,
         AuditController,
         AdminsController,
+        InvitesController,
         BrandsController,
         MembersController,
         MemberNotesController,
@@ -244,6 +247,7 @@ export class AppModule {
         AuditService,
         AuthService,
         AdminsService,
+        InvitesService,
         PanelAdminService,
         AccountActions,
         SocialLinkCheck,

@@ -108,7 +108,14 @@ export function useNewMembers(): Ctx | null {
  * Asks for new sign-ups every 30 seconds while the tab is open, plays a chime and shows a pop-up when a panel's
  * count goes up, and gives the bell, the menu badge and the big panel tiles the same numbers.
  */
-export function NewMembersProvider({ children }: { children: ReactNode }) {
+export function NewMembersProvider({
+  children,
+  enabled = true,
+}: {
+  children: ReactNode;
+  /** Off for an admin who may not see members: nothing is asked and nothing pops up. */
+  enabled?: boolean;
+}) {
   const [data, setData] = useState<NewMembersView | null>(null);
   const [sound, setSoundState] = useState(true);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -174,6 +181,7 @@ export function NewMembersProvider({ children }: { children: ReactNode }) {
   }, [apply]);
 
   useEffect(() => {
+    if (!enabled) return;
     void refresh();
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refresh();
@@ -184,7 +192,7 @@ export function NewMembersProvider({ children }: { children: ReactNode }) {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [refresh]);
+  }, [refresh, enabled]);
 
   const setSound = useCallback((on: boolean) => {
     setSoundState(on);

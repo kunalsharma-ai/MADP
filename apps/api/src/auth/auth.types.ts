@@ -1,6 +1,7 @@
 import type { BrandSelection, PanelCode, Permission, RoleGrant } from '@madp/contracts';
+import type { Access } from './access.js';
 
-export interface Principal {
+export interface Principal extends Access {
   id: string;
   email: string;
   /** Role keys held (any brand). For display and the audit trail; access uses the permission fields below. */
@@ -15,6 +16,8 @@ export interface Principal {
   /** 'full' or 'mfa_setup' (may only enrol MFA). */
   scope: 'full' | 'mfa_setup';
   sessionId: string;
+  /** The Primary Super Admin, whom nothing limits. */
+  isPrimary: boolean;
 }
 
 declare module 'express-serve-static-core' {

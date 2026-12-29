@@ -272,13 +272,11 @@ export class SupportMailer {
   }
 
   /**
-   * An alert to the support lead or IT. Best effort; never holds up the member's reply. It goes from a panel whose
-   * server and From address belong together (the panel's own server first), so a shared login that may not send from
-   * a panel's address is the last choice. `panel` names the panel the alert is about, tried first.
+   * A server and From address for MADP's own mail to the team (alerts, invitations): a panel's own server first, else
+   * the shared one. Null while nothing can send. This is not member mail, so Sending control does not apply.
    */
-  async alert(subject: string, text: string, panel?: string) {
+  async houseSender(panel?: string): Promise<{ t: Transporter; from: string; address: string } | null> {
     const cfg = await this.store.config();
-    if (!cfg.alertEmails.length) return false;
     const codes = Object.keys(cfg.panels).filter((p) => cfg.panels[p]?.mailFrom);
     const order = panel && codes.includes(panel) ? [panel, ...codes.filter((p) => p !== panel)] : codes;
     let pick: { t: Transporter; from: string } | null = null;
@@ -287,6 +285,18 @@ export class SupportMailer {
       if (s && (s.source === 'own' || !pick)) pick = { t: s.t, from: cfg.panels[p]!.mailFrom! };
       if (s?.source === 'own') break;
     }
+    return pick ? { ...pick, address: /<([^>]+)>/.exec(pick.from)?.[1] ?? pick.from } : null;
+  }
+
+  /**
+   * An alert to the support lead or IT. Best effort; never holds up the member's reply. It goes from a panel whose
+   * server and From address belong together (the panel's own server first), so a shared login that may not send from
+   * a panel's address is the last choice. `panel` names the panel the alert is about, tried first.
+   */
+  async alert(subject: string, text: string, panel?: string) {
+    const cfg = await this.store.config();
+    if (!cfg.alertEmails.length) return false;
+    const pick = await this.houseSender(panel);
     if (!pick) return false;
     try {
       await pick.t.sendMail({

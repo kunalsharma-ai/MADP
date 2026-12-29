@@ -12,10 +12,13 @@ import * as OTPAuth from 'otpauth';
 import type { ApiEnv } from '@madp/config';
 import {
   Permission,
+  sectionForPath,
+  type AccessMatrix,
   type AdminRole,
   type LoginRequest,
   type Look,
   type RoleGrant,
+  type SectionKey,
   type SessionUser,
 } from '@madp/contracts';
 import { API_ENV } from '../common/tokens.js';
@@ -23,7 +26,7 @@ import { Database } from '../db/database.js';
 import { adminRoleGrants, adminRoles, adminSessions, adminUsers, sessionPolicy } from '../db/schema.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { AuditService } from '../audit/audit.service.js';
-import { computeAccess, type Access } from './access.js';
+import { computeAccess, isLimited, narrow, type Access } from './access.js';
 import { PanelDirectory } from '../panels/panel-directory.js';
 import type { Principal } from './auth.types.js';
 
@@ -63,12 +66,24 @@ export class AuthService {
     return this.createAdminWithGrants(email, displayName, password, [{ role, brands: null }]);
   }
 
-  async createAdminWithGrants(email: string, displayName: string, password: string, grants: RoleGrant[]) {
+  async createAdminWithGrants(
+    email: string,
+    displayName: string,
+    password: string,
+    grants: RoleGrant[],
+    opts: { access?: AccessMatrix | null; invited?: boolean } = {},
+  ) {
     const passwordHash = await AuthService.hashPassword(password);
     return this.database.db.transaction(async (tx) => {
       const [row] = await tx
         .insert(adminUsers)
-        .values({ email: email.toLowerCase(), displayName, passwordHash })
+        .values({
+          email: email.toLowerCase(),
+          displayName,
+          passwordHash,
+          access: opts.access ?? null,
+          invitedAt: opts.invited ? new Date() : null,
+        })
         .returning({ id: adminUsers.id });
       await tx
         .insert(adminRoleGrants)
@@ -89,15 +104,21 @@ export class AuthService {
   }
 
   /** Role grants and what they allow, read fresh so role and grant changes apply on the next request. */
-  async accessOf(adminId: string): Promise<{ grants: RoleGrant[]; roles: string[] } & Access> {
+  async accessOf(
+    adminId: string,
+  ): Promise<{ grants: RoleGrant[]; roles: string[]; own: AccessMatrix | null } & Access> {
     const rows = await this.database.db
       .select({
         role: adminRoleGrants.roleKey,
         brands: adminRoleGrants.brands,
         permissions: adminRoles.permissions,
+        matrix: adminRoles.access,
+        own: adminUsers.access,
+        primary: adminUsers.isPrimary,
       })
       .from(adminRoleGrants)
       .innerJoin(adminRoles, eq(adminRoles.key, adminRoleGrants.roleKey))
+      .innerJoin(adminUsers, eq(adminUsers.id, adminRoleGrants.adminId))
       .where(eq(adminRoleGrants.adminId, adminId))
       .orderBy(adminRoleGrants.createdAt);
     const grants: RoleGrant[] = rows.map((r) => ({
@@ -108,10 +129,16 @@ export class AuthService {
     const map = new Map(
       rows.map((r) => [r.role, r.permissions.filter((p): p is Permission => known.has(p))]),
     );
+    // Nothing limits the Primary Super Admin.
+    const own = rows[0]?.primary ? null : (rows[0]?.own ?? null);
     return {
       grants,
       roles: grants.map((g) => g.role),
-      ...computeAccess(grants, map, this.panels.codes(), this.panels.explicitGrantCodes()),
+      own,
+      ...computeAccess(grants, map, this.panels.codes(), this.panels.explicitGrantCodes(), {
+        roles: new Map(rows.map((r) => [r.role, r.matrix])),
+        own,
+      }),
     };
   }
 
@@ -219,6 +246,7 @@ export class AuthService {
         passwordHash,
         failedAttempts: 0,
         lockedUntil: null,
+        invitedAt: null,
         updatedAt: new Date(),
         ...(opts.resetMfa ? { mfaEnabled: false, totpSecretEnc: null, totpLastStep: null } : {}),
       })
@@ -275,6 +303,11 @@ export class AuthService {
       permissions: full ? access.permissions : [],
       brandPermissions: full ? access.brandPermissions : {},
       brands: full ? access.brands : [],
+      sections: full ? access.sections : {},
+      open: full ? access.open : {},
+      special: full ? access.special : {},
+      panels: access.panels,
+      isPrimary: user.isPrimary,
       scope,
       sessionId,
     };
@@ -290,6 +323,7 @@ export class AuthService {
       permissions: p.permissions,
       brandPermissions: p.brandPermissions,
       brands: p.brands,
+      sections: p.sections,
       mfaEnabled: user.mfaEnabled,
       isPrimary: user.isPrimary,
       look: user.look ?? null,
@@ -381,7 +415,13 @@ export class AuthService {
     this.policyCache = null;
   }
 
-  async me(p: Principal): Promise<SessionUser> {
+  /**
+   * The signed-in admin. With the console screen they are on, the permissions are those they have in that screen's
+   * section, so its buttons follow the rights chosen for it.
+   */
+  async me(full: Principal, screen?: string): Promise<SessionUser> {
+    const section = screen ? sectionForPath(screen) : null;
+    const p = section && isLimited(full) ? narrow(full, [section.key as SectionKey]) : full;
     const user = await this.database.db.query.adminUsers.findFirst({ where: eq(adminUsers.id, p.id) });
     return this.toSessionUser(user!, p);
   }

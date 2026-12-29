@@ -20,6 +20,9 @@ const PUBLIC_ALLOWED = new Set([
   'GET /health',
   'GET /openapi.json',
   'POST /auth/login',
+  // A new user's set-password link: a one-use random token names the account; 404 for any other (users-access.test.ts).
+  'POST /invite/look',
+  'POST /invite/accept',
   // A network's signed push: 404 while the panel has no push key, 401 on a bad signature (networks.test.ts).
   'POST /networks/:panel/push',
   // The unsubscribe link in member mails: a signed token names the membership; 404 for any other token

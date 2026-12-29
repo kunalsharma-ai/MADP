@@ -45,7 +45,7 @@ export function LoginForm() {
           Forgot your password or lost your phone?
         </summary>
         <p className="mt-1.5">
-          Ask a Super Admin to reset it on Admins &amp; roles. You get a new one-time password, and they can
+          Ask a Super Admin to reset it on the Users screen. You get a new one-time password, and they can
           also reset two-factor so you set up the authenticator again. If no Super Admin can sign in, the
           server team can run <code className="font-mono">reset-admin-password</code> (see the runbook).
         </p>

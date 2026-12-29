@@ -131,7 +131,7 @@ First deploy, on a manager node:
    --email <e-mail> --name <name> --role super_admin`, with `MADP_ADMIN_PASSWORD` set for that one command. It
    applies any pending migrations first, so it also works on a database nothing has migrated yet.
    **Passwords (issue #94).** An admin changes their own password under *My account* (the key icon at the top).
-   A Super Admin resets someone else's on **Admins & roles** with *Reset password* and a reason: a new one-time
+   A Super Admin resets someone else's on **Governance → Users** with *Reset password* and a reason: a new one-time
    password is shown once, the account is unlocked, every session ends, and *Also reset two-factor* clears the
    authenticator for a lost phone. MADP sends no e-mail, so hand the password over in person or by phone. If no Super
    Admin can sign in: `docker exec -it $(docker ps -q -f name=madp_api | head -1) node

@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Command } from 'cmdk';
-import { KeyRound, LogOut, Menu, Search } from 'lucide-react';
+import { KeyRound, Lock, LogOut, Menu, Search } from 'lucide-react';
 import { ICONS, tintFor } from './nav-icons';
-import type { PanelInfo, SessionUser } from '@madp/contracts';
+import { sectionForPath, type PanelInfo, type SessionUser } from '@madp/contracts';
 import { NAV, PLANNED, canOpen } from './nav';
+import { isLimited, may, screenState } from '@/lib/access';
+import { NoAccess, YourScreens } from './no-access';
 import { cn } from '@/lib/cn';
 import { setBrand } from '@/app/super-admin-actions';
 import { BrandLogo } from './brand-logo';
@@ -58,14 +60,34 @@ export function Shell({
   const groups = NAV.map((g) => ({
     ...g,
     // Cross-brand screens need the permission on every brand; brand-scoped screens on the picked brand.
-    items: g.items.filter(
-      (i) =>
-        user.permissions.includes(i.permission) ||
-        (i.brandScoped &&
-          brand !== 'all' &&
-          (user.brandPermissions[brand as 't2o'] ?? []).includes(i.permission)),
-    ),
+    items: g.items.flatMap((i) => {
+      const state = screenState(user, i.href, i.permission, i.brandScoped && brand !== 'all' ? brand : null);
+      // An entry with tabs opens on the first tab this admin may see.
+      const tab = state === 'open' ? null : (i.tabs?.find((t) => canOpen(t, user)) ?? null);
+      if (tab) return [{ ...i, href: tab.href, locked: false }];
+      return state === 'hidden' ? [] : [{ ...i, locked: state === 'locked' }];
+    }),
   })).filter((g) => g.items.length);
+  // Someone whose rights are chosen section by section sees a clear page instead of an error on a closed screen.
+  const limited = isLimited(user);
+  const here = limited ? sectionForPath(path) : null;
+  const entry = NAV.flatMap((g) => g.items.flatMap((i) => [i, ...(i.tabs ?? [])])).find((i) =>
+    here?.paths.includes(i.href),
+  );
+  const hereState =
+    here && entry
+      ? screenState(
+          user,
+          entry.href,
+          entry.permission,
+          here.scope === 'all' || brand === 'all' ? null : brand,
+        )
+      : 'open';
+  const viewOnly =
+    !!here &&
+    hereState === 'open' &&
+    (['create', 'edit', 'delete', 'manage'] as const).some((a) => here.actions[a]) &&
+    !(['create', 'edit', 'delete', 'manage'] as const).some((a) => may(user, here.key, a));
   // The longest matching link wins, so /communications/automations does not also light up /communications.
   const current = groups
     .flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))
@@ -92,7 +114,7 @@ export function Shell({
       <CopyGuard />
       <Busy />
       <Intro name={user.displayName.split(' ')[0]!} seen={user.introSeen} />
-      <NewMembersProvider>
+      <NewMembersProvider enabled={may(user, 'members', 'view')}>
         <EventThemeProvider name={user.displayName.split(' ')[0]!}>
           <div className="aurora" aria-hidden />
           <aside className="ev-side hidden w-[17rem] shrink-0 border-r border-side-border bg-side backdrop-blur-xl lg:block">
@@ -143,7 +165,10 @@ export function Shell({
                               >
                                 <Icon className="size-[15px]" aria-hidden />
                               </span>
-                              <span className="truncate">{i.label}</span>
+                              <span className={cn('truncate', i.locked && 'text-fg-3')}>{i.label}</span>
+                              {i.locked ? (
+                                <Lock className="ml-auto size-3.5 shrink-0 text-fg-3" aria-label="Locked" />
+                              ) : null}
                               {i.href === '/members' ? <NewMembersNavBadge brand={brand} /> : null}
                               {active && i.href !== '/members' ? (
                                 <span
@@ -258,12 +283,17 @@ export function Shell({
               >
                 <Menu className="size-4" aria-hidden />
               </button>
-              <SyncAlert />
-              <RuleAlert />
-              <SupportAlert />
-              <FraudAlert />
+              {viewOnly ? (
+                <span className="hidden rounded-full bg-surface-2 px-2.5 py-1 text-[11.5px] font-semibold text-fg-2 md:inline">
+                  View only
+                </span>
+              ) : null}
+              {may(user, 'connectors', 'view') ? <SyncAlert /> : null}
+              {may(user, 'alert_rules', 'view') ? <RuleAlert /> : null}
+              {may(user, 'support_inbox', 'view') ? <SupportAlert /> : null}
+              {may(user, 'alert_rules', 'view') ? <FraudAlert /> : null}
               <DownloadAlert />
-              <NewMembersBell />
+              {may(user, 'members', 'view') ? <NewMembersBell /> : null}
               <LookPicker saved={user.look} />
               <Link
                 href="/account"
@@ -284,7 +314,13 @@ export function Shell({
             </header>
             <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-7 sm:px-8">
               {path === '/' ? <EventBanner /> : null}
-              {children}
+              {hereState === 'open' ? (
+                children
+              ) : path === '/' ? (
+                <YourScreens name={user.displayName.split(' ')[0]!} groups={groups} />
+              ) : (
+                <NoAccess label={here!.label} locked={hereState === 'locked'} />
+              )}
             </main>
           </div>
 

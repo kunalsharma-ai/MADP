@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req } from '@nestjs/common';
 import { z } from 'zod';
 import { AdminCreate, AdminPasswordReset, AdminUpdate, RoleKey, RoleUpsert } from '@madp/contracts';
 import type { Request } from 'express';
@@ -17,8 +17,8 @@ export class AdminsController {
 
   @RequirePermissions('admins.manage')
   @Get('admins')
-  list() {
-    return this.admins.listAdmins();
+  list(@CurrentPrincipal() p: Principal) {
+    return this.admins.listAdmins(p);
   }
 
   @RequirePermissions('admins.manage')
@@ -55,6 +55,25 @@ export class AdminsController {
     return this.admins.resetPassword(p, id, body, req);
   }
 
+  /** Sends the invitation e-mail again. */
+  @RequirePermissions('admins.manage')
+  @Post('admins/:id/invite')
+  @HttpCode(200)
+  invite(@CurrentPrincipal() p: Principal, @Param('id', new ZodPipe(Uuid)) id: string, @Req() req: Request) {
+    return this.admins.resendInvite(p, id, req);
+  }
+
+  @RequirePermissions('admins.manage')
+  @Delete('admins/:id')
+  remove(
+    @CurrentPrincipal() p: Principal,
+    @Param('id', new ZodPipe(Uuid)) id: string,
+    @Body(new ZodPipe(Reason)) body: { reason: string },
+    @Req() req: Request,
+  ) {
+    return this.admins.deleteAdmin(p, id, body.reason, req);
+  }
+
   @RequirePermissions('roles.manage')
   @Get('roles')
   roles() {
@@ -80,5 +99,16 @@ export class AdminsController {
     @Req() req: Request,
   ) {
     return this.admins.updateRole(p, key, body, req);
+  }
+
+  @RequirePermissions('roles.manage')
+  @Delete('roles/:key')
+  deleteRole(
+    @CurrentPrincipal() p: Principal,
+    @Param('key', new ZodPipe(RoleKey)) key: string,
+    @Body(new ZodPipe(Reason)) body: { reason: string },
+    @Req() req: Request,
+  ) {
+    return this.admins.deleteRole(p, key, body.reason, req);
   }
 }

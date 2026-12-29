@@ -421,6 +421,13 @@
       "when": 1798520193692,
       "tag": "0059_admin_look",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798520296600,
+      "tag": "0060_users_and_rights",
+      "breakpoints": true
     }
   ]
 }

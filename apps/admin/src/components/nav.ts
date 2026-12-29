@@ -1,4 +1,5 @@
 import type { Permission, SessionUser } from '@madp/contracts';
+import { screenState } from '../lib/access';
 
 export interface NavItem {
   href: string;
@@ -36,9 +37,13 @@ export const AUDIENCE_TABS: NavTab[] = [
     anyBrand: true,
   },
 ];
-export const canOpen = (t: NavTab, me: Pick<SessionUser, 'permissions' | 'brandPermissions'>): boolean =>
-  me.permissions.includes(t.permission) ||
-  (!!t.anyBrand && Object.values(me.brandPermissions).some((l) => (l ?? []).includes(t.permission)));
+export const canOpen = (
+  t: NavTab,
+  me: Pick<SessionUser, 'permissions' | 'brandPermissions' | 'sections'>,
+): boolean =>
+  screenState(me, t.href, t.permission, null) === 'open' ||
+  (!!t.anyBrand &&
+    Object.keys(me.brandPermissions).some((b) => screenState(me, t.href, t.permission, b) === 'open'));
 
 /** Built screens only. Planned screens are listed separately with their milestone, never as working links. */
 export const NAV: NavGroup[] = [
@@ -464,7 +469,7 @@ export const NAV: NavGroup[] = [
         permission: 'audit.read',
         brandScoped: true,
       },
-      { href: '/admins', label: 'Admins & roles', icon: 'UserCog', permission: 'admins.manage' },
+      { href: '/users', label: 'Users', icon: 'UserCog', permission: 'admins.manage' },
       { href: '/sessions', label: 'Sessions & tokens', icon: 'KeyRound', permission: 'admins.manage' },
       {
         href: '/brands',
