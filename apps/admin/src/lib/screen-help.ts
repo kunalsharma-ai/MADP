@@ -270,23 +270,23 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     ],
   },
   '/connect': {
-    why: 'Connect (SampConnect) sits in every member dashboard: people, messages, games, learning and official posts. This is its only control room, so nobody needs a second admin account.',
+    why: 'SampConnect sits in every member dashboard: people, messages, games, learning and official posts. This is its only control room, so nobody needs a second admin account.',
     where:
       'MADP makes one account per person from its own people, however many panels they are on, and passes every setting to SampConnect and the panels (Panel API Contract 1.20.0). SampConnect never learns an e-mail, a phone number, an answer or the name of a member type. Messages can’t be read here. Every change is in the audit log.',
     how: [
-      'Settings: save the address and key, then choose what members can do. The main switch opens Connect for everyone.',
+      'Settings: save the address and key, then choose what members can do. The main switch opens SampConnect for everyone.',
       'Panels: update the privacy page of a panel, confirm it, then switch the panel on. Health panels are always Join only.',
       'Accounts: do a dry run first. It only counts. Then make the accounts, and switch on “by themselves” for new members.',
       'Publish, Vibe and Communities: write for adults, teens or some member types. Members can only react, vote and save.',
-      'Reports: close a report, remove the content, or suspend the person in Connect.',
+      'Reports: close a report, remove the content, or suspend the person in SampConnect.',
     ],
   },
   '/connect/open': {
-    why: 'The team has Connect too: Administrator and Team accounts open it as themselves, without another password.',
+    why: 'The team has SampConnect too: Administrator and Team accounts open it as themselves, without another password.',
     where:
-      'It opens Connect in a new tab with an address that works once, for one minute. Only your name is passed on.',
+      'It opens SampConnect in a new tab with an address that works once, for one minute. Only your name is passed on.',
     how: [
-      'Press Open Connect. The first time, press Join there if you want members to find you.',
+      'Press Open SampConnect. The first time, press Join there if you want members to find you.',
       'Admins who may publish can also hold official live sessions.',
     ],
   },

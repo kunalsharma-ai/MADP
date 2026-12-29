@@ -77,7 +77,7 @@ export function ConnectionForm({ view, ro }: { view: ConnectOverview['connection
   return (
     <Card>
       <CardHeader
-        title="Where Connect runs"
+        title="Where SampConnect runs"
         hint="The separate SampConnect installation for the panels. Its key is kept encrypted and never shown."
         action={
           view.keySet ? (
@@ -113,16 +113,20 @@ export function ConnectionForm({ view, ro }: { view: ConnectOverview['connection
           />
         </label>
         <label className="block text-[13px] font-medium">
-          Names in Connect
+          Names in SampConnect
           <select
             className={`${input} mt-1`}
             disabled={ro}
             value={nameStyle}
             onChange={(e) => setNameStyle(e.target.value === 'full' ? 'full' : 'initial')}
           >
+            <option value="full">First and last name, as on the panel (Asha Devi)</option>
             <option value="initial">First name and initial (Asha D.)</option>
-            <option value="full">First and last name</option>
           </select>
+          <span className="mt-1 block text-[12.5px] font-normal text-muted">
+            Photo, city and country come along. E-mail, phone, date of birth, health and survey answers never
+            do. Of a teen only the first name.
+          </span>
         </label>
         {view.problem ? <p className="text-[12.5px] text-danger md:col-span-3">{view.problem}</p> : null}
       </div>
@@ -185,7 +189,7 @@ export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
       <ul className="divide-y divide-border">
         {line(
           'enabled',
-          'Connect is open',
+          'SampConnect is open',
           'The main switch. Off: no dashboard shows it and nobody can open it. Nothing is deleted.',
         )}
         {line('connectionRequests', 'New connection requests', 'Off: people keep the connections they have.')}
@@ -293,7 +297,7 @@ export function SegmentCard({ s, ro }: { s: ConnectOverview['segments'][number];
           on={enabled}
           readOnly={ro}
           pending={enabled !== s.enabled}
-          label={`${s.label} in Connect`}
+          label={`${s.label} in SampConnect`}
           onClick={() => setEnabled(!enabled)}
         />
         <p className="min-w-40 flex-1 text-[13.5px] font-medium">
@@ -366,7 +370,7 @@ export function PanelForm({ p, ro }: { p: ConnectPanelView; ro: boolean }) {
         hint={
           p.supported
             ? `${fmt(p.people)} accounts · ${fmt(p.noticed)} saw the notice · ${fmt(p.optedOut)} said no · ${fmt(p.guardianYes)} parents said yes · read ${fmtDate(p.readAt)}`
-            : 'This panel’s build does not know Connect yet. Update it, then press Check contract on Panel connections.'
+            : 'This panel’s build does not know SampConnect yet. Update it, then press Check contract on Panel connections.'
         }
         action={
           <span className="inline-flex items-center gap-2">
@@ -374,7 +378,7 @@ export function PanelForm({ p, ro }: { p: ConnectPanelView; ro: boolean }) {
               on={d.enabled}
               readOnly={ro}
               pending={d.enabled !== p.enabled}
-              label={`Connect on ${p.name}`}
+              label={`SampConnect on ${p.name}`}
               onClick={() => set({ enabled: !d.enabled })}
             />
             <ToggleLabel on={d.enabled} />
@@ -396,8 +400,8 @@ export function PanelForm({ p, ro }: { p: ConnectPanelView; ro: boolean }) {
           </select>
           <span className="mt-1 block text-xs font-normal text-fg-3">
             {p.sensitive
-              ? 'A health panel is always Join only, and nobody in Connect can see that someone comes from it.'
-              : 'Nobody in Connect sees which panel someone comes from.'}
+              ? 'A health panel is always Join only, and nobody in SampConnect can see that someone comes from it.'
+              : 'Nobody in SampConnect sees which panel someone comes from.'}
           </span>
         </label>
         <label className="block text-[13px] font-medium">
@@ -432,7 +436,7 @@ export function PanelForm({ p, ro }: { p: ConnectPanelView; ro: boolean }) {
           />
         </label>
         <div className="grid gap-2 md:col-span-2">
-          {tick('privacyPageUpdated', 'The panel’s published privacy page describes Connect')}
+          {tick('privacyPageUpdated', 'The panel’s published privacy page describes SampConnect')}
           {tick('guardianMails', 'The panel may e-mail a parent when a teen asks for their yes')}
         </div>
       </div>

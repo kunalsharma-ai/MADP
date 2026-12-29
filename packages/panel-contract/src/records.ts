@@ -83,6 +83,8 @@ export const MemberRecord = z.looseObject({
       }),
     )
     .optional(),
+  /** The member's photo on the panel's own storage (`/storage/…`), for their SampConnect profile. */
+  profilePicture: z.string().nullish(),
   isVerified: z.looseObject({ email: z.string().optional(), phone: z.string().optional() }).optional(),
   qualityScore: z.number().optional(),
   isActive: z.boolean().optional(),

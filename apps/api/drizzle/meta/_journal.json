@@ -407,6 +407,13 @@
       "when": 1798506730590,
       "tag": "0057_connect",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798512895436,
+      "tag": "0058_connect_profile",
+      "breakpoints": true
     }
   ]
 }

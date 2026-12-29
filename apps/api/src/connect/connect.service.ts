@@ -67,20 +67,20 @@ const BATCH = 200;
 const PEOPLE_PAGE = 50;
 const ANSWERS_PAGE = 500;
 const MAX_RETRY_MS = 24 * 60 * 60_000;
-/** MADP's own team opens Connect as this "panel". */
+/** MADP's own team opens SampConnect as this "panel". */
 const STAFF_PANEL = 'madp';
 /** The actor MADP names on calls its worker makes by itself. */
 export const CONNECT_ACTOR = '00000000-0000-0000-0000-000000000005';
 
 const DEFAULT_NOTICE = {
-  title: 'Meet people in Connect',
+  title: 'Meet people in SampConnect',
   message:
-    'Connect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Your name will be shown to everyone on SampConnect, also people from outside this site. Your e-mail, phone, answers and rewards are never shown. You can say no now, or leave at any time.',
+    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Your name will be shown to everyone on SampConnect, also people from outside this site. Your e-mail, phone, answers and rewards are never shown. You can say no now, or leave at any time.',
 };
 const JOIN_NOTICE = {
-  title: 'Try Connect, if you like',
+  title: 'Try SampConnect, if you like',
   message:
-    'Connect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Nobody sees you there unless you press Join. Then everyone on SampConnect can find your name, also people from outside this site. Which site you come from, your answers and your health information are never shown.',
+    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Nobody sees you there unless you press Join. Then everyone on SampConnect can find your name, also people from outside this site. Which site you come from, your answers and your health information are never shown.',
 };
 
 type Setting = typeof connectSettings.$inferSelect;
@@ -105,7 +105,7 @@ export const messageOf = (e: unknown) => {
 const emptyCounts = () => ({ total: 0, created: 0, updated: 0, unchanged: 0, failed: 0, held: 0 });
 
 /**
- * Connect (SampConnect) in the panels' dashboards, run from MADP (approved by Kunal on 28 Dec 2026).
+ * SampConnect in the panels' dashboards, run from MADP (approved by Kunal on 28 Dec 2026).
  *
  * MADP's master person is the only identity: one person, one account, however many panels. This service makes and closes
  * the accounts, carries what members said on the panels (notice, opt-out, a parent's yes) over to SampConnect, and
@@ -114,7 +114,7 @@ const emptyCounts = () => ({ total: 0, created: 0, updated: 0, unchanged: 0, fai
  */
 @Injectable()
 export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly log = new Logger('Connect');
+  private readonly log = new Logger('SampConnect');
   private timer: NodeJS.Timeout | null = null;
 
   constructor(
@@ -158,7 +158,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (!c)
       throw new ServiceUnavailableException({
         code: 'connect_not_configured',
-        message: 'Connect has no address and key yet. Save them in Connect → Settings.',
+        message: 'SampConnect has no address and key yet. Save them in SampConnect → Settings.',
       });
     return c;
   }
@@ -288,7 +288,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     const c = await this.client();
     const before = await c.admin<RemoteRules>(actor, 'GET', 'settings');
     const after = await c.admin<RemoteRules>(actor, 'PATCH', 'settings', patch);
-    // the panels show the menu entry only while Connect is open, and count the same notice days
+    // the panels show the menu entry only while SampConnect is open, and count the same notice days
     const told = await this.pushAll(actor, after);
     const keys = Object.keys(patch) as (keyof ConnectRules)[];
     const pick = (r: ConnectRules) => Object.fromEntries(keys.map((k) => [k, r[k]]));
@@ -329,7 +329,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (body.enabled && !body.privacyPageUpdated)
       throw new ConflictException({
         code: 'privacy_page',
-        message: 'Update the panel’s privacy page about Connect first, then confirm it here',
+        message: 'Update the panel’s privacy page about SampConnect first, then confirm it here',
       });
     body.origins.forEach((o) => this.checkAddress(o));
     if (body.enabled && !cur.enabled) await this.oneMode(panel);
@@ -399,7 +399,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (mixed)
       throw new ConflictException({
         code: 'data_mode',
-        message: `This panel runs on ${mode.toUpperCase()} data, but Connect already holds ${mode === 'live' ? 'DEMO' : 'live'} people. They are never mixed: use a fresh installation.`,
+        message: `This panel runs on ${mode.toUpperCase()} data, but SampConnect already holds ${mode === 'live' ? 'DEMO' : 'live'} people. They are never mixed: use a fresh installation.`,
       });
   }
   private foreignAccounts(mode: DataMode) {
@@ -433,7 +433,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (!row) return null;
     try {
       if (!this.supported(panel))
-        problem = 'The panel’s build does not know Connect yet (Panel API Contract 1.20.0)';
+        problem = 'The panel’s build does not know SampConnect yet (Panel API Contract 1.20.0)';
       else {
         const on = (await this.segments()).filter(
           (x) => x.enabled && (!x.minors || rules.teenSections.length),
@@ -522,7 +522,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (await this.foreignAccounts(scope.dataMode))
       throw new ConflictException({
         code: 'data_mode',
-        message: 'Connect holds people of the other data mode; use a fresh installation',
+        message: 'SampConnect holds people of the other data mode; use a fresh installation',
       });
     const lock = await this.lock();
     if (!lock)
@@ -620,7 +620,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
           externalUserId: a.memberId,
         }));
       }
-      // never in Connect and not allowed in: nothing to remember
+      // never in SampConnect and not allowed in: nothing to remember
       if (!p.active && !p.held && !sent) {
         if (had) await this.forget(p.personId);
         continue;
@@ -818,7 +818,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   // ---- MADP's own team -------------------------------------------------------------------------------------------
-  /** Opens Connect for an admin, with an account made on the spot. `host`: may hold official live sessions. */
+  /** Opens SampConnect for an admin, with an account made on the spot. `host`: may hold official live sessions. */
   async openForStaff(adminId: string, host: boolean) {
     const [admin] = await this.db
       .select({ id: adminUsers.id, displayName: adminUsers.displayName })

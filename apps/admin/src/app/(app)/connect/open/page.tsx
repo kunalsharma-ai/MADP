@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import { Card, PageHeader, btn } from '@/components/ui';
 
-export const metadata: Metadata = { title: 'SAM Connect' };
+export const metadata: Metadata = { title: 'SampConnect' };
 
 export default function OpenConnectPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Connect"
-        title="SAM Connect"
+        eyebrow="SampConnect"
+        title="SampConnect"
         description="Your own digital engagement space: people, messages, games, learning and news."
       />
       <Card>
@@ -20,7 +20,7 @@ export default function OpenConnectPage() {
           <p>
             {/* a plain link: the address it leads to works once, so it must not be fetched ahead */}
             <a className={btn.primary} href="/connect/open/go" target="_blank" rel="noopener">
-              Open Connect in a new tab
+              Open SampConnect in a new tab
             </a>
           </p>
         </div>

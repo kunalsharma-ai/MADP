@@ -576,6 +576,10 @@
               "additionalProperties": {}
             }
           },
+          "profilePicture": {
+            "nullable": true,
+            "type": "string"
+          },
           "isVerified": {
             "type": "object",
             "properties": {

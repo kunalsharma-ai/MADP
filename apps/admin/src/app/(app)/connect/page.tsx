@@ -33,7 +33,7 @@ import { CommunityEditor, CommunityRow, NewBox, PostEditor, PostRow } from './co
 import { PersonAction, ReportActions } from './people-actions';
 import { AutoSwitch, ConnectionForm, PanelForm, RulesForm, RunButtons, SegmentCard } from './settings';
 
-export const metadata: Metadata = { title: 'Connect' };
+export const metadata: Metadata = { title: 'SampConnect' };
 
 type View = ConnectOverview & { can: { manage: boolean; publish: boolean; moderate: boolean } };
 const TABS = [
@@ -51,7 +51,7 @@ const TABS = [
 const STATE: Record<ConnectAccountState, { name: string; hint: string }> = {
   listed: { name: 'Listed', hint: 'In the Network; everything is open' },
   waiting: { name: 'Not joined yet', hint: 'Has an account, not shown to anyone' },
-  left: { name: 'Said no', hint: 'Opted out, or left inside Connect' },
+  left: { name: 'Said no', hint: 'Opted out, or left inside SampConnect' },
   teen: { name: 'Teen side', hint: 'With a parent’s yes' },
   guardian: { name: 'Waiting for a parent', hint: 'Closed until a parent says yes' },
   suspended: { name: 'Suspended', hint: 'By a moderator' },
@@ -91,14 +91,14 @@ export default async function ConnectPage({
   return (
     <>
       <PageHeader
-        eyebrow="Connect"
-        title="Connect control"
+        eyebrow="SampConnect"
+        title="SampConnect control"
         description="SampConnect in every member dashboard, run from here: accounts, switches, official posts, reports and the log. It has no other admin."
       />
       <div className="flex flex-col gap-5">
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <Stat
-            label="Connect"
+            label="SampConnect"
             value={v.rules?.enabled ? 'Open' : 'Closed'}
             tone={v.rules?.enabled ? 'teal' : undefined}
             hint={
@@ -126,7 +126,7 @@ export default async function ConnectPage({
             hint={v.failed ? 'They are tried again by themselves' : 'Nothing is stuck'}
           />
         </div>
-        <nav className="flex flex-wrap items-center gap-2" aria-label="Connect">
+        <nav className="flex flex-wrap items-center gap-2" aria-label="SampConnect">
           {tabs.map(([k, name]) => (
             <Link
               key={k}
@@ -151,7 +151,7 @@ export default async function ConnectPage({
           <Settings v={v} />
         ) : !connected ? (
           <Card>
-            <EmptyState title="Connect is not reachable">
+            <EmptyState title="SampConnect is not reachable">
               {v.connection.problem ?? 'Save its address and key in Settings first.'}
             </EmptyState>
           </Card>
@@ -475,7 +475,7 @@ async function Reports({ status }: { status?: string }) {
     <Card>
       <CardHeader
         title="Reports from members"
-        hint="What people reported about others. Suspending closes Connect for that person at once; their panel account stays."
+        hint="What people reported about others. Suspending closes SampConnect for that person at once; their panel account stays."
         action={
           <span className="flex gap-2">
             {REPORT_TABS.map(([k, name]) => (
@@ -574,7 +574,7 @@ async function Log({ before }: { before?: string }) {
   return (
     <Card>
       <CardHeader
-        title="What was done in Connect"
+        title="What was done in SampConnect"
         hint="As SampConnect wrote it down. MADP’s own Audit log has the same changes with their reasons."
       />
       {r.items.length ? (

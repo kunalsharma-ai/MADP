@@ -6,7 +6,14 @@ import { FieldCrypto } from './field-crypto.js';
 
 /** Every column that holds field-encrypted values, by table. Keep in step with the schema. */
 export const ENCRYPTED_COLUMNS: Record<string, string[]> = {
-  source_identity: ['email_enc', 'phone_enc', 'first_name_enc', 'last_name_enc', 'date_of_birth_enc'],
+  source_identity: [
+    'email_enc',
+    'phone_enc',
+    'first_name_enc',
+    'last_name_enc',
+    'date_of_birth_enc',
+    'photo_path_enc',
+  ],
   admin_user: ['totp_secret_enc'],
   service_client: ['secret_enc'],
   panel_connection: ['sync_token_enc', 'admin_secret_enc', 'pending_enc'],
@@ -61,13 +68,19 @@ export class KeyRotationService {
     let rowsRewritten = 0;
     for (const [table, cols] of Object.entries(ENCRYPTED_COLUMNS)) {
       const stale = sql.join(
-        cols.map((c) => sql`(${sql.identifier(c)} is not null and split_part(${sql.identifier(c)}, '.', 1) <> ${active})`),
+        cols.map(
+          (c) =>
+            sql`(${sql.identifier(c)} is not null and split_part(${sql.identifier(c)}, '.', 1) <> ${active})`,
+        ),
         sql` or `,
       );
       const key = sql.identifier(KEY_COLUMN[table] ?? 'id');
       for (;;) {
         const rows = await this.database.db.execute<Record<string, string | null> & { id: string }>(
-          sql`select ${key} as id, ${sql.join(cols.map((c) => sql.identifier(c)), sql`, `)} from ${sql.identifier(table)}
+          sql`select ${key} as id, ${sql.join(
+            cols.map((c) => sql.identifier(c)),
+            sql`, `,
+          )} from ${sql.identifier(table)}
               where ${stale} order by ${key} limit ${batch}`,
         );
         if (!rows.rows.length) break;
@@ -75,7 +88,9 @@ export class KeyRotationService {
           const sets = cols.map((c) => sql`${sql.identifier(c)} = ${this.crypto.reencrypt(r[c])}`);
           // Only rewrite if the row has not changed since it was read (a sync may have re-encrypted it already).
           const same = sql.join(
-            cols.map((c) => (r[c] === null ? sql`${sql.identifier(c)} is null` : sql`${sql.identifier(c)} = ${r[c]}`)),
+            cols.map((c) =>
+              r[c] === null ? sql`${sql.identifier(c)} is null` : sql`${sql.identifier(c)} = ${r[c]}`,
+            ),
             sql` and `,
           );
           await this.database.db.execute(

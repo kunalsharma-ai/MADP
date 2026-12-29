@@ -261,6 +261,7 @@ describe('Connect, run from MADP', () => {
       active?: boolean;
       first?: string;
       last?: string;
+      photo?: string;
     } = {},
   ) {
     const enc = (v: string) => t.app.get(FieldCrypto).encrypt(v);
@@ -268,8 +269,8 @@ describe('Connect, run from MADP', () => {
       .id as string;
     for (const [panel, member] of Object.entries(accounts)) {
       await sql.query(
-        `insert into source_identity (data_mode, panel, source_member_id, master_person_id, source_category, email_enc, phone_enc, first_name_enc, last_name_enc, date_of_birth_enc, source_active)
-         values ('live', $1, $2, $3, 'x', $4, $5, $6, $7, $8, $9)`,
+        `insert into source_identity (data_mode, panel, source_member_id, master_person_id, source_category, email_enc, phone_enc, first_name_enc, last_name_enc, date_of_birth_enc, source_active, country, state, city, photo_path_enc)
+         values ('live', $1, $2, $3, 'x', $4, $5, $6, $7, $8, $9, 'in', 'IN-MH', 'Pune', $10)`,
         [
           panel,
           member,
@@ -280,6 +281,7 @@ describe('Connect, run from MADP', () => {
           enc(o.last ?? 'Devi'),
           enc(o.dob ?? '1990-01-01'),
           o.active ?? true,
+          enc(o.photo ?? `/storage/1/images/${member}.webp`),
         ],
       );
       if (o.category !== null)
@@ -363,7 +365,7 @@ describe('Connect, run from MADP', () => {
   });
 
   it('saves the connection only when SampConnect takes the key, and never shows the key', async () => {
-    const body = { baseUrl: base, nameStyle: 'initial', reason: REASON };
+    const body = { baseUrl: base, nameStyle: 'full', reason: REASON };
     await call('put', '/connection', body).expect(400);
     await call('put', '/connection', { ...body, key: 'x'.repeat(40) }).expect(502);
     await call('put', '/connection', { ...body, key: KEY, baseUrl: 'http://example.invalid' }).expect(400);
@@ -453,16 +455,22 @@ describe('Connect, run from MADP', () => {
     expect(o.panels.map((p: { people: number }) => p.people)).toEqual([1, 2, 2]);
   });
 
-  it('sends no contact data, no health word and no teen last name', () => {
+  it('sends the name, photo, city and country of the panel profile, and no more', () => {
     const sent =
       JSON.stringify(sc.people.get(patient)) +
       JSON.stringify([...sc.people.values()].map(({ personId: _, ...p }) => p));
-    expect(sent).not.toMatch(/@|\+1555|patient|teen_|1990|2011|Devi/);
-    expect(sc.people.get(patient)!.displayName).toBe('Asha D.');
+    expect(sent).not.toMatch(/@|\+1555|patient|teen_|1990|2011|IN-MH/);
+    expect(sc.people.get(patient)).toMatchObject({
+      displayName: 'Asha Devi',
+      place: { country: 'IN', city: 'Pune' },
+      photo: { path: expect.stringMatching(/^\/storage\/1\/images\/\w+\.webp$/) },
+    });
     expect(sc.people.get(teen)).toMatchObject({
       displayName: 'Asha',
       audience: 'teen',
       guardianConsentAt: null,
+      place: null,
+      photo: null,
     });
     expect(sc.people.get(patient)!.groups[0]).toMatch(/^g\d+$/);
   });

@@ -229,6 +229,8 @@ export const sourceIdentities = pgTable(
     firstNameEnc: text('first_name_enc'),
     lastNameEnc: text('last_name_enc'),
     dateOfBirthEnc: text('date_of_birth_enc'),
+    /** Path of the member's photo on the panel's storage; the picture itself is never kept here. */
+    photoPathEnc: text('photo_path_enc'),
     emailVerification: verificationState('email_verification').notNull().default('unverified'),
     phoneVerification: verificationState('phone_verification').notNull().default('unverified'),
     qualityScore: integer('quality_score'),
@@ -2035,7 +2037,7 @@ export const connectSettings = pgTable('connect_setting', {
   id: text('id').primaryKey().default('connect'),
   baseUrl: text('base_url'),
   keyEnc: text('key_enc'),
-  nameStyle: text('name_style').notNull().default('initial'),
+  nameStyle: text('name_style').notNull().default('full'),
   /** New and changed members get their account by themselves. Off until an admin switches it on. */
   auto: boolean('auto').notNull().default(false),
   /** The key MADP opens Connect with for its own staff. */

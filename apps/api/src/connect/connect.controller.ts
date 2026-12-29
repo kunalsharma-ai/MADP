@@ -62,7 +62,7 @@ const MediaBody = z.object({
 });
 
 /**
- * Connect (SampConnect), run from MADP with MADP's own roles; there is no other admin for it. Its people and content are
+ * SampConnect, run from MADP with MADP's own roles; there is no other admin for it. Its people and content are
  * shared by all panels, so every route needs its permission on every brand. Changes and looks at people or reports are
  * audited here, and once more at SampConnect with the admin's id.
  */
@@ -397,7 +397,7 @@ export class ConnectController {
     return this.connect.analytics(p.id);
   }
 
-  /** Connect for MADP's own team: any signed-in admin, as themselves. Publishers may hold official live sessions. */
+  /** SampConnect for MADP's own team: any signed-in admin, as themselves. Publishers may hold official live sessions. */
   @Post('open')
   @HttpCode(200)
   async open(@CurrentPrincipal() p: Principal, @Req() req: Request) {

@@ -21,7 +21,7 @@ export class ConnectClient {
     return this.send<T>(`/admin/${path}`, method, { 'x-madp-actor': by }, body);
   }
 
-  /** A one-use address that opens Connect for one member; `key` is the panel's, not MADP's. */
+  /** A one-use address that opens SampConnect for one member; `key` is the panel's, not MADP's. */
   launch(key: string, externalUserId: string): Promise<{ url: string; expiresAt: string }> {
     return this.send(
       '/launch',
@@ -97,7 +97,7 @@ export class ConnectClient {
     if (status === 401)
       throw new BadGatewayException({
         code: 'connect_key',
-        message: 'SampConnect refused the key. Save the right one in Connect → Settings.',
+        message: 'SampConnect refused the key. Save the right one in SampConnect → Settings.',
       });
     // without an error body it is not SampConnect that says "not found", but whatever runs at that address
     if (status === 404 && !message)

@@ -51,6 +51,8 @@ export interface RawUser {
   dob?: string;
   timezone?: string;
   address?: { country?: string; state?: string; city?: string }[];
+  /** The member's photo, a path or full address. */
+  profilePicture?: string | null;
   isVerified?: { email?: string; phone?: string };
   qualityScore?: number;
   isActive?: boolean;
@@ -264,6 +266,20 @@ export function mapQuestionnaire(panel: PanelCode, p: RawProfile): SourceQuestio
   };
 }
 
+/**
+ * The path of a photo the member uploaded to the panel's own storage. Anything else (the placeholder, a picture on
+ * another site) is left out.
+ */
+export function photoPath(v: string | null | undefined): string | null {
+  if (typeof v !== 'string' || !v || v.length > 500) return null;
+  try {
+    const p = new URL(v, 'http://local.invalid').pathname;
+    return /^\/storage\/[A-Za-z0-9_\-/]+\.(webp|png|jpe?g)$/i.test(p) && !p.includes('//') ? p : null;
+  } catch {
+    return null;
+  }
+}
+
 export function mapUser(panel: PanelCode, u: RawUser): SourceRespondent {
   const addr = u.address?.[0] ?? {};
   return {
@@ -280,6 +296,7 @@ export function mapUser(panel: PanelCode, u: RawUser): SourceRespondent {
     country: normaliseCountry(s(addr.country)),
     state: s(addr.state),
     city: s(addr.city),
+    photoPath: photoPath(u.profilePicture),
     timezone: s(u.timezone) ? normaliseTimezone(s(u.timezone)!) : null,
     emailVerification: ver(u.isVerified?.email),
     phoneVerification: ver(u.isVerified?.phone),

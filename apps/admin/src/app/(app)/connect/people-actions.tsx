@@ -9,7 +9,7 @@ export function PersonAction({ id, suspended }: { id: string; suspended: boolean
     <AskReason
       label={suspended ? 'Restore' : 'Suspend'}
       danger={!suspended}
-      done={suspended ? 'Restored' : 'Suspended. Connect is closed for this person at once.'}
+      done={suspended ? 'Restored' : 'Suspended. SampConnect is closed for this person at once.'}
       work={(reason) => personAction(id, suspended ? 'restore' : 'suspend', reason)}
     />
   );

@@ -10,7 +10,7 @@ export async function GET() {
     });
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
-    return new Response(`Connect can't open right now: ${e.message}`, {
+    return new Response(`SampConnect can't open right now: ${e.message}`, {
       status: e.status,
       headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
     });

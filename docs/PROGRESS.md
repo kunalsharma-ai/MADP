@@ -1653,7 +1653,7 @@ Opening any chat on Support, Team chat showed "This screen could not load": the 
 a client file. The helper now sits in `tickets/assignee.ts`, and `client-boundary.test.ts` fails if a server file imports
 a plain function from a client file again. MADP only; T2O and MHO still have no team chat. Not deployed.
 
-## Connect (SampConnect) in every dashboard, run from MADP (2026-12-28)
+## SampConnect in every dashboard, run from MADP (2026-12-28)
 
 Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's one Network with everybody else
 (owner, 2026-12-29); MADP is their only identity and their only admin, and their protection holds against everybody.
@@ -1662,6 +1662,11 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
   panels, accounts with a dry run first, people, sections, messaging and files, publishing, communities, reports,
   numbers, log. Permissions `connect.*`; staff open Connect from MADP (`/connect/open`) without a second account.
 - **One person, one account**: MADP sends its master person id, so somebody on several panels has one Connect account.
+- **The profile starts as it is on the panel** (owner, 2026-12-29: only the common details): name, photo, city and
+  country. The photo's path comes with the members feed (`profilePicture`, migration `0058_connect_profile`), and SampConnect
+  copies the picture itself. Never sent: e-mail, phone, date of birth, state, address, health, survey answers. A teen
+  has only a first name. A change on the panel is carried over until the member changes that part in SampConnect. Members
+  imported before this need one full sync of the panel to get their photo.
 - **T2O and MFR** adults are listed after a notice with an opt-out; **MHO** members press Join. Teens need the parent's
   yes and get games and official posts only. Nobody sees which panel somebody comes from.
 - **Tested with DEMO data**: `apps/api/test/connect.test.ts`; against a real local SampConnect 1,479 DEMO accounts were made

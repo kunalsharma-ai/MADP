@@ -213,7 +213,8 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
   saves the switch, the address, the launch key, the segments and the notice (`GET`/`PUT /api/v1/admin/connect/settings`)
   and reads which members saw the notice, opted out, or have a parent's yes or no (`GET /connect/members`). The panel's
   backend opens Connect with its own key; the key is never sent to a browser and never answered. The member side is the
-  panel's own (`/api/v1/me/connect`).
+  panel's own (`/api/v1/me/connect`). The members feed may also carry `profilePicture`, the address of the member's photo
+  on the panel's own storage (`/storage/…`): with the name, city and country it starts their SampConnect profile.
 - **1.19.0** (2026-12-28): one optional capability for the special-day themes of the member dashboards. Not assumed for
   the shared backend; a panel without it is skipped, and MADP says so on the Special events screen.
   - `admin.event_themes`: `PUT /api/v1/admin/event-themes` replaces the panel's whole calendar: `on`, a `version`, and the

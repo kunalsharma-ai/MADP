@@ -16,7 +16,7 @@ export interface ConnectScope {
   nameStyle: 'initial' | 'full';
 }
 
-/** A person as MADP wants them in Connect. `held`: MADP can't tell yet, so nothing is sent. */
+/** A person as MADP wants them in SampConnect. `held`: MADP can't tell yet, so nothing is sent. */
 export interface ConnectPerson {
   personId: string;
   audience: 'adult' | 'teen';
@@ -24,7 +24,10 @@ export interface ConnectPerson {
   held: string | null;
   accounts: { panel: string; memberId: string }[];
   segments: string[];
-  /** What goes to SampConnect: no e-mail, phone, panel answers or segment names. */
+  /**
+   * What goes to SampConnect: name, photo, city and country, as on the panel. No e-mail, phone, date of birth, panel
+   * answers or segment names; of a teen only the first name.
+   */
   payload: {
     personId: string;
     displayName: string;
@@ -34,6 +37,8 @@ export interface ConnectPerson {
     noticeAt: string | null;
     optedOutAt: string | null;
     guardianConsentAt: string | null;
+    place: { country: string | null; city: string | null } | null;
+    photo: { panel: string; path: string } | null;
     groups: string[];
     host: boolean;
     mergedFrom: string[];
@@ -69,6 +74,14 @@ export function ageOn(dob: string | null, birthYear: number | null, now: Date): 
   return y === null ? null : [y - 1, y];
 }
 
+/** Country and city only: no state, street or postcode. */
+function placeOf(r: { country: string | null; city: string | null }) {
+  const country = /^[a-z]{2}$/i.test(r.country ?? '') ? r.country!.toUpperCase() : null;
+  const city = (r.city ?? '').replace(/\p{C}/gu, '').trim();
+  const clean = city && !/[@/\\<>]|\d{4}/.test(city) ? [...city].slice(0, 80).join('') : null;
+  return country || clean ? { country, city: clean } : null;
+}
+
 interface Row extends Record<string, unknown> {
   personId: string;
   panel: string;
@@ -78,6 +91,9 @@ interface Row extends Record<string, unknown> {
   last: string | null;
   dob: string | null;
   birthYear: number | null;
+  country: string | null;
+  city: string | null;
+  photo: string | null;
   noticeAt: Date | string | null;
   optedOutAt: Date | string | null;
   consentAt: Date | string | null;
@@ -88,7 +104,7 @@ const ms = (v: Date | string | null) => (v ? new Date(v).getTime() : 0);
 const iso = (n: number) => (n ? new Date(n).toISOString() : null);
 
 /**
- * The next people in id order, as Connect should have them. A person is in while at least one of their accounts is
+ * The next people in id order, as SampConnect should have them. A person is in while at least one of their accounts is
  * active on a panel and in a segment that are switched on; only those accounts are sent.
  */
 export async function readPeople(
@@ -108,6 +124,7 @@ export async function readPeople(
     )
     select s.master_person_id as "personId", s.panel, s.source_member_id as "memberId", s.source_active as active,
       s.first_name_enc as first, s.last_name_enc as last, s.date_of_birth_enc as dob, s.birth_year as "birthYear",
+      s.country, s.city, s.photo_path_enc as photo,
       a.notice_at as "noticeAt", a.opted_out_at as "optedOutAt", a.guardian_consent_at as "consentAt",
       a.guardian_declined_at as "declinedAt",
       (select json_agg(json_build_object('category', c.category, 'isMinor', c.is_minor))
@@ -151,6 +168,9 @@ function personOf(
     .filter((s) => scope.segments.get(s)?.enabled)
     .sort();
   const named = used.find((r) => r.first || r.last);
+  const placed = used.find((r) => placeOf(r));
+  const pictured = teen ? undefined : used.find((r) => r.photo);
+  const path = crypto.decrypt(pictured?.photo ?? null);
   const consent = Math.max(0, ...used.map((r) => ms(r.consentAt)));
   // A parent's later no on any panel counts for all of them.
   const declined = Math.max(0, ...rows.map((r) => ms(r.declinedAt)));
@@ -177,6 +197,8 @@ function personOf(
       noticeAt: notices.length ? iso(Math.min(...notices)) : null,
       optedOutAt: iso(Math.max(0, ...rows.map((r) => ms(r.optedOutAt)))),
       guardianConsentAt: consent > declined ? iso(consent) : null,
+      place: teen || !placed ? null : placeOf(placed),
+      photo: pictured && path ? { panel: connectPanelId(pictured.panel), path } : null,
       groups: segments.map((s) => scope.segments.get(s)!.code).sort(),
       // members never hold official live sessions; MADP's own team does (Connect.openForStaff)
       host: false,
@@ -185,7 +207,7 @@ function personOf(
   };
 }
 
-/** Persons MADP merged into these, also over several steps, who already have an account in Connect. */
+/** Persons MADP merged into these, also over several steps, who already have an account in SampConnect. */
 async function mergedInto(database: Database, ids: string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (!ids.length) return out;
