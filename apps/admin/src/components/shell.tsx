@@ -186,12 +186,14 @@ export function Shell({
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-semibold text-fg">{user.displayName}</p>
                   <p className="truncate text-[11px] text-fg-3">
-                    {user.grants
-                      .map(
-                        (g) =>
-                          `${g.role.replaceAll('_', ' ')}${g.brands ? ` (${g.brands.join(', ').toUpperCase()})` : ''}`,
-                      )
-                      .join(' · ')}
+                    {user.isPrimary
+                      ? 'Primary Super Admin'
+                      : user.grants
+                          .map(
+                            (g) =>
+                              `${g.role.replaceAll('_', ' ')}${g.brands ? ` (${g.brands.join(', ').toUpperCase()})` : ''}`,
+                          )
+                          .join(' · ')}
                   </p>
                 </div>
               </div>

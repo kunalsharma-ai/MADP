@@ -1658,12 +1658,12 @@ a plain function from a client file again. MADP only; T2O and MHO still have no 
 Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's one Network with everybody else
 (owner, 2026-12-29); MADP is their only identity and their only admin, and their protection holds against everybody.
 
-- **MADP** (`apps/api/src/connect`, migration `0057_connect`, screens under Panel, Connect): address and key, the three
+- **MADP** (`apps/api/src/connect`, migration `0058_connect`, screens under Panel, Connect): address and key, the three
   panels, accounts with a dry run first, people, sections, messaging and files, publishing, communities, reports,
   numbers, log. Permissions `connect.*`; staff open Connect from MADP (`/connect/open`) without a second account.
 - **One person, one account**: MADP sends its master person id, so somebody on several panels has one Connect account.
 - **The profile starts as it is on the panel** (owner, 2026-12-29: only the common details): name, photo, city and
-  country. The photo's path comes with the members feed (`profilePicture`, migration `0058_connect_profile`), and SampConnect
+  country. The photo's path comes with the members feed (`profilePicture`), and SampConnect
   copies the picture itself. Never sent: e-mail, phone, date of birth, state, address, health, survey answers. A teen
   has only a first name. A change on the panel is carried over until the member changes that part in SampConnect. Members
   imported before this need one full sync of the panel to get their photo.
@@ -1682,3 +1682,12 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
   address, updated privacy pages on T2O, MFR and MHO, names of the people handling reports, and the owner's yes.
 - **Known limit**: erasing a person in MADP closes their Connect account but does not yet erase what SampConnect stores,
   support chats included.
+
+## Primary Super Admin (2026-12-29)
+
+Kunal asked for the existing login to be the Primary Super Admin. Migration 0057 marks the oldest active Super Admin of
+every brand (`admin_user.is_primary`, one at most by a unique index); on a new database the first one made is it. No
+other admin can rename, re-role, disable, reset or sign out that account: the API refuses it whatever they hold and
+audits changes and resets that were tried. The owner keeps full control over everyone else. The console shows a
+**Primary Super Admin** badge on Admins & roles and in the menu. No API route sets it; the server's
+`reset-admin-password` command still works if the owner loses access. MADP only. Not deployed.

@@ -70,7 +70,7 @@ CREATE TABLE "connect_setting" (
 	"id" text PRIMARY KEY DEFAULT 'connect' NOT NULL,
 	"base_url" text,
 	"key_enc" text,
-	"name_style" text DEFAULT 'initial' NOT NULL,
+	"name_style" text DEFAULT 'full' NOT NULL,
 	"auto" boolean DEFAULT false NOT NULL,
 	"staff_key_enc" text,
 	"staff" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
@@ -78,6 +78,7 @@ CREATE TABLE "connect_setting" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+ALTER TABLE "source_identity" ADD COLUMN "photo_path_enc" text;--> statement-breakpoint
 ALTER TABLE "connect_panel" ADD CONSTRAINT "connect_panel_panel_panel_code_fk" FOREIGN KEY ("panel") REFERENCES "public"."panel"("code") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "connect_segment" ADD CONSTRAINT "connect_segment_segment_audience_segment_key_fk" FOREIGN KEY ("segment") REFERENCES "public"."audience_segment"("key") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "connect_account_sync_idx" ON "connect_account" USING btree ("data_mode","sync");--> statement-breakpoint

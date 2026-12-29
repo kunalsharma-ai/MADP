@@ -1,6 +1,6 @@
 {
-  "id": "ffcb29d4-1db4-4f2e-830b-c6f6632e02d7",
-  "prevId": "8b1eb342-3618-4fb2-bf05-c95bc65c88f6",
+  "id": "84a891e5-795b-4e81-945e-7dae8c679f8f",
+  "prevId": "6327dc22-442c-4830-8122-0663374bc983",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -834,6 +834,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "is_primary": {
+          "name": "is_primary",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -849,7 +856,24 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "admin_user_primary_uq": {
+          "name": "admin_user_primary_uq",
+          "columns": [
+            {
+              "expression": "is_primary",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"admin_user\".\"is_primary\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
