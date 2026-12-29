@@ -148,8 +148,8 @@ export const CHECK_HELP: Record<string, { short: string; how: string; icon: stri
 };
 
 export const CLAIMS: { key: string; label: string; icon: string; hint: string; from: string; to: string }[] = [
-  { key: 'identity', label: 'Identity', icon: '🪪', hint: 'The person is who they say', from: '#818cf8', to: '#6366f1' },
-  { key: 'age', label: 'Age', icon: '🎂', hint: 'Their age is right', from: '#f472b6', to: '#db2777' },
+  { key: 'identity', label: 'Identity', icon: '🪪', hint: 'The person is who they say', from: 'var(--v1-soft)', to: 'var(--v1)' },
+  { key: 'age', label: 'Age', icon: '🎂', hint: 'Their age is right', from: 'var(--v3-soft)', to: 'var(--v3-ink)' },
   { key: 'hcp_licence', label: 'Doctor / HCP licence', icon: '🩺', hint: 'A valid medical licence', from: '#34d399', to: '#059669' },
   { key: 'employment', label: 'Employment', icon: '💼', hint: 'Where they work', from: '#fbbf24', to: '#f97316' },
 ];

@@ -13,7 +13,6 @@ import {
   ExternalLink,
   LayoutGrid,
   Layers,
-  Loader2,
   MailWarning,
   MapPinOff,
   Rows3,
@@ -37,6 +36,7 @@ import { cn } from '@/lib/cn';
 import type { PanellistIssue, PanellistPage, PanellistRow, PanellistSummary } from '@/lib/types';
 import { directoryAction, moreAction } from './actions';
 import { ISSUES, clean, dirQuery, type DirFilters, type DirSort } from './filters';
+import { MadpSpin } from '@/components/madp-logo';
 
 const ISSUE: Record<
   PanellistIssue,
@@ -254,8 +254,8 @@ export function PanellistBoard({
   }[] = [
     {
       icon: Users,
-      from: '#6366f1',
-      to: '#8b5cf6',
+      from: 'var(--v1)',
+      to: 'var(--v2)',
       label: 'People',
       value: summary.people,
       on: active === 0,
@@ -275,7 +275,7 @@ export function PanellistBoard({
     {
       icon: Layers,
       from: '#0ea5e9',
-      to: '#6366f1',
+      to: 'var(--v1)',
       label: 'In 2+ panels',
       value: summary.multiPanel,
       on: f.multi === 'true',
@@ -284,8 +284,8 @@ export function PanellistBoard({
     },
     {
       icon: Sparkles,
-      from: '#f472b6',
-      to: '#a855f7',
+      from: 'var(--v3-soft)',
+      to: 'var(--v2)',
       label: 'Teens',
       value: summary.teens,
       on: f.minor === 'true',
@@ -369,10 +369,8 @@ export function PanellistBoard({
             className={`${input} py-2.5 pl-10 pr-10 text-[14px]`}
           />
           {loading ? (
-            <Loader2
-              className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-accent"
-              aria-hidden
-            />
+            <MadpSpin
+              className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2" />
           ) : text ? (
             <button
               type="button"
@@ -393,7 +391,7 @@ export function PanellistBoard({
               <Pill
                 key={p.code}
                 on={f.panel === p.code}
-                dot={PANEL_TONES[p.code]?.[1] ?? '#6366f1'}
+                dot={PANEL_TONES[p.code]?.[1] ?? 'var(--v1)'}
                 onClick={() => set('panel', p.code)}
               >
                 {p.shortName}
@@ -518,7 +516,7 @@ export function PanellistBoard({
               type="checkbox"
               checked={allPicked}
               onChange={pickAll}
-              className="size-4 accent-[#6366f1]"
+              className="size-4 accent-[var(--v1)]"
             />
             {picked.size ? `${fmt(picked.size)} ticked` : 'Tick all'}
           </label>
@@ -590,7 +588,7 @@ export function PanellistBoard({
         <div className={cn('transition-opacity', loading && 'opacity-50')}>
           {rows.length === 0 ? (
             <div className="px-6 py-14 text-center">
-              <span className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[#e0e7ff] to-[#fce7f3] text-[#8b5cf6]">
+              <span className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[#e0e7ff] to-[#fce7f3] text-[var(--v2)]">
                 <Search className="size-5" aria-hidden />
               </span>
               <p className="font-semibold text-fg">No people match</p>
@@ -638,7 +636,7 @@ export function PanellistBoard({
           </span>
           {hasMore ? (
             <button type="button" onClick={loadMore} disabled={loadingMore} className={btn.secondary}>
-              {loadingMore ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+              {loadingMore ? <MadpSpin className="size-4" /> : null}
               Load more
             </button>
           ) : rows.length ? (
@@ -719,7 +717,7 @@ function Pill({
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] font-medium transition',
         on
-          ? 'border-transparent bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow-soft'
+          ? 'border-transparent bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft'
           : 'border-border bg-surface text-fg-2 hover:-translate-y-px hover:border-accent/50',
       )}
     >
@@ -734,7 +732,7 @@ function Pill({
 
 /** A round avatar tinted by the person's first panel, with a verified tick. */
 function Avatar({ p, size = 'md' }: { p: PanellistRow; size?: 'md' | 'lg' }) {
-  const [a, b] = PANEL_TONES[p.panels[0] ?? ''] ?? ['#a5b4fc', '#6366f1'];
+  const [a, b] = PANEL_TONES[p.panels[0] ?? ''] ?? ['var(--v1-pale)', 'var(--v1)'];
   const age = ageOf(p);
   return (
     <span className="relative shrink-0">
@@ -763,7 +761,7 @@ function PanelChips({ p, panels }: { p: PanellistRow; panels: PanelInfo[] }) {
   return (
     <span className="flex flex-wrap gap-1">
       {list.map((m) => {
-        const [a, b] = PANEL_TONES[m.panel] ?? ['#a5b4fc', '#6366f1'];
+        const [a, b] = PANEL_TONES[m.panel] ?? ['var(--v1-pale)', 'var(--v1)'];
         return (
           <span
             key={m.panel}
@@ -827,7 +825,7 @@ function PersonCard({
         type="checkbox"
         checked={picked}
         onChange={onPick}
-        className="absolute right-3 top-3 size-4 accent-[#6366f1]"
+        className="absolute right-3 top-3 size-4 accent-[var(--v1)]"
         aria-label="Tick this person"
       />
       <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 pr-6 text-left">
@@ -922,7 +920,7 @@ function PeopleTable({
                   type="checkbox"
                   checked={picked.has(p.id)}
                   onChange={() => onPick(p.id)}
-                  className="size-4 accent-[#6366f1]"
+                  className="size-4 accent-[var(--v1)]"
                   aria-label="Tick this person"
                 />
               </td>
@@ -1042,7 +1040,7 @@ function PersonPanel({
           <div
             className="absolute inset-0 opacity-15"
             style={{
-              backgroundImage: `linear-gradient(135deg, ${(PANEL_TONES[p.panels[0] ?? ''] ?? ['#a5b4fc', '#6366f1']).join(', ')})`,
+              backgroundImage: `linear-gradient(135deg, ${(PANEL_TONES[p.panels[0] ?? ''] ?? ['var(--v1-pale)', 'var(--v1)']).join(', ')})`,
             }}
             aria-hidden
           />

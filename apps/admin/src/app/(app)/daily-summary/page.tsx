@@ -227,7 +227,7 @@ export default async function DailySummaryPage({
               label="New sign-ups"
               value={t.signups}
               icon={UserPlus}
-              tint="linear-gradient(135deg,#6366f1,#8b5cf6)"
+              tint="linear-gradient(135deg,var(--v1),var(--v2))"
             >
               <Change now={t.signups} before={t.signupsBefore} />
             </Tile>

@@ -108,7 +108,7 @@ export default async function ConsentPage() {
               <Funnel3D
                 label={`Who MADP may e-mail on ${panelName(p.panel, panelList)}, step by step`}
                 rows={FUNNEL.map(([k, l]) => ({ label: l, value: p.contactable[k] }))}
-                tint={PANEL_TONES[p.panel] ?? ['#818cf8', '#6366f1']}
+                tint={PANEL_TONES[p.panel] ?? ['var(--v1-soft)', 'var(--v1)']}
               />
             </div>
             <ol className="space-y-2 px-5 py-4 text-[13px]">
@@ -129,7 +129,7 @@ export default async function ConsentPage() {
                         className="grow-x block h-2 rounded-full"
                         style={{
                           width: `${share * 100}%`,
-                          background: `linear-gradient(90deg, ${PANEL_TONES[p.panel]?.[0] ?? '#818cf8'}, ${PANEL_TONES[p.panel]?.[1] ?? '#6366f1'})`,
+                          background: `linear-gradient(90deg, ${PANEL_TONES[p.panel]?.[0] ?? 'var(--v1-soft)'}, ${PANEL_TONES[p.panel]?.[1] ?? 'var(--v1)'})`,
                           animationDelay: `${i * 70}ms`,
                         }}
                       />

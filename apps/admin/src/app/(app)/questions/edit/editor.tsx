@@ -55,6 +55,7 @@ import {
 import { Badge, btn, input } from '@/components/ui';
 import { TopicInfo, type TopicHelp } from '@/components/screen-info';
 import { EDITOR_SECTION_HELP, EXTRA_HELP, SETTING_HELP } from '@/lib/question-editor-help';
+import { mixIn } from '@/lib/look';
 
 const ICONS: Record<string, LucideIcon> = {
   radio: CircleDot,
@@ -70,8 +71,8 @@ const ICONS: Record<string, LucideIcon> = {
   document: Upload,
 };
 const GROUP_TINT: Record<string, string> = {
-  choice: '#6366f1',
-  text: '#ec4899',
+  choice: 'var(--v1)',
+  text: 'var(--v3)',
   contact: '#0ea5e9',
   number_date: '#f97316',
   upload: '#10b981',
@@ -103,7 +104,7 @@ function Section({ n, title, hint, tint, icon: Icon, help, children }: { n: numb
   return (
     <section className="rise relative rounded-2xl border border-border/80 bg-surface shadow-soft has-[[role=dialog]]:z-40">
       <header className="flex items-center gap-3 border-b border-border px-5 py-3.5">
-        <span className="grid size-9 place-items-center rounded-xl text-white shadow-soft" style={{ backgroundImage: `linear-gradient(135deg, ${tint}99, ${tint})` }}>
+        <span className="grid size-9 place-items-center rounded-xl text-white shadow-soft" style={{ backgroundImage: `linear-gradient(135deg, ${mixIn(tint, 60)}, ${tint})` }}>
           <Icon className="size-[18px]" aria-hidden />
         </span>
         <div>
@@ -132,7 +133,7 @@ function Toggle({ checked, onChange, label, hint, help, align }: { checked: bool
     <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface py-2.5 pl-3 pr-10 transition hover:border-accent/40">
       <span className="relative mt-0.5 inline-flex shrink-0">
         <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-        <span className="h-5 w-9 rounded-full bg-surface-2 ring-1 ring-border transition peer-checked:bg-gradient-to-r peer-checked:from-[#4f5bd5] peer-checked:to-[#8b5cf6] peer-focus-visible:ring-2 peer-focus-visible:ring-accent" />
+        <span className="h-5 w-9 rounded-full bg-surface-2 ring-1 ring-border transition peer-checked:bg-gradient-to-r peer-checked:from-[var(--v1-ink)] peer-checked:to-[var(--v2)] peer-focus-visible:ring-2 peer-focus-visible:ring-accent" />
         <span className="absolute left-0.5 top-0.5 size-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
       </span>
       <span>
@@ -323,11 +324,11 @@ export function RegistryEditor({
   return (
     <div className="grid gap-4">
       {/* 1. Where */}
-      <Section n={1} title="Where it shows" hint="Tick the panels, then the segments. Each panel gets its own category words from the segment rules." tint="#6366f1" icon={Layers} help={EDITOR_SECTION_HELP.where}>
+      <Section n={1} title="Where it shows" hint="Tick the panels, then the segments. Each panel gets its own category words from the segment rules." tint="var(--v1)" icon={Layers} help={EDITOR_SECTION_HELP.where}>
         <div className="grid gap-3 sm:grid-cols-3">
           {panels.map((p) => {
             const c = copyOf(p.code);
-            const [light, deep] = PANEL_TONES[p.code] ?? ['#a5b4fc', '#6366f1'];
+            const [light, deep] = PANEL_TONES[p.code] ?? ['var(--v1-pale)', 'var(--v1)'];
             const on = picked.has(p.code);
             const disabled = c?.state === 'error';
             return (
@@ -385,7 +386,7 @@ export function RegistryEditor({
                 aria-pressed={on}
                 className={cn(
                   'rounded-full border px-3 py-1.5 text-[13px] font-semibold transition',
-                  on ? 'border-transparent bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow-soft' : 'border-border bg-surface text-fg-2 hover:border-accent/50',
+                  on ? 'border-transparent bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft' : 'border-border bg-surface text-fg-2 hover:border-accent/50',
                 )}
                 title={where.length ? `On ${where.join(', ')}` : 'No panel has a rule for this segment yet'}
               >
@@ -446,7 +447,7 @@ export function RegistryEditor({
       </Section>
 
       {/* 2. Type */}
-      <Section n={2} title="Kind of question" hint="Every kind the three panels use, grouped. Each one shows the answer it expects." tint="#ec4899" icon={ListChecks} help={EDITOR_SECTION_HELP.kind}>
+      <Section n={2} title="Kind of question" hint="Every kind the three panels use, grouped. Each one shows the answer it expects." tint="var(--v3)" icon={ListChecks} help={EDITOR_SECTION_HELP.kind}>
         {q && !initialType ? (
           <p className="mb-3 rounded-xl bg-[#fffbeb] px-4 py-2 text-[12.5px] text-[#92400e]">
             This question is stored as “{q.type}”, which isn’t one of the known kinds. Pick the closest kind below before you save.
@@ -477,9 +478,9 @@ export function RegistryEditor({
                         on ? 'shadow-soft' : 'border-border bg-surface',
                         fresh.length > 0 && 'cursor-not-allowed opacity-45 hover:translate-y-0',
                       )}
-                      style={on ? { borderColor: tint, background: `${tint}10` } : undefined}
+                      style={on ? { borderColor: tint, background: `${mixIn(tint, 6)}` } : undefined}
                     >
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg text-white" style={{ backgroundImage: `linear-gradient(135deg, ${tint}88, ${tint})` }}>
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg text-white" style={{ backgroundImage: `linear-gradient(135deg, ${mixIn(tint, 53)}, ${tint})` }}>
                         <Icon className="size-[18px]" aria-hidden />
                       </span>
                       <span className="min-w-0">
@@ -638,7 +639,7 @@ export function RegistryEditor({
         </div>
         {teen ? (
           <div className="mt-3 grid gap-3 rounded-xl bg-[#f5f3ff] p-3 md:grid-cols-2 dark:bg-[#2e1065]/40">
-            <p className="text-[12.5px] text-[#5b21b6] md:col-span-2 dark:text-[#c4b5fd]">
+            <p className="text-[12.5px] text-[#5b21b6] md:col-span-2 dark:text-[var(--v2-soft)]">
               <b>Teens are picked.</b> The panel refuses tobacco, nicotine, alcohol, health, cosmetic and vehicle questions for teens, so set the subject honestly.
             </p>
             <label>
@@ -671,7 +672,7 @@ export function RegistryEditor({
         n={info.choice ? 6 : 5}
         title="Depends on another question"
         hint="Show this question only after the member answers an earlier one, and, for answer lists, only for some of its answers."
-        tint="#a855f7"
+        tint="var(--v2)"
         icon={GitBranch}
         help={EDITOR_SECTION_HELP.dependency}
       >
@@ -762,7 +763,7 @@ export function RegistryEditor({
                         onClick={() => setShared(on ? (shared ?? []).filter((v) => v !== p.value) : [...(shared ?? []), p.value])}
                         className={cn(
                           'rounded-full border px-2.5 py-1 text-[12px] font-semibold transition',
-                          on ? 'border-transparent bg-[#a855f7] text-white' : 'border-border bg-surface text-fg-2',
+                          on ? 'border-transparent bg-[var(--v2)] text-white' : 'border-border bg-surface text-fg-2',
                         )}
                       >
                         {p.label}

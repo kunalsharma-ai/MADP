@@ -25,7 +25,6 @@ import {
   ChevronDown,
   Clock,
   Filter,
-  Loader2,
   Mail,
   MousePointerClick,
   Search,
@@ -59,6 +58,8 @@ import {
   TINTS,
   Value,
 } from '@/components/audience-charts';
+import { MadpSpin } from '@/components/madp-logo';
+import { mixIn } from '@/lib/look';
 
 export interface TemplateOption {
   id: string;
@@ -207,7 +208,7 @@ export function AudienceExplorer({
       key: `p-${p}`,
       label: (
         <>
-          <span className="size-2 rounded-full" style={{ background: PANEL_TONES[p]?.[1] ?? '#6366f1' }} />
+          <span className="size-2 rounded-full" style={{ background: PANEL_TONES[p]?.[1] ?? 'var(--v1)' }} />
           {panelShort(p, panels)}
         </>
       ),
@@ -266,11 +267,11 @@ export function AudienceExplorer({
   return (
     <div className="grid gap-4">
       {/* ---- hero: the live count, what it covers, and the next steps ---- */}
-      <section className="rise relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#eef0ff] via-[#f6ecff] to-[#ffeef6] p-5 sm:p-6 dark:from-[#141c3a] dark:via-[#1c1838] dark:to-[#2a1630]">
+      <section className="rise relative overflow-hidden rounded-2xl bg-gradient-to-r from-[var(--p1)] via-[var(--p2)] to-[var(--p3)] p-5 sm:p-6 dark:from-[var(--d1)] dark:via-[var(--d2)] dark:to-[var(--d3)]">
         <div className="flex flex-wrap items-center gap-5">
-          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#6366f1] to-[#a855f7] text-white shadow-lift">
+          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[var(--v1)] to-[var(--v2)] text-white shadow-lift">
             {pending ? (
-              <Loader2 className="size-7 animate-spin" aria-hidden />
+              <MadpSpin className="size-7" />
             ) : (
               <Users className="size-7" aria-hidden />
             )}
@@ -561,7 +562,7 @@ function Pill({
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] font-medium transition',
         on
-          ? 'border-transparent bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow-soft'
+          ? 'border-transparent bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft'
           : 'border-border bg-surface text-fg-2 hover:border-accent/50',
       )}
     >
@@ -650,7 +651,7 @@ function Bars({
                   className="grow-x block h-full rounded-full"
                   style={{
                     width: `${((r.value ?? 0) / max) * 100}%`,
-                    backgroundImage: `linear-gradient(90deg, ${color(r.key, i)}99, ${color(r.key, i)})`,
+                    backgroundImage: `linear-gradient(90deg, ${mixIn(color(r.key, i), 60)}, ${color(r.key, i)})`,
                     animationDelay: `${i * 50}ms`,
                   }}
                 />
@@ -683,7 +684,7 @@ function OverlapView({ overlap, panels }: { overlap: ExplorerResult['overlap']; 
                 <span
                   key={p}
                   className="grid h-6 min-w-6 place-items-center rounded-full border-2 border-surface px-1.5 text-[10px] font-bold text-white"
-                  style={{ background: PANEL_TONES[p]?.[1] ?? '#6366f1', marginLeft: i ? -6 : 0 }}
+                  style={{ background: PANEL_TONES[p]?.[1] ?? 'var(--v1)', marginLeft: i ? -6 : 0 }}
                   title={panelName(p, panels)}
                 >
                   {panelShort(p, panels)}
@@ -692,7 +693,7 @@ function OverlapView({ overlap, panels }: { overlap: ExplorerResult['overlap']; 
             </span>
             <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
               <span
-                className="grow-x block h-full rounded-full bg-gradient-to-r from-[#6366f1] to-[#ec4899]"
+                className="grow-x block h-full rounded-full bg-gradient-to-r from-[var(--v1)] to-[var(--v3)]"
                 style={{ width: `${((r.people ?? 0) / total) * 100}%` }}
               />
             </span>

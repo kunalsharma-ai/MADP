@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, Download, Loader2, Upload } from 'lucide-react';
+import { ChevronDown, Download, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ExportScreen, FileFormat, ParsedBlock, ParsedDocument, ParsedTable } from '@madp/contracts';
 import { parseFileAction } from '@/app/file-actions';
 import { ReasonDialog, requestDownload } from './download-request';
 import { TopicInfo, type TopicHelp } from './screen-info';
+import { MadpSpin } from '@/components/madp-logo';
 
 export type DlColumn = { key: string; label: string; type?: 'text' | 'number' | 'date' | 'money' };
 export type DlCell = string | number | boolean | null | undefined;
@@ -119,9 +120,9 @@ function Menu({
           onClick={() => setOpen((o) => !o)}
           className="group inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface py-1 pl-1 pr-2 text-[13px] font-semibold text-fg shadow-soft transition hover:-translate-y-px hover:bg-surface-2"
         >
-          <span className="grid size-6 place-items-center rounded-lg bg-gradient-to-br from-[#22c55e] via-[#0ea5e9] to-[#6366f1] text-white transition group-hover:rotate-6">
+          <span className="grid size-6 place-items-center rounded-lg bg-gradient-to-br from-[#22c55e] via-[#0ea5e9] to-[var(--v1)] text-white transition group-hover:rotate-6">
             {busy ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <MadpSpin className="size-3.5" />
             ) : (
               <Download className="size-3.5" strokeWidth={2.5} aria-hidden />
             )}
@@ -136,7 +137,7 @@ function Menu({
             style={{ right: -shift }}
             className="rise absolute top-9 z-40 w-[min(18rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface text-left shadow-lift"
           >
-            <p className="bg-gradient-to-r from-[#ecfdf5] via-[#eff6ff] to-[#eef2ff] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-fg-2">
+            <p className="bg-gradient-to-r from-[#ecfdf5] via-[#eff6ff] to-[var(--p1)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-fg-2">
               {label} as
             </p>
             <div className="p-1.5">
@@ -396,9 +397,9 @@ export function UploadButton<K extends 'table' | 'document'>({
         onClick={() => input.current?.click()}
         className="group inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface py-1 pl-1 pr-2.5 text-[13px] font-semibold text-fg shadow-soft transition hover:-translate-y-px hover:bg-surface-2 disabled:opacity-50"
       >
-        <span className="grid size-6 place-items-center rounded-lg bg-gradient-to-br from-[#f59e0b] via-[#ec4899] to-[#8b5cf6] text-white transition group-hover:-rotate-6">
+        <span className="grid size-6 place-items-center rounded-lg bg-gradient-to-br from-[#f59e0b] via-[var(--v3)] to-[var(--v2)] text-white transition group-hover:-rotate-6">
           {busy ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            <MadpSpin className="size-3.5" />
           ) : (
             <Upload className="size-3.5" strokeWidth={2.5} aria-hidden />
           )}

@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { Look } from '@madp/contracts';
 import {
   bigint,
   bigserial,
@@ -539,6 +540,10 @@ export const adminUsers = pgTable(
      * create-admin on a new database, never through the API. No other admin can change, reset, sign out or disable it.
      */
     isPrimary: boolean('is_primary').notNull().default(false),
+    /** Light or dark and the colour theme of the console, as this admin likes it. */
+    look: jsonb('look').$type<Look>(),
+    /** When the welcome intro was first shown or skipped; null shows it at the next sign-in. */
+    introSeenAt: timestamp('intro_seen_at', { withTimezone: true }),
     createdAt: created(),
     updatedAt: updated(),
   },

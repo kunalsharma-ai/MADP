@@ -176,7 +176,7 @@ export function TodayFixes({
                     <Link key={m.personId} href={`/panellists/${m.personId}`} className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[12px] hover:border-accent">
                       <span className="font-mono">{m.sourceMember}</span>
                       <span className="text-fg-3">score {m.qualityScore ?? '—'}</span>
-                      {m.inReview ? <span className="rounded-full bg-[#ede9fe] px-1.5 text-[10.5px] text-[#6d28d9]">in review</span> : null}
+                      {m.inReview ? <span className="rounded-full bg-[#ede9fe] px-1.5 text-[10.5px] text-[var(--v2-ink)]">in review</span> : null}
                     </Link>
                   ))}
                 </div>

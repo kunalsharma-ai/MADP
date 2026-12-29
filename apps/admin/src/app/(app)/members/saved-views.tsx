@@ -9,7 +9,7 @@ import { deleteMemberViewAction, saveMemberViewAction } from '@/app/member-views
 import { TopicInfo } from '@/components/screen-info';
 import { cn } from '@/lib/cn';
 
-const TINTS = ['#6366f1', '#ec4899', '#14b8a6', '#f59e0b', '#0ea5e9', '#a855f7', '#22c55e', '#f43f5e'];
+const TINTS = ['var(--v1)', 'var(--v3)', '#14b8a6', '#f59e0b', '#0ea5e9', 'var(--v2)', '#22c55e', '#f43f5e'];
 
 const LABELS: Partial<Record<keyof MemberViewParams, string>> = {
   status: 'status',
@@ -99,7 +99,7 @@ export function SavedViews({
     <div className="rounded-2xl border border-border bg-surface px-4 py-3 shadow-soft">
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-fg">
-          <span className="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-[#6366f1] to-[#a855f7] text-white shadow-sm">
+          <span className="grid size-7 place-items-center rounded-lg bg-gradient-to-br from-[var(--v1)] to-[var(--v2)] text-white shadow-sm">
             <Bookmark className="size-3.5" aria-hidden />
           </span>
           Saved views
@@ -164,7 +164,7 @@ export function SavedViews({
           onClick={() => setOpen((o) => !o)}
           disabled={!hasFilters}
           title={hasFilters ? 'Save the filters and sort shown now' : 'Set a filter or sort first'}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#a855f7] px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm transition hover:-translate-y-px disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[var(--v1)] to-[var(--v2)] px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm transition hover:-translate-y-px disabled:opacity-40"
         >
           <BookmarkPlus className="size-3.5" aria-hidden /> Save this view
         </button>

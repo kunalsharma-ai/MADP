@@ -71,7 +71,7 @@ export function SyncAlert() {
           aria-label="Sync problems"
           className="pop-in fixed inset-x-4 top-16 z-40 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[22rem]"
         >
-          <div className="flex items-center gap-2 bg-gradient-to-r from-[#ef4444] to-[#f97316] px-4 py-2.5 text-white">
+          <div className="flex items-center gap-2 bg-gradient-to-r from-[#ef4444] to-[var(--v4)] px-4 py-2.5 text-white">
             <PlugZap className="size-4" aria-hidden />
             <p className="text-[13px] font-bold">
               {data.items.length ? 'Sync is failing' : 'Sync token ending'}
@@ -152,7 +152,7 @@ export function SyncAlertCard() {
     <>
       {tokens.length ? (
         <div className="rise mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] shadow-soft">
-          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#f59e0b] to-[#f97316] text-white shadow-lift">
+          <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#f59e0b] to-[var(--v4)] text-white shadow-lift">
             <KeyRound className="size-5" aria-hidden />
           </span>
           <span className="min-w-0 flex-1 text-fg">
@@ -176,7 +176,7 @@ function FailingCard({ data }: { data: SyncAlerts }) {
   if (!data.items.length) return null;
   return (
     <div className="rise mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-[13px] shadow-soft">
-      <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#ef4444] to-[#f97316] text-white shadow-lift">
+      <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#ef4444] to-[var(--v4)] text-white shadow-lift">
         <PlugZap className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">

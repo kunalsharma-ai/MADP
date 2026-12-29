@@ -40,7 +40,7 @@ import { QuestionCard } from './question-card';
 
 const STATUSES: Status[] = ['pending', 'needs_info', 'approved', 'rejected'];
 const STATUS_TONE: Record<Status, [string, string]> = {
-  pending: ['#818cf8', '#6366f1'],
+  pending: ['var(--v1-soft)', 'var(--v1)'],
   needs_info: ['#fbbf24', '#f97316'],
   approved: ['#34d399', '#059669'],
   rejected: ['#94a3b8', '#64748b'],
@@ -196,13 +196,13 @@ export function Workbench({
   return (
     <div className="space-y-5">
       {/* Hero: progress, counts and the two big actions. */}
-      <section className="rise relative overflow-hidden rounded-3xl border border-border bg-[linear-gradient(135deg,#eef2ff,#fdf2f8_55%,#ecfeff)] p-5 shadow-soft">
+      <section className="rise relative overflow-hidden rounded-3xl border border-border bg-[linear-gradient(135deg,var(--p1),#fdf2f8_55%,#ecfeff)] p-5 shadow-soft">
         <div className="flex flex-wrap items-center justify-center gap-6 sm:justify-start">
           <Ring
             value={decided}
             max={total}
-            from="#6366f1"
-            to="#ec4899"
+            from="var(--v1)"
+            to="var(--v3)"
             size={124}
             label={`${decided} of ${total} decided`}
           >
@@ -232,7 +232,7 @@ export function Workbench({
               </button>
             ))}
             <div className="rounded-2xl border border-border bg-surface/80 p-3">
-              <span className="mb-1 block h-1.5 w-8 rounded-full bg-gradient-to-r from-[#f59e0b] to-[#ec4899]" />
+              <span className="mb-1 block h-1.5 w-8 rounded-full bg-gradient-to-r from-[#f59e0b] to-[var(--v3)]" />
               <span className="block text-[11.5px] font-medium text-fg-3">Done today</span>
               <CountUp value={today} className="text-xl font-bold text-fg" />
             </div>
@@ -270,7 +270,7 @@ export function Workbench({
               role="tab"
               aria-selected={view === k}
               onClick={() => setView(k)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition ${view === k ? 'bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white shadow' : 'text-fg-2 hover:bg-surface-2'}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition ${view === k ? 'bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow' : 'text-fg-2 hover:bg-surface-2'}`}
             >
               <I className="size-4" aria-hidden /> {l}
             </button>
@@ -342,7 +342,7 @@ export function Workbench({
                   type="checkbox"
                   checked={mine}
                   onChange={(e) => setMine(e.target.checked)}
-                  className="accent-[#6366f1]"
+                  className="accent-[var(--v1)]"
                 />
                 Only mine
               </label>
@@ -642,7 +642,7 @@ function LinkPicker({
                 </span>
               </span>
               {s ? (
-                <span className="rounded-full bg-[#f5f3ff] px-2 py-0.5 text-[11px] font-bold text-[#6d28d9]">
+                <span className="rounded-full bg-[#f5f3ff] px-2 py-0.5 text-[11px] font-bold text-[var(--v2-ink)]">
                   {s}%
                 </span>
               ) : null}

@@ -154,7 +154,7 @@ export default async function AutoSupportInbox({
           value={s.mine}
           hint="Assigned to you"
           icon={<Users className="size-5" aria-hidden />}
-          tint={['#6366f1', '#8b5cf6']}
+          tint={['var(--v1)', 'var(--v2)']}
         />
         <Tile
           href={link({ view: 'breach' })}

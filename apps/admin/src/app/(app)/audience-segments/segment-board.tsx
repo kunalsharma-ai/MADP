@@ -58,6 +58,7 @@ import {
   segmentStateAction,
   updateSegmentAction,
 } from './actions';
+import { mixIn } from '@/lib/look';
 
 export type SegmentRow = AudienceSegmentInfo & { hasMembers: boolean };
 
@@ -175,14 +176,14 @@ export function SegmentBoard({
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile
           icon={Sparkles}
-          from="#6366f1"
-          to="#a855f7"
+          from="var(--v1)"
+          to="var(--v2)"
           label="Active segments"
           value={activeSegments.length}
         />
         <Tile
           icon={Users}
-          from="#ec4899"
+          from="var(--v3)"
           to="#f97316"
           label="Segment memberships"
           value={memberships}
@@ -279,7 +280,7 @@ export function SegmentBoard({
                 <>
                   <span
                     className="size-2 rounded-full"
-                    style={{ background: PANEL_TONES[c]?.[1] ?? '#6366f1' }}
+                    style={{ background: PANEL_TONES[c]?.[1] ?? 'var(--v1)' }}
                   />
                   {panelShort(c, panels)}
                 </>
@@ -431,7 +432,7 @@ function Tile({
 function PanelDot({ panel, panels }: { panel: string; panels: PanelInfo[] }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[11.5px] font-semibold text-fg-2 shadow-soft">
-      <span className="size-2 rounded-full" style={{ background: PANEL_TONES[panel]?.[1] ?? '#6366f1' }} />
+      <span className="size-2 rounded-full" style={{ background: PANEL_TONES[panel]?.[1] ?? 'var(--v1)' }} />
       {panelShort(panel, panels)}
     </span>
   );
@@ -471,7 +472,7 @@ function SegmentCard({
       >
         <span
           className="pop grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-lift"
-          style={{ backgroundImage: `linear-gradient(135deg, ${tint}, ${tint}99)` }}
+          style={{ backgroundImage: `linear-gradient(135deg, ${tint}, ${mixIn(tint, 60)})` }}
         >
           <Icon className="size-6" aria-hidden />
         </span>
@@ -525,7 +526,7 @@ function SegmentCard({
                     )) *
                   100
                 }%`,
-                background: PANEL_TONES[b.key]?.[1] ?? '#6366f1',
+                background: PANEL_TONES[b.key]?.[1] ?? 'var(--v1)',
               }}
             />
           ))}
@@ -542,7 +543,7 @@ function SegmentCard({
               >
                 <span
                   className="size-1.5 rounded-full"
-                  style={{ background: PANEL_TONES[r.panel]?.[1] ?? '#6366f1' }}
+                  style={{ background: PANEL_TONES[r.panel]?.[1] ?? 'var(--v1)' }}
                 />
                 {panelShort(r.panel, panels)} <span className="font-mono text-[11px]">{r.sourceValue}</span>
               </span>
@@ -609,7 +610,7 @@ function Flow({
             if (a < 0 || b < 0) return null;
             const x1 = 230;
             const x2 = W - 230;
-            const c = PANEL_TONES[r.panel]?.[1] ?? '#6366f1';
+            const c = PANEL_TONES[r.panel]?.[1] ?? 'var(--v1)';
             const d = `M${x1},${ly(a)} C${(x1 + x2) / 2},${ly(a)} ${(x1 + x2) / 2},${ry(b)} ${x2},${ry(b)}`;
             return (
               <g key={r.id}>
@@ -631,10 +632,10 @@ function Flow({
                 width="226"
                 height="26"
                 rx="13"
-                fill={PANEL_TONES[r.panel]?.[0] ?? '#a5b4fc'}
+                fill={PANEL_TONES[r.panel]?.[0] ?? 'var(--v1-pale)'}
                 fillOpacity="0.22"
               />
-              <circle cx="14" cy="13" r="4" fill={PANEL_TONES[r.panel]?.[1] ?? '#6366f1'} />
+              <circle cx="14" cy="13" r="4" fill={PANEL_TONES[r.panel]?.[1] ?? 'var(--v1)'} />
               <text x="24" y="17" fontSize="12" fontWeight="600" className="fill-fg">
                 {panelShort(r.panel, panels)}
               </text>
@@ -905,7 +906,7 @@ function DetailPanel({
       icon={
         <span
           className="grid size-10 place-items-center rounded-xl text-white shadow-lift"
-          style={{ backgroundImage: `linear-gradient(135deg, ${tint}, ${tint}99)` }}
+          style={{ backgroundImage: `linear-gradient(135deg, ${tint}, ${mixIn(tint, 60)})` }}
         >
           <Icon className="size-5" aria-hidden />
         </span>
@@ -1022,7 +1023,7 @@ function DetailPanel({
                         className="grow-x block h-full rounded-full"
                         style={{
                           width: `${((b.value ?? 0) / Math.max(1, insight.people)) * 100}%`,
-                          background: PANEL_TONES[b.key]?.[1] ?? '#6366f1',
+                          background: PANEL_TONES[b.key]?.[1] ?? 'var(--v1)',
                         }}
                       />
                     </span>
@@ -1107,7 +1108,7 @@ function DetailPanel({
                   </div>
                   <span className="mt-1 block h-2 overflow-hidden rounded-full bg-surface-2">
                     <span
-                      className="grow-x block h-full rounded-full bg-gradient-to-r from-[#6366f1] to-[#ec4899]"
+                      className="grow-x block h-full rounded-full bg-gradient-to-r from-[var(--v1)] to-[var(--v3)]"
                       style={{ width: `${((o.people ?? 0) / Math.max(1, total)) * 100}%` }}
                     />
                   </span>
@@ -1446,7 +1447,7 @@ function RulePanel({
               >
                 <span
                   className="size-2 rounded-full"
-                  style={{ background: PANEL_TONES[p.code]?.[1] ?? '#6366f1' }}
+                  style={{ background: PANEL_TONES[p.code]?.[1] ?? 'var(--v1)' }}
                 />
                 {panelShort(p.code, panels)}
               </button>
@@ -1496,7 +1497,7 @@ function RulePanel({
             These members are under 18 {seg?.minors ? '(always, for this segment)' : ''}
           </label>
         </Step>
-        <div className="rounded-xl bg-gradient-to-r from-[#eef0ff] to-[#f6ecff] p-3 dark:from-[#141c3a] dark:to-[#1c1838]">
+        <div className="rounded-xl bg-gradient-to-r from-[var(--p1)] to-[var(--p2)] p-3 dark:from-[var(--d1)] dark:to-[var(--d2)]">
           <p className="font-semibold text-fg">What will happen</p>
           {exists ? (
             <p className="mt-1 text-warn">
@@ -1555,7 +1556,7 @@ function RulePanel({
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <div className="flex gap-3">
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#6366f1] to-[#a855f7] text-[12px] font-bold text-white">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[var(--v1)] to-[var(--v2)] text-[12px] font-bold text-white">
         {n}
       </span>
       <div className="min-w-0 flex-1">

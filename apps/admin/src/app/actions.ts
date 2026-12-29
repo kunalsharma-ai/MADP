@@ -3,7 +3,9 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import type { SessionUser } from '@madp/contracts';
 import { api, apiPublic, SESSION_COOKIE } from '@/lib/api';
+import { LOOK_COOKIE } from '@/lib/look';
 import { attempt } from '@/lib/attempt';
 
 const cookieOpts = {
@@ -16,9 +18,18 @@ const cookieOpts = {
   maxAge: 400 * 24 * 60 * 60,
 };
 
+/** After a full sign-in: the account's own look for this browser, and a short welcome on the first screen. */
+async function arrive(user: SessionUser | undefined) {
+  const jar = await cookies();
+  if (user?.look) jar.set(LOOK_COOKIE, JSON.stringify(user.look), cookieOpts);
+  else jar.delete(LOOK_COOKIE);
+  // Read and cleared by the page (components/intro.tsx), so not httpOnly. It holds nothing.
+  jar.set('madp_welcome', '1', { ...cookieOpts, httpOnly: false, maxAge: 120 });
+}
+
 export async function signIn(_: unknown, form: FormData): Promise<{ error?: string }> {
   const totp = String(form.get('totp') ?? '').trim();
-  const r = await apiPublic<{ token?: string; mfaSetupRequired?: boolean; message?: string }>('/auth/login', {
+  const r = await apiPublic<{ token?: string; mfaSetupRequired?: boolean; user?: SessionUser; message?: string }>('/auth/login', {
     email: String(form.get('email') ?? ''),
     password: String(form.get('password') ?? ''),
     ...(totp ? { totp } : {}),
@@ -31,16 +42,18 @@ export async function signIn(_: unknown, form: FormData): Promise<{ error?: stri
           : 'Those details did not match. Check your e-mail, password and authenticator code.',
     };
   (await cookies()).set(SESSION_COOKIE, r.body.token, cookieOpts);
+  if (!r.body.mfaSetupRequired) await arrive(r.body.user);
   redirect(r.body.mfaSetupRequired ? '/mfa' : '/');
 }
 
 export async function confirmMfa(_: unknown, form: FormData): Promise<{ error?: string }> {
   try {
-    const r = await api<{ token: string }>('/auth/mfa/confirm', {
+    const r = await api<{ token: string; user: SessionUser }>('/auth/mfa/confirm', {
       method: 'POST',
       json: { code: String(form.get('code') ?? '').trim() },
     });
     (await cookies()).set(SESSION_COOKIE, r.token, cookieOpts);
+    await arrive(r.user);
   } catch {
     return { error: 'That code did not work. Codes change every 30 seconds — try the current one.' };
   }

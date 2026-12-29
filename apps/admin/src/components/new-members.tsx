@@ -31,14 +31,14 @@ const POLL_MS = 30_000;
 const SOUND_KEY = 'madp.newMembers.sound';
 const LAST_KEY = 'madp.newMembers.last';
 
-const tone = (panel: string): [string, string] => PANEL_TONES[panel] ?? ['#a78bfa', '#7c3aed'];
+const tone = (panel: string): [string, string] => PANEL_TONES[panel] ?? ['var(--v2-soft)', 'var(--v2-ink)'];
 const SEGMENT_TONES: Record<string, string> = {
-  consumer: '#6366f1',
+  consumer: 'var(--v1)',
   business_professional: '#0ea5e9',
   healthcare_professional: '#14b8a6',
-  patient: '#ec4899',
+  patient: 'var(--v3)',
   caregiver: '#f59e0b',
-  teen: '#a855f7',
+  teen: 'var(--v2)',
 };
 const segTone = (k: string) => SEGMENT_TONES[k] ?? '#64748b';
 
@@ -354,12 +354,12 @@ export function NewMembersBell() {
         title="New member sign-ups"
         className={cn(
           'relative grid size-9 place-items-center rounded-xl border border-border bg-surface text-fg-2 shadow-soft transition hover:-translate-y-px hover:text-fg',
-          total ? 'text-[#a855f7]' : '',
+          total ? 'text-[var(--v2)]' : '',
         )}
       >
         <Icon className={cn('size-[18px]', total ? 'bell-swing' : '')} aria-hidden />
         {total ? (
-          <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-gradient-to-br from-[#f43f5e] to-[#ec4899] px-1.5 text-[11px] font-bold text-white shadow-[0_4px_10px_-2px_rgba(236,72,153,0.7)]">
+          <span className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-gradient-to-br from-[#f43f5e] to-[var(--v3)] px-1.5 text-[11px] font-bold text-white shadow-[0_4px_10px_-2px_rgba(236,72,153,0.7)]">
             {total > 999 ? '999+' : total}
           </span>
         ) : null}
@@ -371,7 +371,7 @@ export function NewMembersBell() {
           aria-label="New members"
           className="rise fixed inset-x-4 top-[4.5rem] z-40 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border border-border bg-surface shadow-lift sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[26rem]"
         >
-          <div className="flex items-center gap-2 bg-gradient-to-r from-[#6366f1] via-[#a855f7] to-[#ec4899] px-4 py-3 text-white">
+          <div className="flex items-center gap-2 bg-gradient-to-r from-[var(--v1)] via-[var(--v2)] to-[var(--v3)] px-4 py-3 text-white">
             <UserPlus className="size-4" aria-hidden />
             <p className="text-sm font-semibold">New members</p>
             <span className="rounded-full bg-white/25 px-2 py-0.5 text-[12px] font-bold">{total}</span>
@@ -569,7 +569,7 @@ export function NewMembersStrip({ only }: { only?: string }) {
   return (
     <section aria-label="New members" className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[#f43f5e] to-[#ec4899] text-white shadow-md">
+        <span className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[#f43f5e] to-[var(--v3)] text-white shadow-md">
           <UserPlus className="size-4" aria-hidden />
         </span>
         <h2 className="text-[15px] font-bold text-fg">New members</h2>
@@ -596,7 +596,7 @@ export function NewMembersNavBadge({ brand }: { brand: string }) {
   const n = brand === 'all' ? (ctx?.data?.total ?? 0) : (ctx?.countFor(brand) ?? 0);
   if (!n) return null;
   return (
-    <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-gradient-to-br from-[#f43f5e] to-[#ec4899] px-1.5 text-[11px] font-bold text-white shadow-sm">
+    <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-gradient-to-br from-[#f43f5e] to-[var(--v3)] px-1.5 text-[11px] font-bold text-white shadow-sm">
       {n > 999 ? '999+' : n}
     </span>
   );

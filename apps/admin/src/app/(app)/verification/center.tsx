@@ -124,7 +124,7 @@ export function QualityCenter({
         ))}
         <span className="mx-1 h-5 w-px bg-border" aria-hidden />
         <span className="flex items-center gap-1 text-[12px] font-medium text-fg-2">
-          <ClipboardCheck className="size-4 text-[#8b5cf6]" aria-hidden /> Check before a survey:
+          <ClipboardCheck className="size-4 text-[var(--v2)]" aria-hidden /> Check before a survey:
         </span>
         <button className={pill(!data.segment)} onClick={() => go({ segment: null })}>
           <Users className="size-3.5" aria-hidden /> Everyone
@@ -179,7 +179,7 @@ export function QualityCenter({
 
       {data.segment ? (
         <div className="pop-in flex flex-wrap items-center gap-3 rounded-3xl border border-[#ddd6fe] bg-gradient-to-r from-[#f5f3ff] to-surface p-4">
-          <span className="float-icon grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[#a78bfa] to-[#7c3aed] text-2xl text-white shadow" aria-hidden>
+          <span className="float-icon grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[var(--v2-soft)] to-[var(--v2-ink)] text-2xl text-white shadow" aria-hidden>
             📋
           </span>
           <div className="flex-1">
@@ -212,7 +212,7 @@ export function QualityCenter({
         </div>
         <div className="space-y-5">
           <Goals p={p} panelName={panelName} canReview={can.review} />
-          <Box title="Last 30 days" icon={LineChart} from="#38bdf8" to="#6366f1" hint="Quality score per panel, saved each day the page is opened.">
+          <Box title="Last 30 days" icon={LineChart} from="#38bdf8" to="var(--v1)" hint="Quality score per panel, saved each day the page is opened.">
             <TrendChart rows={data.trend.map((t) => ({ panel: t.panel, day: t.day, health: t.score }))} panels={data.panels.map((x) => x.panel)} panelName={panelName} />
           </Box>
           <Histogram p={p} />
@@ -258,7 +258,7 @@ function Tour({ step, setStep }: { step: number; setStep: (n: number | null) => 
   return createPortal(
     <div className="pop-in fixed right-4 bottom-4 z-[90] w-[min(360px,calc(100vw-2rem))] rounded-3xl border border-border p-4 shadow-2xl" style={{ background: 'var(--surface)' }} role="dialog" aria-label="Guided tour">
       <div className="flex items-start gap-3">
-        <span className="float-icon grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#818cf8] to-[#ec4899] text-2xl shadow" aria-hidden>
+        <span className="float-icon grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[var(--v1-soft)] to-[var(--v3)] text-2xl shadow" aria-hidden>
           {s.icon}
         </span>
         <div>
@@ -271,7 +271,7 @@ function Tour({ step, setStep }: { step: number; setStep: (n: number | null) => 
       </div>
       <div className="mt-3 flex items-center gap-1.5">
         {STEPS.map((_, i) => (
-          <span key={i} className={`h-1.5 rounded-full transition-all ${i === step ? 'w-6 bg-[#8b5cf6]' : 'w-1.5 bg-border'}`} aria-hidden />
+          <span key={i} className={`h-1.5 rounded-full transition-all ${i === step ? 'w-6 bg-[var(--v2)]' : 'w-1.5 bg-border'}`} aria-hidden />
         ))}
         <button className={`${btn.ghost} ml-auto`} onClick={end}>
           Skip

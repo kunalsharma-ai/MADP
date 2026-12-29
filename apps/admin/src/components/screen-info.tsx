@@ -112,11 +112,11 @@ function InfoPopover({
         onClick={() => setOpen((o) => !o)}
         className={
           small
-            ? 'group relative inline-grid size-5 place-items-center rounded-full bg-gradient-to-br from-[#6366f1] via-[#a855f7] to-[#ec4899] text-white shadow-[0_4px_10px_-4px_rgba(168,85,247,0.8)] transition duration-200 hover:scale-110 hover:rotate-12'
-            : 'group relative ml-2.5 inline-grid size-7 place-items-center rounded-full bg-gradient-to-br from-[#6366f1] via-[#a855f7] to-[#ec4899] text-white shadow-[0_6px_16px_-6px_rgba(168,85,247,0.8)] transition duration-200 hover:scale-110 hover:rotate-12'
+            ? 'group relative inline-grid size-5 place-items-center rounded-full bg-gradient-to-br from-[var(--v1)] via-[var(--v2)] to-[var(--v3)] text-white shadow-[0_4px_10px_-4px_rgba(168,85,247,0.8)] transition duration-200 hover:scale-110 hover:rotate-12'
+            : 'group relative ml-2.5 inline-grid size-7 place-items-center rounded-full bg-gradient-to-br from-[var(--v1)] via-[var(--v2)] to-[var(--v3)] text-white shadow-[0_6px_16px_-6px_rgba(168,85,247,0.8)] transition duration-200 hover:scale-110 hover:rotate-12'
         }
       >
-        {small ? null : <span className="ping-soft absolute inset-0 rounded-full bg-[#a855f7]" style={{ animationIterationCount: 3 }} aria-hidden />}
+        {small ? null : <span className="ping-soft absolute inset-0 rounded-full bg-[var(--v2)]" style={{ animationIterationCount: 3 }} aria-hidden />}
         <Info className={small ? 'relative size-3' : 'relative size-4'} strokeWidth={2.5} aria-hidden />
       </button>
       {open ? (
@@ -127,7 +127,7 @@ function InfoPopover({
           style={{ left: shift }}
           className={`rise absolute ${up ? 'bottom-7' : small ? 'top-7' : 'top-9'} z-40 w-[min(26rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface text-left text-[13px] font-normal normal-case tracking-normal text-fg shadow-lift`}
         >
-          <div className="flex items-center gap-2.5 bg-gradient-to-r from-[#6366f1] via-[#a855f7] to-[#ec4899] px-4 py-3 text-white">
+          <div className="flex items-center gap-2.5 bg-gradient-to-r from-[var(--v1)] via-[var(--v2)] to-[var(--v3)] px-4 py-3 text-white">
             <Info className="size-4" aria-hidden />
             <p className="text-sm font-semibold">{title}</p>
             <button

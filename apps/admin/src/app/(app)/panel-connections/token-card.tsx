@@ -68,10 +68,10 @@ function LifeBar({
   const share = Math.max(0.02, Math.min(1, left / total));
   const tone =
     left <= 7 * DAY
-      ? 'from-[#f97316] to-[#ef4444]'
+      ? 'from-[var(--v4)] to-[#ef4444]'
       : left <= 30 * DAY
-        ? 'from-[#f59e0b] to-[#f97316]'
-        : 'from-[#14b8a6] to-[#4f5bd5]';
+        ? 'from-[#f59e0b] to-[var(--v4)]'
+        : 'from-[#14b8a6] to-[var(--v1-ink)]';
   return (
     <div className="mt-2" aria-hidden>
       <div className="h-2 overflow-hidden rounded-full bg-surface-2">
@@ -179,9 +179,9 @@ export function TokenCard({ connection: c }: { connection: PanelConnectionView }
   }
 
   return (
-    <div className="rise relative mt-2 rounded-2xl border border-border bg-gradient-to-br from-[#eef2ff] via-surface to-[#fdf2f8] p-3 has-[[role=dialog]]:z-40 dark:from-surface-2 dark:to-surface">
+    <div className="rise relative mt-2 rounded-2xl border border-border bg-gradient-to-br from-[var(--p1)] via-surface to-[var(--p3)] p-3 has-[[role=dialog]]:z-40 dark:from-surface-2 dark:to-surface">
       <div className="flex items-center gap-2">
-        <span className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[#6366f1] to-[#ec4899] text-white shadow-[0_6px_14px_-8px_rgba(236,72,153,0.9)]">
+        <span className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[var(--v1)] to-[var(--v3)] text-white shadow-[0_6px_14px_-8px_rgba(236,72,153,0.9)]">
           <KeyRound className="size-4" />
         </span>
         <p className="text-[13px] font-semibold text-fg">Token lifetime</p>
@@ -200,7 +200,7 @@ export function TokenCard({ connection: c }: { connection: PanelConnectionView }
           }
           label="A new token lasts"
           value={t.policy ? lifetimeText(t.policy.lifetimeDays) : 'Not picked yet'}
-          tone="bg-gradient-to-br from-[#6366f1] to-[#8b5cf6]"
+          tone="bg-gradient-to-br from-[var(--v1)] to-[var(--v2)]"
         />
         <Fact
           icon={<TimerReset className="size-3.5" />}

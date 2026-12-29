@@ -34,6 +34,29 @@
   --side-border: #e6eaf5;
   --shadow-soft: 0 1px 2px rgba(31, 41, 90, 0.04), 0 8px 24px -12px rgba(31, 41, 90, 0.12);
   --shadow-lift: 0 2px 4px rgba(31, 41, 90, 0.05), 0 24px 48px -20px rgba(55, 65, 160, 0.3);
+  /* The colour theme: four colours and the tones mixed from them. These are the classic look; see [data-look] below. */
+  --v1: #6366f1;
+  --v1-ink: #4f5bd5;
+  --v1-soft: #818cf8;
+  --v1-pale: #a5b4fc;
+  --v2: #9659f6;
+  --v2b: #d946ef;
+  --v2-ink: #7c3aed;
+  --v2-soft: #a78bfa;
+  --v3: #ec4899;
+  --v3-ink: #db2777;
+  --v3-soft: #f472b6;
+  --v3-pale: #fbcfe8;
+  --v4: #f97316;
+  --p1: #eef0ff;
+  --p2: #f6ecff;
+  --p3: #ffeef6;
+  --d1: #141c3a;
+  --d2: #1c1838;
+  --d3: #2a1630;
+  --b1: #4f5bd5;
+  --b2: #8b5cf6;
+  --glow: #99f6e4;
   --ring: 0 0 0 3px color-mix(in oklab, var(--accent) 30%, transparent);
 }
 .dark {
@@ -60,6 +83,60 @@
   --side-border: #1a2440;
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
   --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.3), 0 24px 48px -20px rgba(0, 0, 0, 0.7);
+}
+
+/*
+ * Every other colour theme sets only --v1 to --v4 on <html> (src/lib/look.ts); the rest is mixed here. Lightness is
+ * held in a safe range, so text stays readable and white text stays readable on every button, whatever the colour.
+ */
+[data-look] {
+  --v1-ink: oklch(from var(--v1) min(l, 0.5) c h);
+  --v1-soft: oklch(from var(--v1) max(l, 0.68) c h);
+  --v1-pale: oklch(from var(--v1) max(l, 0.82) calc(c * 0.55) h);
+  --v2b: oklch(from var(--v2) 0.62 c calc(h + 18));
+  --v2-ink: oklch(from var(--v2) min(l, 0.5) c h);
+  --v2-soft: oklch(from var(--v2) max(l, 0.7) c h);
+  --v3-ink: oklch(from var(--v3) min(l, 0.54) c h);
+  --v3-soft: oklch(from var(--v3) max(l, 0.72) c h);
+  --v3-pale: oklch(from var(--v3) max(l, 0.88) calc(c * 0.4) h);
+  --b1: oklch(from var(--v1) min(l, 0.52) c h);
+  --b2: oklch(from var(--v2) min(l, 0.56) c h);
+  --glow: oklch(from var(--v4) max(l, 0.85) calc(c * 0.6) h);
+  --p1: color-mix(in oklab, var(--v1) 13%, #fff);
+  --p2: color-mix(in oklab, var(--v2) 12%, #fff);
+  --p3: color-mix(in oklab, var(--v3) 13%, #fff);
+  --d1: color-mix(in oklab, var(--v1) 20%, #0b0f1c);
+  --d2: color-mix(in oklab, var(--v2) 18%, #0b0f1c);
+  --d3: color-mix(in oklab, var(--v3) 18%, #0b0f1c);
+  --accent: oklch(from var(--v1) min(l, 0.5) c h);
+  --accent-soft: color-mix(in oklab, var(--v1) 13%, #fff);
+  --bg: color-mix(in oklab, var(--v1) 6%, #f9fafc);
+  --surface: #ffffff;
+  --surface-2: color-mix(in oklab, var(--v1) 7%, #f7f8fb);
+  --border: color-mix(in oklab, var(--v1) 15%, #e8ebf1);
+  --text: color-mix(in oklab, var(--v1) 12%, #0b0f18);
+  --text-2: color-mix(in oklab, var(--v1) 16%, #434b5c);
+  --text-3: color-mix(in oklab, var(--v1) 14%, #747d8f);
+  --nav: color-mix(in oklab, var(--v1) 16%, #090d18);
+  --nav-2: color-mix(in oklab, var(--v1) 20%, #101626);
+  --side: color-mix(in oklab, var(--v1) 9%, rgba(255, 255, 255, 0.84));
+  --side-border: color-mix(in oklab, var(--v1) 16%, #e9ecf3);
+}
+[data-look].dark,
+[data-look] .dark {
+  --accent: oklch(from var(--v1) max(l, 0.76) min(c, 0.15) h);
+  --accent-soft: color-mix(in oklab, var(--v1) 26%, #0e1424);
+  --bg: color-mix(in oklab, var(--v1) 9%, #070a12);
+  --surface: color-mix(in oklab, var(--v1) 11%, #0d1220);
+  --surface-2: color-mix(in oklab, var(--v1) 14%, #131928);
+  --border: color-mix(in oklab, var(--v1) 20%, #1e2536);
+  --text: color-mix(in oklab, var(--v1) 5%, #eef1f8);
+  --text-2: color-mix(in oklab, var(--v1) 12%, #aab2c4);
+  --text-3: color-mix(in oklab, var(--v1) 14%, #7f889d);
+  --nav: color-mix(in oklab, var(--v1) 10%, #04060c);
+  --nav-2: color-mix(in oklab, var(--v1) 14%, #0b101c);
+  --side: color-mix(in oklab, var(--v1) 12%, rgba(12, 17, 30, 0.86));
+  --side-border: color-mix(in oklab, var(--v1) 20%, #1a2133);
 }
 
 @theme inline {
@@ -95,9 +172,9 @@ html,
 body {
   background: var(--bg);
   background-image:
-    radial-gradient(60rem 40rem at 100% -10%, color-mix(in oklab, #a5b4fc 22%, transparent), transparent 70%),
-    radial-gradient(50rem 36rem at -10% 110%, color-mix(in oklab, #99f6e4 20%, transparent), transparent 70%),
-    radial-gradient(40rem 30rem at 60% 50%, color-mix(in oklab, #fbcfe8 12%, transparent), transparent 70%);
+    radial-gradient(60rem 40rem at 100% -10%, color-mix(in oklab, var(--v1-pale) 22%, transparent), transparent 70%),
+    radial-gradient(50rem 36rem at -10% 110%, color-mix(in oklab, var(--glow) 20%, transparent), transparent 70%),
+    radial-gradient(40rem 30rem at 60% 50%, color-mix(in oklab, var(--v3-pale) 12%, transparent), transparent 70%);
   background-attachment: fixed;
   color: var(--text);
   font-feature-settings: 'ss01', 'cv11';
@@ -204,7 +281,7 @@ body {
   transform-style: preserve-3d;
 }
 .shimmer-text {
-  background: linear-gradient(90deg, #4f5bd5, #c026d3, #f97316, #0ea5e9, #4f5bd5);
+  background: linear-gradient(90deg, var(--b1), var(--v2b), var(--v4), #0ea5e9, var(--b1));
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -412,25 +489,25 @@ body {
 @layer components {
   /* A thin colour line along the top of every card; it clips to the card's rounded corners. */
   .card-sheen {
-    background-image: linear-gradient(90deg, #6366f1, #a855f7 35%, #ec4899 65%, #f97316);
+    background-image: linear-gradient(90deg, var(--v1), var(--v2) 35%, var(--v3) 65%, var(--v4));
     background-size: 100% 3px;
     background-repeat: no-repeat;
     background-position: top;
   }
 }
 .bead {
-  background: radial-gradient(circle at 35% 30%, #fff 0 18%, #a78bfa 30%, #6366f1 70%);
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, var(--v2-soft) 30%, var(--v1) 70%);
   animation: bead-glow 3s ease-in-out infinite;
 }
 .table-head {
   background-image: linear-gradient(
     90deg,
-    color-mix(in oklab, #6366f1 7%, var(--surface-2)),
-    color-mix(in oklab, #ec4899 5%, var(--surface-2))
+    color-mix(in oklab, var(--v1) 7%, var(--surface-2)),
+    color-mix(in oklab, var(--v3) 5%, var(--surface-2))
   );
 }
 .btn-shine {
-  background-image: linear-gradient(100deg, #4f5bd5 0%, #8b5cf6 40%, #c4b5fd 50%, #8b5cf6 60%, #4f5bd5 100%);
+  background-image: linear-gradient(100deg, var(--b1) 0%, var(--b2) 40%, var(--v2-soft) 50%, var(--b2) 60%, var(--b1) 100%);
   background-size: 250% 100%;
   background-position: 100% 0;
   transition:
@@ -448,9 +525,9 @@ body {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(28rem 22rem at 20% 25%, color-mix(in oklab, #a5b4fc 22%, transparent), transparent 70%),
-    radial-gradient(26rem 20rem at 80% 70%, color-mix(in oklab, #f9a8d4 16%, transparent), transparent 70%),
-    radial-gradient(24rem 20rem at 60% 15%, color-mix(in oklab, #99f6e4 18%, transparent), transparent 70%);
+    radial-gradient(28rem 22rem at 20% 25%, color-mix(in oklab, var(--v1-pale) 22%, transparent), transparent 70%),
+    radial-gradient(26rem 20rem at 80% 70%, color-mix(in oklab, var(--v3-pale) 16%, transparent), transparent 70%),
+    radial-gradient(24rem 20rem at 60% 15%, color-mix(in oklab, var(--glow) 18%, transparent), transparent 70%);
   animation: aurora 26s ease-in-out infinite;
 }
 .dark .aurora {
@@ -483,8 +560,8 @@ body {
 }
 .dark body {
   background-image:
-    radial-gradient(60rem 40rem at 100% -10%, rgba(79, 91, 213, 0.16), transparent 70%),
-    radial-gradient(50rem 36rem at -10% 110%, rgba(20, 184, 166, 0.1), transparent 70%);
+    radial-gradient(60rem 40rem at 100% -10%, color-mix(in oklab, var(--v1) 16%, transparent), transparent 70%),
+    radial-gradient(50rem 36rem at -10% 110%, color-mix(in oklab, var(--v4) 9%, transparent), transparent 70%);
 }
 
 /*
@@ -578,4 +655,217 @@ body {
 .no-copy :is(input, textarea, select, [contenteditable='true'], [contenteditable=''], [data-copyable], [data-copyable] *) {
   -webkit-user-select: text;
   user-select: text;
+}
+
+
+/* ---- The MADP logo: three streams (T2O, MFR, MHO) that form an M and meet in one core. ---- */
+.madp-logo .s {
+  fill: none;
+  stroke-width: 15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+.madp-logo .f {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 1.2;
+  stroke-dashoffset: 0.1;
+  opacity: 0;
+}
+.madp-logo .c,
+.madp-logo .r {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.madp-logo .r {
+  opacity: 0;
+}
+@keyframes logo-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes logo-pop {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes logo-flow {
+  from {
+    stroke-dashoffset: 0.1;
+  }
+  to {
+    stroke-dashoffset: -1.05;
+  }
+}
+@keyframes logo-beat {
+  50% {
+    transform: scale(1.22);
+  }
+}
+@keyframes logo-ring {
+  from {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+.madp-draw .s {
+  animation: logo-draw 1.1s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+.madp-draw .s:nth-of-type(2) {
+  animation-delay: 0.14s;
+}
+.madp-draw .s:nth-of-type(3) {
+  animation-delay: 0.28s;
+}
+.madp-draw .c {
+  animation: logo-pop 0.7s 1.05s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+.madp-draw .r {
+  animation: logo-ring 1.1s 1.1s ease-out both;
+}
+.madp-live .f {
+  opacity: 0.9;
+  animation: logo-flow 1.7s linear infinite;
+}
+.madp-live .f:nth-of-type(5) {
+  animation-delay: 0.25s;
+}
+.madp-live .f:nth-of-type(6) {
+  animation-delay: 0.5s;
+}
+.madp-live .c {
+  animation: logo-beat 1.7s ease-in-out infinite;
+}
+.madp-live .r {
+  animation: logo-ring 1.7s ease-out infinite;
+}
+.group:hover .madp-hover .s {
+  animation: logo-draw 0.9s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+/* The loader stays hidden for its first third of a second, so a quick screen never flashes it. */
+@keyframes loader-in {
+  from {
+    opacity: 0;
+  }
+}
+.madp-loader {
+  animation: loader-in 0.35s 0.3s both;
+}
+.madp-line {
+  background: linear-gradient(90deg, #2f7bff, #8b5cf6, #ff8a00, #14c8b0);
+  animation: indeterminate 1.2s ease-in-out infinite;
+}
+/* A whole page is loading: its own loader is enough. */
+body:has(.madp-loader) .madp-busy {
+  display: none;
+}
+
+/* ---- The welcome intro ---- */
+.intro-scene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  padding: 76px 6vw 40px;
+  overflow: hidden;
+  animation: scene-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes scene-in {
+  from {
+    opacity: 0;
+    transform: scale(0.93);
+  }
+}
+.intro-rise {
+  animation: intro-rise 0.8s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+@keyframes intro-rise {
+  from {
+    opacity: 0;
+    transform: translateY(50%) scale(1.15);
+  }
+}
+.intro-cap {
+  display: inline-block;
+  font-size: 1.45em;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 0 26px currentColor;
+  animation: intro-cap 0.9s cubic-bezier(0.2, 1.3, 0.35, 1) both;
+}
+@keyframes intro-cap {
+  from {
+    opacity: 0;
+    transform: translateY(-120%) rotate(-24deg) scale(2);
+  }
+}
+.intro-letter {
+  display: inline-block;
+  animation: intro-letter 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+@keyframes intro-letter {
+  from {
+    opacity: 0;
+    transform: translateX(-0.5em) rotateY(80deg);
+  }
+}
+.intro-fly {
+  animation: intro-fly 1.2s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+@keyframes intro-fly {
+  from {
+    transform: translateX(34vw) rotate(24deg) scale(0.5);
+  }
+}
+.intro-disc {
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow:
+    0 0 0 10px rgba(255, 255, 255, 0.11),
+    0 0 0 24px rgba(255, 255, 255, 0.05);
+}
+.intro-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border-radius: 9999px;
+  animation: intro-dot 2s linear infinite;
+}
+@keyframes intro-dot {
+  from {
+    left: var(--x);
+    top: var(--y);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  to {
+    left: 50%;
+    top: 44%;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .madp-logo *,
+  .group:hover .madp-hover .s,
+  .madp-line,
+  .intro-scene,
+  .intro-scene * {
+    animation: none !important;
+  }
 }

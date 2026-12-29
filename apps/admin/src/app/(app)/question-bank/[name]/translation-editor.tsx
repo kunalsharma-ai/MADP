@@ -97,7 +97,7 @@ export function TranslationEditor({ question }: { question: QuestionData }) {
               <span className="text-[13px] font-semibold text-fg">{languageName(l)}</span>
               <span className="h-1.5 overflow-hidden rounded-full bg-surface-2">
                 <span
-                  className="grow-x block h-full rounded-full bg-gradient-to-r from-[#f472b6] to-[#db2777]"
+                  className="grow-x block h-full rounded-full bg-gradient-to-r from-[var(--v3-soft)] to-[var(--v3-ink)]"
                   style={{ width: `${pct}%` }}
                 />
               </span>

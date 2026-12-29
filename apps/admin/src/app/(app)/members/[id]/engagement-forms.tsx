@@ -72,7 +72,7 @@ export function AlertsForm({
                     checked={on[k]}
                     disabled={locked || pending}
                     onChange={(e) => setOn((c) => ({ ...c, [k]: e.target.checked }))}
-                    className="size-4 accent-[#6366f1]"
+                    className="size-4 accent-[var(--v1)]"
                   />
                 </label>
               </li>
@@ -82,7 +82,7 @@ export function AlertsForm({
         <fieldset className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2" disabled={!canEdit || pending}>
           <legend className="px-1 text-[12px] text-fg-2">Quiet hours</legend>
           <label className="flex items-center gap-1.5">
-            <input type="checkbox" checked={quiet.enabled} onChange={(e) => setQuiet((c) => ({ ...c, enabled: e.target.checked }))} className="accent-[#6366f1]" />
+            <input type="checkbox" checked={quiet.enabled} onChange={(e) => setQuiet((c) => ({ ...c, enabled: e.target.checked }))} className="accent-[var(--v1)]" />
             On
           </label>
           <input type="time" value={quiet.start} onChange={(e) => setQuiet((c) => ({ ...c, start: e.target.value }))} aria-label="Quiet from" className={input} style={{ width: '7.5rem' }} />

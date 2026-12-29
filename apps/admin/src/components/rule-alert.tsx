@@ -95,7 +95,7 @@ export function RuleAlert() {
           aria-label="Your alert rules"
           className="pop-in fixed inset-x-4 top-16 z-40 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[22rem]"
         >
-          <div className="flex items-center gap-2 bg-gradient-to-r from-[#f59e0b] to-[#f97316] px-4 py-2.5 text-white">
+          <div className="flex items-center gap-2 bg-gradient-to-r from-[#f59e0b] to-[var(--v4)] px-4 py-2.5 text-white">
             <Siren className="size-4" aria-hidden />
             <p className="text-[13px] font-bold">Your alert rules</p>
           </div>

@@ -265,7 +265,7 @@ function RuleCard({ r, panels, segments }: { r: AlertRuleView; panels: Panel[]; 
         <span
           className={cn(
             'grid size-8 place-items-center rounded-xl text-white',
-            firing ? 'bg-gradient-to-br from-[#f59e0b] to-[#f97316]' : 'bg-fg-3/40',
+            firing ? 'bg-gradient-to-br from-[#f59e0b] to-[var(--v4)]' : 'bg-fg-3/40',
           )}
           aria-hidden
         >

@@ -13,10 +13,10 @@ import { cn } from '@/lib/cn';
 export const CATEGORY: Record<SpecialEventRow['category'], { label: string; colour: string }> = {
   national: { label: 'National days', colour: '#f97316' },
   international: { label: 'International and UN days', colour: '#0ea5e9' },
-  festival: { label: 'Festivals', colour: '#a855f7' },
-  professional: { label: 'Professional days', colour: '#6366f1' },
+  festival: { label: 'Festivals', colour: 'var(--v2)' },
+  professional: { label: 'Professional days', colour: 'var(--v1)' },
   health: { label: 'Health days', colour: '#10b981' },
-  community: { label: 'Community days', colour: '#ec4899' },
+  community: { label: 'Community days', colour: 'var(--v3)' },
 };
 export const LEVEL: Record<SpecialEventRow['level'], string> = {
   1: 'Major',

@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
-import { LoginRequest, PasswordChange } from '@madp/contracts';
+import { LoginRequest, Look, PasswordChange } from '@madp/contracts';
 import type { Request } from 'express';
 import { AuthService } from './auth.service.js';
 import { AllowMfaSetupScope, CurrentPrincipal, Public } from './decorators.js';
@@ -62,5 +62,19 @@ export class AuthController {
     @Req() req: Request,
   ) {
     await this.auth.changePassword(p, body.currentPassword, body.newPassword, req.ip ?? null);
+  }
+
+  /** Light or dark and the colour theme, for yourself. */
+  @Put('look')
+  @HttpCode(204)
+  async look(@CurrentPrincipal() p: Principal, @Body(new ZodPipe(Look)) body: Look) {
+    await this.auth.setLook(p, body);
+  }
+
+  /** The welcome intro was watched or skipped: don't play it by itself again. */
+  @Post('intro-seen')
+  @HttpCode(204)
+  async introSeen(@CurrentPrincipal() p: Principal) {
+    await this.auth.introSeen(p);
   }
 }

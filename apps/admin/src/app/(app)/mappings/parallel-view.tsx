@@ -91,7 +91,7 @@ export function ParallelView({
             type="checkbox"
             checked={gapsOnly}
             onChange={(e) => setGapsOnly(e.target.checked)}
-            className="accent-[#6366f1]"
+            className="accent-[var(--v1)]"
           />
           Only rows with a gap
         </label>
@@ -147,7 +147,7 @@ export function ParallelView({
                             className="h-1.5 w-6 rounded-full"
                             style={{
                               background: cells.get(p)?.linked.length
-                                ? `var(--panel-${p}, #6366f1)`
+                                ? `var(--panel-${p}, var(--v1))`
                                 : 'var(--surface-2)',
                             }}
                             title={`${panelName(p)}: ${cells.get(p)?.linked.length ? 'linked' : 'not linked'}`}
@@ -219,7 +219,7 @@ function CellItem({ item, suggested, onOpen }: { item: WbItem; suggested?: numbe
     <button
       type="button"
       onClick={onOpen}
-      className={`group w-full rounded-xl border px-2.5 py-2 text-left transition hover:-translate-y-px hover:shadow-md ${suggested ? 'border-dashed border-[#c4b5fd] bg-[#faf5ff]' : 'border-[#a7f3d0] bg-[#f0fdf4]'}`}
+      className={`group w-full rounded-xl border px-2.5 py-2 text-left transition hover:-translate-y-px hover:shadow-md ${suggested ? 'border-dashed border-[var(--v2-soft)] bg-[#faf5ff]' : 'border-[#a7f3d0] bg-[#f0fdf4]'}`}
     >
       <span className="line-clamp-2 text-[12.5px] font-medium text-fg">
         {item.label ?? item.sourceQuestionId}
@@ -319,7 +319,7 @@ function OptionGrid({
                       row[p]!.map((o, n) => (
                         <span
                           key={n}
-                          className={`mr-1 mb-0.5 inline-block rounded-md px-1.5 py-0.5 ${o.preview ? 'border border-dashed border-[#c4b5fd] text-fg-2' : 'bg-[#ecfdf5] text-[#065f46]'}`}
+                          className={`mr-1 mb-0.5 inline-block rounded-md px-1.5 py-0.5 ${o.preview ? 'border border-dashed border-[var(--v2-soft)] text-fg-2' : 'bg-[#ecfdf5] text-[#065f46]'}`}
                         >
                           {o.label}
                         </span>

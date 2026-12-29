@@ -199,6 +199,35 @@ export const AdminPasswordReset = z.object({
 });
 export type AdminPasswordReset = z.infer<typeof AdminPasswordReset>;
 
+/** The console's colour themes. `custom` is built from the admin's own colour. The colours live in the admin app. */
+export const LookKey = z.enum([
+  'classic',
+  'ocean',
+  'sunset',
+  'emerald',
+  'royal',
+  'rose',
+  'saffron',
+  'cherry',
+  'lavender',
+  'tropical',
+  'mocha',
+  'midnight',
+  'graphite',
+  'custom',
+]);
+export type LookKey = z.infer<typeof LookKey>;
+/** How one admin likes the console to look; saved on their account. */
+export const Look = z.object({
+  mode: z.enum(['light', 'dark', 'system']),
+  theme: LookKey,
+  custom: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .nullable(),
+});
+export type Look = z.infer<typeof Look>;
+
 export const SessionUser = z.object({
   id: z.string().uuid(),
   email: z.string().email(),
@@ -218,6 +247,10 @@ export const SessionUser = z.object({
   mfaEnabled: z.boolean(),
   /** The Primary Super Admin: the one account no other admin can change. */
   isPrimary: z.boolean(),
+  /** Their colour theme, or null until they pick one. */
+  look: Look.nullable(),
+  /** Whether the welcome intro was already shown (or skipped). */
+  introSeen: z.boolean(),
 });
 export type SessionUser = z.infer<typeof SessionUser>;
 

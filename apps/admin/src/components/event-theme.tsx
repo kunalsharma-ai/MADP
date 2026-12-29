@@ -35,12 +35,15 @@ interface Ctx {
   setPrefs: (p: EventPrefs) => void;
   /** The dark look: the person's own choice, or the evening colours of a night festival. */
   dark: boolean;
+  /** A special day dresses the console right now, over the admin's own colours. */
+  dressed: boolean;
 }
 const EventTheme = createContext<Ctx>({
   host: () => {},
   prefs: DEFAULT_PREFS,
   setPrefs: () => {},
   dark: false,
+  dressed: false,
 });
 export const useEventTheme = () => useContext(EventTheme);
 export const useDarkLook = () => useContext(EventTheme).dark;
@@ -61,6 +64,7 @@ export function EventThemeProvider({ name, children }: { name: string; children:
   const [prefs, setPrefsState] = useState<EventPrefs>(DEFAULT_PREFS);
   const [colours, setColours] = useState<CSSProperties>({});
   const [night, setNight] = useState(false);
+  const [dressed, setDressed] = useState(false);
   const latest = useRef({ prefs, dark, section });
   latest.current = { prefs, dark, section };
 
@@ -115,6 +119,7 @@ export function EventThemeProvider({ name, children }: { name: string; children:
         onPrefs: setPrefs,
         colours: (t) => {
           setNight(!!t?.dark);
+          setDressed(!!t);
           setColours(
             t
               ? ({ '--accent': t.accent, '--accent-soft': t.soft, '--event-line': t.line } as CSSProperties)
@@ -146,6 +151,7 @@ export function EventThemeProvider({ name, children }: { name: string; children:
     prefs,
     setPrefs,
     dark: dark || night,
+    dressed,
   };
   return (
     <EventTheme.Provider value={ctx}>

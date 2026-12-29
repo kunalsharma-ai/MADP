@@ -58,7 +58,7 @@ export default async function IdentityPage({
               className={cn(
                 'rounded-full border px-3 py-1 font-medium transition',
                 (sp.panel ?? '') === x.code
-                  ? 'border-transparent bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] text-white'
+                  ? 'border-transparent bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white'
                   : 'border-border bg-surface text-fg-2 hover:border-accent/50',
               )}
             >

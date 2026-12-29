@@ -16,6 +16,7 @@ import { useDarkLook } from '@/components/event-theme';
 import { BarChart3, Box, PieChart as PieIcon, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { PANEL_TONES } from '@/lib/panel-tones';
+import { realColor, useLookKey } from './look-colors';
 
 echarts.use([
   BarChart,
@@ -36,14 +37,25 @@ const EXTRA: [string, string][] = [
   ['#fde047', '#ca8a04'],
 ];
 const tone = (p: string, i: number) => PANEL_TONES[p] ?? EXTRA[i % EXTRA.length]!;
+/** The console theme's own colours in the charts' first tones, read when a chart is built (canvas can't use variables). */
+function themeTones() {
+  const pair = (a: string, b: string): [string, string] => [realColor(`var(${a})`), realColor(`var(${b})`)];
+  CAT_TONES[0] = pair('--v1-soft', '--v1-ink');
+  CAT_TONES[1] = pair('--v3-soft', '--v3-ink');
+  CAT_TONES[5] = pair('--v2-soft', '--v2-ink');
+  EXTRA[0] = CAT_TONES[1];
+  EXTRA[1] = CAT_TONES[5];
+}
 const reducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function useChart(option: (dark: boolean) => echarts.EChartsCoreOption, deps: unknown[]) {
   const ref = useRef<HTMLDivElement>(null);
   const dark = useDarkLook();
+  const look = useLookKey();
   useEffect(() => {
     if (!ref.current) return;
+    themeTones();
     const chart = echarts.init(ref.current, undefined, { renderer: 'svg' });
     const opt = option(dark);
     chart.setOption(reducedMotion() ? { ...opt, animation: false } : opt);
@@ -54,15 +66,15 @@ export function useChart(option: (dark: boolean) => echarts.EChartsCoreOption, d
       chart.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the option builder is rebuilt from deps
-  }, [dark, ...deps]);
+  }, [dark, look, ...deps]);
   return ref;
 }
 
 export const axis = (dark: boolean) => ({
   axisLine: { show: false },
   axisTick: { show: false },
-  axisLabel: { color: dark ? '#7d89a6' : '#8a93ab', fontSize: 11 },
-  splitLine: { lineStyle: { color: dark ? '#17213b' : '#edf0f8', type: 'dashed' as const } },
+  axisLabel: { color: realColor('var(--text-3)', dark ? '#7d89a6' : '#8a93ab'), fontSize: 11 },
+  splitLine: { lineStyle: { color: realColor('var(--border)', dark ? '#17213b' : '#edf0f8'), type: 'dashed' as const } },
 });
 export const tooltip = (dark: boolean) => ({
   backgroundColor: dark ? 'rgba(14,22,41,0.95)' : 'rgba(255,255,255,0.97)',
@@ -287,7 +299,7 @@ export function RegistrationsStudio({ rows, label }: { rows: Row[]; label: strin
             className={cn(
               'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition',
               view === k
-                ? 'bg-gradient-to-r from-[#4f5bd5] to-[#a855f7] text-white shadow-[0_6px_14px_-6px_rgba(99,102,241,0.8)]'
+                ? 'bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-[0_6px_14px_-6px_rgba(99,102,241,0.8)]'
                 : 'text-fg-2 hover:bg-surface hover:text-fg',
             )}
           >
@@ -310,6 +322,14 @@ export const CAT_TONES: [string, string][] = [
   ['#d8b4fe', '#9333ea'],
   ['#fde047', '#ca8a04'],
 ];
+const CAT_VARS: Record<number, string> = { 0: '--v1', 1: '--v3', 5: '--v2' };
+/** The same tones for a legend swatch in the page, where theme variables work directly. */
+export function catFill(i: number) {
+  const n = i % CAT_TONES.length;
+  const v = CAT_VARS[n];
+  const [a, b] = v ? [`var(${v}-soft)`, `var(${v}-ink)`] : CAT_TONES[n]!;
+  return `linear-gradient(135deg, ${a}, ${b})`;
+}
 
 /** Audience segments as a radial bar swirl. Suppressed cells draw as zero and say so in the tooltip. */
 export function SegmentSwirl({
@@ -372,7 +392,7 @@ export function SegmentSwirl({
             <span
               className="size-2.5 shrink-0 rounded-full"
               style={{
-                background: `linear-gradient(135deg, ${CAT_TONES[i % CAT_TONES.length]![0]}, ${CAT_TONES[i % CAT_TONES.length]![1]})`,
+                background: catFill(i),
               }}
               aria-hidden
             />

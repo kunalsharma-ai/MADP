@@ -60,7 +60,7 @@ export function MemberEngagement({
   canEdit: boolean;
   path: string;
 }) {
-  const [from, to] = PANEL_TONES[brand] ?? ['#818cf8', '#6366f1'];
+  const [from, to] = PANEL_TONES[brand] ?? ['var(--v1-soft)', 'var(--v1)'];
   const rate = e.surveys.completeRate === null ? null : Math.round(e.surveys.completeRate * 100);
   const completes = e.surveys.byStatus.complete ?? 0;
   const terminates = e.surveys.byStatus.terminate ?? 0;

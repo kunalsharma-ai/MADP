@@ -31,10 +31,10 @@ interface Rules {
 }
 
 const TABS = [
-  ['questions', 'Questions', MessageCircleQuestion, '#818cf8', '#6366f1'],
+  ['questions', 'Questions', MessageCircleQuestion, 'var(--v1-soft)', 'var(--v1)'],
   ['rules', 'Show-when rules', GitBranch, '#34d399', '#059669'],
   ['versions', 'Versions', History, '#fbbf24', '#f97316'],
-  ['translations', 'Translations', Languages, '#f472b6', '#db2777'],
+  ['translations', 'Translations', Languages, 'var(--v3-soft)', 'var(--v3-ink)'],
   ['import', 'Import and export', FileSpreadsheet, '#38bdf8', '#0284c7'],
 ] as const;
 

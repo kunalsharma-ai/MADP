@@ -12,7 +12,6 @@ import {
   GitBranch,
   Languages,
   ListChecks,
-  Loader2,
   PenLine,
   Plus,
   Save,
@@ -28,6 +27,7 @@ import { questionPreviewAction } from '../actions';
 import { KINDS, hasChoices, isTeen, kindOf, natural, segmentName, segmentTone, typeMeta } from '../bank-meta';
 import { TranslationEditor } from './translation-editor';
 import { BigOptionList } from './big-option-list';
+import { MadpSpin } from '@/components/madp-logo';
 
 export interface QuestionData {
   name: string;
@@ -93,10 +93,10 @@ const TYPE_CHOICES: [string, string][] = [
 const BASE_SEGMENTS = ['b2c', 'b2b', 'minor', 'b2c-minor'];
 const SUBJECTS = ['tobacco', 'nicotine', 'alcohol', 'health', 'cosmetic', 'vehicle'];
 const STEPS: [string, string, LucideIcon, string, string][] = [
-  ['wording', 'Wording', PenLine, '#818cf8', '#6366f1'],
+  ['wording', 'Wording', PenLine, 'var(--v1-soft)', 'var(--v1)'],
   ['answers', 'Answers', ListChecks, '#34d399', '#059669'],
   ['rules', 'Who & when', GitBranch, '#fbbf24', '#f97316'],
-  ['translations', 'Translations', Languages, '#f472b6', '#db2777'],
+  ['translations', 'Translations', Languages, 'var(--v3-soft)', 'var(--v3-ink)'],
 ];
 
 let nextKey = 1;
@@ -433,7 +433,7 @@ export function QuestionEditor({
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    className="btn-shine inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] px-3.5 py-2 text-sm font-medium text-white"
+                    className="btn-shine inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] px-3.5 py-2 text-sm font-medium text-white"
                     onClick={() => {
                       setOpts(fromLines(paste));
                       setPaste(null);
@@ -724,7 +724,7 @@ export function QuestionEditor({
               </Field>
             </div>
             {teen ? (
-              <p className="flex items-center gap-2 rounded-xl bg-[#fdf2f8] px-4 py-2.5 text-[12.5px] text-[#9d174d]">
+              <p className="flex items-center gap-2 rounded-xl bg-[var(--p3)] px-4 py-2.5 text-[12.5px] text-[#9d174d]">
                 <ShieldCheck className="size-4 shrink-0" aria-hidden /> Teens see this question. The server
                 checks the teen safety rules again when you save.
               </p>
@@ -758,10 +758,10 @@ export function QuestionEditor({
               type="button"
               onClick={save}
               disabled={pending || problems.length > 0}
-              className="btn-shine inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#4f5bd5] to-[#8b5cf6] px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_16px_-8px_rgba(99,102,241,0.8)] transition hover:-translate-y-px disabled:opacity-50"
+              className="btn-shine inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_16px_-8px_rgba(99,102,241,0.8)] transition hover:-translate-y-px disabled:opacity-50"
             >
               {pending ? (
-                <Loader2 className="size-4 animate-spin" aria-hidden />
+                <MadpSpin className="size-4" />
               ) : (
                 <Save className="size-4" aria-hidden />
               )}
@@ -804,7 +804,7 @@ export function QuestionEditor({
                   >
                     <span
                       className={cn(
-                        'size-4 shrink-0 border-2 border-[#a5b4fc]',
+                        'size-4 shrink-0 border-2 border-[var(--v1-pale)]',
                         kindOf(type) === 'multi' ? 'rounded' : 'rounded-full',
                       )}
                       aria-hidden
@@ -832,7 +832,7 @@ export function QuestionEditor({
             )}
             <div className="mt-4 flex items-center gap-2">
               {flags.hasSkip ? <span className="text-[12px] text-[#6b7280] underline">Skip</span> : null}
-              <div className="h-9 flex-1 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#8b5cf6] text-center text-[12.5px] font-semibold leading-9 text-white">
+              <div className="h-9 flex-1 rounded-xl bg-gradient-to-r from-[var(--v1)] to-[var(--v2)] text-center text-[12.5px] font-semibold leading-9 text-white">
                 Next
               </div>
             </div>
@@ -903,7 +903,7 @@ function Toggle({
       <span
         className={cn(
           'mt-0.5 flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition',
-          on ? 'bg-gradient-to-r from-[#6366f1] to-[#8b5cf6]' : 'bg-surface-2 ring-1 ring-border',
+          on ? 'bg-gradient-to-r from-[var(--v1)] to-[var(--v2)]' : 'bg-surface-2 ring-1 ring-border',
         )}
         aria-hidden
       >

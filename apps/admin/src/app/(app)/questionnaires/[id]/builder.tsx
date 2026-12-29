@@ -13,7 +13,6 @@ import {
   CloudCheck,
   CornerDownRight,
   GripVertical,
-  Loader2,
   Plus,
   Redo2,
   RotateCcw,
@@ -39,6 +38,8 @@ import { cn } from '@/lib/cn';
 import { typeMeta } from '../../question-bank/bank-meta';
 import { fmtMinutes, secondsFor } from '../timing';
 import type { DraftDetail } from '../shared';
+import { mixIn } from '@/lib/look';
+import { MadpSpin } from '@/components/madp-logo';
 
 const REASON: Record<string, string> = {
   always: 'Always shown',
@@ -49,12 +50,12 @@ const REASON: Record<string, string> = {
   unknown: 'New here: save to load it',
 };
 const PAGE_TONES: [string, string][] = [
-  ['#818cf8', '#6366f1'],
+  ['var(--v1-soft)', 'var(--v1)'],
   ['#34d399', '#059669'],
   ['#fbbf24', '#f97316'],
-  ['#f472b6', '#db2777'],
+  ['var(--v3-soft)', 'var(--v3-ink)'],
   ['#38bdf8', '#0284c7'],
-  ['#a78bfa', '#7c3aed'],
+  ['var(--v2-soft)', 'var(--v2-ink)'],
 ];
 const AUTOSAVE_MS = 1500;
 
@@ -214,7 +215,7 @@ export function Builder({ draft }: { draft: DraftDetail }) {
           >
             {saving ? (
               <>
-                <Loader2 className="size-4 animate-spin" aria-hidden /> Saving…
+                <MadpSpin className="size-4" /> Saving…
               </>
             ) : dirty ? (
               <>
@@ -279,7 +280,7 @@ export function Builder({ draft }: { draft: DraftDetail }) {
             >
               <header
                 className="flex flex-wrap items-center gap-2 px-4 py-3"
-                style={{ backgroundImage: `linear-gradient(90deg, ${from}26, ${to}08)` }}
+                style={{ backgroundImage: `linear-gradient(90deg, ${mixIn(from, 15)}, ${mixIn(to, 3)})` }}
               >
                 <span
                   className="grid size-9 place-items-center rounded-xl text-[14px] font-bold text-white shadow-lift"
@@ -809,7 +810,7 @@ export function TryAsMember({ draft, spec }: { draft: DraftDetail; spec: DraftSp
         <div className="mx-auto mb-1 h-1.5 w-16 rounded-full bg-[#4b5563]" aria-hidden />
         <div className="flex max-h-[520px] min-h-[380px] flex-col rounded-[1.5rem] bg-gradient-to-b from-[#f8fafc] to-white">
           <div className="px-4 pt-3">
-            <div className="flex items-center justify-between text-[10.5px] font-semibold text-[#6366f1]">
+            <div className="flex items-center justify-between text-[10.5px] font-semibold text-[var(--v1)]">
               <span>
                 Page {at + 1} of {pages.length}
               </span>
@@ -817,7 +818,7 @@ export function TryAsMember({ draft, spec }: { draft: DraftDetail; spec: DraftSp
             </div>
             <div className="mt-1 h-1 overflow-hidden rounded-full bg-[#e5e7eb]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#6366f1] to-[#8b5cf6] transition-all"
+                className="h-full rounded-full bg-gradient-to-r from-[var(--v1)] to-[var(--v2)] transition-all"
                 style={{ width: `${((at + 1) / pages.length) * 100}%` }}
               />
             </div>
@@ -863,7 +864,7 @@ export function TryAsMember({ draft, spec }: { draft: DraftDetail; spec: DraftSp
                                 className={cn(
                                   'flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[12px] transition',
                                   on
-                                    ? 'border-[#6366f1] bg-[#eef2ff] text-[#3730a3]'
+                                    ? 'border-[var(--v1)] bg-[var(--p1)] text-[#3730a3]'
                                     : 'border-[#e5e7eb] bg-white text-[#111827]',
                                 )}
                               >
@@ -871,7 +872,7 @@ export function TryAsMember({ draft, spec }: { draft: DraftDetail; spec: DraftSp
                                   className={cn(
                                     'size-3.5 shrink-0 border-2',
                                     multi ? 'rounded' : 'rounded-full',
-                                    on ? 'border-[#6366f1] bg-[#6366f1]' : 'border-[#a5b4fc]',
+                                    on ? 'border-[var(--v1)] bg-[var(--v1)]' : 'border-[var(--v1-pale)]',
                                   )}
                                   aria-hidden
                                 />
@@ -908,7 +909,7 @@ export function TryAsMember({ draft, spec }: { draft: DraftDetail; spec: DraftSp
               type="button"
               disabled={at >= pages.length - 1}
               onClick={() => setPage(at + 1)}
-              className="flex h-9 flex-1 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-[#6366f1] to-[#8b5cf6] text-[12.5px] font-semibold text-white disabled:opacity-60"
+              className="flex h-9 flex-1 items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-[var(--v1)] to-[var(--v2)] text-[12.5px] font-semibold text-white disabled:opacity-60"
             >
               {at >= pages.length - 1 ? 'Last page' : 'Next'} <ChevronRight className="size-4" />
             </button>

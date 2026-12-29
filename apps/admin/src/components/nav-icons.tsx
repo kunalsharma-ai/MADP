@@ -134,16 +134,16 @@ export const ICONS = {
 
 /** One colour pair per screen, so every menu icon has its own tile. Picked from the menu order, stable across renders. */
 export const TINTS: [string, string][] = [
-  ['#6366f1', '#8b5cf6'],
-  ['#ec4899', '#f43f5e'],
+  ['var(--v1)', 'var(--v2)'],
+  ['var(--v3)', '#f43f5e'],
   ['#f97316', '#f59e0b'],
   ['#10b981', '#14b8a6'],
   ['#0ea5e9', '#3b82f6'],
-  ['#a855f7', '#d946ef'],
+  ['var(--v2)', 'var(--v2b)'],
   ['#eab308', '#f97316'],
   ['#06b6d4', '#10b981'],
   ['#ef4444', '#f97316'],
-  ['#3b82f6', '#6366f1'],
+  ['#3b82f6', 'var(--v1)'],
 ];
 const ORDER = NAV.flatMap((g) => g.items.map((i) => i.href));
 export function tintFor(href: string): [string, string] {

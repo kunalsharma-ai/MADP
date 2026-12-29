@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { mixIn } from '@/lib/look';
 
 const reduced = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -98,7 +99,7 @@ export function Ring({
           strokeLinecap="round"
           strokeDasharray={len}
           strokeDashoffset={len * (1 - share)}
-          style={{ ['--ring-len' as string]: len, filter: `drop-shadow(0 4px 8px ${from}55)` }}
+          style={{ ['--ring-len' as string]: len, filter: `drop-shadow(0 4px 8px ${mixIn(from, 33)})` }}
         />
       </svg>
       <div className="absolute inset-0 grid place-items-center">{children}</div>

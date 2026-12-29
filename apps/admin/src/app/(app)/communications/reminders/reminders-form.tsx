@@ -21,7 +21,7 @@ import { Toggle } from '@/components/toggle';
 import { Badge, btn, fmtDate, input } from '@/components/ui';
 
 const GROUPS: { key: ReminderCaseView['group']; title: string; icon: typeof Sparkles; tint: string }[] = [
-  { key: 'signup', title: 'Finish signing up', icon: KeyRound, tint: '#6366f1' },
+  { key: 'signup', title: 'Finish signing up', icon: KeyRound, tint: 'var(--v1)' },
   { key: 'profile', title: 'Complete the profile', icon: ListChecks, tint: '#0ea5e9' },
   { key: 'surveys', title: 'Surveys waiting', icon: Sparkles, tint: '#10b981' },
   { key: 'rewards', title: 'Rewards and streaks', icon: Gift, tint: '#f59e0b' },
@@ -115,7 +115,7 @@ export function RemindersForm({
       aria-label="Reminder rules"
       className="mb-4 overflow-hidden rounded-2xl border border-border bg-surface shadow-soft"
     >
-      <div className="flex flex-wrap items-center gap-2 bg-gradient-to-r from-[#6366f1] via-[#0ea5e9] to-[#10b981] px-5 py-3 text-white">
+      <div className="flex flex-wrap items-center gap-2 bg-gradient-to-r from-[var(--v1)] via-[#0ea5e9] to-[#10b981] px-5 py-3 text-white">
         <BellRing className="size-4" aria-hidden />
         <h2 className="text-[15px] font-bold">Reminders for {brand.toUpperCase()}</h2>
         <TopicInfo
