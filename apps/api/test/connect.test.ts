@@ -108,6 +108,8 @@ function fakeConnect() {
     badgesOn: true,
     customBadges: true,
     verificationOn: true,
+    segments: ['consumer', 'professional', 'healthcare', 'caregiver', 'patient'],
+    peopleFilters: ['countries', 'status', 'skills'],
   };
   const check = {
     id: `${'a'.repeat(24)}:cardiologist`,
@@ -1434,6 +1436,17 @@ describe('Connect, run from MADP', () => {
         before: { customBadges: true },
         after: { customBadges: false },
       });
+    });
+
+    it('take a tab and a filter out of the Network', async () => {
+      const b = { segments: ['consumer', 'professional'], peopleFilters: ['countries'], reason: REASON };
+      await call('patch', '/profiles/switches', b).expect(200);
+      expect(sc.options).toMatchObject({ segments: b.segments, peopleFilters: ['countries'] });
+      expect(await audit('connect.profiles.switches')).toMatchObject({
+        before: { peopleFilters: ['countries', 'status', 'skills'] },
+        after: { segments: b.segments },
+      });
+      await call('patch', '/profiles/switches', { ...b, segments: ['teen'] }).expect(400);
     });
 
     it('check a title with a reason, and show who decided', async () => {

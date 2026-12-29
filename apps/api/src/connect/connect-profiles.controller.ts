@@ -65,10 +65,10 @@ export class ConnectProfilesController {
     @Req() req: Request,
   ) {
     const { reason, ...patch } = b;
-    const { badgesOn, customBadges, verificationOn } = await this.connect.profileOptions(p.id);
+    const was = await this.connect.profileOptions(p.id);
     await this.connect.saveProfileOptions(p.id, patch);
     await this.log(req, 'switches', {
-      before: { badgesOn, customBadges, verificationOn },
+      before: Object.fromEntries(Object.keys(patch).map((k) => [k, was[k as keyof typeof patch]])),
       after: patch,
       reason,
     });

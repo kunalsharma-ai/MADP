@@ -5,12 +5,14 @@ import {
   CONNECT_ATTRIBUTE_GROUPS,
   CONNECT_BADGE_COLORS,
   CONNECT_BADGE_MEANINGS,
+  CONNECT_PEOPLE_FILTERS,
   connectOptionId,
   type ConnectAttribute,
   type ConnectAttributeGroup,
   type ConnectBadgeColor,
   type ConnectBadgeMeaning,
   type ConnectBadgeOption,
+  type ConnectPeopleFilter,
   type ConnectProfileOptions,
   type ConnectTitleCheck,
 } from '@madp/contracts';
@@ -69,6 +71,60 @@ export function ProfileSwitches({ o, ro }: { o: ConnectProfileOptions; ro: boole
         <SaveBar
           pending={pending}
           changed={JSON.stringify(v) !== JSON.stringify(was)}
+          onSave={(reason, clear) => run(() => profileSwitchesAction({ ...v, reason }), 'Saved', clear)}
+        />
+      )}
+    </Card>
+  );
+}
+
+const FILTERS = Object.entries(CONNECT_PEOPLE_FILTERS) as [ConnectPeopleFilter, string][];
+/** The tabs and filters people see in the Network. */
+export function NetworkChoices({ o, ro }: { o: ConnectProfileOptions; ro: boolean }) {
+  const { pending, run } = useChange();
+  const was = { segments: o.segments, peopleFilters: o.peopleFilters };
+  const [v, set] = useState(was);
+  const sorted = (x: typeof was) => JSON.stringify([[...x.segments].sort(), [...x.peopleFilters].sort()]);
+  return (
+    <Card>
+      <CardHeader
+        title="Network: tabs and filters"
+        hint="Caregivers and Patients only ever show members who said yes to it themselves. Teens have no tab. A filter you take away is closed on the server too."
+      />
+      <div className="grid gap-5 px-5 py-4 md:grid-cols-2">
+        <fieldset disabled={ro}>
+          <legend className={label}>Tabs</legend>
+          <div className="flex flex-wrap gap-2">
+            {GROUPS.map(([k, name]) => (
+              <Chip
+                key={k}
+                on={v.segments.includes(k)}
+                onClick={() => set({ ...v, segments: flip(v.segments, k) })}
+              >
+                {name}
+              </Chip>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset disabled={ro}>
+          <legend className={label}>Filters</legend>
+          <div className="flex flex-wrap gap-2">
+            {FILTERS.map(([k, name]) => (
+              <Chip
+                key={k}
+                on={v.peopleFilters.includes(k)}
+                onClick={() => set({ ...v, peopleFilters: flip(v.peopleFilters, k) })}
+              >
+                {name}
+              </Chip>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+      {ro ? null : (
+        <SaveBar
+          pending={pending}
+          changed={sorted(v) !== sorted(was)}
           onSave={(reason, clear) => run(() => profileSwitchesAction({ ...v, reason }), 'Saved', clear)}
         />
       )}

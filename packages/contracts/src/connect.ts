@@ -535,10 +535,31 @@ export const ConnectBadgeSave = z.strictObject({
   reason: Reason,
 });
 export type ConnectBadgeSave = z.input<typeof ConnectBadgeSave>;
+/** What people can narrow the Network down by, in SampConnect's order. */
+export const CONNECT_PEOPLE_FILTERS = {
+  attributes: 'Attribute or role',
+  status: 'Status (hiring, open to work…)',
+  countries: 'Country',
+  regions: 'State',
+  cities: 'City',
+  industries: 'Industry',
+  experience: 'Experience',
+  skills: 'Skill or interest',
+  languages: 'Language',
+  school: 'School',
+  company: 'Company (SampConnect app only)',
+  verified: 'Checked titles only',
+} as const;
+export type ConnectPeopleFilter = keyof typeof CONNECT_PEOPLE_FILTERS;
+const peopleFilters = Object.keys(CONNECT_PEOPLE_FILTERS) as [ConnectPeopleFilter];
+
 export const ConnectProfileSwitches = z.strictObject({
   badgesOn: z.boolean().optional(),
   customBadges: z.boolean().optional(),
   verificationOn: z.boolean().optional(),
+  /** The tabs and the filters of the Network. */
+  segments: z.array(z.enum(attributeGroups)).optional(),
+  peopleFilters: z.array(z.enum(peopleFilters)).optional(),
   reason: Reason,
 });
 export type ConnectProfileSwitches = z.infer<typeof ConnectProfileSwitches>;
@@ -564,6 +585,8 @@ export interface ConnectProfileOptions {
   badgesOn: boolean;
   customBadges: boolean;
   verificationOn: boolean;
+  segments: ConnectAttributeGroup[];
+  peopleFilters: ConnectPeopleFilter[];
 }
 
 /** Somebody asks to have a title checked; `note` is what they wrote about it. */

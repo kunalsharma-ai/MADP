@@ -31,7 +31,7 @@ import {
   pill,
 } from '@/components/ui';
 import { PersonAction, ReportActions, ReportMedia } from './people-actions';
-import { AttributeList, BadgeList, ProfileSwitches, TitleChecks } from './profiles';
+import { AttributeList, BadgeList, NetworkChoices, ProfileSwitches, TitleChecks } from './profiles';
 import { AutoSwitch, ConnectionForm, PanelForm, RulesForm, RunButtons, SegmentCard } from './settings';
 
 export const metadata: Metadata = { title: 'SampConnect' };
@@ -413,6 +413,11 @@ async function Profiles({ canEdit }: { canEdit: boolean }) {
       {canEdit ? <TitleChecks items={checks} /> : null}
       <ProfileSwitches
         key={JSON.stringify([options.badgesOn, options.customBadges, options.verificationOn])}
+        o={options}
+        ro={!canEdit}
+      />
+      <NetworkChoices
+        key={JSON.stringify([options.segments, options.peopleFilters])}
         o={options}
         ro={!canEdit}
       />
