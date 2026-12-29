@@ -14,6 +14,7 @@ import {
   ServiceCountsRequest,
   Supply360MembersQuery,
   Supply360Release,
+  SurveyQuestionAnswer,
 } from '@madp/contracts';
 import { CurrentPrincipal, Public, RequirePermissions } from '../auth/decorators.js';
 import type { Principal } from '../auth/auth.types.js';
@@ -23,6 +24,7 @@ import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { CurrentService, RequireScope, ServiceAuthGuard, type ServicePrincipal } from './service-auth.guard.js';
 import { SurveyCards } from './survey-cards.js';
 import { SurveyInvites } from './survey-invites.js';
+import { SurveyQuestions } from './survey-questions.js';
 import { Supply360Service } from './supply360.service.js';
 
 /**
@@ -39,6 +41,7 @@ export class Supply360Controller {
     private readonly invites: SurveyInvites,
     private readonly cards: SurveyCards,
     private readonly registry: ConnectorRegistry,
+    private readonly questions: SurveyQuestions,
   ) {}
 
   @RequireScope('attributes.read')
@@ -126,6 +129,18 @@ export class Supply360Controller {
   @HttpCode(200)
   rewards(@CurrentService() svc: ServicePrincipal, @Body(new ZodPipe(RewardDecisions)) b: RewardDecisions) {
     return this.cards.rewards(svc, b);
+  }
+
+  /** Supply360's answer to a member's survey question: a draft reply on the ticket, for a MADP agent to send. */
+  @RequireScope('invitations.send')
+  @Post('questions/:id/answer')
+  @HttpCode(200)
+  answerQuestion(
+    @CurrentService() svc: ServicePrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body(new ZodPipe(SurveyQuestionAnswer)) b: SurveyQuestionAnswer,
+  ) {
+    return this.questions.answer(svc, id, b);
   }
 
   /** Supply360 renamed, held, resumed or closed a project: cards and waiting mails follow. */

@@ -3006,3 +3006,42 @@ export const specialEventRuns = pgTable('special_event_run', {
   /** When it last worked. */
   okAt: timestamp('ok_at', { withTimezone: true }),
 });
+
+/**
+ * A member's question about a Supply360 survey, raised as a support ticket about that survey (its `survey_ref` is the
+ * survey card's key or the invitation id). Supply360 gets the question without the member's identity (by its own
+ * invitation id) so it can tell the client; Supply360's answer becomes a draft reply on the ticket that a MADP agent
+ * sends (29 Dec 2026).
+ */
+export const surveyQuestions = pgTable(
+  'survey_question',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => serviceClients.id),
+    ticketId: bigint('ticket_id', { mode: 'number' })
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: 'cascade' }),
+    invitationId: uuid('invitation_id')
+      .notNull()
+      .references(() => surveyInvitations.id),
+    projectRef: text('project_ref').notNull(),
+    panel: text('panel').notNull(),
+    /** The member's words with e-mail addresses and phone numbers taken out. */
+    question: text('question').notNull(),
+    askedAt: timestamp('asked_at', { withTimezone: true }).notNull().defaultNow(),
+    reportedAt: timestamp('reported_at', { withTimezone: true }),
+    reportAttempts: integer('report_attempts').notNull().default(0),
+    nextReportAt: timestamp('next_report_at', { withTimezone: true }).notNull().defaultNow(),
+    reportError: text('report_error'),
+    answer: text('answer'),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    draftId: uuid('draft_id'),
+  },
+  (t) => [
+    uniqueIndex('survey_question_ticket_key').on(t.ticketId),
+    index('survey_question_report_idx').on(t.clientId, t.reportedAt, t.nextReportAt),
+  ],
+);
