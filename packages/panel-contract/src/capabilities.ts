@@ -371,6 +371,14 @@ export const CAPABILITIES = {
       'MADP sends the calendar of special events (dates, countries, dashboards, colours and animation as data) for the coming months. The panel keeps it and its member site shows the right event by itself, on the member’s own local day, also while MADP is away. A member can hide an event, all religious and cultural days, or all themes.',
     surface: 'admin',
   },
+  // ---- Connect, the SampConnect module (since 1.20.0) --------------------------------------------------------------
+  'admin.connect': {
+    title: 'Connect in the member dashboards',
+    purpose:
+      'The panel shows one Connect entry in its dashboards and opens SampConnect for the signed-in member, without another sign-up. MADP sets the switch, the address, the launch key, the segments and the notice, and reads which members saw the notice, opted out, or have a parent’s yes.',
+    surface: 'admin',
+    personal: true,
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -412,6 +420,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.messages.styles',
   'admin.social_rewards',
   'admin.event_themes',
+  'admin.connect',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(

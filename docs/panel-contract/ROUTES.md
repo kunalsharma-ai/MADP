@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.19.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.20.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -42,6 +42,16 @@ Members write to the panel's team from the Messages page of the member area. MAD
 | POST | `/api/v1/admin/chat/threads/{id}/read` | either | yes | yes | Mark the member's messages read by the team. Answers {id, unread: 0, teamReadAt} |
 | POST | `/api/v1/admin/chat/threads/{id}/status` | either | yes | yes | Set the status: body {status: open|waiting|closed}. Answers {before {status}, after {status}} |
 | GET | `/api/v1/admin/chat/members/{id}` | either |  | yes | One member's conversation, if any: {thread: the conversation as in GET chat/threads/{id}, or null} |
+
+## `admin.connect` Connect in the member dashboards
+
+The panel shows one Connect entry in its dashboards and opens SampConnect for the signed-in member, without another sign-up. MADP sets the switch, the address, the launch key, the segments and the notice, and reads which members saw the notice, opted out, or have a parent’s yes.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/connect/settings` | either |  | yes | What the panel runs with: {live, url, keySet, listing (join|notice), noticeDays, notice {title, message}, categories (its own values that see Connect), guardianMails, counts {noticed, optedOut, guardianYes, guardianNo}, updatedBy, updatedAt, reason}. The key is never answered. Not live until MADP switches it on |
+| PUT | `/api/v1/admin/connect/settings` | either | yes | yes | Save everything: body {live, url, key?, listing, noticeDays, notice {title, message}, categories, guardianMails, reason}. A left-out key stays; live without a key answers 400 `no_key`. While live, the dashboards show one Connect entry to these categories, and the panel’s backend asks `<url>/api/v1/panel-network/launch` with the key to open it. Answers the same shape as GET |
+| GET | `/api/v1/admin/connect/members` | either |  | yes | Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, guardianConsentAt, guardianDeclinedAt, changedAt}]}. since gives those changed at or after that moment. No names or contact details |
 
 ## `admin.content` Content and legal pages
 

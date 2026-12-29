@@ -82,7 +82,11 @@ import { MailersService } from './mailers/mailers.service.js';
 import { ProfileRecoveryDrafts } from './mailers/profile-recovery.js';
 import { MailersController } from './mailers/mailers.controller.js';
 import { ServiceAuthGuard } from './supply360/service-auth.guard.js';
-import { ServiceClientsController, Supply360Controller, Supply360ProjectsController } from './supply360/supply360.controller.js';
+import {
+  ServiceClientsController,
+  Supply360Controller,
+  Supply360ProjectsController,
+} from './supply360/supply360.controller.js';
 import { AdminsController } from './admins/admins.controller.js';
 import { AdminsService } from './admins/admins.service.js';
 import { BrandsController } from './brands/brands.controller.js';
@@ -116,6 +120,9 @@ import { SupportAdminController } from './panel-admin/support-admin.controller.j
 import { SocialFollowsController } from './panel-admin/social-follows.controller.js';
 import { SocialLinkCheck } from './panel-admin/social-link-check.js';
 import { SocialRewardsController } from './panel-admin/social-rewards.controller.js';
+import { ConnectController } from './connect/connect.controller.js';
+import { ConnectSupportController } from './connect/connect-support.controller.js';
+import { Connect } from './connect/connect.service.js';
 import { SocialRewards } from './panel-admin/social-rewards.service.js';
 import { RatingsController } from './panel-admin/ratings.controller.js';
 import { ChatController } from './panel-admin/chat.controller.js';
@@ -206,6 +213,8 @@ export class AppModule {
         QualityThresholdsController,
         SocialFollowsController,
         SocialRewardsController,
+        ConnectSupportController,
+        ConnectController,
         RatingsController,
         ChatController,
         ReportsController,
@@ -239,6 +248,7 @@ export class AppModule {
         AccountActions,
         SocialLinkCheck,
         SocialRewards,
+        Connect,
         GuardianReminders,
         MemberTypes,
         MemberTagStore,

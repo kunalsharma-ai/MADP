@@ -230,6 +230,8 @@ export const sourceIdentities = pgTable(
     firstNameEnc: text('first_name_enc'),
     lastNameEnc: text('last_name_enc'),
     dateOfBirthEnc: text('date_of_birth_enc'),
+    /** Path of the member's photo on the panel's storage; the picture itself is never kept here. */
+    photoPathEnc: text('photo_path_enc'),
     emailVerification: verificationState('email_verification').notNull().default('unverified'),
     phoneVerification: verificationState('phone_verification').notNull().default('unverified'),
     qualityScore: integer('quality_score'),
@@ -2043,6 +2045,136 @@ export const socialRewards = pgTable(
     index('social_reward_account_idx').on(t.dataMode, t.accountHash),
     index('social_reward_shot_idx').on(t.dataMode, t.shotHash),
   ],
+);
+
+/**
+ * Connect (SampConnect) in the panels' dashboards, run from MADP. One row holds the installation, its key (encrypted)
+ * and MADP's own switches; everything members can do there is a setting of the installation itself.
+ */
+export const connectSettings = pgTable('connect_setting', {
+  id: text('id').primaryKey().default('connect'),
+  baseUrl: text('base_url'),
+  keyEnc: text('key_enc'),
+  nameStyle: text('name_style').notNull().default('full'),
+  /** New and changed members get their account by themselves. Off until an admin switches it on. */
+  auto: boolean('auto').notNull().default(false),
+  /** The key MADP opens Connect with for its own staff. */
+  staffKeyEnc: text('staff_key_enc'),
+  /** Admins who opened Connect, so their account there closes when their MADP account does. */
+  staff: uuid('staff')
+    .array()
+    .notNull()
+    .default(sql`'{}'::uuid[]`),
+  updatedBy: uuid('updated_by'),
+  updatedAt: updated(),
+});
+
+/** One panel's part in Connect: the switch, how its members are listed, the notice, its launch key. */
+export const connectPanels = pgTable('connect_panel', {
+  panel: text('panel')
+    .primaryKey()
+    .references(() => panels.code),
+  enabled: boolean('enabled').notNull().default(false),
+  listing: text('listing').notNull(),
+  origins: text('origins').array().notNull(),
+  noticeTitle: text('notice_title').notNull(),
+  noticeMessage: text('notice_message').notNull(),
+  guardianMails: boolean('guardian_mails').notNull().default(false),
+  privacyPageUpdated: boolean('privacy_page_updated').notNull().default(false),
+  keyEnc: text('key_enc'),
+  /** Members' answers on the panel are read from here on. */
+  readUntil: timestamp('read_until', { withTimezone: true }),
+  readAt: timestamp('read_at', { withTimezone: true }),
+  problem: text('problem'),
+  updatedBy: uuid('updated_by'),
+  updatedAt: updated(),
+});
+
+/**
+ * A member type in Connect. SampConnect only learns the neutral code (g3), never the name, because "patient" or
+ * "caregiver" would tell something about a person's health.
+ */
+export const connectSegments = pgTable(
+  'connect_segment',
+  {
+    segment: text('segment')
+      .primaryKey()
+      .references(() => audienceSegments.key),
+    no: integer('no').generatedAlwaysAsIdentity().notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    sectionsOff: text('sections_off')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    updatedBy: uuid('updated_by'),
+    updatedAt: updated(),
+  },
+  (t) => [uniqueIndex('connect_segment_no_idx').on(t.no)],
+);
+
+/** One person's account in Connect: what was sent last and what became of it. No names; MADP already has those. */
+export const connectAccounts = pgTable(
+  'connect_account',
+  {
+    personId: uuid('person_id').primaryKey(),
+    dataMode: dataMode('data_mode').notNull(),
+    audience: text('audience').notNull(),
+    /** pending, done, failed or held (MADP can't tell the age or the member type yet). */
+    sync: text('sync').notNull().default('pending'),
+    /** As SampConnect answered: listed, waiting, left, teen, guardian, suspended or off. */
+    state: text('state'),
+    /** Should the account be open? False closes one that exists. */
+    active: boolean('active').notNull().default(true),
+    /** [{panel, memberId}] */
+    accounts: jsonb('accounts').$type<{ panel: string; memberId: string }[]>().notNull(),
+    segments: text('segments').array().notNull(),
+    /** What was last accepted, so an unchanged person isn't sent again. */
+    sentHash: text('sent_hash'),
+    problem: text('problem'),
+    attempts: integer('attempts').notNull().default(0),
+    nextTryAt: timestamp('next_try_at', { withTimezone: true }),
+    syncedAt: timestamp('synced_at', { withTimezone: true }),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [
+    index('connect_account_sync_idx').on(t.dataMode, t.sync),
+    index('connect_account_state_idx').on(t.dataMode, t.state),
+    index('connect_account_accounts_idx').using('gin', t.accounts),
+  ],
+);
+
+/** What a member (or a teen's parent) answered about Connect on a panel. The panel is where they say it. */
+export const connectAnswers = pgTable(
+  'connect_answer',
+  {
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel').notNull(),
+    memberId: text('member_id').notNull(),
+    noticeAt: timestamp('notice_at', { withTimezone: true }),
+    optedOutAt: timestamp('opted_out_at', { withTimezone: true }),
+    guardianConsentAt: timestamp('guardian_consent_at', { withTimezone: true }),
+    guardianDeclinedAt: timestamp('guardian_declined_at', { withTimezone: true }),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.dataMode, t.panel, t.memberId] })],
+);
+
+/** Every run over the members: dry runs, the ones an admin started, and the automatic ones that changed something. */
+export const connectRuns = pgTable(
+  'connect_run',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    kind: text('kind').notNull(),
+    status: text('status').notNull().default('running'),
+    counts: jsonb('counts').$type<Record<string, number>>().notNull().default({}),
+    error: text('error'),
+    startedBy: uuid('started_by'),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [index('connect_run_started_idx').on(t.startedAt)],
 );
 
 /**

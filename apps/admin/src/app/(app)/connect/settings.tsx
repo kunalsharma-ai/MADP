@@ -1,0 +1,473 @@
+'use client';
+
+import { useState } from 'react';
+import {
+  CONNECT_SECTIONS,
+  TEEN_CONNECT_SECTIONS,
+  type ConnectOverview,
+  type ConnectPanelView,
+  type ConnectRules,
+  type ConnectSection,
+} from '@madp/contracts';
+import {
+  autoAction,
+  panelKeyAction,
+  retryAction,
+  runAction,
+  saveConnectionAction,
+  savePanelAction,
+  saveRulesAction,
+  saveSegmentAction,
+} from '@/app/connect-actions';
+import { Toggle, ToggleLabel } from '@/components/toggle';
+import { Badge, Card, CardHeader, btn, fmt, fmtDate, input } from '@/components/ui';
+import { AskReason, Chip, SaveBar, flip, useChange } from './parts';
+
+const SECTIONS = Object.entries(CONNECT_SECTIONS) as [ConnectSection, string][];
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+export function RunButtons({ failed, running }: { failed: number; running: boolean }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <AskReason
+        label="Dry run"
+        done="Counting. Nothing is written."
+        disabled={running}
+        work={(reason) => runAction('dry_run', reason)}
+      />
+      <AskReason
+        primary
+        label="Make the accounts"
+        done="Started. The counts below follow."
+        disabled={running}
+        work={(reason) => runAction('provision', reason)}
+      />
+      {failed ? (
+        <AskReason
+          label={`Try ${fmt(failed)} failed again`}
+          done="Started again"
+          disabled={running}
+          work={(reason) => retryAction(reason)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function AutoSwitch({ on }: { on: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Toggle on={on} readOnly label="New members get an account by themselves" />
+      <ToggleLabel on={on} />
+      <AskReason
+        label={on ? 'Switch off' : 'Switch on'}
+        done={on ? 'Off. New members wait.' : 'On. New members get their account within five minutes.'}
+        work={(reason) => autoAction(!on, reason)}
+      />
+    </div>
+  );
+}
+
+export function ConnectionForm({ view, ro }: { view: ConnectOverview['connection']; ro: boolean }) {
+  const { pending, run } = useChange();
+  const [baseUrl, setBaseUrl] = useState(view.baseUrl ?? '');
+  const [key, setKey] = useState('');
+  const [nameStyle, setNameStyle] = useState(view.nameStyle);
+  const changed = baseUrl !== (view.baseUrl ?? '') || key !== '' || nameStyle !== view.nameStyle;
+  return (
+    <Card>
+      <CardHeader
+        title="Where SampConnect runs"
+        hint="The separate SampConnect installation for the panels. Its key is kept encrypted and never shown."
+        action={
+          view.keySet ? (
+            <Badge tone={view.reachable ? 'teal' : 'danger'}>
+              {view.reachable ? 'Connected' : 'No answer'}
+            </Badge>
+          ) : (
+            <Badge tone="neutral">Not connected</Badge>
+          )
+        }
+      />
+      <div className="grid gap-4 px-5 py-4 md:grid-cols-3">
+        <label className="block text-[13px] font-medium">
+          Address
+          <input
+            className={`${input} mt-1`}
+            disabled={ro}
+            value={baseUrl}
+            placeholder="https://connect.example.com"
+            onChange={(e) => setBaseUrl(e.target.value.trim())}
+          />
+        </label>
+        <label className="block text-[13px] font-medium">
+          MADP’s key
+          <input
+            className={`${input} mt-1`}
+            disabled={ro}
+            type="password"
+            autoComplete="off"
+            value={key}
+            placeholder={view.keySet ? 'Saved. Type to replace it' : 'PANEL_NETWORK_KEY'}
+            onChange={(e) => setKey(e.target.value.trim())}
+          />
+        </label>
+        <label className="block text-[13px] font-medium">
+          Names in SampConnect
+          <select
+            className={`${input} mt-1`}
+            disabled={ro}
+            value={nameStyle}
+            onChange={(e) => setNameStyle(e.target.value === 'full' ? 'full' : 'initial')}
+          >
+            <option value="full">First and last name, as on the panel (Asha Devi)</option>
+            <option value="initial">First name and initial (Asha D.)</option>
+          </select>
+          <span className="mt-1 block text-[12.5px] font-normal text-muted">
+            Photo, city and country come along. E-mail, phone, date of birth, health and survey answers never
+            do. Of a teen only the first name.
+          </span>
+        </label>
+        {view.problem ? <p className="text-[12.5px] text-danger md:col-span-3">{view.problem}</p> : null}
+      </div>
+      {ro ? null : (
+        <SaveBar
+          pending={pending}
+          changed={changed}
+          onSave={(reason, clear) =>
+            run(
+              () => saveConnectionAction({ baseUrl, nameStyle, reason, ...(key ? { key } : {}) }),
+              'Saved. SampConnect took the key.',
+              () => {
+                setKey('');
+                clear();
+              },
+            )
+          }
+        />
+      )}
+    </Card>
+  );
+}
+
+export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
+  const { pending, run } = useChange();
+  const [d, setD] = useState(view);
+  const set = (v: Partial<ConnectRules>) => setD((x) => ({ ...x, ...v }));
+  const line = (
+    key: 'enabled' | 'connectionRequests' | 'messaging' | 'attachments',
+    title: string,
+    hint: string,
+  ) => (
+    <li className="flex items-center justify-between gap-4 px-5 py-3">
+      <div>
+        <p className="text-[13.5px] font-medium">{title}</p>
+        <p className="text-xs text-fg-3">{hint}</p>
+      </div>
+      <Toggle
+        on={d[key]}
+        readOnly={ro}
+        pending={d[key] !== view[key]}
+        label={title}
+        onClick={() => set({ [key]: !d[key] })}
+      />
+    </li>
+  );
+  const kb = Math.round(d.maxFileBytes / 1024);
+  const problem =
+    kb < 10 || kb > 1024
+      ? 'The file limit is between 10 and 1024 KB.'
+      : d.noticeDays < 1 || d.noticeDays > 90
+        ? 'The notice lasts 1 to 90 days.'
+        : null;
+  return (
+    <Card>
+      <CardHeader
+        title="What members can do"
+        hint="For every panel at once. SampConnect checks each of these again on its server. Voice and video calls do not exist here."
+      />
+      <ul className="divide-y divide-border">
+        {line(
+          'enabled',
+          'SampConnect is open',
+          'The main switch. Off: no dashboard shows it and nobody can open it. Nothing is deleted.',
+        )}
+        {line('connectionRequests', 'New connection requests', 'Off: people keep the connections they have.')}
+        {line(
+          'messaging',
+          'Messages',
+          'Only ever between two people who accepted a connection. A follow or a waiting request is not enough.',
+        )}
+        {line('attachments', 'Files in messages', 'Pictures, video, audio and documents.')}
+      </ul>
+      <div className="grid gap-4 border-t border-border px-5 py-4 md:grid-cols-2">
+        <label className="block text-[13px] font-medium">
+          Largest file (KB)
+          <input
+            type="number"
+            min={10}
+            max={1024}
+            className={`${input} num mt-1 max-w-40`}
+            disabled={ro}
+            value={kb || ''}
+            onChange={(e) => set({ maxFileBytes: Math.round(Number(e.target.value) * 1024) })}
+          />
+          <span className="mt-1 block text-xs font-normal text-fg-3">
+            1024 KB (1 MB) at most, for everyone.
+          </span>
+        </label>
+        <label className="block text-[13px] font-medium">
+          Days between the notice and being listed
+          <input
+            type="number"
+            min={1}
+            max={90}
+            className={`${input} num mt-1 max-w-40`}
+            disabled={ro}
+            value={d.noticeDays || ''}
+            onChange={(e) => set({ noticeDays: Number(e.target.value) })}
+          />
+          <span className="mt-1 block text-xs font-normal text-fg-3">
+            So people can say no before anyone sees them.
+          </span>
+        </label>
+        <fieldset className="md:col-span-2" disabled={ro}>
+          <legend className="mb-2 text-[13px] font-medium">Sections (the lit ones are on)</legend>
+          <div className="flex flex-wrap gap-2">
+            {SECTIONS.map(([k, name]) => (
+              <Chip
+                key={k}
+                on={!d.sectionsOff.includes(k)}
+                disabled={ro}
+                onClick={() => set({ sectionsOff: flip(d.sectionsOff, k) })}
+              >
+                {name}
+              </Chip>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="md:col-span-2" disabled={ro}>
+          <legend className="mb-2 text-[13px] font-medium">For teens, after a parent’s yes</legend>
+          <div className="flex flex-wrap gap-2">
+            {TEEN_CONNECT_SECTIONS.map((k) => (
+              <Chip
+                key={k}
+                on={d.teenSections.includes(k)}
+                disabled={ro}
+                onClick={() => set({ teenSections: flip(d.teenSections, k) })}
+              >
+                {k === 'games' ? 'Games against the computer' : 'Posts marked for teens'}
+              </Chip>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-fg-3">
+            Teens never see other people, never get messages and are never listed. That can’t be switched on.
+          </p>
+        </fieldset>
+      </div>
+      {ro ? null : (
+        <SaveBar
+          pending={pending}
+          changed={!same(d, view)}
+          problem={problem}
+          onSave={(reason, clear) => {
+            const patch = Object.fromEntries(
+              (Object.keys(d) as (keyof ConnectRules)[])
+                .filter((k) => !same(d[k], view[k]))
+                .map((k) => [k, d[k]]),
+            );
+            run(() => saveRulesAction({ ...patch, reason }), 'Saved for every panel', clear);
+          }}
+        />
+      )}
+    </Card>
+  );
+}
+
+export function SegmentCard({ s, ro }: { s: ConnectOverview['segments'][number]; ro: boolean }) {
+  const { pending, run } = useChange();
+  const [enabled, setEnabled] = useState(s.enabled);
+  const [off, setOff] = useState<ConnectSection[]>(s.sectionsOff);
+  const [open, setOpen] = useState(false);
+  const changed = enabled !== s.enabled || !same([...off].sort(), [...s.sectionsOff].sort());
+  return (
+    <li>
+      <div className="flex flex-wrap items-center gap-3 px-5 py-3">
+        <Toggle
+          on={enabled}
+          readOnly={ro}
+          pending={enabled !== s.enabled}
+          label={`${s.label} in SampConnect`}
+          onClick={() => setEnabled(!enabled)}
+        />
+        <p className="min-w-40 flex-1 text-[13.5px] font-medium">
+          {s.label}
+          <span className="ml-2 text-xs font-normal text-fg-3">
+            {fmt(s.people)} people{s.minors ? ' · teen side only' : ''}
+            {s.sectionsOff.length ? ` · ${s.sectionsOff.length} sections hidden` : ''}
+          </span>
+        </p>
+        {s.minors ? null : (
+          <button type="button" className={btn.ghost} aria-expanded={open} onClick={() => setOpen(!open)}>
+            Sections
+          </button>
+        )}
+      </div>
+      {open ? (
+        <div className="flex flex-wrap gap-2 px-5 pb-4">
+          {SECTIONS.map(([k, name]) => (
+            <Chip key={k} on={!off.includes(k)} disabled={ro} onClick={() => setOff(flip(off, k))}>
+              {name}
+            </Chip>
+          ))}
+        </div>
+      ) : null}
+      {changed && !ro ? (
+        <SaveBar
+          pending={pending}
+          onSave={(reason, clear) =>
+            run(
+              () => saveSegmentAction(s.key, { enabled, sectionsOff: off, reason }),
+              `Saved for ${s.label}`,
+              clear,
+            )
+          }
+        />
+      ) : null}
+    </li>
+  );
+}
+
+export function PanelForm({ p, ro }: { p: ConnectPanelView; ro: boolean }) {
+  const { pending, run } = useChange();
+  const first = {
+    enabled: p.enabled,
+    listing: p.listing,
+    origins: p.origins.join('\n'),
+    notice: p.notice,
+    guardianMails: p.guardianMails,
+    privacyPageUpdated: p.privacyPageUpdated,
+  };
+  const [d, setD] = useState(first);
+  const set = (v: Partial<typeof d>) => setD((x) => ({ ...x, ...v }));
+  const problem = d.enabled && !d.privacyPageUpdated ? 'Confirm the privacy page first.' : null;
+  const tick = (key: 'guardianMails' | 'privacyPageUpdated', text: string) => (
+    <label className="inline-flex items-start gap-2 text-[13px]">
+      <input
+        type="checkbox"
+        className="mt-0.5 accent-accent"
+        checked={d[key]}
+        disabled={ro}
+        onChange={() => set({ [key]: !d[key] })}
+      />
+      {text}
+    </label>
+  );
+  return (
+    <Card>
+      <CardHeader
+        title={p.name}
+        hint={
+          p.supported
+            ? `${fmt(p.people)} accounts · ${fmt(p.noticed)} saw the notice · ${fmt(p.optedOut)} said no · ${fmt(p.guardianYes)} parents said yes · read ${fmtDate(p.readAt)}`
+            : 'This panel’s build does not know SampConnect yet. Update it, then press Check contract on Panel connections.'
+        }
+        action={
+          <span className="inline-flex items-center gap-2">
+            <Toggle
+              on={d.enabled}
+              readOnly={ro}
+              pending={d.enabled !== p.enabled}
+              label={`SampConnect on ${p.name}`}
+              onClick={() => set({ enabled: !d.enabled })}
+            />
+            <ToggleLabel on={d.enabled} />
+          </span>
+        }
+      />
+      {p.problem ? <p className="px-5 pt-3 text-[12.5px] text-danger">{p.problem}</p> : null}
+      <div className="grid gap-4 px-5 py-4 md:grid-cols-2">
+        <label className="block text-[13px] font-medium">
+          Who is listed in the Network
+          <select
+            className={`${input} mt-1`}
+            disabled={ro || p.sensitive}
+            value={d.listing}
+            onChange={(e) => set({ listing: e.target.value === 'join' ? 'join' : 'notice' })}
+          >
+            <option value="notice">Adults, after a notice they can say no to</option>
+            <option value="join">Only who presses Join</option>
+          </select>
+          <span className="mt-1 block text-xs font-normal text-fg-3">
+            {p.sensitive
+              ? 'A health panel is always Join only, and nobody in SampConnect can see that someone comes from it.'
+              : 'Nobody in SampConnect sees which panel someone comes from.'}
+          </span>
+        </label>
+        <label className="block text-[13px] font-medium">
+          Addresses of the site (one per line)
+          <textarea
+            rows={3}
+            className={`${input} mt-1`}
+            disabled={ro}
+            value={d.origins}
+            onChange={(e) => set({ origins: e.target.value })}
+          />
+        </label>
+        <label className="block text-[13px] font-medium">
+          {d.listing === 'join' ? 'Invitation title' : 'Notice title'}
+          <input
+            className={`${input} mt-1`}
+            disabled={ro}
+            maxLength={80}
+            value={d.notice.title}
+            onChange={(e) => set({ notice: { ...d.notice, title: e.target.value } })}
+          />
+        </label>
+        <label className="block text-[13px] font-medium">
+          Text
+          <textarea
+            rows={4}
+            className={`${input} mt-1`}
+            disabled={ro}
+            maxLength={600}
+            value={d.notice.message}
+            onChange={(e) => set({ notice: { ...d.notice, message: e.target.value } })}
+          />
+        </label>
+        <div className="grid gap-2 md:col-span-2">
+          {tick('privacyPageUpdated', 'The panel’s published privacy page describes SampConnect')}
+          {tick('guardianMails', 'The panel may e-mail a parent when a teen asks for their yes')}
+        </div>
+      </div>
+      {ro ? null : (
+        <SaveBar
+          pending={pending}
+          changed={!same(d, first)}
+          problem={problem}
+          onSave={(reason, clear) =>
+            run(
+              () =>
+                savePanelAction(p.panel, {
+                  ...d,
+                  origins: d.origins.split(/\s+/).filter(Boolean),
+                  reason,
+                }),
+              `Saved for ${p.name}`,
+              clear,
+            )
+          }
+        />
+      )}
+      {!ro && p.keySet ? (
+        <div className="border-t border-border px-5 py-3">
+          <AskReason
+            label="New launch key"
+            done="The panel has its new key; the old one stopped."
+            work={(reason) => panelKeyAction(p.panel, reason)}
+          />
+        </div>
+      ) : null}
+    </Card>
+  );
+}
