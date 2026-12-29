@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { btn } from '@/components/ui';
@@ -15,10 +15,17 @@ export function SmallModal({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  // Escape only reaches the dialog when the focus is inside it.
+  useEffect(() => {
+    if (!box.current?.contains(document.activeElement)) box.current?.focus();
+  }, []);
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] grid place-items-center p-4"
+      ref={box}
+      tabIndex={-1}
+      className="fixed inset-0 z-[80] grid outline-none place-items-center p-4"
       role="dialog"
       aria-modal
       aria-label={title}

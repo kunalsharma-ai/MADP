@@ -1016,6 +1016,15 @@ const ADMIN: Record<string, ResourceSpec> = {
       POST: 'Move one submission: body {action, reason, points?, transactionId?}. check (submitted to under_verification, no reason needed), approve (needs points and transactionId), reject, resubmit (the member corrects it; both reasons are shown to the member), recheck (approved back to under_verification) and credit (points and transactionId as approved; only once dueAt has passed; adds the points once per transactionId, and is safe to send again). Answers {id, member, before {status}, after {status}, points, transactionId, credited}',
     },
   },
+  // special-event themes of the member dashboards (since 1.19.0)
+  eventThemes: {
+    path: `${A}/event-themes`,
+    capability: 'admin.event_themes',
+    methods: {
+      GET: 'What the panel holds now: {on, version, from, to, events (count), receivedAt, members {all, essential, off} (members per choice)}',
+      PUT: 'Replace the whole schedule: body {on, version (hash), from, to (YYYY-MM-DD), events [{id, name, category, level 1-4, tone, start, end, from, to, countries [], except [], audiences [], cultural, boost, greeting, message, theme}]}, at most 1500 events. The same version again changes nothing. No personal data. Answers the same shape as GET',
+    },
+  },
   // Connect, the SampConnect module in the member dashboards (since 1.20.0)
   connectSettings: {
     path: `${A}/connect/settings`,

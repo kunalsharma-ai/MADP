@@ -250,6 +250,10 @@
       "description": "Social Media Rewards. Members send the link or a screenshot of a post, reel, video, story, follow or share about the panel. MADP switches each activity on per segment and sets its points, reviews every submission, and releases the points after the waiting days with its own transaction id. The panel credits its points ledger once per transaction id."
     },
     {
+      "name": "admin.event_themes",
+      "description": "Special-event themes on the member dashboards. MADP sends the calendar of special events (dates, countries, dashboards, colours and animation as data) for the coming months. The panel keeps it and its member site shows the right event by itself, on the member’s own local day, also while MADP is away. A member can hide an event, all religious and cultural days, or all themes."
+    },
+    {
       "name": "admin.connect",
       "description": "Connect in the member dashboards. The panel shows one Connect entry in its dashboards and opens SampConnect for the signed-in member, without another sign-up. MADP sets the switch, the address, the launch key, the segments and the notice, and reads which members saw the notice, opted out, or have a parent’s yes."
     },
@@ -19553,6 +19557,176 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/event-themes": {
+      "get": {
+        "operationId": "admin.eventThemes.get",
+        "summary": "What the panel holds now: {on, version, from, to, events (count), receivedAt, members {all, essential, off} (members per choice)}",
+        "tags": [
+          "admin.event_themes"
+        ],
+        "x-madp-capability": "admin.event_themes",
+        "x-madp-writes": false,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "admin.eventThemes.put",
+        "summary": "Replace the whole schedule: body {on, version (hash), from, to (YYYY-MM-DD), events [{id, name, category, level 1-4, tone, start, end, from, to, countries [], except [], audiences [], cultural, boost, greeting, message, theme}]}, at most 1500 events. The same version again changes nothing. No personal data. Answers the same shape as GET",
+        "tags": [
+          "admin.event_themes"
+        ],
+        "x-madp-capability": "admin.event_themes",
+        "x-madp-writes": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [],
         "requestBody": {
           "required": false,
           "content": {

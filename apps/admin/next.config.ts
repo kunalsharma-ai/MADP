@@ -3,7 +3,7 @@ import type { NextConfig } from 'next';
 const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
-  transpilePackages: ['@madp/contracts'],
+  transpilePackages: ['@madp/contracts', '@madp/event-themes'],
   // Question bank imports go through a server action; the bank file is a few MB.
   experimental: { serverActions: { bodySizeLimit: '25mb' } },
   async headers() {

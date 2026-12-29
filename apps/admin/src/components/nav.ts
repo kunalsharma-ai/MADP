@@ -118,6 +118,12 @@ export const NAV: NavGroup[] = [
         brandScoped: true,
       },
       {
+        href: '/special-events',
+        label: 'Special events',
+        icon: 'PartyPopper',
+        permission: 'dashboard.read',
+      },
+      {
         href: '/segments',
         label: 'Segments & audiences',
         icon: 'Users',

@@ -617,6 +617,8 @@ export const PANEL_ADMIN_ROUTES = {
   socialRewards: adm('socialRewards'),
   socialReward: (id: string) => adm('socialReward', { id }),
   socialRewardStatus: (id: string) => adm('socialRewardStatus', { id }),
+  // special-event themes (contract 1.19.0, admin.event_themes)
+  eventThemes: adm('eventThemes'),
   // Connect in the member dashboards (contract 1.20.0, admin.connect)
   connectSettings: adm('connectSettings'),
   connectMembers: adm('connectMembers'),

@@ -105,6 +105,15 @@ Tasks, ideas, stories and streaks.
 | PUT | `/api/v1/admin/engagement/stories/{id}` | either | yes |  | Change a story |
 | GET | `/api/v1/admin/engagement/streaks` | either |  |  | Streak rules and counts |
 
+## `admin.event_themes` Special-event themes on the member dashboards
+
+MADP sends the calendar of special events (dates, countries, dashboards, colours and animation as data) for the coming months. The panel keeps it and its member site shows the right event by itself, on the member’s own local day, also while MADP is away. A member can hide an event, all religious and cultural days, or all themes.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/event-themes` | either |  |  | What the panel holds now: {on, version, from, to, events (count), receivedAt, members {all, essential, off} (members per choice)} |
+| PUT | `/api/v1/admin/event-themes` | either | yes |  | Replace the whole schedule: body {on, version (hash), from, to (YYYY-MM-DD), events [{id, name, category, level 1-4, tone, start, end, from, to, countries [], except [], audiences [], cultural, boost, greeting, message, theme}]}, at most 1500 events. The same version again changes nothing. No personal data. Answers the same shape as GET |
+
 ## `admin.experts` Expert verification
 
 Review B2B and HCP verification requests.

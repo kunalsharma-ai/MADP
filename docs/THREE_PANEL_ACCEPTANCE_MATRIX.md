@@ -43,6 +43,7 @@ panel admin API (`/api/v1/admin`) is one API on the shared backend (MFR `main`) 
 | Login pop-up for unfinished profiles: per segment, words, days, counts (`admin.profile_prompt`, contract 1.16.0) | 🟡 DEMO, `test/profile-prompt.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Social Media Rewards: section, 7-day check, points once, launch pop-up (`admin.social_rewards`, contract 1.18.0) | 🟡 DEMO, `test/social-rewards.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Celebration messages: New Year, Festival, Thank you (`admin.messages.styles`, contract 1.17.0) | 🟡 DEMO, `test/panel-admin-step3b.test.ts` | 🟡 DEMO | 🟡 DEMO |
+| Special-day themes of every dashboard: calendar from MADP, countries, member's choice (`admin.event_themes`, contract 1.19.0) | 🟡 DEMO, `test/special-events.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Reports and CSV/XLSX exports (9 reports, audited) | 🟡 DEMO, `test/reports.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | AI insights (rule-based, reviewed by a person) | 🟡 DEMO, `test/insights.test.ts` | 🟡 DEMO | 🟡 DEMO |
 | Geography explorer, world map, panel and category overlap | 🟡 DEMO, `test/geo.test.ts` | 🟡 DEMO | 🟡 DEMO |
