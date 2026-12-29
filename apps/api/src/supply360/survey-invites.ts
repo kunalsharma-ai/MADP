@@ -430,7 +430,7 @@ export class SurveyInvites {
   }
 
   /** Null when Supply360 took the report, else why not. */
-  private async post(c: typeof serviceClients.$inferSelect, payload: unknown): Promise<string | null> {
+  async post(c: typeof serviceClients.$inferSelect, payload: unknown): Promise<string | null> {
     const url = new URL(c.callbackUrl!);
     const raw = JSON.stringify(payload);
     const ts = String(Math.floor(Date.now() / 1000));

@@ -331,3 +331,22 @@ export const ConsentCheck = z.object({
   purpose: z.enum(['survey_invitation', 'email_marketing']),
 });
 export type ConsentCheck = z.infer<typeof ConsentCheck>;
+
+/**
+ * Supply360's answer to a member's question about a survey. It becomes a draft reply on the member's support ticket;
+ * a MADP agent reads it and sends it (or not). Plain text, no links to collect personal data.
+ */
+export const SurveyQuestionAnswer = z.object({ answer: z.string().trim().min(2).max(2000) });
+export type SurveyQuestionAnswer = z.infer<typeof SurveyQuestionAnswer>;
+
+/** A member's question as Supply360 receives it, on the delivery reports address: no name, e-mail or phone. */
+export interface SurveyQuestionEvent {
+  eventId: string;
+  questionId: string;
+  /** Supply360's own handle for the member: the invitation id MADP gave it. */
+  invitationId: string;
+  projectRef: string;
+  panel: string;
+  question: string;
+  askedAt: string;
+}
