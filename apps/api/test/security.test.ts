@@ -45,6 +45,8 @@ const SESSION_ONLY = new Set([
   // Upload preview: turns the admin's own file into rows or blocks and writes nothing. Saving goes through each
   // screen's own permissioned, audited route (files.controller.ts).
   'POST /files/parse',
+  // Opens Connect for the signed-in admin's own account there; the handler decides who may hold live sessions.
+  'POST /connect/open',
 ]);
 /**
  * Signed-in only, with the permission checked in the handler per brand (brands.controller.ts; panel connections need

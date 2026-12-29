@@ -263,6 +263,13 @@ export const NAV: NavGroup[] = [
         brandScoped: true,
       },
       {
+        href: '/connect-support',
+        label: 'SampConnect support',
+        icon: 'SampConnectLogo',
+        permission: 'support.read',
+        brandScoped: true,
+      },
+      {
         href: '/messages',
         label: 'Portal messages',
         icon: 'MessageSquare',
@@ -290,6 +297,20 @@ export const NAV: NavGroup[] = [
         permission: 'content.manage',
         brandScoped: true,
       },
+    ],
+  },
+  {
+    label: 'SampConnect',
+    items: [
+      // Everyone on the team has it, whatever their role; the permission here is one every role holds.
+      {
+        href: '/connect/open',
+        label: 'SampConnect',
+        icon: 'SampConnectLogo',
+        permission: 'dashboard.read',
+        brandScoped: true,
+      },
+      { href: '/connect', label: 'SampConnect control', icon: 'SampConnectLogo', permission: 'connect.read' },
     ],
   },
   {

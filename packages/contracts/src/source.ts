@@ -55,7 +55,14 @@ export const VerificationState = z.enum(['unverified', 'verified', 'rejected']);
  * addresses, signatures or guardian contact details.
  */
 export const SourceConsent = z.object({
-  purpose: z.enum(['guardian_consent', 'terms', 'push_notifications', 'video_sharing', 'gps_sharing', 'email_marketing']),
+  purpose: z.enum([
+    'guardian_consent',
+    'terms',
+    'push_notifications',
+    'video_sharing',
+    'gps_sharing',
+    'email_marketing',
+  ]),
   status: z.enum(['granted', 'denied', 'withdrawn', 'unknown']),
   capturedAt: z.string().datetime().nullable(),
   evidence: z.object({ field: z.string(), value: z.string().nullable(), version: z.string().nullable() }),
@@ -78,6 +85,8 @@ export const SourceRespondent = z.object({
   country: z.string().nullable(),
   state: z.string().nullable(),
   city: z.string().nullable(),
+  /** Path of the photo on the panel's own storage. */
+  photoPath: z.string().nullable().optional(),
   timezone: z.string().nullable(),
   emailVerification: VerificationState,
   phoneVerification: VerificationState,
