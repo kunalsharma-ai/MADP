@@ -1,5 +1,29 @@
 # Progress
 
+## Users section: rights per section and action, invitations by e-mail (2026-12-29)
+
+How it works: `docs/USERS_AND_RIGHTS.md`.
+
+### Completed and tested
+- **Governance → Users** replaces Admins & roles (`/admins` leads there): add, edit, suspend, restore, reset the
+  password, delete; search, filters by role, panel and status; what each user opens; the Roles tab with new, edit, copy
+  and delete.
+- Rights for each of the 77 sections: view, create, edit, delete, manage, download, plus lock and hide. A role gives
+  them; they can be chosen for one user. The API checks them on every route. `section-routes.test.ts` fails for a route
+  nobody mapped.
+- Six ready roles (Operations, T2O, MHO, MFR and Reporting Manager, Standard Member) besides the earlier ones, which
+  work as before.
+- Only the Primary Super Admin makes, changes or deletes Super Admins, and can limit them. Nobody can change the Primary.
+- A new user gets an e-mail with a set-password link: one use, 48 hours, kept only as a hash. It needs the mail server
+  of Support settings; without one the console says so, and the link can be sent again.
+- Audited: creation, invitation, role and right changes, suspension, restore, reset, deletion, and every refusal.
+- Tests: `apps/api/test/users-access.test.ts`. Checked in a browser with DEMO data and a local mail sink: every section
+  opened alone (view only and full) on all three panels without a refused request, ten kinds of user on every screen,
+  the invitation from mail to first screen, and the Users screens at 360, 820 and 1360 pixels.
+
+### Not done
+- Not deployed. No real invitation has been sent.
+
 ## MADP logo, loader, welcome intro with music, and colour themes (2026-12-29)
 
 ### Completed and tested

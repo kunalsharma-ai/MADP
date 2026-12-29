@@ -33,4 +33,6 @@ export * from './support-flow.js';
 export * from './guardian-reminders.js';
 export * from './site-videos.js';
 export * from './special-events.js';
+export * from './sections.js';
+export * from './users.js';
 export * from './connect.js';

@@ -676,11 +676,18 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     ],
   },
   '/admins': {
-    why: 'Manage who can use the console and what they may do.',
-    where: 'MADP’s admin accounts and roles. You can only grant what you hold yourself.',
+    why: 'The old address of the Users screen. It takes you there.',
+    where: 'MADP’s own accounts and roles.',
+    how: ['Use Users in the menu.'],
+  },
+  '/users': {
+    why: 'Decide who can use MADP, which sections and panels each person sees, and what they may do there.',
+    where:
+      'MADP’s own accounts and roles, never panel members. You can only give what you hold yourself, and nobody can change the Primary Super Admin.',
     how: [
-      'Add an admin and give roles brand by brand (or all brands).',
-      'Edit roles or disable an account with a reason.',
+      'Add user: name, e-mail, role and panels. They get an e-mail with a link to set their own password; it works once, for 48 hours.',
+      'Keep what the role gives, or choose for this person: hide, lock or open each section and tick what they may do.',
+      'Suspend stops sign-in until you restore it. Delete removes the account for good; the audit log keeps what they did.',
       'Reset password: gives a new one-time password, unlocks the account and signs it out. Tick two-factor for a lost phone.',
     ],
   },
@@ -699,7 +706,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     where: 'Your MADP staff account. It is separate from every panel member account.',
     how: [
       'Enter your current password and the new one twice (at least 12 characters).',
-      'Your other sessions are signed out. Forgot it? Ask a Super Admin to reset it on Admins & roles.',
+      'Your other sessions are signed out. Forgot it? Ask a Super Admin to reset it on the Users screen.',
     ],
   },
   '/brands': {

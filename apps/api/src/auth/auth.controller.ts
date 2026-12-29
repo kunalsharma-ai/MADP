@@ -29,8 +29,8 @@ export class AuthController {
 
   @AllowMfaSetupScope()
   @Get('me')
-  me(@CurrentPrincipal() p: Principal) {
-    return this.auth.me(p);
+  me(@CurrentPrincipal() p: Principal, @Req() req: Request) {
+    return this.auth.me(p, String(req.headers['x-madp-screen'] ?? '').slice(0, 300) || undefined);
   }
 
   @AllowMfaSetupScope()

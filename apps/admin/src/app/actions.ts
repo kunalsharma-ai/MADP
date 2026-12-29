@@ -5,27 +5,8 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import type { SessionUser } from '@madp/contracts';
 import { api, apiPublic, SESSION_COOKIE } from '@/lib/api';
-import { LOOK_COOKIE } from '@/lib/look';
 import { attempt } from '@/lib/attempt';
-
-const cookieOpts = {
-  httpOnly: true,
-  sameSite: 'strict' as const,
-  secure: process.env.NODE_ENV === 'production',
-  path: '/',
-  // The API decides when a session ends (Sessions & tokens: idle time and longest sign-in, or never). The cookie
-  // only has to outlive that, so it is kept for the browser's maximum of 400 days.
-  maxAge: 400 * 24 * 60 * 60,
-};
-
-/** After a full sign-in: the account's own look for this browser, and a short welcome on the first screen. */
-async function arrive(user: SessionUser | undefined) {
-  const jar = await cookies();
-  if (user?.look) jar.set(LOOK_COOKIE, JSON.stringify(user.look), cookieOpts);
-  else jar.delete(LOOK_COOKIE);
-  // Read and cleared by the page (components/intro.tsx), so not httpOnly. It holds nothing.
-  jar.set('madp_welcome', '1', { ...cookieOpts, httpOnly: false, maxAge: 120 });
-}
+import { enter } from '@/lib/session';
 
 export async function signIn(_: unknown, form: FormData): Promise<{ error?: string }> {
   const totp = String(form.get('totp') ?? '').trim();
@@ -41,23 +22,20 @@ export async function signIn(_: unknown, form: FormData): Promise<{ error?: stri
           ? 'Too many attempts. Wait a minute and try again.'
           : 'Those details did not match. Check your e-mail, password and authenticator code.',
     };
-  (await cookies()).set(SESSION_COOKIE, r.body.token, cookieOpts);
-  if (!r.body.mfaSetupRequired) await arrive(r.body.user);
-  redirect(r.body.mfaSetupRequired ? '/mfa' : '/');
+  return enter(r.body.token, r.body.mfaSetupRequired ? undefined : r.body.user);
 }
 
 export async function confirmMfa(_: unknown, form: FormData): Promise<{ error?: string }> {
+  let r: { token: string; user: SessionUser };
   try {
-    const r = await api<{ token: string; user: SessionUser }>('/auth/mfa/confirm', {
+    r = await api('/auth/mfa/confirm', {
       method: 'POST',
       json: { code: String(form.get('code') ?? '').trim() },
     });
-    (await cookies()).set(SESSION_COOKIE, r.token, cookieOpts);
-    await arrive(r.user);
   } catch {
     return { error: 'That code did not work. Codes change every 30 seconds — try the current one.' };
   }
-  redirect('/');
+  return enter(r.token, r.user);
 }
 
 export async function signOut() {

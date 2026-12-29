@@ -14,7 +14,7 @@ export default async function AccountPage() {
       <PageHeader
         eyebrow="My account"
         title={me.displayName}
-        description={`${me.email} · two-factor ${me.mfaEnabled ? 'on' : 'not set up'}. Forgot your password, or lost your phone? Ask a Super Admin to reset it on Admins & roles.`}
+        description={`${me.email} · two-factor ${me.mfaEnabled ? 'on' : 'not set up'}. Forgot your password, or lost your phone? Ask a Super Admin to reset it on the Users screen.`}
       />
       <div className="grid max-w-lg gap-4">
         <Card>

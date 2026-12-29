@@ -11,6 +11,8 @@ export function proxy(request: NextRequest) {
   const csp = contentSecurityPolicy(nonce, process.env.NODE_ENV === 'development');
   const headers = new Headers(request.headers);
   headers.set('x-nonce', nonce);
+  // The screen this request is for: the API answers /auth/me with the rights the admin has there (lib/api.ts).
+  headers.set('x-madp-screen', request.nextUrl.pathname);
   headers.set('content-security-policy', csp);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', csp);

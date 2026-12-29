@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { Look } from '@madp/contracts';
+import type { AccessMatrix, Look } from '@madp/contracts';
 import {
   bigint,
   bigserial,
@@ -546,6 +546,12 @@ export const adminUsers = pgTable(
     look: jsonb('look').$type<Look>(),
     /** When the welcome intro was first shown or skipped; null shows it at the next sign-in. */
     introSeenAt: timestamp('intro_seen_at', { withTimezone: true }),
+    /** Rights chosen for this admin alone, section by section; they replace what the role gives. Null: the role's. */
+    access: jsonb('access').$type<AccessMatrix>(),
+    /** Invited by e-mail and has not set a password yet. */
+    invitedAt: timestamp('invited_at', { withTimezone: true }),
+    /** Deleted accounts keep their row, so the audit log still names them. The e-mail is freed for a new account. */
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: created(),
     updatedAt: updated(),
   },
@@ -569,6 +575,10 @@ export const adminRoles = pgTable('admin_role', {
     .notNull()
     .default(sql`'{}'::text[]`),
   system: boolean('system').notNull().default(false),
+  /** Rights section by section (packages/contracts sections.ts). Null: the role is its list of permissions. */
+  access: jsonb('access').$type<AccessMatrix>(),
+  /** Panels ticked when the role is picked for a new user; null = every panel. */
+  defaultBrands: text('default_brands').array(),
   createdAt: created(),
   updatedAt: updated(),
 });
@@ -591,6 +601,26 @@ export const adminRoleGrants = pgTable(
     uniqueIndex('admin_role_grant_uq').on(t.adminId, t.roleKey),
     index('admin_role_grant_role_idx').on(t.roleKey),
   ],
+);
+
+/** Invitation links to set the first password: single use, 48 hours. Only a hash of the token is kept. */
+export const adminInvites = pgTable(
+  'admin_invite',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    adminId: uuid('admin_id')
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    invitedBy: uuid('invited_by').references(() => adminUsers.id, { onDelete: 'set null' }),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    /** Why the e-mail did not leave, in plain words. */
+    problem: text('problem'),
+    createdAt: created(),
+  },
+  (t) => [index('admin_invite_admin_idx').on(t.adminId)],
 );
 
 /** Server-side admin sessions: a session ends after ADMIN_IDLE_MINUTES without a request, or on sign-out. */

@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 export const SESSION_COOKIE = 'madp_session';
@@ -52,6 +52,8 @@ const API_WAIT_MS = Number(process.env.MADP_API_WAIT_MS) || 56_000;
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const brand = await currentBrand();
+  // Rights are chosen section by section, so "who am I" is asked for the screen the admin is on.
+  const screen = path === '/auth/me' ? (await headers()).get('x-madp-screen') : null;
   const signal = init.signal ?? AbortSignal.timeout(API_WAIT_MS);
   let res: Response;
   try {
@@ -64,6 +66,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
         ...(init.json !== undefined ? { 'content-type': 'application/json' } : {}),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
         ...(brand ? { 'x-madp-brand': brand } : {}),
+        ...(screen ? { 'x-madp-screen': screen } : {}),
         ...init.headers,
       },
       ...(init.json !== undefined ? { body: JSON.stringify(init.json) } : {}),

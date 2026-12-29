@@ -10,7 +10,8 @@ export const dynamic = 'force-dynamic';
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   let user: SessionUser;
   try {
-    user = await api<SessionUser>('/auth/me');
+    // For the menu: everything the admin may open, not only what they may do on this screen.
+    user = await api<SessionUser>('/auth/me', { headers: { 'x-madp-screen': '' } });
   } catch (e) {
     if (e instanceof ApiError && e.status === 403) redirect('/mfa');
     throw e;

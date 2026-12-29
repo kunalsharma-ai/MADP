@@ -768,6 +768,17 @@ body:has(.madp-loader) .madp-busy {
   display: none;
 }
 
+/* ---- The side panel of Users ---- */
+.drawer-in {
+  animation: drawer-in 0.32s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(40px);
+    opacity: 0;
+  }
+}
+
 /* ---- The welcome intro ---- */
 .intro-scene {
   position: absolute;
@@ -861,6 +872,7 @@ body:has(.madp-loader) .madp-busy {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .drawer-in,
   .madp-logo *,
   .group:hover .madp-hover .s,
   .madp-line,
