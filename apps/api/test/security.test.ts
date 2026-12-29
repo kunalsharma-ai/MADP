@@ -39,6 +39,9 @@ const SESSION_ONLY = new Set([
   'POST /auth/mfa/confirm',
   // Change your own password; needs the current one (issue #94).
   'POST /auth/password',
+  // Their own colour theme, and "I have seen the welcome intro": both write only to the signed-in admin's own row.
+  'PUT /auth/look',
+  'POST /auth/intro-seen',
   // The active panels, for the brand switcher (archived ones need connectors.read).
   'GET /panels',
   'GET /audience-segments',
