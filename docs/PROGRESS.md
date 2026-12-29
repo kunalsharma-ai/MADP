@@ -1,5 +1,32 @@
 # Progress
 
+## Special-day themes on every dashboard (2026-12-28)
+
+The owner wants every dashboard to dress itself for festivals, national days, UN days, professional and health days, run
+from MADP, on and off by itself. How it works: `docs/SPECIAL_EVENTS.md`. Contract 1.19.0 adds `admin.event_themes`.
+
+### Completed and tested
+- `packages/event-themes`: 266 days with rules for every year, a design each, the choice between days that fall together,
+  and the animation engine. Moon-based days are computed; `test/events.test.ts` checks them against published dates.
+- MADP: a job every 5 minutes, holiday calendars once a day, the calendar sent to each panel when it changed, alerts, and
+  **Panel → Special events** (calendar, preview of any day, force or pause, change or add an event). The console wears the
+  themes too.
+- T2O, MFR and MHO PRs: the server route, the member's country, the member's choice, and the theme on each dashboard.
+- Second round, after the owner asked for the whole page to change and not one card: a background world, icon shapes and
+  a style sheet per event for every section (bars, menu, cards, buttons, inputs, tables, loading and empty states).
+  Checked in a browser with DEMO members: 96 views of the sections of all nine member dashboards on phone, tablet and
+  desktop without sideways scrolling or a blocked click, and the console; after midnight the normal look came back exactly.
+- Run together on one machine with DEMO members: the real MADP sent 115 events to the three real panel servers, and each
+  member got their own days. Checked in a browser on simulated dates for all nine member dashboards, on desktop and
+  phone, with reduced motion, and across midnight without a refresh.
+- The five live Google holiday calendars were read on 2026-12-28: 266 dates checked, 40 of them corrected by a day or
+  two (Holi 2027 to 22 March, Eid al-Fitr 2027 in the UAE to 10 March). If they can't be read, the computed dates stay.
+
+### Not done
+- Not deployed and not run against a live panel: new panel images first, then MADP, then Check contract on Panel
+  connections.
+- The words of the events are in English only.
+
 ## Social Media Rewards (2026-12-28)
 
 Members of T2O, MFR and MHO post about the panel, send the link, and earn points. The owner approved building it in MADP

@@ -36,7 +36,7 @@ export function ScreenIcon() {
       />
       <span className="float-icon absolute inset-1 block">
         <span
-          className="icon-3d relative grid size-full place-items-center rounded-2xl text-white"
+          className="ev-tile icon-3d relative grid size-full place-items-center rounded-2xl text-white"
           style={{
             backgroundImage: `linear-gradient(145deg, ${from}, ${to})`,
             boxShadow: `0 1px 0 rgba(255,255,255,.45) inset, 0 -6px 12px -4px rgba(0,0,0,.25) inset, 0 18px 28px -14px ${to}`,

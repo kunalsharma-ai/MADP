@@ -32,3 +32,4 @@ export * from './mail-sending.js';
 export * from './support-flow.js';
 export * from './guardian-reminders.js';
 export * from './site-videos.js';
+export * from './special-events.js';

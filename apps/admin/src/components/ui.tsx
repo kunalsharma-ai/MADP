@@ -232,7 +232,7 @@ export function Stat({
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="px-6 py-14 text-center">
+    <div className="ev-card rounded-2xl px-6 py-14 text-center">
       <span className="relative mx-auto mb-4 block size-14" aria-hidden>
         <span className="ping-soft absolute inset-0 rounded-2xl bg-[#a78bfa]/30" />
         <span className="float-icon icon-3d relative grid size-full place-items-center rounded-2xl bg-gradient-to-br from-[#818cf8] via-[#a855f7] to-[#ec4899] text-white shadow-[0_16px_28px_-14px_#a855f7]">

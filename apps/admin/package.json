@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@madp/contracts": "workspace:*",
+    "@madp/event-themes": "workspace:*",
     "clsx": "2.1.1",
     "cmdk": "1.1.1",
     "d3-geo": "3.1.2",

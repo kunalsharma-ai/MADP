@@ -364,6 +364,13 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  // ---- special-event themes of the member dashboards (since 1.19.0) ------------------------------------------------
+  'admin.event_themes': {
+    title: 'Special-event themes on the member dashboards',
+    purpose:
+      'MADP sends the calendar of special events (dates, countries, dashboards, colours and animation as data) for the coming months. The panel keeps it and its member site shows the right event by itself, on the member’s own local day, also while MADP is away. A member can hide an event, all religious and cultural days, or all themes.',
+    surface: 'admin',
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -404,6 +411,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.profile_prompt',
   'admin.messages.styles',
   'admin.social_rewards',
+  'admin.event_themes',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(
