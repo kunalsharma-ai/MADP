@@ -15,6 +15,7 @@ export const SUPER_ADMIN_ONLY: Permission[] = [
   'service_clients.manage',
   'support.automation',
   'connect.manage',
+  'library.manage',
 ];
 
 /**

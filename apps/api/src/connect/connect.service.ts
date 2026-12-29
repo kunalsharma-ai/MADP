@@ -201,7 +201,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     return s.baseUrl && key ? new ConnectClient(s.baseUrl, key) : null;
   }
   /** The client, or a plain "not connected yet". */
-  private async client(): Promise<ConnectClient> {
+  async client(): Promise<ConnectClient> {
     const c = this.clientOf(await this.setting());
     if (!c)
       throw new ServiceUnavailableException({
@@ -1415,7 +1415,12 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     const r = await (
       await this.client()
     ).admin<ConnectAuditPage>(actor, 'GET', `audit${before ? `?before=${encodeURIComponent(before)}` : ''}`);
-    const ids = [...new Set(r.items.flatMap((x) => /^madp:([0-9a-f-]{36})$/.exec(x.by ?? '')?.[1] ?? []))];
+    const names = await this.names(r.items.map((x) => x.by));
+    return { ...r, items: r.items.map((x) => ({ ...x, by: names.get(x.by ?? '') ?? x.by })) };
+  }
+  /** SampConnect knows MADP's admins by id only; their names are put back here. */
+  async names(by: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
+    const ids = [...new Set(by.flatMap((x) => /^madp:([0-9a-f-]{36})$/.exec(x ?? '')?.[1] ?? []))];
     const names = new Map(
       ids.length
         ? (
@@ -1426,8 +1431,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
           ).map((a) => [`madp:${a.id}`, a.name])
         : [],
     );
-    names.set(`madp:${CONNECT_ACTOR}`, 'MADP, by itself');
-    return { ...r, items: r.items.map((x) => ({ ...x, by: names.get(x.by ?? '') ?? x.by })) };
+    return names.set(`madp:${CONNECT_ACTOR}`, 'MADP, by itself');
   }
   async analytics(actor: string) {
     return (await this.client()).admin<ConnectAnalytics>(actor, 'GET', 'analytics');

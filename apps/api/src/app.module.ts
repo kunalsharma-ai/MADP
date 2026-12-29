@@ -127,6 +127,8 @@ import { SocialRewardsController } from './panel-admin/social-rewards.controller
 import { ConnectController } from './connect/connect.controller.js';
 import { ConnectSupportController } from './connect/connect-support.controller.js';
 import { Connect } from './connect/connect.service.js';
+import { LibraryController } from './connect/library.controller.js';
+import { Library } from './connect/library.service.js';
 import { SocialRewards } from './panel-admin/social-rewards.service.js';
 import { RatingsController } from './panel-admin/ratings.controller.js';
 import { ChatController } from './panel-admin/chat.controller.js';
@@ -220,6 +222,7 @@ export class AppModule {
         SocialRewardsController,
         ConnectSupportController,
         ConnectController,
+        LibraryController,
         RatingsController,
         ChatController,
         ReportsController,
@@ -255,6 +258,7 @@ export class AppModule {
         SocialLinkCheck,
         SocialRewards,
         Connect,
+        Library,
         GuardianReminders,
         MemberTypes,
         MemberTagStore,

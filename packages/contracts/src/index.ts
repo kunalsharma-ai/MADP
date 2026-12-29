@@ -36,3 +36,4 @@ export * from './special-events.js';
 export * from './sections.js';
 export * from './users.js';
 export * from './connect.js';
+export * from './library.js';

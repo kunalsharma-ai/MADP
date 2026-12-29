@@ -1,0 +1,38 @@
+# Digital Library Management
+
+The free e-books, comics and children's stories of SampConnect, run from MADP → **Digital library**. SampConnect keeps
+the books, the files and the reader, and checks every value (its `docs/learning-hub.md`). MADP is the screen for it: it
+calls `v1/panel-network/admin/library/*` with the key of SampConnect → Settings, so nothing has to be set up on a server.
+
+## Files
+
+They are read in the admin's browser (`apps/admin/src/lib/library-files.ts`):
+
+- EPUB and HTML are sent as they are, in pieces of at most 900 KB, and put together and checked by SampConnect.
+- A PDF or a comic becomes one picture per page (at most 600 pages); the words of a PDF page go along for the search.
+- A cover is a JPG, PNG or WebP picture and is made smaller when needed.
+
+No request is larger than 1 MB, so no gateway needs another limit. A new file takes the place of the old one only once it
+is complete; readers keep their place, bookmarks, highlights and notes.
+
+## Steps and rights
+
+| Step | Route | Right in Users |
+| --- | --- | --- |
+| Add, upload, send for approval | `POST /library/books`, `/bulk`, `/submit`, files | Library → create (or edit) |
+| Change details, cover, file | `PATCH /library/books/:id` | Library → edit |
+| Publish, schedule, unpublish | `POST /library/publish` | Library → manage |
+| Archive, remove | `POST /library/remove` | Library → delete |
+| Genres, collections, age groups | `/library/genres`, `/collections`, `/ages` | Genres & collections |
+| Languages | `/library/languages` | Languages |
+| Which fields are mandatory | `PUT /library/template` | Upload template → edit |
+| Reports | `/library/reports` | Reported books |
+| History | `GET /library/history` | Library history |
+
+Super Admins hold all of them, brand admins may look, and the other ready-made roles see nothing until someone ticks it.
+
+## Licences
+
+Public domain, open and Creative Commons licences, own content, and the rights holder's permission. A licence that
+forbids commercial use is offered as a link to the book's own site only. The permission note is for admins; members see
+the licence, the credit and the source on the book's page. Members never see who uploaded a book or an admin's role.

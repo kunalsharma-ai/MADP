@@ -20,7 +20,8 @@ export class ConnectClient {
 
   /** MADP's own calls. `by` is the admin's id, for the log on the other side. */
   admin<T>(by: string, method: string, path: string, body?: unknown): Promise<T> {
-    const wait = path === 'people' ? Math.max(this.timeoutMs, PEOPLE_TIMEOUT_MS) : this.timeoutMs;
+    const slow = path === 'people' || /^library\/(bulk$|books\/[^/]+\/file)/.test(path);
+    const wait = slow ? Math.max(this.timeoutMs, PEOPLE_TIMEOUT_MS) : this.timeoutMs;
     return this.send<T>(`/admin/${path}`, method, { 'x-madp-actor': by }, body, wait);
   }
 
@@ -34,9 +35,12 @@ export class ConnectClient {
     );
   }
 
-  async media(key: string): Promise<{ type: string; bytes: Buffer } | null> {
+  /** A cover or a page of a book in the library. Everybody who reads may see it, so it needs no key. */
+  picture = (id: string) => this.get(`/api/v1/learning/books/pictures/${encodeURIComponent(id)}`);
+  media = (key: string) => this.get(`/api/v1/connect/media/${key}`);
+  private async get(path: string): Promise<{ type: string; bytes: Buffer } | null> {
     try {
-      const res = await fetch(`${this.baseUrl}/api/v1/connect/media/${key}`, {
+      const res = await fetch(`${this.baseUrl}${path}`, {
         redirect: 'error',
         signal: AbortSignal.timeout(this.timeoutMs),
       });
@@ -135,6 +139,12 @@ export class ConnectClient {
       throw new BadGatewayException({
         code: 'connect_address',
         message: 'There is no SampConnect for the panels at this address',
+      });
+    if (status === 404 && message?.startsWith('Cannot '))
+      throw new ConflictException({
+        code: 'connect_old',
+        message:
+          'SampConnect runs an older build that does not know this yet. Deploy its newest build first.',
       });
     const payload = { code: 'connect_refused', message: message ?? `SampConnect answered ${status}` };
     if (status === 404) throw new NotFoundException(payload);

@@ -57,13 +57,18 @@ export function may(me: Me, section: string, action: AccessAction): boolean {
 export const EMPTY: AccessMatrix = { sections: {}, locked: [], special: [] };
 
 /** The same rights as a plain permission list, section by section: the start for changing one user's rights. */
-export function matrixFrom(role: { access: AccessMatrix | null; permissions: readonly string[] } | undefined): AccessMatrix {
+export function matrixFrom(
+  role: { access: AccessMatrix | null; permissions: readonly string[] } | undefined,
+): AccessMatrix {
   if (!role) return EMPTY;
   if (role.access) return structuredClone(role.access);
   const has = (l: readonly string[] | undefined) => !!l && l.every((p) => role.permissions.includes(p));
   return {
     sections: Object.fromEntries(
-      SECTIONS.filter((s) => has(s.actions.view)).map((s) => [s.key, allActions(s.key).filter((a) => has(s.actions[a]))]),
+      SECTIONS.filter((s) => has(s.actions.view)).map((s) => [
+        s.key,
+        allActions(s.key).filter((a) => has(s.actions[a])),
+      ]),
     ),
     locked: [],
     special: SPECIAL_RIGHTS.map((s) => s.permission).filter((p) => role.permissions.includes(p)),
