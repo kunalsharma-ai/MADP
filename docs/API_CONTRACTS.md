@@ -171,6 +171,11 @@ handed over.
   bounces or of mail opens, so those are not reported.
 - *Console.* `GET /supply360-projects` (`service_clients.manage`) and `GET /supply360-projects/members` (also
   `panellists.read`; names need `panellists.pii.read`; every look is audited) show who got each survey.
+- *Member codes (29 Dec 2026).* Supply360 shows each member by a short code instead of the reference: the panel and
+  the first 8 hex digits of SHA-256 of the client's `ref`, e.g. `T2O-3FA9-C21B` (`memberCode` in
+  `apps/api/src/supply360/member-code.ts`; Supply360 keeps the same function, both test `ref_testvector` →
+  `T2O-097B-62AD`). The console shows the code per member and `members?q=` finds a member by the code or the `ref`, so
+  a person in Supply360 can be matched to the member here without a name or e-mail leaving MADP.
 - *Surveys page and points (26 Dec 2026).* Supply360 decides who gets a survey, its name and its points; the console
   only shows the result. A delivery with `points` puts the member's card on their panel's Surveys page
   (`admin.partner_surveys`) next to the mail, with `survey.name` ("New survey" without one). Without `points` only the

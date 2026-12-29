@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import type { Transporter } from 'nodemailer';
 import { Database } from '../src/db/database.js';
 import { MailSender } from '../src/engagement/mail-sender.js';
+import { memberCode } from '../src/supply360/member-code.js';
 import { SurveyInvites } from '../src/supply360/survey-invites.js';
 import { signServiceRequest, verifyServiceSignature } from '../src/supply360/signature.js';
 import { startTestApp } from './helpers.js';
@@ -137,6 +138,22 @@ describe('Supply360 survey invitations', () => {
     expect(list.body.items[0]).toMatchObject({ status: 'not_sent', reason: 'demo_member' });
     await call(client, 'DELETE', `/reservations/${demo.reservationId}`).expect(200);
     await switches({ master: false, s360: false, brands: { t2o: false, mfr: false, mho: false } });
+  });
+
+  it('shows the member code Supply360 shows, and finds the member by it or by the reference', async () => {
+    const all = (await page('s360:demo').expect(200)).body.items as { code: string; panel: string; memberId: string }[];
+    expect(all.length).toBe(demo.refs.length);
+    for (const x of all) expect(x.code).toMatch(/^[A-Z0-9]+-[0-9A-F]{4}-[0-9A-F]{4}$/);
+    const ref = demo.refs[0]!;
+    const one = all.find((x) => x.code === memberCode(x.panel, ref))!;
+    expect(one).toBeDefined();
+    expect(memberCode('t2o', 'ref_testvector')).toBe('T2O-097B-62AD'); // the vector Supply360 tests too
+    for (const typed of [one.code, one.code.toLowerCase().replace(/-/g, ''), one.code.slice(-9), ref]) {
+      const found = (await page('s360:demo', `&q=${encodeURIComponent(typed)}`).expect(200)).body;
+      expect(found.items.map((x: { memberId: string }) => x.memberId)).toEqual([one.memberId]);
+      expect(found.total).toBe(1);
+    }
+    await page('s360:demo', '&q=Jane%20Doe').expect(400);
   });
 
   it('starts off; only Super Admin flips the switch; "off" is not remembered as the answer', async () => {

@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { and, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 import type { ApiEnv } from '@madp/config';
 import {
@@ -28,6 +28,7 @@ import { nextSendTime } from '../engagement/schedule.js';
 import { SupportMailer } from '../support/support-mailer.js';
 import { signServiceRequest } from './signature.js';
 import type { ServicePrincipal } from './service-auth.guard.js';
+import { memberCode, memberSearchSql } from './member-code.js';
 import { cardView, SurveyCards, type CardColumns, type SentLink } from './survey-cards.js';
 import { renderSurveyMail } from './survey-mail.js';
 
@@ -550,16 +551,21 @@ export class SurveyInvites {
     const [project] = await this.projects(q);
     if (!project) throw new NotFoundException('No members were held for this project');
     const rows = this.memberRows(sql`ar.client_id = ${q.client} and ar.project_ref = ${q.project}`);
-    const filter = sql`${q.status ? sql`r.status = ${q.status}` : sql`true`} and ${q.panel ? sql`r.panel = ${q.panel}` : sql`true`}`;
+    const found = q.q ? memberSearchSql(sql`sr.ref`, sql`r.panel`, q.q) : sql`true`;
+    if (!found) throw new BadRequestException('Type a member code such as T2O-3FA9-C21B, or a reference');
+    const filter = sql`${q.status ? sql`r.status = ${q.status}` : sql`true`} and ${q.panel ? sql`r.panel = ${q.panel}` : sql`true`} and ${found}`;
     const cards = this.cards.joinTo(q.card);
+    const refs = sql`left join service_reference sr on sr.client_id = r.client_id and sr.panel_membership_id = r.m`;
     const [{ n } = { n: '0' }] = (
-      await this.db.execute<{ n: string }>(sql`select count(*) as n from (${rows}) r ${cards.join} where ${filter} and ${cards.filter}`)
+      await this.db.execute<{ n: string }>(sql`select count(*) as n from (${rows}) r ${refs} ${cards.join} where ${filter} and ${cards.filter}`)
     ).rows;
     const total = Number(n);
     const page = Math.min(q.page, Math.max(1, Math.ceil(total / q.limit)));
     const list = (
-      await this.db.execute<MemberRow & CardColumns & { first_name_enc: string | null; last_name_enc: string | null; email_masked: string | null }>(sql`
-        select r.*, si.first_name_enc, si.last_name_enc, si.email_masked, ${cards.columns} from (${rows}) r ${cards.join}
+      await this.db.execute<
+        MemberRow & CardColumns & { first_name_enc: string | null; last_name_enc: string | null; email_masked: string | null; ref: string | null }
+      >(sql`
+        select r.*, sr.ref, si.first_name_enc, si.last_name_enc, si.email_masked, ${cards.columns} from (${rows}) r ${refs} ${cards.join}
         join panel_membership pm on pm.id = r.m join source_identity si on si.id = pm.source_identity_id
         where ${filter} and ${cards.filter} order by r.updated_at desc, r.m limit ${q.limit} offset ${(page - 1) * q.limit}`)
     ).rows;
@@ -569,13 +575,14 @@ export class SurveyInvites {
       action: 'supply360.members_viewed',
       targetType: 'service_client',
       targetId: q.client,
-      metadata: { projectRef: q.project, pii: admin.pii, rows: list.length, status: q.status ?? null, panel: q.panel ?? null },
+      metadata: { projectRef: q.project, pii: admin.pii, rows: list.length, status: q.status ?? null, panel: q.panel ?? null, search: q.q ?? null },
     });
     const iso = (d: string | null) => (d ? new Date(d).toISOString() : null);
     const items: Supply360Member[] = list.map((r) => ({
       memberId: r.m,
       personId: r.person,
       panel: r.panel,
+      code: r.ref ? memberCode(r.panel, r.ref) : null,
       name: admin.pii
         ? [this.crypto.decrypt(r.first_name_enc), this.crypto.decrypt(r.last_name_enc)].filter(Boolean).join(' ') || null
         : null,

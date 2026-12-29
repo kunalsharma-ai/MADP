@@ -18,7 +18,7 @@ export default async function ProjectMembersPage({
   searchParams,
 }: {
   params: Promise<{ client: string; project: string }>;
-  searchParams: Promise<{ status?: string; panel?: string; card?: string; page?: string; size?: string }>;
+  searchParams: Promise<{ status?: string; panel?: string; card?: string; q?: string; page?: string; size?: string }>;
 }) {
   const p = await params;
   const sp = await searchParams;
@@ -26,15 +26,18 @@ export default async function ProjectMembersPage({
   const status = SURVEY_MEMBER_STATUSES.includes(sp.status as SurveyMemberStatus) ? (sp.status as SurveyMemberStatus) : undefined;
   const panel = sp.panel && /^[a-z][a-z0-9_]{1,15}$/.test(sp.panel) ? sp.panel : undefined;
   const card = sp.card && sp.card in CARD_FILTERS ? (sp.card as CardFilter) : undefined;
+  const find = sp.q?.trim().slice(0, 80) || undefined;
   const paging = readPaging(sp);
   const q = new URLSearchParams({ client: p.client, project, limit: String(paging.size), page: String(paging.page) });
   if (status) q.set('status', status);
   if (panel) q.set('panel', panel);
   if (card) q.set('card', card);
+  if (find) q.set('q', find);
   let data: Supply360MembersPage;
   try {
     data = await api<Supply360MembersPage>(`/supply360-projects/members?${q}`);
   } catch (e) {
+    if (e instanceof ApiError && e.status === 400 && find) return <BadSearch find={find} />;
     if (e instanceof ApiError && (e.status === 404 || e.status === 400)) notFound();
     throw e;
   }
@@ -140,6 +143,26 @@ export default async function ProjectMembersPage({
             </Link>
           ))}
         </div>
+        <form className="flex flex-wrap items-center gap-2 px-5 pb-3" action={path}>
+          {status ? <input type="hidden" name="status" value={status} /> : null}
+          {panel ? <input type="hidden" name="panel" value={panel} /> : null}
+          <input
+            name="q"
+            defaultValue={find}
+            aria-label="Supply360 member code"
+            placeholder="Supply360 member code, e.g. T2O-3FA9-C21B"
+            className="h-9 w-80 rounded-lg border border-border bg-surface px-3 font-mono text-[13px]"
+          />
+          <button type="submit" className="h-9 rounded-lg bg-accent px-3 text-[13px] font-semibold text-white">
+            Find
+          </button>
+          {find ? (
+            <Link className="text-[13px] text-accent hover:underline" href={href({ status, panel, card })}>
+              Clear
+            </Link>
+          ) : null}
+          <span className="text-[12px] text-fg-3">Supply360 shows each member by this code; paste it here to find them.</span>
+        </form>
         {panels.length > 1 ? (
           <div className="flex flex-wrap gap-1.5 px-5 pb-3">
             <Link className={pill(!panel)} href={href({ status, card })}>
@@ -169,11 +192,12 @@ export default async function ProjectMembersPage({
           </>
         ) : null}
         {data.items.length === 0 ? (
-          <EmptyState title="Nobody here">No member matches this filter.</EmptyState>
+          <EmptyState title="Nobody here">{find ? `No member of this project has the code ${find}.` : 'No member matches this filter.'}</EmptyState>
         ) : (
           <Table
             head={[
               'Member',
+              'Supply360 code',
               'Panel',
               'Status',
               ...(view ? ['Surveys page'] : []),
@@ -191,6 +215,7 @@ export default async function ProjectMembersPage({
                   </Link>
                   <div className="font-mono text-[12px] text-fg-3">{m.email ?? 'no e-mail'}</div>
                 </td>
+                <td className="px-5 py-3 font-mono text-[13px] font-semibold whitespace-nowrap">{m.code ?? '—'}</td>
                 <td className="px-5 py-3">
                   <PanelChip panel={m.panel} />
                 </td>
@@ -218,7 +243,7 @@ export default async function ProjectMembersPage({
             ))}
           </Table>
         )}
-        <Pager total={data.total} page={data.page} size={data.size} sizes={PAGE_SIZES} path={path} params={{ status, panel, card, size: sp.size }} />
+        <Pager total={data.total} page={data.page} size={data.size} sizes={PAGE_SIZES} path={path} params={{ status, panel, card, q: find, size: sp.size }} />
       </Card>
     </>
   );
@@ -236,5 +261,13 @@ function SurveysPageCell({ card }: { card: Supply360Card | null }) {
       ) : null}
       {card.error ? <span className="max-w-56 text-danger">{card.error}</span> : card.syncing ? <span className="text-fg-3">Updating the panel</span> : null}
     </div>
+  );
+}
+
+function BadSearch({ find }: { find: string }) {
+  return (
+    <EmptyState title="Not a member code">
+      “{find}” is not a Supply360 member code. A code looks like T2O-3FA9-C21B; a full reference starting ref_ works too.
+    </EmptyState>
   );
 }
