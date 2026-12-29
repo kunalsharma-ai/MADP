@@ -128,6 +128,7 @@ import { ConnectController } from './connect/connect.controller.js';
 import { ConnectAccessController } from './connect/connect-access.controller.js';
 import { ConnectAccessControl } from './connect/connect-access.service.js';
 import { ConnectGrievanceController } from './connect/connect-grievance.controller.js';
+import { ConnectJobsController } from './connect/connect-jobs.controller.js';
 import { ConnectProfilesController } from './connect/connect-profiles.controller.js';
 import { ConnectSupportController } from './connect/connect-support.controller.js';
 import { Connect } from './connect/connect.service.js';
@@ -225,6 +226,7 @@ export class AppModule {
         ConnectAccessController,
         ConnectGrievanceController,
         ConnectProfilesController,
+        ConnectJobsController,
         ConnectSupportController,
         ConnectController,
         RatingsController,

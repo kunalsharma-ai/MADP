@@ -13,6 +13,7 @@ import { PanelCode } from './panels.js';
 export const CONNECT_SECTIONS = {
   messages: 'Messages',
   network: 'Network',
+  jobs: 'Jobs',
   'my-space': 'My Space',
   'my-calendar': 'My Calendar',
   'my-journey': 'My Journey',
@@ -88,7 +89,7 @@ export type ConnectConnectionSave = z.infer<typeof ConnectConnectionSave>;
 /** What everybody can do in Connect. */
 export const ConnectRules = z.object({
   enabled: z.boolean(),
-  sectionsOff: z.array(ConnectSection).max(12),
+  sectionsOff: z.array(ConnectSection).max(Object.keys(CONNECT_SECTIONS).length),
   connectionRequests: z.boolean(),
   messaging: z.boolean(),
   maxFileBytes: z
@@ -105,7 +106,7 @@ export type ConnectRulesSave = z.infer<typeof ConnectRulesSave>;
 
 /** Sections hidden for one member type. Whether the type has SampConnect at all is in connect-access.ts. */
 export const ConnectSegmentSave = z.object({
-  sectionsOff: z.array(ConnectSection).max(12),
+  sectionsOff: z.array(ConnectSection).max(Object.keys(CONNECT_SECTIONS).length),
   reason: Reason,
 });
 export type ConnectSegmentSave = z.infer<typeof ConnectSegmentSave>;
@@ -609,3 +610,60 @@ export const ConnectTitleDecision = z.strictObject({
   reason: Reason,
 });
 export type ConnectTitleDecision = z.infer<typeof ConnectTitleDecision>;
+
+/** Jobs in SampConnect: the switches and limits, as SampConnect keeps them (its `packages/contracts/src/jobs.ts`). */
+export const ConnectJobSettings = z.strictObject({
+  enabled: z.boolean(),
+  posting: z.boolean(),
+  applications: z.boolean(),
+  cv: z.boolean(),
+  documents: z.boolean(),
+  comments: z.boolean(),
+  alerts: z.boolean(),
+  /** Of a CV and of a job's document. Never more than 3 MB. */
+  maxFileMb: z.number().int().min(1).max(3),
+  postsPerDay: z.number().int().min(1).max(50),
+  applicationsPerDay: z.number().int().min(1).max(200),
+  commentsPerHour: z.number().int().min(1).max(200),
+  alertsPerDay: z.number().int().min(1).max(20),
+});
+export type ConnectJobSettings = z.infer<typeof ConnectJobSettings>;
+export const ConnectJobSettingsSave = ConnectJobSettings.partial().extend({ reason: Reason });
+export type ConnectJobSettingsSave = z.infer<typeof ConnectJobSettingsSave>;
+
+export const CONNECT_JOB_LISTS = {
+  open: 'Open',
+  reported: 'Reported',
+  closed: 'Closed',
+  removed: 'Taken down',
+} as const;
+export type ConnectJobList = keyof typeof CONNECT_JOB_LISTS;
+export const ConnectJobsQuery = z.object({
+  q: z.string().trim().max(80).default(''),
+  status: z.enum(Object.keys(CONNECT_JOB_LISTS) as [ConnectJobList, ...ConnectJobList[]]).default('open'),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+});
+export type ConnectJobsQuery = z.output<typeof ConnectJobsQuery>;
+export const ConnectJobId = z.string().regex(/^[\w-]{1,64}$/);
+export const ConnectJobAct = z.strictObject({ reason: Reason });
+
+/** A job as the team sees it: who posted it and how many answered, never who applied or their CV. */
+export interface ConnectJob {
+  jobId: string;
+  title: string;
+  company: string;
+  place: string;
+  postedBy: string;
+  status: 'open' | 'closed' | 'expired' | 'removed';
+  postedAt: string;
+  deadline: string;
+  applications: number;
+  comments: number;
+  reports: number;
+  removedReason: string | null;
+}
+export interface ConnectJobsPage {
+  items: ConnectJob[];
+  total: number;
+  counts: Record<ConnectJobList, number>;
+}

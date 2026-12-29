@@ -1,5 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import {
+  CONNECT_JOB_LISTS,
+  type ConnectJobList,
+  type ConnectJobSettings,
+  type ConnectJobsPage,
+} from '@madp/contracts';
 import type {
   ConnectAccountState,
   ConnectActiveCount,
@@ -30,6 +36,7 @@ import {
   input,
   pill,
 } from '@/components/ui';
+import { JobAction, JobSettings } from './jobs';
 import { PersonAction, ReportActions, ReportMedia } from './people-actions';
 import { AttributeList, BadgeList, NetworkChoices, ProfileSwitches, TitleChecks } from './profiles';
 import { AutoSwitch, ConnectionForm, PanelForm, RulesForm, RunButtons, SegmentCard } from './settings';
@@ -43,6 +50,7 @@ const TABS = [
   ['people', 'People'],
   ['panels', 'Panels'],
   ['profiles', 'Profiles'],
+  ['jobs', 'Jobs'],
   ['settings', 'Settings'],
   ['reports', 'Reports'],
   ['log', 'Log'],
@@ -158,6 +166,8 @@ export default async function ConnectPage({
           </Card>
         ) : tab === 'profiles' ? (
           <Profiles canEdit={v.can.manage} />
+        ) : tab === 'jobs' ? (
+          <Jobs sp={sp} canEdit={v.can.manage} canSee={v.can.moderate} />
         ) : tab === 'reports' ? (
           <Reports status={sp.status} />
         ) : tab === 'numbers' ? (
@@ -427,6 +437,111 @@ async function Profiles({ canEdit }: { canEdit: boolean }) {
   );
 }
 
+const JOB_LISTS = Object.entries(CONNECT_JOB_LISTS) as [ConnectJobList, string][];
+async function Jobs({
+  sp,
+  canEdit,
+  canSee,
+}: {
+  sp: { status?: string; q?: string; page?: string };
+  canEdit: boolean;
+  canSee: boolean;
+}) {
+  const status = JOB_LISTS.find(([k]) => k === sp.status)?.[0] ?? 'open';
+  const q = (sp.q ?? '').trim().slice(0, 80);
+  const page = Math.max(1, Math.min(500, Number(sp.page) || 1));
+  let settings: ConnectJobSettings;
+  let r: ConnectJobsPage | null;
+  try {
+    [settings, r] = await Promise.all([
+      api<ConnectJobSettings>('/connect/jobs/settings'),
+      canSee
+        ? api<ConnectJobsPage>(`/connect/jobs?${new URLSearchParams({ status, q, page: String(page) })}`)
+        : null,
+    ]);
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    return (
+      <Card>
+        <EmptyState title="Jobs can’t be managed right now">{e.message}</EmptyState>
+      </Card>
+    );
+  }
+  return (
+    <>
+      <JobSettings key={JSON.stringify(settings)} s={settings} ro={!canEdit} />
+      {r ? (
+        <Card>
+          <CardHeader
+            title="Jobs"
+            hint="Who applied and their CVs are only for the person who posted the job. MADP never gets them."
+          />
+          <div className="flex flex-wrap items-center gap-2 px-5 py-4">
+            {JOB_LISTS.map(([k, name]) => (
+              <Link
+                key={k}
+                className={pill(k === status)}
+                href={`/connect?${new URLSearchParams({ tab: 'jobs', status: k, ...(q ? { q } : {}) })}`}
+              >
+                {name} <span className="ml-1 opacity-70">{fmt(r.counts[k])}</span>
+              </Link>
+            ))}
+            <form className="ml-auto flex gap-2">
+              <input type="hidden" name="tab" value="jobs" />
+              <input type="hidden" name="status" value={status} />
+              <input
+                name="q"
+                defaultValue={q}
+                className={`${input} w-64 py-1.5`}
+                placeholder="Title or company"
+                aria-label="Search jobs"
+              />
+              <button className={btn.secondary}>Search</button>
+            </form>
+          </div>
+          {r.items.length ? (
+            <Table head={['Job', 'Posted by', 'Posted', 'Last date', 'Applied', 'Comments', 'Reports', '']}>
+              {r.items.map((j) => (
+                <tr key={j.jobId}>
+                  <td className="px-5 py-2.5">
+                    <p className="text-[13.5px] font-medium">{j.title}</p>
+                    <p className="text-xs text-fg-3">{[j.company, j.place].filter(Boolean).join(' · ')}</p>
+                    {j.removedReason ? <p className="text-xs text-danger">{j.removedReason}</p> : null}
+                  </td>
+                  <td className="px-5 py-2.5">{j.postedBy}</td>
+                  <td className="whitespace-nowrap px-5 py-2.5">{fmtDate(j.postedAt)}</td>
+                  <td className="whitespace-nowrap px-5 py-2.5">{j.deadline.slice(0, 10)}</td>
+                  {[j.applications, j.comments].map((n, i) => (
+                    <td key={i} className="num px-5 py-2.5">
+                      {fmt(n)}
+                    </td>
+                  ))}
+                  <td className="num px-5 py-2.5">
+                    {j.reports ? <Badge tone="danger">{fmt(j.reports)}</Badge> : '0'}
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-2.5">
+                    <JobAction job={j} />
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          ) : (
+            <EmptyState title={q ? 'No job found' : 'No jobs here'} />
+          )}
+          <Pager
+            total={r.total}
+            page={page}
+            size={25}
+            path="/connect"
+            params={{ tab: 'jobs', status, q: q || undefined }}
+          />
+        </Card>
+      ) : null}
+    </>
+  );
+}
+
+const TARGET: Record<string, string> = { job: 'a job', job_comment: 'a comment on a job' };
 const REPORT_TABS = [
   ['open', 'Open'],
   ['actioned', 'Acted on'],
@@ -462,7 +577,7 @@ async function Reports({ status }: { status?: string }) {
                   <Badge tone="danger">{fmt(x.removedBefore)} taken down before</Badge>
                 ) : null}
                 <span className="text-xs font-normal text-fg-3">
-                  {x.targetType}
+                  {TARGET[x.targetType] ?? x.targetType}
                   {x.automatic
                     ? ''
                     : ` · reported by ${x.reporter?.displayName ?? 'someone who left'}`} ·{' '}

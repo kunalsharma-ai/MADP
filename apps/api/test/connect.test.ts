@@ -157,6 +157,22 @@ function fakeConnect() {
   }));
   const stateOf = (p: Person) =>
     !p.active ? 'off' : p.audience === 'teen' ? (p.guardianConsentAt ? 'teen' : 'guardian') : 'waiting';
+  const jobSettings: Record<string, unknown> = { enabled: true, cv: true, maxFileMb: 3, postsPerDay: 5 };
+  const job = {
+    jobId: 'demo-job-1',
+    title: 'Demo sales executive',
+    company: 'Demo company',
+    place: 'Delhi, India',
+    type: 'full_time',
+    by: { userId: 'demo-poster', name: 'Demo Member' },
+    status: 'open',
+    postedAt: AT,
+    deadline: AT,
+    applications: 2,
+    comments: 1,
+    reports: 0,
+    removedReason: null,
+  };
   const server = createServer(async (req, res) => {
     const raw = await readBody(req);
     const send = (status: number, body: unknown) => {
@@ -204,6 +220,17 @@ function fakeConnect() {
     if (p === 'profile-options' && !ctl.old) {
       if (req.method === 'PATCH') Object.assign(options, json);
       return send(200, options);
+    }
+    if (p === 'jobs/settings' && !ctl.old) {
+      if (req.method === 'PATCH') Object.assign(jobSettings, json);
+      return send(200, jobSettings);
+    }
+    if (p.startsWith('jobs?') && !ctl.old)
+      return send(200, { items: [job], total: 1, counts: { open: 1, closed: 0, removed: 0, reported: 0 } });
+    if ((m = /^jobs\/([\w-]+)\/(remove|restore)$/.exec(p))) {
+      if (m[1] !== job.jobId) return no(404, 'Job');
+      job.status = m[2] === 'remove' ? 'removed' : 'open';
+      return send(204, undefined);
     }
     if (p === 'verifications') return send(200, { items: [check] });
     if (p === `verifications/${encodeURIComponent(check.id)}`) {
@@ -1470,6 +1497,36 @@ describe('Connect, run from MADP', () => {
       } finally {
         sc.ctl.old = false;
       }
+    });
+  });
+
+  describe('jobs', () => {
+    it('have switches and limits a Super Admin changes, with the reason kept', async () => {
+      expect((await call('get', '/jobs/settings', undefined, 'manager').expect(200)).body.cv).toBe(true);
+      const b = { cv: false, maxFileMb: 2, reason: REASON };
+      await call('patch', '/jobs/settings', b, 'manager').expect(403);
+      await call('patch', '/jobs/settings', { ...b, maxFileMb: 4 }).expect(400);
+      await call('patch', '/jobs/settings', b).expect(200);
+      expect(sc.calls.at(-1)!.body).toEqual({ cv: false, maxFileMb: 2 });
+      expect(await audit('connect.jobs.settings')).toMatchObject({
+        before: { cv: true, maxFileMb: 3 },
+        after: { cv: false, maxFileMb: 2 },
+        reason: REASON,
+      });
+    });
+
+    it('are listed without who applied, and taken down and brought back with a reason', async () => {
+      await call('get', '/jobs', undefined, 'manager').expect(403);
+      const { items } = (await call('get', '/jobs?status=open&q=sales').expect(200)).body;
+      expect(items[0]).toMatchObject({ jobId: 'demo-job-1', postedBy: 'Demo Member', applications: 2 });
+      expect(JSON.stringify(items)).not.toContain('demo-poster');
+      await call('post', '/jobs/demo-job-1/remove', {}).expect(400);
+      await call('post', '/jobs/demo-job-1/remove', { reason: REASON }).expect(200);
+      expect(sc.calls.at(-1)!).toMatchObject({ body: { reason: REASON } });
+      expect(await audit('connect.jobs.removed')).toMatchObject({ target_id: 'demo-job-1', reason: REASON });
+      await call('post', '/jobs/demo-job-1/restore', { reason: REASON }).expect(200);
+      expect(await audit('connect.jobs.restored')).toMatchObject({ reason: REASON });
+      await call('post', '/jobs/demo-none/remove', { reason: REASON }).expect(404);
     });
   });
 

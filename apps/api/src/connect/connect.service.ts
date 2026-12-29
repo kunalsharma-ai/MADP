@@ -36,6 +36,10 @@ import {
   type ConnectGrievanceList,
   type ConnectGrievancePage,
   type ConnectOverview,
+  type ConnectJob,
+  type ConnectJobSettings,
+  type ConnectJobsPage,
+  type ConnectJobsQuery,
   type ConnectProfileOptions,
   type ConnectTitleCheck,
   type ConnectPanelSave,
@@ -1799,6 +1803,45 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async decideTitle(actor: string, id: string, b: { verified: boolean; note?: string }): Promise<void> {
     await (await this.client()).admin(actor, 'POST', `verifications/${encodeURIComponent(id)}`, b);
+  }
+
+  async jobSettings(actor: string): Promise<ConnectJobSettings> {
+    return this.newer((await this.client()).admin(actor, 'GET', 'jobs/settings'));
+  }
+  async saveJobSettings(actor: string, patch: Partial<ConnectJobSettings>): Promise<void> {
+    await this.newer((await this.client()).admin(actor, 'PATCH', 'jobs/settings', patch));
+  }
+  async jobs(actor: string, q: ConnectJobsQuery): Promise<ConnectJobsPage> {
+    const query = new URLSearchParams({ q: q.q, status: q.status, page: String(q.page) });
+    const r = await this.newer(
+      (await this.client()).admin<
+        Omit<ConnectJobsPage, 'items'> & { items: (ConnectJob & { by: { name: string } })[] }
+      >(actor, 'GET', `jobs?${query}`),
+    );
+    return {
+      total: r.total,
+      counts: r.counts,
+      items: r.items.map((j) => ({
+        jobId: j.jobId,
+        title: j.title,
+        company: j.company,
+        place: j.place,
+        postedBy: j.by.name,
+        status: j.status,
+        postedAt: j.postedAt,
+        deadline: j.deadline,
+        applications: j.applications,
+        comments: j.comments,
+        reports: j.reports,
+        removedReason: j.removedReason,
+      })),
+    };
+  }
+  async removeJob(actor: string, id: string, reason: string): Promise<void> {
+    await (await this.client()).admin(actor, 'POST', `jobs/${id}/remove`, { reason });
+  }
+  async restoreJob(actor: string, id: string): Promise<void> {
+    await (await this.client()).admin(actor, 'POST', `jobs/${id}/restore`, {});
   }
 }
 
