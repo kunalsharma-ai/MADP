@@ -242,6 +242,8 @@ export interface ConnectOverview {
   };
   dataMode: 'demo' | 'live';
   auto: boolean;
+  /** Members who opened SampConnect just now and have no account yet. */
+  atDoor: number;
   /** People who may have an account: on an enabled panel and segment. */
   eligible: number;
   provisioned: number;

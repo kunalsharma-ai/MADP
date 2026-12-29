@@ -104,21 +104,23 @@ const ms = (v: Date | string | null) => (v ? new Date(v).getTime() : 0);
 const iso = (n: number) => (n ? new Date(n).toISOString() : null);
 
 /**
- * The next people in id order, as SampConnect should have them. A person is in while at least one of their accounts is
+ * The next people in id order (or just `after.ids`), as SampConnect should have them. A person is in while at least one of their accounts is
  * active on a panel and in a segment that are switched on; only those accounts are sent.
  */
 export async function readPeople(
   database: Database,
   crypto: FieldCrypto,
   scope: ConnectScope,
-  after: string | null,
+  after: string | null | { ids: string[] },
   limit: number,
   now = new Date(),
 ): Promise<{ people: ConnectPerson[]; last: string | null }> {
+  const only = after && typeof after === 'object' ? after.ids : null;
   const { rows } = await database.db.execute<Row>(sql`
     with p as (
       select m.id from master_person m
-      where m.data_mode = ${scope.dataMode} ${after ? sql`and m.id > ${after}::uuid` : sql``}
+      where m.data_mode = ${scope.dataMode} ${typeof after === 'string' ? sql`and m.id > ${after}::uuid` : sql``}
+        ${only ? sql`and m.id in (${sql.join(only.length ? only.map((i) => sql`${i}::uuid`) : [sql`null`], sql`, `)})` : sql``}
         and exists (select 1 from source_identity s where s.master_person_id = m.id)
       order by m.id limit ${limit}
     )

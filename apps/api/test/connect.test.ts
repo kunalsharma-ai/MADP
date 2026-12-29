@@ -69,7 +69,14 @@ function fakeConnect() {
     noticeDays: 14,
   };
   const calls: { method: string; path: string; actor: string; body: unknown }[] = [];
-  const ctl = { fail: new Set<string>(), down: false, answeredBy: '' };
+  const ctl = {
+    fail: new Set<string>(),
+    down: false,
+    slow: 0,
+    answeredBy: '',
+    door: [] as { panel: string; externalUserId: string; state: string; at: string }[],
+    old: false,
+  };
   const AT = '2026-12-29T03:00:00.000Z';
   const support = ['t2o', 'mfr', 'mho'].map((panel) => ({
     chatId: `${panel}:demo-${panel}`,
@@ -113,6 +120,16 @@ function fakeConnect() {
     if (p === 'settings') {
       if (req.method === 'PATCH') Object.assign(settings, json);
       return send(200, settings);
+    }
+    if (p === 'knocks' && !ctl.old) return send(200, { knocks: ctl.door });
+    if (p === 'knocks/answers') {
+      for (const a of json.answers)
+        ctl.door = ctl.door.filter((k) => k.panel !== a.panel || k.externalUserId !== a.externalUserId);
+      return send(200, { answered: json.answers.length });
+    }
+    if (p === 'people' && ctl.slow > 0) {
+      ctl.slow--;
+      return no(500, 'Busy');
     }
     if (p === 'counts') {
       const byState: Record<string, number> = {
@@ -591,6 +608,67 @@ describe('Connect, run from MADP', () => {
     sc.calls.length = 0;
     expect(await connect.tick()).toMatchObject({ created: 0, updated: 0 });
     expect(sc.calls.filter((c) => c.path.endsWith('/people'))).toEqual([]);
+  });
+
+  it('makes the account at once for a member who stands at the door, and says why it makes none', async () => {
+    const early = await person({ t2o: 'd50' });
+    await person({ t2o: 'd51' }, { dob: '2020-01-01' });
+    await person({ t2o: 'd52' }, { active: false });
+    const knock = (externalUserId: string) => ({
+      panel: 't2o',
+      externalUserId,
+      state: 'missing',
+      at: new Date().toISOString(),
+    });
+    sc.ctl.door = ['d50', 'd51', 'd52', 'd53'].map(knock);
+    expect((await call('get', '').expect(200)).body.atDoor).toBe(4);
+    sc.calls.length = 0;
+    expect(await connect.answerDoor()).toMatchObject({ made: 1, refused: 2, unknown: 1 });
+    expect(sc.people.has(early)).toBe(true);
+    // nobody else is sent for it
+    expect(
+      sc.calls
+        .filter((c) => c.path.endsWith('/people'))
+        .flatMap((c) => (c.body as { people: Person[] }).people.map((p) => p.personId)),
+    ).toEqual([early]);
+    expect(sc.calls.find((c) => c.path.endsWith('/knocks/answers'))?.body).toEqual({
+      answers: [
+        { panel: 't2o', externalUserId: 'd51', reason: 'held' },
+        { panel: 't2o', externalUserId: 'd52', reason: 'left_out' },
+      ],
+    });
+    // the next full round has nothing left to do for them
+    sc.ctl.door = [];
+    expect(await connect.tick()).toMatchObject({ created: 0 });
+  });
+
+  it('leaves the door alone while automatic accounts are off, or SampConnect is an older build', async () => {
+    sc.ctl.door = [{ panel: 't2o', externalUserId: 'u1', state: 'missing', at: '' }];
+    await call('put', '/auto', { on: false, reason: REASON }).expect(200);
+    expect(await connect.answerDoor()).toBeNull();
+    await call('put', '/auto', { on: true, reason: REASON }).expect(200);
+    sc.ctl.old = true;
+    expect(await connect.answerDoor()).toBeNull();
+    sc.ctl.old = false;
+    // not asked again right away
+    expect(await connect.answerDoor()).toBeNull();
+    expect(await connect.answerDoor(Date.now() + 11 * 60_000)).toMatchObject({ refused: 0 });
+    sc.ctl.door = [];
+  });
+
+  it('goes on with the other people when one batch gets no answer', async () => {
+    const many = [];
+    for (let i = 0; i < 120; i++) many.push(await person({ mfr: `many${i}` }));
+    sc.ctl.slow = 1;
+    await expect(connect.tick()).rejects.toThrow();
+    const there = many.filter((id) => sc.people.has(id)).length;
+    expect(there).toBeGreaterThan(0);
+    expect(there).toBeLessThan(120);
+    await connect.tick();
+    expect(many.every((id) => sc.people.has(id))).toBe(true);
+    for (const id of many) sc.people.delete(id);
+    await sql.query(`delete from connect_account where person_id = any($1)`, [many]);
+    await sql.query(`delete from source_identity where master_person_id = any($1)`, [many]);
   });
 
   it('keeps a failure with its reason, tries again later, and at once when an admin asks', async () => {
