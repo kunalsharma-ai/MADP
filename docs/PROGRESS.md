@@ -1728,6 +1728,11 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
   its contract again by itself (`connectors/contract-check.ts`), so Check contract is not a separate step.
 - **Images are built by GitHub** (`.github/workflows/images.yml`): every merge stores `api`, `migrate`, `admin` and `gateway` in
   `ghcr.io/kunalsharma-ai/madp/…` as `build-<number>`; set `MADP_REGISTRY` and the version in the stack. Nothing is deployed.
+- **Nobody waits for the next round** (owner, 2026-12-29: “fix all errors”): a member who opens SampConnect without an
+  account stands in SampConnect's `admin/knocks`. MADP looks every 10 seconds, reads that panel's newest answers and
+  members, makes that one account, or answers why not (`held`, `left_out`), which the member then reads. Batches are 100
+  people with 90 seconds each, and one that fails no longer stops the rest. “Open SampConnect” explains a problem on its own
+  page (closed, not connected, wrong key, busy) instead of a bare line of text.
 - **Known limit**: erasing a person in MADP closes their Connect account but does not yet erase what SampConnect stores,
   support chats included.
 

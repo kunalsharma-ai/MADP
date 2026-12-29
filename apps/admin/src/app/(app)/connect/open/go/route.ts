@@ -1,18 +1,20 @@
 import { api, ApiError } from '@/lib/api';
+import { OPEN_PROBLEMS } from '../problems';
 
-/** Makes a one-use address for the signed-in admin and goes there. Opened in a new tab by the page beside it. */
+const to = (location: string) =>
+  new Response(null, {
+    status: 303,
+    headers: { location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
+  });
+
+/** Makes a one-use address for the signed-in admin and goes there; a problem goes back to the page that explains it. */
 export async function GET() {
   try {
     const { url } = await api<{ url: string }>('/connect/open', { method: 'POST', json: {} });
-    return new Response(null, {
-      status: 303,
-      headers: { location: url, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
-    });
+    return to(url);
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
-    return new Response(`SampConnect can't open right now: ${e.message}`, {
-      status: e.status,
-      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
-    });
+    const code = e.status === 403 ? 'no_rights' : e.status === 504 ? 'connect_timeout' : (e.code ?? 'other');
+    return to(`/connect/open?problem=${Object.hasOwn(OPEN_PROBLEMS, code) ? code : 'other'}`);
   }
 }

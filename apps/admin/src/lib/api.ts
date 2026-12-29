@@ -37,6 +37,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The API's own short name of the problem, when it gives one. */
+    readonly code: string | null = null,
   ) {
     super(message);
   }
@@ -79,9 +81,13 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   if (res.status === 401) redirect('/login');
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const b = body as { message?: string; problems?: string[] };
+    const b = body as { message?: string; problems?: string[]; code?: string };
     const msg = b.message ?? res.statusText;
-    throw new ApiError(res.status, b.problems?.length ? `${msg}: ${b.problems.join('; ')}` : msg);
+    throw new ApiError(
+      res.status,
+      b.problems?.length ? `${msg}: ${b.problems.join('; ')}` : msg,
+      b.code ?? null,
+    );
   }
   return body as T;
 }

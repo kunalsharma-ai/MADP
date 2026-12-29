@@ -106,7 +106,9 @@ export default async function ConnectPage({
                 ? 'Not connected yet. Start in Settings.'
                 : !v.connection.reachable
                   ? 'SampConnect does not answer'
-                  : `On for ${v.panels.filter((p) => p.enabled).length} of ${v.panels.length} panels`
+                  : !v.rules?.enabled
+                    ? 'Nobody can open it. Switch it on in Settings.'
+                    : `On for ${v.panels.filter((p) => p.enabled).length} of ${v.panels.length} panels`
             }
           />
           <Stat
@@ -191,6 +193,15 @@ function Overview({ v }: { v: View }) {
                 : ''}
               .
             </p>
+            {v.atDoor ? (
+              <p role="status" className="text-[12.5px] font-medium text-accent">
+                {fmt(v.atDoor)} {v.atDoor === 1 ? 'member has' : 'members have'} just opened SampConnect
+                without an account.{' '}
+                {v.auto
+                  ? 'MADP is making it now. If this number stays, run a sync of the panel in Panel connections.'
+                  : 'Switch on “by themselves” below, or run the accounts now.'}
+              </p>
+            ) : null}
             <div>
               <p className="mb-2 text-[13px] font-medium">New and changed members, by themselves</p>
               {v.can.manage ? (

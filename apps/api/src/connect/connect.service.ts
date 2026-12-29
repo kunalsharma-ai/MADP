@@ -10,7 +10,7 @@ import {
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { and, desc, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, notInArray, or, sql } from 'drizzle-orm';
 import type { ApiEnv } from '@madp/config';
 import {
   PanelConnectMembers,
@@ -51,6 +51,7 @@ import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { ContractCheck } from '../connectors/contract-check.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { Database } from '../db/database.js';
+import { SyncScheduler } from '../ingestion/sync-scheduler.js';
 import {
   adminUsers,
   audienceSegments,
@@ -62,6 +63,7 @@ import {
   connectSegments,
   connectSettings,
   segmentRules,
+  sourceIdentities,
 } from '../db/schema.js';
 import { PanelAdminService } from '../panel-admin/panel-admin.service.js';
 import { PanelDirectory } from '../panels/panel-directory.js';
@@ -69,9 +71,18 @@ import { ConnectClient } from './connect-client.js';
 import { connectPanelId, readPeople, type ConnectPerson, type ConnectScope } from './connect-people.js';
 
 const TICK_MS = 5 * 60_000;
+/** How often MADP asks who opened SampConnect before their account was there. */
+const DOOR_MS = 10_000;
+/** A panel is not synced more often than this for somebody at the door. */
+const DOOR_SYNC_MS = 20_000;
+/** An installation that does not know the question yet (an older build) is asked again after this. */
+const DOOR_UNKNOWN_MS = 10 * 60_000;
 const LOCK_KEY = 4_206_742_321;
+const DOOR_LOCK_KEY = 4_206_742_322;
 /** People per call; SampConnect takes up to 200. */
-const BATCH = 200;
+const BATCH = 100;
+/** After so many calls in a row without an answer the round stops: SampConnect is down. */
+const MAX_MISSES = 3;
 const PEOPLE_PAGE = 50;
 const ANSWERS_PAGE = 500;
 const MAX_RETRY_MS = 24 * 60 * 60_000;
@@ -93,6 +104,13 @@ const JOIN_NOTICE = {
 
 type Setting = typeof connectSettings.$inferSelect;
 type PanelRow = typeof connectPanels.$inferSelect;
+/** Somebody who opened SampConnect on their panel and could not come in. */
+interface Knock {
+  panel: string;
+  externalUserId: string;
+  state: 'missing' | 'guardian';
+  at: string;
+}
 interface Outcome {
   personId: string | null;
   result: 'created' | 'updated' | 'unchanged' | 'failed';
@@ -111,6 +129,12 @@ export const messageOf = (e: unknown) => {
   const m = r && typeof r === 'object' ? (r as { message?: unknown }).message : null;
   return String(m ?? (e instanceof Error ? e.message : e)).slice(0, 300);
 };
+/** SampConnect's own “not found” names the thing; an address it does not know has none. */
+const isUnknownRoute = (e: unknown) => e instanceof NotFoundException || codeOf(e) === 'connect_address';
+const codeOf = (e: unknown) => {
+  const r = e instanceof HttpException ? e.getResponse() : null;
+  return r && typeof r === 'object' ? (r as { code?: unknown }).code : undefined;
+};
 const emptyCounts = () => ({ total: 0, created: 0, updated: 0, unchanged: 0, failed: 0, held: 0 });
 
 /**
@@ -125,6 +149,10 @@ const emptyCounts = () => ({ total: 0, created: 0, updated: 0, unchanged: 0, fai
 export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('SampConnect');
   private timer: NodeJS.Timeout | null = null;
+  private doorTimer: NodeJS.Timeout | null = null;
+  private doorBusy = false;
+  private doorUnknownUntil = 0;
+  private readonly doorSyncs = new Map<PanelCode, number>();
 
   constructor(
     @Inject(API_ENV) private readonly env: ApiEnv,
@@ -134,6 +162,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly directory: PanelDirectory,
     private readonly panel: PanelAdminService,
     private readonly contract: ContractCheck,
+    private readonly scheduler: SyncScheduler,
   ) {}
 
   onApplicationBootstrap() {
@@ -142,9 +171,18 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       this.locked(() => this.tick()).catch((e) => this.log.warn(`round failed: ${messageOf(e)}`));
     }, TICK_MS);
     this.timer.unref?.();
+    this.doorTimer = setInterval(() => {
+      if (this.doorBusy) return;
+      this.doorBusy = true;
+      this.locked(() => this.answerDoor(), DOOR_LOCK_KEY)
+        .catch((e) => this.log.warn(`door: ${messageOf(e)}`))
+        .finally(() => (this.doorBusy = false));
+    }, DOOR_MS);
+    this.doorTimer.unref?.();
   }
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    if (this.doorTimer) clearInterval(this.doorTimer);
   }
   private get db() {
     return this.database.db;
@@ -544,25 +582,102 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     return s.auto ? this.provision('provision', null) : null;
   }
 
-  private async locked<T>(work: () => Promise<T>): Promise<T | null> {
-    const lock = await this.lock();
+  /**
+   * Members who opened SampConnect before their account was there. They don't wait for the next round: their panel's
+   * answers are read, they are fetched from the panel when MADP does not know them yet, and the account is made at once.
+   * Somebody who gets none is told so, instead of being told to wait.
+   */
+  async answerDoor(now = Date.now()): Promise<{ made: number; refused: number; unknown: number } | null> {
+    const s = await this.setting();
+    const c = this.clientOf(s);
+    if (!c || !s.auto || now < this.doorUnknownUntil) return null;
+    let knocks: Knock[];
+    try {
+      ({ knocks } = await c.admin<{ knocks: Knock[] }>(CONNECT_ACTOR, 'GET', 'knocks'));
+    } catch (e) {
+      this.doorUnknownUntil = now + (isUnknownRoute(e) ? DOOR_UNKNOWN_MS : 60_000);
+      if (isUnknownRoute(e)) return null;
+      throw e;
+    }
+    if (!knocks.length) return { made: 0, refused: 0, unknown: 0 };
+    const scope = await this.scope(s);
+    if (await this.foreignAccounts(scope.dataMode)) return null;
+    const codes = new Map(scope.panels.map((p) => [connectPanelId(p), p]));
+    const mine = knocks.flatMap((k) => {
+      const panel = codes.get(k.panel);
+      return panel ? [{ ...k, code: panel }] : [];
+    });
+    if (!mine.length) return { made: 0, refused: 0, unknown: 0 };
+    await this.readAnswers();
+    const found = await this.db
+      .select({
+        panel: sourceIdentities.panel,
+        memberId: sourceIdentities.sourceMemberId,
+        personId: sourceIdentities.masterPersonId,
+      })
+      .from(sourceIdentities)
+      .where(
+        and(
+          eq(sourceIdentities.dataMode, scope.dataMode),
+          or(
+            ...mine.map((k) =>
+              and(eq(sourceIdentities.panel, k.code), eq(sourceIdentities.sourceMemberId, k.externalUserId)),
+            ),
+          ),
+        ),
+      );
+    const personOf = new Map(found.map((f) => [`${f.panel}:${f.memberId}`, f.personId]));
+    const known = mine.filter((k) => personOf.get(`${k.code}:${k.externalUserId}`));
+    const ids = [...new Set(known.map((k) => personOf.get(`${k.code}:${k.externalUserId}`)!))];
+    const counts = emptyCounts();
+    const { people } = await readPeople(this.database, this.crypto, scope, { ids }, ids.length);
+    if (people.length) await this.sendBatch(c, CONNECT_ACTOR, scope, people, false, true, counts);
+    const byId = new Map(people.map((p) => [p.personId, p]));
+    const answers = known.flatMap((k) => {
+      const p = byId.get(personOf.get(`${k.code}:${k.externalUserId}`)!);
+      const inside =
+        p?.active && p.accounts.some((a) => a.panel === k.code && a.memberId === k.externalUserId);
+      return inside
+        ? []
+        : [
+            {
+              panel: k.panel,
+              externalUserId: k.externalUserId,
+              reason: p?.held ? 'held' : 'left_out',
+            },
+          ];
+    });
+    if (answers.length) await c.admin(CONNECT_ACTOR, 'POST', 'knocks/answers', { answers });
+    // not in MADP yet: the panel is asked for its newest members now, and the next look finds them
+    const unknown = mine.filter((k) => !personOf.get(`${k.code}:${k.externalUserId}`));
+    const automatic = new Set(this.scheduler.panels());
+    for (const panel of new Set(unknown.map((k) => k.code))) {
+      if (!automatic.has(panel) || now - (this.doorSyncs.get(panel) ?? 0) < DOOR_SYNC_MS) continue;
+      this.doorSyncs.set(panel, now);
+      void this.scheduler.runLocked(panel).catch(() => {}); // it logs its own problems
+    }
+    return { made: counts.created + counts.updated, refused: answers.length, unknown: unknown.length };
+  }
+
+  private async locked<T>(work: () => Promise<T>, key = LOCK_KEY): Promise<T | null> {
+    const lock = await this.lock(key);
     if (!lock) return null;
     try {
       return await work();
     } finally {
-      await this.unlock(lock);
+      await this.unlock(lock, key);
     }
   }
-  private async lock(): Promise<PoolClient | null> {
+  private async lock(key = LOCK_KEY): Promise<PoolClient | null> {
     const client = await this.database.pool.connect();
-    const got = await client.query<{ ok: boolean }>('select pg_try_advisory_lock($1) ok', [LOCK_KEY]);
+    const got = await client.query<{ ok: boolean }>('select pg_try_advisory_lock($1) ok', [key]);
     if (got.rows[0]?.ok) return client;
     client.release();
     return null;
   }
-  private async unlock(client: PoolClient) {
+  private async unlock(client: PoolClient, key = LOCK_KEY) {
     try {
-      await client.query('select pg_advisory_unlock($1)', [LOCK_KEY]);
+      await client.query('select pg_advisory_unlock($1)', [key]);
     } finally {
       client.release();
     }
@@ -622,14 +737,24 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       else if (status !== 'running' && (error || counts.created + counts.updated + counts.failed))
         await this.db.insert(connectRuns).values({ ...set, dataMode: scope.dataMode, kind, startedAt });
     };
+    let misses = 0;
+    let missed: unknown = null;
     try {
       for (let after: string | null = null; ;) {
         const { people, last } = await readPeople(this.database, this.crypto, scope, after, BATCH);
         if (!last) break;
         after = last;
-        await this.sendBatch(c, by, scope, people, kind === 'dry_run', Boolean(actor), counts);
+        try {
+          await this.sendBatch(c, by, scope, people, kind === 'dry_run', Boolean(actor), counts);
+          misses = 0;
+        } catch (e) {
+          // one slow or broken batch does not keep the others waiting; its people are sent again next time
+          missed = e;
+          if (++misses >= MAX_MISSES) throw e;
+        }
         if (actor) await save('running');
       }
+      if (missed) throw missed;
       if (kind === 'provision') await this.closeGone(c, by, scope, counts);
       await save('succeeded');
     } catch (e) {
@@ -882,6 +1007,11 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (!admin) throw new BadRequestException('Unknown admin');
     const s = await this.setting();
     const c = await this.client();
+    if (!(await c.admin<RemoteRules>(admin.id, 'GET', 'settings')).enabled)
+      throw new ConflictException({
+        code: 'connect_closed',
+        message: 'SampConnect is closed for everyone. Open it in SampConnect → Settings → Open or closed.',
+      });
     if (!s.staffKeyEnc) {
       await c.admin(admin.id, 'PUT', `panels/${STAFF_PANEL}`, {
         name: 'Team',
@@ -939,15 +1069,19 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     const rows = await this.panelRows();
     const dataMode = this.modeOf(rows);
     let problem: string | null = null;
-    const [remote, counts] = c
+    const [remote, counts, door] = c
       ? await Promise.all([
           c.admin<RemoteRules>(actor, 'GET', 'settings'),
           c.admin<{ byState: Record<ConnectAccountState, number> }>(actor, 'GET', 'counts'),
+          c.admin<{ knocks: Knock[] }>(actor, 'GET', 'knocks').then(
+            (r) => r.knocks.length,
+            () => 0,
+          ),
         ]).catch((e) => {
           problem = messageOf(e);
-          return [null, null] as const;
+          return [null, null, 0] as const;
         })
-      : ([null, null] as const);
+      : ([null, null, 0] as const);
     const n = async (q: ReturnType<typeof sql>) => {
       const { rows: r } = await this.db.execute<{ k: string; n: number }>(q);
       return new Map(r.map((x) => [x.k, Number(x.n)]));
@@ -986,6 +1120,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       },
       dataMode,
       auto: s.auto,
+      atDoor: door,
       eligible: facts.get('eligible') ?? 0,
       provisioned: facts.get('provisioned') ?? 0,
       matched: facts.get('matched') ?? 0,

@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 
 const TIMEOUT_MS = 20_000;
+/** A batch of people makes accounts one by one: on a busy server that takes longer than a look does. */
+const PEOPLE_TIMEOUT_MS = 90_000;
 
 /** The admin API of the SampConnect installation (its docs/panel-network.md), called with MADP's own key. */
 export class ConnectClient {
@@ -18,7 +20,8 @@ export class ConnectClient {
 
   /** MADP's own calls. `by` is the admin's id, for the log on the other side. */
   admin<T>(by: string, method: string, path: string, body?: unknown): Promise<T> {
-    return this.send<T>(`/admin/${path}`, method, { 'x-madp-actor': by }, body);
+    const wait = path === 'people' ? Math.max(this.timeoutMs, PEOPLE_TIMEOUT_MS) : this.timeoutMs;
+    return this.send<T>(`/admin/${path}`, method, { 'x-madp-actor': by }, body, wait);
   }
 
   /** A one-use address that opens SampConnect for one member; `key` is the panel's, not MADP's. */
@@ -77,6 +80,7 @@ export class ConnectClient {
     method: string,
     headers: Record<string, string>,
     body?: unknown,
+    timeoutMs = this.timeoutMs,
   ): Promise<T> {
     const raw = body instanceof Uint8Array;
     let status: number;
@@ -86,7 +90,7 @@ export class ConnectClient {
         method,
         // the key must never follow a redirect to another host
         redirect: 'error',
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
         headers: {
           authorization: `Bearer ${this.key}`,
           accept: 'application/json',
