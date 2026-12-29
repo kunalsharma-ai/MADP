@@ -1,5 +1,7 @@
 # MADP production deploy with Docker Compose (or Docker Swarm, the same file works for both).
-# Every image is registry.sampledge.com/madp/<service>:<MADP_VERSION>. Each service also has `build:`, so devops can
+# GitHub builds the images on every merge to main (.github/workflows/images.yml): set
+# MADP_REGISTRY=ghcr.io/kunalsharma-ai/madp and MADP_VERSION=build-<number>, then update. Nothing has to be built by hand.
+# Without MADP_REGISTRY every image is registry.sampledge.com/madp/<service>:<MADP_VERSION>. Each service also has `build:`, so devops can
 # build all images from this repository and push them. The local development file is the docker-compose.yml at the
 # repository root; this one is for the server.
 #
@@ -12,7 +14,7 @@
 #   docker compose -f ops/deploy/docker-compose.yml --env-file ops/deploy/madp.env pull
 #   docker compose -f ops/deploy/docker-compose.yml --env-file ops/deploy/madp.env up -d
 #
-# Why a new tag each time: no CI builds these images and the server pulls them from the registry. If the tag stays the
+# Why a new tag each time: the server pulls the images from the registry. If the tag stays the
 # same, the server keeps the image it already has and the old code keeps running. The console sidebar shows
 # "Build <commit>" so you can check which code is live.
 #
@@ -37,7 +39,7 @@ x-api-build: &api-build
 
 services:
   gateway:
-    image: registry.sampledge.com/madp/gateway:${MADP_VERSION:-1.0.0}
+    image: ${MADP_REGISTRY:-registry.sampledge.com/madp}/gateway:${MADP_VERSION:-1.0.0}
     build: { context: ./gateway }
     environment:
       MADP_HOST: ${MADP_HOST:?set MADP_HOST, e.g. madp.example.com}
@@ -56,7 +58,7 @@ services:
   # One-shot job: applies pending database migrations, then exits. api waits for it under Compose. Under Swarm
   # (which ignores depends_on) api also migrates before it listens, behind the same advisory lock, so order is safe.
   migrate:
-    image: registry.sampledge.com/madp/migrate:${MADP_VERSION:-1.0.0}
+    image: ${MADP_REGISTRY:-registry.sampledge.com/madp}/migrate:${MADP_VERSION:-1.0.0}
     build: *api-build
     command: ['node', 'dist/scripts/migrate.js']
     environment:
@@ -69,7 +71,7 @@ services:
       restart_policy: { condition: on-failure, max_attempts: 5 }
 
   api:
-    image: registry.sampledge.com/madp/api:${MADP_VERSION:-1.0.0}
+    image: ${MADP_REGISTRY:-registry.sampledge.com/madp}/api:${MADP_VERSION:-1.0.0}
     build: *api-build
     environment:
       <<: *db-urls
@@ -105,7 +107,7 @@ services:
       start_period: 120s
 
   admin:
-    image: registry.sampledge.com/madp/admin:${MADP_VERSION:-1.0.0}
+    image: ${MADP_REGISTRY:-registry.sampledge.com/madp}/admin:${MADP_VERSION:-1.0.0}
     build:
       context: ../..
       dockerfile: apps/admin/Dockerfile

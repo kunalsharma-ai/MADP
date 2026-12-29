@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { SHARED_BACKEND_CAPABILITIES } from '@madp/panel-contract';
+import { CORE_CAPABILITIES, SHARED_BACKEND_CAPABILITIES } from '@madp/panel-contract';
 import { ageOn, connectName } from '../src/connect/connect-people.js';
 import { Connect } from '../src/connect/connect.service.js';
 import { ConnectorRegistry } from '../src/connectors/connector-registry.js';
@@ -18,7 +18,10 @@ import { startTestApp } from './helpers.js';
 const BRANDS = ['t2o', 'mfr', 'mho'] as const;
 type Brand = (typeof BRANDS)[number];
 const PANEL_TOKEN = 'demo-panel-admin-token-0123456789';
-const KEY = 'demo-madp-connect-key-0123456789abcdef';
+const KEY = 'scmadp_demo-madp-connect-key-0123456789abcdef';
+/** What SampConnect's Console gives (its packages/contracts/src/partner.ts → makeConnectionCode). */
+const codeFor = (url: string, k = KEY) =>
+  `scc1_${Buffer.from(JSON.stringify({ u: `${url}/api`, k })).toString('base64url')}`;
 const REASON = 'Asked for by the owner';
 const NOTICE = {
   title: 'Meet people in Connect',
@@ -218,6 +221,7 @@ function fakeConnect() {
 function fakePanels() {
   const saved: Record<string, Record<string, unknown>> = {};
   const answers: Record<string, Record<string, string | null>[]> = { t2o: [], mfr: [], mho: [] };
+  const ctl = { contract: false };
   const server = createServer(async (req, res) => {
     const raw = await readBody(req);
     const send = (status: number, body: unknown) => {
@@ -233,11 +237,25 @@ function fakePanels() {
       if (req.method === 'PUT') saved[brand] = JSON.parse(raw.toString());
       return send(200, { status: 'success', data: saved[brand] ?? {} });
     }
+    if (url.pathname === '/api/v1/contract') {
+      if (!ctl.contract) return send(404, { status: 'error', message: 'Not found' });
+      const capabilities = [...CORE_CAPABILITIES, ...SHARED_BACKEND_CAPABILITIES, 'admin.connect'];
+      return send(200, {
+        status: 'success',
+        data: {
+          contract: 'madp-panel-api',
+          version: '1.20.0',
+          implementation: { name: 'demo-panel', version: 'demo' },
+          brands: [{ origin: 'www.myhealthopinions.com' }],
+          capabilities: [...new Set(capabilities)],
+        },
+      });
+    }
     const since = url.searchParams.get('since');
     const items = answers[brand]!.filter((x) => !since || x.changedAt! >= since);
     return send(200, { status: 'success', data: { total: items.length, page: 1, pageSize: 500, items } });
   });
-  return { server, saved, answers };
+  return { server, saved, answers, ctl };
 }
 
 describe('names and ages', () => {
@@ -415,7 +433,26 @@ describe('Connect, run from MADP', () => {
     await call('put', '/connection', body).expect(400);
     await call('put', '/connection', { ...body, key: 'x'.repeat(40) }).expect(502);
     await call('put', '/connection', { ...body, key: KEY, baseUrl: 'http://example.invalid' }).expect(400);
-    await call('put', '/connection', { ...body, key: KEY }).expect(200);
+    const paste = { nameStyle: 'full', reason: REASON };
+    await call('put', '/connection', paste).expect(400);
+    for (const code of ['scc1_abc', KEY, codeFor(base, 'scp_sampforce_0123456789abcdef0123456789abcdef')])
+      await call('put', '/connection', { ...paste, code }).expect(400);
+    await call('put', '/connection', { ...body, code: codeFor(base) }).expect(400);
+    await call('put', '/connection', { ...paste, code: codeFor(base, `scmadp_${'x'.repeat(40)}`) }).expect(
+      502,
+    );
+    expect((await sql.query('select key_enc from connect_setting')).rows[0]?.key_enc ?? null).toBeNull();
+    // The code alone sets up all three panels on both sides, and leaves every one of them off.
+    const done = await call('put', '/connection', { ...paste, code: codeFor(base) }).expect(200);
+    expect(done.body).toEqual({ panels: { t2o: null, mfr: null, mho: null }, problem: null });
+    for (const b of BRANDS) {
+      expect(sc.panels.get(b)).toMatchObject({ enabled: false, listing: b === 'mho' ? 'join' : 'notice' });
+      expect(panels.saved[b]).toMatchObject({ live: false, url: base, key: sc.keys.get(b) });
+    }
+    // Saving again makes no second keys.
+    const keys = new Map(sc.keys);
+    await call('put', '/connection', paste).expect(200);
+    expect(sc.keys).toEqual(keys);
     const o = await call('get', '').expect(200);
     expect(o.body.connection).toMatchObject({ baseUrl: base, keySet: true, reachable: true });
     expect(o.text).not.toContain(KEY);
@@ -644,6 +681,22 @@ describe('Connect, run from MADP', () => {
       supported: true,
       problem: null,
     });
+  });
+
+  it('finds out by itself that a panel was updated', async () => {
+    offer('mho', false);
+    panels.ctl.contract = true;
+    try {
+      const r = await call('put', '/panels/mho', panelBody({ listing: 'join' })).expect(200);
+      expect(r.body.problem).toBeNull();
+      expect(t.app.get(ConnectorRegistry).contract('mho')).toMatchObject({
+        source: 'discovered',
+        version: '1.20.0',
+      });
+    } finally {
+      panels.ctl.contract = false;
+      for (const b of BRANDS) offer(b, true);
+    }
   });
 
   it('never mixes DEMO and live people', async () => {
