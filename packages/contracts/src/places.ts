@@ -22,19 +22,40 @@ function names(): Map<string, string> {
   return byName;
 }
 
+/** Other names people use. The panels know the same ones (eventThemes.js), so both sides see the same country. */
 const EXTRA: Record<string, string> = {
   usa: 'us',
   'united states of america': 'us',
   america: 'us',
   uk: 'gb',
   england: 'gb',
+  scotland: 'gb',
+  wales: 'gb',
   'great britain': 'gb',
   uae: 'ae',
   bharat: 'in',
   'south korea': 'kr',
+  'north korea': 'kp',
   russia: 'ru',
+  'russian federation': 'ru',
   vietnam: 'vn',
+  'viet nam': 'vn',
   'hong kong': 'hk',
+  macau: 'mo',
+  macao: 'mo',
+  turkey: 'tr',
+  'czech republic': 'cz',
+  'ivory coast': 'ci',
+  macedonia: 'mk',
+  swaziland: 'sz',
+  burma: 'mm',
+  myanmar: 'mm',
+  palestine: 'ps',
+  holland: 'nl',
+  'cape verde': 'cv',
+  'east timor': 'tl',
+  "people's republic of china": 'cn',
+  'mainland china': 'cn',
 };
 
 /** Lower-case ISO 3166-1 alpha-2 for a code or an English country name; the trimmed lower-case text otherwise. */

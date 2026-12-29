@@ -11,8 +11,10 @@ import {
 
 /** Rights over accounts, sign-ins, panels and money switches stay out of the ready-made roles. */
 const OWNER_SECTIONS: SectionKey[] = ['users', 'sessions', 'brands', 'switches', 'downloads'];
-/** Added after migration 0060: hidden for the ready-made roles until a Super Admin ticks them. */
+/** Added after migration 0060: hidden in the ready-made roles until a Super Admin ticks them. */
 const LATER_SECTIONS: SectionKey[] = [
+  'connect_grievances',
+  'connect_access',
   'library',
   'library_categories',
   'library_languages',
@@ -57,7 +59,7 @@ export const SECTION_ROLES: Record<string, SectionRole> = {
     description: 'Runs the daily work on every panel. No users, sign-in rules, brand settings or switches.',
     access: matrix((s) =>
       // The SampConnect key, accounts and rules stay with a Super Admin until someone ticks them.
-      s.superAdminOnly ? ['view'] : s.key === 'connect' ? ['view', 'create', 'edit'] : 'all',
+      s.superAdminOnly ? ['view'] : s.key === 'connect' ? ['view'] : 'all',
     ),
     defaultBrands: null,
   },

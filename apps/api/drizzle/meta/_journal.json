@@ -439,8 +439,22 @@
     {
       "idx": 62,
       "version": "7",
-      "when": 1798576524204,
-      "tag": "0062_digital_library",
+      "when": 1798575902285,
+      "tag": "0062_connect_redesign",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798575903640,
+      "tag": "0063_connect_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798578431859,
+      "tag": "0064_digital_library",
       "breakpoints": true
     }
   ]

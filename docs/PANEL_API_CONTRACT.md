@@ -209,6 +209,12 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.21.0** (2026-12-29): additive, in `admin.connect`. `PUT /connect/settings` may carry `access`: who may use Connect by
+  country (ISO codes), member type, a mix of the two, and single members. The panel decides for each member from it, also
+  for one who signed up a minute ago, so the entry, the bell and the address are gone at once; SampConnect closes the
+  account too. Without `access` the `categories` decide alone. A member under 18 only gets in by a teen category
+  that `types` and either `categories` or a rule name; a wider rule, a single member's entry or a call without `access`
+  never opens it for one. Closed means the dashboard does not mention Connect at all.
 - **1.20.0** (2026-12-28): one optional capability, `admin.connect`: Connect (SampConnect) in the member dashboards. MADP
   saves the switch, the address, the launch key, the segments and the notice (`GET`/`PUT /api/v1/admin/connect/settings`)
   and reads which members saw the notice, opted out, or have a parent's yes or no (`GET /connect/members`). The panel's

@@ -1,28 +1,10 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  Patch,
-  PayloadTooLargeException,
-  Post,
-  Put,
-  Query,
-  Req,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
 import { z } from 'zod';
 import {
-  CONNECT_MAX_FILE_BYTES,
   ConnectAutoBody,
-  ConnectCommunitySave,
   ConnectConnectionSave,
   ConnectPanelSave,
   ConnectPeopleQuery,
-  ConnectPlace,
-  ConnectPostCreate,
-  ConnectPostUpdate,
   ConnectReasonBody,
   ConnectReportAction,
   ConnectRulesSave,
@@ -38,28 +20,15 @@ import { CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { Connect } from './connect.service.js';
 
-const Id = new ZodPipe(z.string().regex(/^[a-f0-9]{24}$/i, 'an id'));
 /** MADP's person id, or a member of MADP's own team. */
 const PersonId = new ZodPipe(
   z.string().regex(/^(staff-)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, 'an id'),
 );
 const Panel = new ZodPipe(PanelCode);
 const Segment = new ZodPipe(z.string().regex(/^[a-z0-9_-]{1,40}$/));
-const PostsQuery = z.object({
-  place: ConnectPlace,
-  before: z
-    .string()
-    .regex(/^[a-f0-9]{24}$/i)
-    .optional(),
-});
 const ReportsQuery = z.object({ status: z.enum(['open', 'actioned', 'dismissed']).default('open') });
 const AuditQuery = z.object({ before: z.iso.datetime().optional() });
-const MediaBody = z.object({
-  data: z
-    .string()
-    .min(4)
-    .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'base64'),
-});
+const ReportId = new ZodPipe(z.string().regex(/^[A-Za-z0-9_-]{8,64}$/));
 
 /**
  * SampConnect, run from MADP with MADP's own roles; there is no other admin for it. Its people and content are
@@ -80,12 +49,11 @@ export class ConnectController {
   @RequirePermissions('connect.read')
   @Get()
   async overview(@CurrentPrincipal() p: Principal) {
-    const may = (x: 'connect.manage' | 'connect.publish' | 'connect.moderate') => hasOn(p, 'all', [x]);
+    const may = (x: 'connect.manage' | 'connect.moderate') => hasOn(p, 'all', [x]);
     return {
       ...(await this.connect.overview(p.id)),
       can: {
         manage: may('connect.manage'),
-        publish: may('connect.publish'),
         moderate: may('connect.moderate'),
       },
     };
@@ -262,105 +230,6 @@ export class ConnectController {
     return r;
   }
 
-  // ---- Publish, Vibe questions, Communities ----
-  @RequirePermissions('connect.read')
-  @Get('posts')
-  posts(@Query(new ZodPipe(PostsQuery)) q: z.infer<typeof PostsQuery>, @CurrentPrincipal() p: Principal) {
-    return this.connect.posts(p.id, q.place, q.before);
-  }
-
-  @RequirePermissions('connect.publish')
-  @Post('posts')
-  async createPost(
-    @Body(new ZodPipe(ConnectPostCreate)) body: ConnectPostCreate,
-    @CurrentPrincipal() p: Principal,
-    @Req() req: Request,
-  ) {
-    const r = await this.connect.createPost(p.id, body);
-    await this.log(req, 'connect.post.create', {
-      targetId: r.postId,
-      after: { place: r.place, title: r.title, status: r.status, audience: r.audience },
-    });
-    return r;
-  }
-
-  @RequirePermissions('connect.publish')
-  @Patch('posts/:id')
-  async updatePost(
-    @Param('id', Id) id: string,
-    @Body(new ZodPipe(ConnectPostUpdate)) body: ConnectPostUpdate,
-    @CurrentPrincipal() p: Principal,
-    @Req() req: Request,
-  ) {
-    const r = await this.connect.updatePost(p.id, id, body);
-    await this.log(req, 'connect.post.update', {
-      targetId: id,
-      after: { fields: Object.keys(body), title: r.title, status: r.status, audience: r.audience },
-    });
-    return r;
-  }
-
-  /** One picture or MP4, up to 1 MB. SampConnect looks at the bytes themselves, not at the name. */
-  @RequirePermissions('connect.publish')
-  @Post('media')
-  async media(
-    @Body(new ZodPipe(MediaBody)) body: z.infer<typeof MediaBody>,
-    @CurrentPrincipal() p: Principal,
-    @Req() req: Request,
-  ) {
-    const bytes = Buffer.from(body.data, 'base64');
-    if (bytes.length > CONNECT_MAX_FILE_BYTES) throw new PayloadTooLargeException('Files can be up to 1 MB');
-    const r = await this.connect.addMedia(p.id, bytes);
-    await this.log(req, 'connect.media.add', { targetId: r.mediaId, metadata: { bytes: bytes.length } });
-    return r;
-  }
-
-  /** A post's picture or video for MADP's own screens, which load nothing from other sites. */
-  @RequirePermissions('connect.read')
-  @Get('media/:key')
-  async openMedia(
-    @Param('key', new ZodPipe(z.string().regex(/^[A-Za-z0-9_-]{10,64}$/))) key: string,
-    @Res() res: Response,
-  ) {
-    const m = await this.connect.openMedia(key);
-    res
-      .set('content-type', m.type)
-      .set('x-content-type-options', 'nosniff')
-      .set('cache-control', 'private, max-age=3600')
-      .end(m.bytes);
-  }
-
-  @RequirePermissions('connect.read')
-  @Get('communities')
-  communities(@CurrentPrincipal() p: Principal) {
-    return this.connect.communities(p.id);
-  }
-
-  @RequirePermissions('connect.publish')
-  @Post('communities')
-  async createCommunity(
-    @Body(new ZodPipe(ConnectCommunitySave)) body: ConnectCommunitySave,
-    @CurrentPrincipal() p: Principal,
-    @Req() req: Request,
-  ) {
-    const r = await this.connect.saveCommunity(p.id, null, body);
-    await this.log(req, 'connect.community.create', { targetId: r.communityId, after: body });
-    return r;
-  }
-
-  @RequirePermissions('connect.publish')
-  @Put('communities/:id')
-  async updateCommunity(
-    @Param('id', Id) id: string,
-    @Body(new ZodPipe(ConnectCommunitySave)) body: ConnectCommunitySave,
-    @CurrentPrincipal() p: Principal,
-    @Req() req: Request,
-  ) {
-    const r = await this.connect.saveCommunity(p.id, id, body);
-    await this.log(req, 'connect.community.update', { targetId: id, after: body });
-    return r;
-  }
-
   // ---- Moderation, log, numbers ----
   /** Reports show what members wrote and who they are, so each look is audited. */
   @RequirePermissions('connect.moderate')
@@ -375,11 +244,31 @@ export class ConnectController {
     return r;
   }
 
+  /** The photo or video of a reported status. It is shown here and kept nowhere. */
+  @RequirePermissions('connect.moderate')
+  @Get('reports/:id/media')
+  async reportMedia(
+    @Param('id', ReportId) id: string,
+    @Query(new ZodPipe(ReportsQuery)) q: z.infer<typeof ReportsQuery>,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const f = await this.connect.reportMedia(p.id, id, q.status);
+    await this.log(req, 'connect.report.media', { targetId: id });
+    res
+      .set('content-type', f.type)
+      .set('content-disposition', 'inline')
+      .set('x-content-type-options', 'nosniff')
+      .set('cache-control', 'private, no-store')
+      .end(f.bytes);
+  }
+
   @RequirePermissions('connect.moderate')
   @Post('reports/:id/action')
   @HttpCode(200)
   async act(
-    @Param('id', new ZodPipe(z.string().regex(/^[A-Za-z0-9_-]{8,64}$/))) id: string,
+    @Param('id', ReportId) id: string,
     @Body(new ZodPipe(ConnectReportAction)) body: ConnectReportAction,
     @CurrentPrincipal() p: Principal,
     @Req() req: Request,
@@ -401,11 +290,11 @@ export class ConnectController {
     return this.connect.analytics(p.id);
   }
 
-  /** SampConnect for MADP's own team: any signed-in admin, as themselves. Publishers may hold official live sessions. */
+  /** SampConnect for MADP's own team: any signed-in admin, as themselves. */
   @Post('open')
   @HttpCode(200)
   async open(@CurrentPrincipal() p: Principal, @Req() req: Request) {
-    const r = await this.connect.openForStaff(p.id, hasOn(p, 'all', ['connect.publish']));
+    const r = await this.connect.openForStaff(p.id);
     await this.log(req, 'connect.open');
     return { url: r.url };
   }

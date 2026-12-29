@@ -17,7 +17,7 @@ import {
   type LibraryShelfKind,
   type LibraryTemplate,
 } from '@madp/contracts';
-import { Connect } from './connect.service.js';
+import { Connect, idOf } from './connect.service.js';
 
 const id = encodeURIComponent;
 
@@ -33,10 +33,8 @@ export class Library {
     return (await this.connect.client()).admin<T>(by, method, `library${path}`, body);
   }
   private async named<T extends { by: string }>(rows: T[]): Promise<T[]> {
-    // The library writes the id with or without "madp:" in front.
-    const full = (by: string) => (/^[0-9a-f-]{36}$/.test(by) ? `madp:${by}` : by);
-    const names = await this.connect.names(rows.map((r) => full(r.by)));
-    return rows.map((r) => ({ ...r, by: names.get(full(r.by)) ?? r.by }));
+    const names = await this.connect.adminNames(rows.map((r) => r.by));
+    return rows.map((r) => ({ ...r, by: names.get(idOf(r.by)) ?? r.by }));
   }
   private async page(p: Promise<LibraryBookPage>): Promise<LibraryBookPage> {
     const b = await p;

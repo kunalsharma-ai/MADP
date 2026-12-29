@@ -1,18 +1,29 @@
 import { sql } from 'drizzle-orm';
-import type { DataMode, PanelCode } from '@madp/contracts';
+import {
+  connectAccessOf,
+  type ConnectAccess,
+  type ConnectAccessAccount,
+  type ConnectAccessCount,
+  type ConnectAccessCounts,
+  type DataMode,
+} from '@madp/contracts';
 import type { FieldCrypto } from '../crypto/field-crypto.js';
 import type { Database } from '../db/database.js';
 
-/** Under this age nobody gets an account, whatever a panel says. */
-const MIN_AGE = 13;
 const ADULT_AGE = 18;
+/** The youngest a teen can be, also with teens switched on. */
+const MIN_AGE = 13;
 
 export interface ConnectScope {
   dataMode: DataMode;
-  /** Panels whose members get an account. */
-  panels: PanelCode[];
-  /** Segments that are in, with their neutral code. */
-  segments: Map<string, { code: string; enabled: boolean }>;
+  /** Who may use SampConnect: panels, member types, countries and rules. */
+  access: ConnectAccess;
+  /** Single members who are always in or always out. */
+  exceptions: Map<string, boolean>;
+  /** The member types with their neutral code. */
+  segments: Map<string, string>;
+  /** Those of them that are for teens. */
+  minors: Set<string>;
   nameStyle: 'initial' | 'full';
 }
 
@@ -33,6 +44,8 @@ export interface ConnectPerson {
     displayName: string;
     audience: 'adult' | 'teen';
     active: boolean;
+    /** SampConnect is on for this teen; it makes no account for one without it. */
+    teenAccess: boolean;
     accounts: { panel: string; externalUserId: string }[];
     noticeAt: string | null;
     optedOutAt: string | null;
@@ -127,8 +140,8 @@ export async function readPeople(
     select s.master_person_id as "personId", s.panel, s.source_member_id as "memberId", s.source_active as active,
       s.first_name_enc as first, s.last_name_enc as last, s.date_of_birth_enc as dob, s.birth_year as "birthYear",
       s.country, s.city, s.photo_path_enc as photo,
-      a.notice_at as "noticeAt", a.opted_out_at as "optedOutAt", a.guardian_consent_at as "consentAt",
-      a.guardian_declined_at as "declinedAt",
+      a.notice_at as "noticeAt", a.opted_out_at as "optedOutAt",
+      a.guardian_consent_at as "consentAt", a.guardian_declined_at as "declinedAt",
       (select json_agg(json_build_object('category', c.category, 'isMinor', c.is_minor))
          from category_membership c where c.master_person_id = s.master_person_id and c.panel = s.panel) as categories
     from p join source_identity s on s.master_person_id = p.id
@@ -141,6 +154,131 @@ export async function readPeople(
   return { people, last: [...by.keys()].at(-1) ?? null };
 }
 
+/** The country as the panels compare it: two capitals, or nothing. */
+export const countryCode = (v: string | null) => (/^[a-z]{2}$/i.test(v ?? '') ? v!.toUpperCase() : null);
+type Types = Pick<ConnectScope, 'segments' | 'minors'>;
+/** Of a teen only the types for teens count: a type for adults never opens anything for them. */
+const typesOf = (r: Pick<Row, 'categories'>, known: Types, teen: boolean) =>
+  [...new Set((r.categories ?? []).map((c) => c.category))]
+    .filter((s) => known.segments.has(s) && known.minors.has(s) === teen)
+    .sort();
+const asAccount = (
+  r: Pick<Row, 'country' | 'panel'>,
+  segments: string[],
+  teen: boolean,
+): ConnectAccessAccount => ({ country: countryCode(r.country), panel: r.panel, segments, teen });
+/** One sign of a minor anywhere is enough, also on a panel that is not switched on. */
+function ageCheck(rows: Pick<Row, 'categories' | 'dob' | 'birthYear'>[], crypto: FieldCrypto, now: Date) {
+  const cats = rows.flatMap((r) => r.categories ?? []);
+  const ages = rows.flatMap((r) => {
+    const age = ageOn(crypto.decrypt(r.dob), r.birthYear, now);
+    return age ? [age] : [];
+  });
+  const teen = cats.some((c) => c.isMinor) || ages.some(([youngest]) => youngest < ADULT_AGE);
+  return { teen, child: ages.some(([, oldest]) => oldest < MIN_AGE), unknown: !cats.length };
+}
+
+/** People who are the same for every access setting, counted together. */
+export interface PopulationGroup {
+  people: number;
+  kind: 'adult' | 'teen' | 'unknown';
+  accounts: ConnectAccessAccount[];
+  /** Always in or always out. */
+  always: boolean | null;
+}
+/** Everybody with a working panel account, in a few hundred groups, so any setting can be counted without a new read. */
+export async function readPopulation(
+  database: Database,
+  crypto: FieldCrypto,
+  dataMode: DataMode,
+  known: Types,
+  exceptions: Map<string, boolean>,
+  now = new Date(),
+): Promise<PopulationGroup[]> {
+  const out = new Map<string, PopulationGroup>();
+  for (let after = '00000000-0000-0000-0000-000000000000'; ;) {
+    type Lean = Pick<Row, 'personId' | 'panel' | 'active' | 'dob' | 'birthYear' | 'country' | 'categories'>;
+    const { rows } = await database.db.execute<Lean & Record<string, unknown>>(sql`
+      with p as (
+        select m.id from master_person m where m.data_mode = ${dataMode} and m.id > ${after}::uuid
+          and exists (select 1 from source_identity s where s.master_person_id = m.id)
+        order by m.id limit 2000)
+      select s.master_person_id as "personId", s.panel, s.source_active as active, s.date_of_birth_enc as dob,
+        s.birth_year as "birthYear", s.country,
+        (select json_agg(json_build_object('category', c.category, 'isMinor', c.is_minor))
+           from category_membership c where c.master_person_id = s.master_person_id and c.panel = s.panel) as categories
+      from p join source_identity s on s.master_person_id = p.id order by s.master_person_id, s.panel, s.source_member_id`);
+    if (!rows.length) return [...out.values()];
+    const by = new Map<string, Lean[]>();
+    for (const r of rows) by.set(r.personId, [...(by.get(r.personId) ?? []), r]);
+    for (const [id, rs] of by) {
+      const { teen, child, unknown } = ageCheck(rs, crypto, now);
+      const accounts = rs.filter((r) => r.active).map((r) => asAccount(r, typesOf(r, known, teen), teen));
+      if (!accounts.length) continue;
+      const kind = unknown ? 'unknown' : teen ? 'teen' : 'adult';
+      const always = child ? false : (exceptions.get(id) ?? null);
+      const key = JSON.stringify([kind, always, accounts]);
+      const g = out.get(key);
+      if (g) g.people++;
+      else out.set(key, { people: 1, kind, accounts, always });
+    }
+    after = rows.at(-1)!.personId;
+  }
+}
+
+/** How many people a setting lets in. The same decision as for the accounts themselves. */
+export function countAccess(groups: PopulationGroup[], access: ConnectAccess, at: Date): ConnectAccessCounts {
+  const out: ConnectAccessCounts = {
+    total: { people: 0, open: 0 },
+    teens: { people: 0, open: 0 },
+    unknown: 0,
+    countries: {},
+    panels: {},
+    segments: {},
+    at: at.toISOString(),
+  };
+  const add = (to: Record<string, ConnectAccessCount>, key: string, n: number, open: boolean) => {
+    const c = (to[key] ??= { people: 0, open: 0 });
+    c.people += n;
+    if (open) c.open += n;
+  };
+  for (const g of groups) {
+    if (g.kind === 'unknown') {
+      out.unknown += g.people;
+      continue;
+    }
+    const opens = g.accounts.map(
+      (a) =>
+        g.always !== false &&
+        a.segments.length > 0 &&
+        (g.always && !a.teen ? !access.panelsOff.includes(a.panel) : connectAccessOf(access, a).open),
+    );
+    const any = opens.includes(true);
+    out.total.people += g.people;
+    if (any) out.total.open += g.people;
+    if (g.kind === 'teen') {
+      out.teens.people += g.people;
+      if (any) out.teens.open += g.people;
+    }
+    add(out.countries, g.accounts[0]!.country ?? '', g.people, any);
+    for (const panel of new Set(g.accounts.map((a) => a.panel)))
+      add(
+        out.panels,
+        panel,
+        g.people,
+        g.accounts.some((a, i) => a.panel === panel && opens[i]),
+      );
+    for (const s of new Set(g.accounts.flatMap((a) => a.segments)))
+      add(
+        out.segments,
+        s,
+        g.people,
+        g.accounts.some((a, i) => a.segments.includes(s) && opens[i]),
+      );
+  }
+  return out;
+}
+
 function personOf(
   personId: string,
   rows: Row[],
@@ -149,35 +287,42 @@ function personOf(
   mergedFrom: string[],
   now: Date,
 ): ConnectPerson {
-  const onPanel = rows.filter((r) => scope.panels.includes(r.panel));
-  const open = onPanel.filter(
-    (r) => r.active && (r.categories ?? []).some((c) => scope.segments.get(c.category)?.enabled),
-  );
+  const onPanel = rows.filter((r) => !scope.access.panelsOff.includes(r.panel));
+  const { teen, child, unknown } = ageCheck(rows, crypto, now);
+  const types = (r: Row) => typesOf(r, scope, teen);
+  // A member who is always in still needs a working account of a known type on a panel that is on; it lets no teen in.
+  const always = scope.exceptions.get(personId);
+  const open =
+    always === false
+      ? []
+      : onPanel.filter(
+          (r) =>
+            r.active &&
+            types(r).length &&
+            ((always && !teen) || connectAccessOf(scope.access, asAccount(r, types(r), teen)).open),
+        );
   const used = open.length ? open : onPanel;
-  const cats = rows.flatMap((r) => r.categories ?? []);
-  const ages = rows
-    .map((r) => ageOn(crypto.decrypt(r.dob), r.birthYear, now))
-    .filter((a): a is [number, number] => a !== null);
-  // One sign of a minor anywhere is enough, also on a panel that is not switched on.
-  const teen = cats.some((c) => c.isMinor) || ages.some(([youngest]) => youngest < ADULT_AGE);
-  const held = ages.some(([, oldest]) => oldest < MIN_AGE)
-    ? 'Younger than 13 by the date of birth on file'
-    : !cats.length && onPanel.some((r) => r.active)
-      ? 'No member type yet, so MADP can’t tell an adult from a teen'
-      : null;
+  const births = rows.map((r) => [crypto.decrypt(r.dob), r.birthYear] as const);
+  const held =
+    child && open.length
+      ? 'Younger than 13 by the date of birth on file'
+      : unknown && always !== false && onPanel.some((r) => r.active)
+        ? 'No member type yet, so MADP can’t tell whether they are an adult'
+        : null;
   const accounts = used.map((r) => ({ panel: r.panel, memberId: r.memberId }));
-  const segments = [...new Set(used.flatMap((r) => (r.categories ?? []).map((c) => c.category)))]
-    .filter((s) => scope.segments.get(s)?.enabled)
-    .sort();
+  const segments = [...new Set(used.flatMap(types))].sort();
   const named = used.find((r) => r.first || r.last);
   const placed = used.find((r) => placeOf(r));
   const pictured = teen ? undefined : used.find((r) => r.photo);
   const path = crypto.decrypt(pictured?.photo ?? null);
+  // A notice they saw as a teen does not count now that they are 18.
+  const asAdult = (at: number) =>
+    births.every(([dob, year]) => (ageOn(dob, year, new Date(at))?.[0] ?? ADULT_AGE) >= ADULT_AGE);
+  const notices = used.map((r) => ms(r.noticeAt)).filter((at) => at && asAdult(at));
+  const active = open.length > 0 && !held;
   const consent = Math.max(0, ...used.map((r) => ms(r.consentAt)));
   // A parent's later no on any panel counts for all of them.
   const declined = Math.max(0, ...rows.map((r) => ms(r.declinedAt)));
-  const notices = used.map((r) => ms(r.noticeAt)).filter(Boolean);
-  const active = open.length > 0 && !held;
   return {
     personId,
     audience: teen ? 'teen' : 'adult',
@@ -195,13 +340,14 @@ function personOf(
       ),
       audience: teen ? 'teen' : 'adult',
       active,
+      teenAccess: teen && active,
       accounts: accounts.map((a) => ({ panel: connectPanelId(a.panel), externalUserId: a.memberId })),
       noticeAt: notices.length ? iso(Math.min(...notices)) : null,
       optedOutAt: iso(Math.max(0, ...rows.map((r) => ms(r.optedOutAt)))),
-      guardianConsentAt: consent > declined ? iso(consent) : null,
+      guardianConsentAt: teen && consent > declined ? iso(consent) : null,
       place: teen || !placed ? null : placeOf(placed),
       photo: pictured && path ? { panel: connectPanelId(pictured.panel), path } : null,
-      groups: segments.map((s) => scope.segments.get(s)!.code).sort(),
+      groups: segments.map((s) => scope.segments.get(s)!).sort(),
       // members never hold official live sessions; MADP's own team does (Connect.openForStaff)
       host: false,
       mergedFrom,

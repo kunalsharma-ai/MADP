@@ -59,8 +59,6 @@ export async function createApp(env: ApiEnv, opts: { logger?: boolean } = {}) {
   app.use('/api/v1/files', largeJson(16 * 1024 * 1024));
   // Panel ticket calls carry one screenshot (2 MB, base64); the signature is checked over the raw body.
   app.use('/api/v1/support/intake', largeJson(4 * 1024 * 1024));
-  // One picture or video for a post in Connect (1 MB, base64).
-  app.use('/api/v1/connect/media', largeJson(1536 * 1024));
   // Up to 200 books of a spreadsheet at once (files of books come in pieces of their own).
   app.use('/api/v1/library', largeJson(4 * 1024 * 1024));
   // Support bank CSV imports and replay files.

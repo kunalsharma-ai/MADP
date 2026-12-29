@@ -35,9 +35,10 @@ export class ConnectClient {
     );
   }
 
+  /** The photo or video of a reported status. `path` is the signed link SampConnect gave a moment ago. */
+  reviewFile = (path: string) => this.get(`/api${path}`);
   /** A cover or a page of a book in the library. Everybody who reads may see it, so it needs no key. */
   picture = (id: string) => this.get(`/api/v1/learning/books/pictures/${encodeURIComponent(id)}`);
-  media = (key: string) => this.get(`/api/v1/connect/media/${key}`);
   private async get(path: string): Promise<{ type: string; bytes: Buffer } | null> {
     try {
       const res = await fetch(`${this.baseUrl}${path}`, {

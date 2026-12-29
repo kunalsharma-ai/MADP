@@ -2,11 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import type {
-  ConnectCommunitySave,
   ConnectConnectionSave,
   ConnectPanelSave,
-  ConnectPostCreate,
-  ConnectPostUpdate,
   ConnectReportAction,
   ConnectRulesSave,
   ConnectSegmentSave,
@@ -49,13 +46,5 @@ export const personAction = async (id: string, what: 'suspend' | 'restore', reas
   change<{ state: string }>('POST', `people/${seg(id)}/${what === 'suspend' ? 'suspend' : 'restore'}`, {
     reason,
   });
-export const createPostAction = async (b: ConnectPostCreate) =>
-  change<{ postId: string }>('POST', 'posts', b);
-export const updatePostAction = async (id: string, b: ConnectPostUpdate) =>
-  change<{ postId: string }>('PATCH', `posts/${seg(id)}`, b);
-export const addMediaAction = async (data: string) =>
-  change<{ mediaId: string; url: string }>('POST', 'media', { data });
-export const saveCommunityAction = async (id: string | null, b: ConnectCommunitySave) =>
-  change<{ communityId: string }>(id ? 'PUT' : 'POST', id ? `communities/${seg(id)}` : 'communities', b);
 export const reportAction = async (id: string, b: ConnectReportAction) =>
   change('POST', `reports/${seg(id)}/action`, b);
