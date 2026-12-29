@@ -1669,9 +1669,16 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
   imported before this need one full sync of the panel to get their photo.
 - **T2O and MFR** adults are listed after a notice with an opt-out; **MHO** members press Join. Teens need the parent's
   yes and get games and official posts only. Nobody sees which panel somebody comes from.
+- **Support chat** (owner, 2026-12-29): every member has "T2O / MFR / MHO Support Team" in SampConnect's Messages, files up
+  to 1 MB. MADP answers all three in one screen, Support → SampConnect support (`/connect-support`, API `/connect/support`,
+  permissions `support.read` and `support.reply`, limited to the admin's brands, audited without the words). The chats are
+  stored in SampConnect, not in MADP.
+- **In the dashboards**: an announcement that closes by itself, an opening animation, the full screen, a round button beside
+  WhatsApp, what is waiting in the dashboard's bell (numbers only), suggestions, a tour and an "i" on every section.
 - **Tested with DEMO data**: `apps/api/test/connect.test.ts`; against a real local SampConnect 1,479 DEMO accounts were made
   and none failed; in a browser with local copies of all three panels: open, notice, opt-out, join, parent's yes, connect,
-  message, unread badge, switching one panel off.
+  message, unread badge, a support question from each panel answered with MADP's key, switching one panel off.
 - **Not done**: not deployed, no real account made, every switch is off. Before switching on: the web
   address, updated privacy pages on T2O, MFR and MHO, names of the people handling reports, and the owner's yes.
-- **Known limit**: erasing a person in MADP closes their Connect account but does not yet erase what SampConnect stores.
+- **Known limit**: erasing a person in MADP closes their Connect account but does not yet erase what SampConnect stores,
+  support chats included.

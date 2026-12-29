@@ -121,6 +121,7 @@ import { SocialFollowsController } from './panel-admin/social-follows.controller
 import { SocialLinkCheck } from './panel-admin/social-link-check.js';
 import { SocialRewardsController } from './panel-admin/social-rewards.controller.js';
 import { ConnectController } from './connect/connect.controller.js';
+import { ConnectSupportController } from './connect/connect-support.controller.js';
 import { Connect } from './connect/connect.service.js';
 import { SocialRewards } from './panel-admin/social-rewards.service.js';
 import { RatingsController } from './panel-admin/ratings.controller.js';
@@ -212,6 +213,7 @@ export class AppModule {
         QualityThresholdsController,
         SocialFollowsController,
         SocialRewardsController,
+        ConnectSupportController,
         ConnectController,
         RatingsController,
         ChatController,

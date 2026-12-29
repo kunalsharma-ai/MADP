@@ -14,6 +14,12 @@ import { and, desc, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm'
 import type { ApiEnv } from '@madp/config';
 import {
   PanelConnectMembers,
+  type BrandSelection,
+  type ConnectSupportChat,
+  type ConnectSupportList,
+  type ConnectSupportPage,
+  type ConnectSupportReply,
+  type ConnectSupportThread,
   type ConnectAccountState,
   type ConnectAnalytics,
   type ConnectAuditPage,
@@ -73,14 +79,14 @@ const STAFF_PANEL = 'madp';
 export const CONNECT_ACTOR = '00000000-0000-0000-0000-000000000005';
 
 const DEFAULT_NOTICE = {
-  title: 'Meet people in SampConnect',
+  title: 'New: SampConnect, your own network',
   message:
-    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Your name will be shown to everyone on SampConnect, also people from outside this site. Your e-mail, phone, answers and rewards are never shown. You can say no now, or leave at any time.',
+    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Everyone on SampConnect, also people from outside this site, can see your name, photo and city. Your e-mail, phone, answers and rewards are never shown. You can say no now, or leave at any time.',
 };
 const JOIN_NOTICE = {
-  title: 'Try SampConnect, if you like',
+  title: 'New: SampConnect, if you like',
   message:
-    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Nobody sees you there unless you press Join. Then everyone on SampConnect can find your name, also people from outside this site. Which site you come from, your answers and your health information are never shown.',
+    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and follow our news. Nobody sees you there unless you press Join. Then everyone on SampConnect, also people from outside this site, can see your name, photo and city. Which site you come from, your answers and your health information are never shown.',
 };
 
 type Setting = typeof connectSettings.$inferSelect;
@@ -94,6 +100,7 @@ interface Outcome {
 type RemotePost = Omit<ConnectPostView, 'audience'> & {
   audience: { adults: boolean; teens: boolean; groups: string[] };
 };
+type RemoteSupportChat = Omit<ConnectSupportChat, 'memberId'> & { externalUserId: string };
 type RemoteCommunity = Omit<ConnectCommunityView, 'segments'> & { groups: string[] };
 type RemoteRules = ConnectRules & { sectionsOffFor: Record<string, ConnectSection[]> };
 
@@ -1047,6 +1054,82 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       .set({ state: r.state })
       .where(sql`${connectAccounts.personId}::text = ${personId}`);
     return r;
+  }
+
+  // ---- the support chat (docs of SampConnect: panel-network.md → Support chat) ------------------------------------
+  /** SampConnect's name of each panel the admin works in now, with MADP's own. */
+  supportPanels(brand: BrandSelection): Map<string, PanelCode> {
+    const all = this.directory.all().map((p) => p.code);
+    return new Map(all.filter((c) => brand === 'all' || c === brand).map((c) => [connectPanelId(c), c]));
+  }
+
+  private supportChat({ externalUserId, ...c }: RemoteSupportChat): ConnectSupportChat {
+    const { chatId, displayName, audience, state, waiting, unread, last } = c;
+    const panel = this.supportPanels('all').get(c.panel) ?? c.panel;
+    return { chatId, panel, memberId: externalUserId, displayName, audience, state, waiting, unread, last };
+  }
+
+  async supportList(
+    actor: string,
+    brand: BrandSelection,
+    q: ConnectSupportList,
+  ): Promise<ConnectSupportPage> {
+    const query = new URLSearchParams({
+      state: q.state,
+      page: String(q.page),
+      panels: [...this.supportPanels(brand).keys()].join(','),
+      ...(q.q ? { q: q.q } : {}),
+    });
+    const r = await (
+      await this.client()
+    ).admin<Omit<ConnectSupportPage, 'items'> & { items: RemoteSupportChat[] }>(
+      actor,
+      'GET',
+      `support?${query}`,
+    );
+    return { ...r, items: r.items.map((c) => this.supportChat(c)) };
+  }
+
+  /** Opening a chat marks it read for the team. */
+  async supportThread(actor: string, id: string, before?: string): Promise<ConnectSupportThread> {
+    const r = await (
+      await this.client()
+    ).admin<RemoteSupportChat & Pick<ConnectSupportThread, 'messages' | 'before' | 'seenAt'>>(
+      actor,
+      'GET',
+      `support/${encodeURIComponent(id)}${before ? `?before=${encodeURIComponent(before)}` : ''}`,
+    );
+    const ids = [...new Set(r.messages.flatMap((m) => m.by ?? []))].filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+    const names = new Map(
+      ids.length
+        ? (
+            await this.db
+              .select({ id: adminUsers.id, name: adminUsers.displayName })
+              .from(adminUsers)
+              .where(inArray(adminUsers.id, ids))
+          ).map((a) => [a.id, a.name])
+        : [],
+    );
+    return {
+      ...this.supportChat(r),
+      messages: r.messages.map((m) => ({ ...m, by: m.by ? (names.get(m.by) ?? 'Team') : null })),
+      before: r.before,
+      seenAt: r.seenAt,
+    };
+  }
+
+  async supportReply(actor: string, id: string, body: ConnectSupportReply) {
+    await (await this.client()).admin(actor, 'POST', `support/${encodeURIComponent(id)}/messages`, body);
+  }
+
+  async supportState(actor: string, id: string, state: 'open' | 'closed') {
+    await (await this.client()).admin(actor, 'PATCH', `support/${encodeURIComponent(id)}`, { state });
+  }
+
+  async supportFile(actor: string, id: string, file: string) {
+    const f = await (await this.client()).supportFile(actor, id, file);
+    if (!f) throw new NotFoundException('This file is not available');
+    return f;
   }
 
   // ---- official content, moderation, log -------------------------------------------------------------------------

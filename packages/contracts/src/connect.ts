@@ -348,6 +348,65 @@ export interface ConnectAnalytics {
   };
 }
 
+// ---- the support chat every member has in SampConnect ("T2O Support Team"), answered from MADP ----
+/** `<panel>:<member id on the panel>`, the panel written as SampConnect writes it. */
+export const ConnectSupportId = z.string().regex(/^[a-z][a-z0-9-]{1,23}:[^\s/?#]{1,128}$/, 'a chat id');
+export const ConnectSupportList = z.object({
+  /** `waiting`: the member wrote last and nobody has answered. */
+  state: z.enum(['waiting', 'open', 'closed', 'all']).default('waiting'),
+  q: z.string().trim().max(80).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export type ConnectSupportList = z.infer<typeof ConnectSupportList>;
+export const ConnectSupportReply = z.object({
+  /** The same id twice is one message, so a double click never answers twice. */
+  clientId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
+  text: z.string().trim().min(1, 'Write an answer').max(2000),
+  close: z.boolean().default(false),
+});
+export type ConnectSupportReply = z.infer<typeof ConnectSupportReply>;
+export const ConnectSupportState = z.object({ state: z.enum(['open', 'closed']) });
+
+export interface ConnectSupportFile {
+  fileId: string;
+  name: string;
+  size: number;
+  mimeType: string;
+}
+export interface ConnectSupportChat {
+  chatId: string;
+  /** MADP's code of the panel. */
+  panel: PanelCode;
+  /** The member's id on that panel. */
+  memberId: string;
+  displayName: string;
+  audience: 'adult' | 'teen';
+  state: 'open' | 'closed';
+  waiting: boolean;
+  unread: number;
+  last: { from: 'member' | 'team'; text: string; at: string } | null;
+}
+export interface ConnectSupportPage {
+  items: ConnectSupportChat[];
+  total: number;
+  page: number;
+  limit: number;
+  counts: { waiting: number; open: number; closed: number };
+}
+export interface ConnectSupportThread extends ConnectSupportChat {
+  messages: {
+    messageId: string;
+    from: 'member' | 'team';
+    /** Who of the team wrote it: for MADP only, the member sees the team's name. */
+    by: string | null;
+    text: string;
+    file: ConnectSupportFile | null;
+    at: string;
+  }[];
+  before: string | null;
+  seenAt: string | null;
+}
+
 /** What a panel's backend answers on `admin/connect/members` (contract 1.20.0). */
 export const PanelConnectMembers = z.object({
   total: z.number().int(),

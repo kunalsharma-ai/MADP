@@ -66,7 +66,20 @@ function fakeConnect() {
     noticeDays: 14,
   };
   const calls: { method: string; path: string; actor: string; body: unknown }[] = [];
-  const ctl = { fail: new Set<string>(), down: false };
+  const ctl = { fail: new Set<string>(), down: false, answeredBy: '' };
+  const AT = '2026-12-29T03:00:00.000Z';
+  const support = ['t2o', 'mfr', 'mho'].map((panel) => ({
+    chatId: `${panel}:demo-${panel}`,
+    panel,
+    externalUserId: `demo-${panel}`,
+    personId: 'demo-person',
+    displayName: 'Demo Member',
+    audience: 'adult',
+    state: 'open',
+    waiting: true,
+    unread: 1,
+    last: { from: 'member', text: 'Where are my points?', at: AT },
+  }));
   const stateOf = (p: Person) =>
     !p.active ? 'off' : p.audience === 'teen' ? (p.guardianConsentAt ? 'teen' : 'guardian') : 'waiting';
   const server = createServer(async (req, res) => {
@@ -163,6 +176,39 @@ function fakeConnect() {
     if (p === 'media') return send(201, { mediaId: 'b'.repeat(24), url: `/v1/connect/media/${raw.length}` });
     if (p.startsWith('reports?'))
       return send(200, { counts: { open: 0, actioned: 0, dismissed: 0 }, reports: [] });
+    if (p.startsWith('support?')) {
+      const asked = new URL(p, 'http://x').searchParams.get('panels')!.split(',');
+      const items = support.filter((c) => asked.includes(c.panel));
+      return send(200, {
+        items,
+        total: items.length,
+        page: 1,
+        limit: 30,
+        counts: { waiting: 1, open: 1, closed: 0 },
+      });
+    }
+    if ((m = /^support\/([^/?]+)(\/messages|\/files\/[\w-]+)?$/.exec(p))) {
+      const chat = support.find((c) => c.chatId === decodeURIComponent(m![1]!));
+      if (!chat) return no(404, 'Chat not found');
+      if (m[2]?.startsWith('/files')) {
+        res.writeHead(200, {
+          'content-type': 'image/png',
+          'content-disposition': `inline; filename*=UTF-8''my%20screen.png`,
+        });
+        return res.end('png');
+      }
+      if (req.method === 'PATCH') return send(200, json);
+      if (m[2]) return send(200, { messageId: 'x' });
+      return send(200, {
+        ...chat,
+        before: null,
+        seenAt: null,
+        messages: [
+          { messageId: '1', from: 'member', by: null, text: 'Where are my points?', file: null, at: AT },
+          { messageId: '2', from: 'team', by: ctl.answeredBy, text: 'Today.', file: null, at: AT },
+        ],
+      });
+    }
     return no(404, 'Not found');
   });
   return { server, people, panels, keys, settings, calls, ctl, posts };
@@ -655,5 +701,55 @@ describe('Connect, run from MADP', () => {
     await sql.query('update admin_user set is_active = false where id = $1', [id]);
     await connect.tick();
     expect(sc.people.get(`staff-${id}`)!.active).toBe(false);
+  });
+
+  describe('the support chat', () => {
+    // an earlier test closes the first support agent's account
+    beforeAll(async () => {
+      tok.support = (await t.adminToken('support_agent', 'c.support2@example.invalid')).token;
+    });
+    const ask = (method: 'get' | 'post' | 'patch', path: string, who: string, brand: string, body?: object) =>
+      call(method, `/support${path}`, body, who).set('x-madp-brand', brand);
+    const MINE = `/${encodeURIComponent('mfr:demo-mfr')}`;
+
+    it('shows the questions of all panels together, or of the panels the admin has', async () => {
+      const all = await ask('get', '', 'support', 'all');
+      expect(all.status, JSON.stringify(all.body)).toBe(200);
+      expect(all.body.items.map((x: { panel: string }) => x.panel)).toEqual(['t2o', 'mfr', 'mho']);
+      expect(all.body.items[0].memberId).toBe('demo-t2o');
+      const one = await ask('get', '?state=open', 'support', 'mho');
+      expect(one.body.items.map((x: { panel: string }) => x.panel)).toEqual(['mho']);
+      expect((await ask('get', '', 'mfrOnly', 'all')).status).toBe(403);
+      expect((await ask('get', '', 'mfrOnly', 'mfr')).body.items).toHaveLength(1);
+      expect((await ask('get', `/${encodeURIComponent('t2o:demo-t2o')}`, 'mfrOnly', 'mfr')).status).toBe(403);
+    });
+
+    it('is answered under the team name, with the admin only in MADP, and audited without the words', async () => {
+      const text = 'They arrive today.';
+      const body = { clientId: 'demo-client-1', text, close: false };
+      expect((await ask('post', `${MINE}/reply`, 'support', 'all', body)).status).toBe(200);
+      const sent = sc.calls.at(-1)!;
+      expect(sent.body).toEqual(body);
+      expect(sent.actor).toMatch(/^[0-9a-f-]{36}$/);
+      sc.ctl.answeredBy = sent.actor;
+      const chat = await ask('get', MINE, 'support', 'all');
+      expect(chat.body.messages[1].by).toBeTruthy();
+      expect(chat.body.messages[1].by).not.toBe(sent.actor);
+      const row = await audit('connect.support.reply');
+      expect(row.panel).toBe('mfr');
+      expect(JSON.stringify(row)).not.toContain(text);
+      const open = { ...body, text: 'Hello {name}' };
+      expect((await ask('post', `${MINE}/reply`, 'support', 'all', open)).status).toBe(422);
+    });
+
+    it('is closed and its files opened by who may, and both are audited', async () => {
+      expect((await ask('patch', MINE, 'support', 'mfr', { state: 'closed' })).status).toBe(200);
+      expect((await audit('connect.support.state')).target_id).toBe('mfr:demo-mfr');
+      const f = await ask('get', `${MINE}/files/0123456789`, 'support', 'mfr');
+      expect(f.status).toBe(200);
+      expect(f.headers['content-type']).toBe('image/png');
+      expect(f.headers['content-disposition']).toContain('my%20screen.png');
+      expect((await audit('connect.support.file')).target_id).toBe('mfr:demo-mfr');
+    });
   });
 });

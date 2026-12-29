@@ -281,6 +281,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Reports: close a report, remove the content, or suspend the person in SampConnect.',
     ],
   },
+  '/connect-support': {
+    why: 'Every member has a chat with their panel’s support team in SampConnect: “T2O Support Team”, “MFR Support Team” or “MHO Support Team”. All questions arrive here, in one place.',
+    where:
+      'Read live from SampConnect; MADP keeps no copy. The member sees the team’s name, never yours. Files are up to 1 MB. Every look, answer and close is in the audit log, without the words.',
+    how: [
+      'Pick a panel at the top, or all of them together. “Needs an answer” shows who waits longest first.',
+      'Open a chat, read the question and its file, write the answer and press Send, or Send and close.',
+      'The member sees it in SampConnect, and the bell of their dashboard says there is an answer.',
+      'A closed chat opens again by itself when the member writes.',
+    ],
+  },
   '/connect/open': {
     why: 'The team has SampConnect too: Administrator and Team accounts open it as themselves, without another password.',
     where:

@@ -263,6 +263,13 @@ export const NAV: NavGroup[] = [
         brandScoped: true,
       },
       {
+        href: '/connect-support',
+        label: 'SampConnect support',
+        icon: 'SampConnectLogo',
+        permission: 'support.read',
+        brandScoped: true,
+      },
+      {
         href: '/messages',
         label: 'Portal messages',
         icon: 'MessageSquare',
