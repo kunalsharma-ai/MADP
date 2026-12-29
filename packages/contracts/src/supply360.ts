@@ -261,6 +261,8 @@ export const Supply360MembersQuery = z.object({
   panel: PanelCode.optional(),
   /** `points`: finished, points waiting for Supply360. */
   card: z.enum(['points', 'errors']).optional(),
+  /** The member code Supply360 shows (T2O-3FA9-C21B), or this client's reference. */
+  q: z.string().trim().min(1).max(80).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(25),
   page: z.coerce.number().int().min(1).max(100_000).default(1),
 });
@@ -271,6 +273,8 @@ export interface Supply360Member {
   memberId: string;
   personId: string;
   panel: string;
+  /** The code Supply360 shows for this member (T2O-3FA9-C21B), from the client's reference; null without one. */
+  code: string | null;
   /** Null without panellists.pii.read. */
   name: string | null;
   /** Always masked. */
@@ -331,3 +335,22 @@ export const ConsentCheck = z.object({
   purpose: z.enum(['survey_invitation', 'email_marketing']),
 });
 export type ConsentCheck = z.infer<typeof ConsentCheck>;
+
+/**
+ * Supply360's answer to a member's question about a survey. It becomes a draft reply on the member's support ticket;
+ * a MADP agent reads it and sends it (or not). Plain text, no links to collect personal data.
+ */
+export const SurveyQuestionAnswer = z.object({ answer: z.string().trim().min(2).max(2000) });
+export type SurveyQuestionAnswer = z.infer<typeof SurveyQuestionAnswer>;
+
+/** A member's question as Supply360 receives it, on the delivery reports address: no name, e-mail or phone. */
+export interface SurveyQuestionEvent {
+  eventId: string;
+  questionId: string;
+  /** Supply360's own handle for the member: the invitation id MADP gave it. */
+  invitationId: string;
+  projectRef: string;
+  panel: string;
+  question: string;
+  askedAt: string;
+}

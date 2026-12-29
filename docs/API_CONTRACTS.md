@@ -138,6 +138,7 @@ reason. Writes take an optional `idempotency-key`: the same key and body return 
 | `POST /supply360/participation/events` | `participation.write` | click, start, partial, complete, terminate, quota_full, quality_fail, duplicate, security_reject, technical_error. Each event id counts once. Updates the invitation's status and first click. Credits no rewards |
 | `POST /supply360/rewards` | `invitations.send` | The client's decision on up to 500 completes: `{decisions: [{invitationId, decision: approve/reject}]}`. Answer: `{results: [{invitationId, status: done/waiting/refused, points, reason?}]}`. Safe to repeat. See "Points" below |
 | `POST /supply360/projects/state` | `invitations.send` | `{projectRef, state: open/hold/closed, name?, version}`. `name` replaces the survey name on open cards. `hold` takes the cards off the Surveys pages and keeps waiting mails back; `open` brings both back; `closed` is final and drops the mails. `version` goes up with every change; an older one is ignored (`applied: false`). Members who finished keep their card and points. While not open, `invitations/send` answers `paused`. A client that never calls it works as before |
+| `POST /supply360/questions/:id/answer` | `invitations.send` | Supply360's answer to a member's survey question: `{answer}` (2 to 2000 characters, contacts taken out). It becomes a pending draft reply on the member's support ticket; a MADP agent reads it and sends or discards it. MADP never sends it by itself. Answer: `{questionId, state: draft_for_agent}` |
 | `POST /supply360/consent/check` | `consent.check` | Consent state and eligibility per ref, for `survey_invitation` (terms) or `email_marketing` |
 | `GET /supply360/integrations/health` | `integrations.health` | Status of the client's panels, no data |
 
@@ -171,6 +172,11 @@ handed over.
   bounces or of mail opens, so those are not reported.
 - *Console.* `GET /supply360-projects` (`service_clients.manage`) and `GET /supply360-projects/members` (also
   `panellists.read`; names need `panellists.pii.read`; every look is audited) show who got each survey.
+- *Member codes (29 Dec 2026).* Supply360 shows each member by a short code instead of the reference: the panel and
+  the first 8 hex digits of SHA-256 of the client's `ref`, e.g. `T2O-3FA9-C21B` (`memberCode` in
+  `apps/api/src/supply360/member-code.ts`; Supply360 keeps the same function, both test `ref_testvector` →
+  `T2O-097B-62AD`). The console shows the code per member and `members?q=` finds a member by the code or the `ref`, so
+  a person in Supply360 can be matched to the member here without a name or e-mail leaving MADP.
 - *Surveys page and points (26 Dec 2026).* Supply360 decides who gets a survey, its name and its points; the console
   only shows the result. A delivery with `points` puts the member's card on their panel's Surveys page
   (`admin.partner_surveys`) next to the mail, with `survey.name` ("New survey" without one). Without `points` only the
@@ -189,6 +195,13 @@ and press Check. Supply360 talks only to MADP; it never calls a panel.
 
 Not built: OAuth2 client credentials (HMAC signing covers authentication); full attribute descriptors and nested
 criteria.
+
+- *Survey questions (29 Dec 2026).* A member raises a support ticket about a survey on their panel's Help page. When
+  its `survey_ref` is the key of the member's own Supply360 survey card (or the invitation id), on the same panel, the
+  question goes to the client's delivery reports address as `{events: [], questions: [{eventId, questionId,
+  invitationId, projectRef, panel, question, askedAt}]}`, signed like delivery reports. Supply360 gets no name, e-mail
+  or phone: e-mail addresses and phone numbers in the text are replaced. A note on the ticket says so. Panels send the
+  card key as `survey_ref` on tickets raised from a Supply360 survey card.
 
 ## 5. Consent and preference center (implemented on DEMO data, 2026-11-24)
 | Route | Permission | Notes |

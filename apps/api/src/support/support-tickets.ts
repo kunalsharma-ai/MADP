@@ -3,6 +3,7 @@ import {
   HttpException,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
@@ -29,6 +30,7 @@ import {
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { AuditService } from '../audit/audit.service.js';
+import { SurveyQuestions } from '../supply360/survey-questions.js';
 import { SupportStore } from './support-store.js';
 import { SupportEngine, type ClarifyOptions, type Ticket } from './support-engine.js';
 import { maskEmail, maskText } from './engine/mask.js';
@@ -69,6 +71,7 @@ export class SupportTickets {
     private readonly crypto: FieldCrypto,
     private readonly registry: ConnectorRegistry,
     private readonly audit: AuditService,
+    @Optional() private readonly questions?: SurveyQuestions,
   ) {}
 
   private get db() {
@@ -244,6 +247,8 @@ export class SupportTickets {
         attachmentId,
       })
       .returning({ id: supportMessages.id });
+    // A question about a Supply360 survey also goes to Supply360, for the client. Never holds up the ticket.
+    await this.questions?.fromTicket(ticket.id).catch(() => null);
     await this.enqueue(ticket.id, 'process', `t-${ticket.id}-m-${m!.id}`, cfg.replyDelaySeconds);
     const out = { ticket_no: ticket.ticketNo, status: 'Sent' };
     await this.remember(panel, idempotencyKey, out);

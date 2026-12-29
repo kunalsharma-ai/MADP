@@ -4,6 +4,7 @@ import { API_ENV } from '../common/tokens.js';
 import { SupportStore } from '../support/support-store.js';
 import { GuardianReminders } from '../panel-admin/guardian-reminders.js';
 import { SurveyCards } from '../supply360/survey-cards.js';
+import { SurveyQuestions } from '../supply360/survey-questions.js';
 import { SurveyInvites } from '../supply360/survey-invites.js';
 import { AutomationService } from './automation.service.js';
 import { MailSender } from './mail-sender.js';
@@ -38,6 +39,7 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly guardians: GuardianReminders,
     private readonly invites: SurveyInvites,
     private readonly cards: SurveyCards,
+    private readonly questions: SurveyQuestions,
   ) {}
 
   onApplicationBootstrap() {
@@ -58,6 +60,7 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
       await this.locked(LOCK_REPORTS, async () => {
         await this.invites.syncStatuses();
         await this.invites.report();
+        await this.questions.report();
       });
     } catch (e) {
       this.log.error(`Supply360 delivery reports: ${(e as Error).message}`);
