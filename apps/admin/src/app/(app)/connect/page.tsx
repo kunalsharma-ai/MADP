@@ -152,7 +152,7 @@ export default async function ConnectPage({
         ) : !connected ? (
           <Card>
             <EmptyState title="SampConnect is not reachable">
-              {v.connection.problem ?? 'Save its address and key in Settings first.'}
+              {v.connection.problem ?? 'Paste its code in Settings first.'}
             </EmptyState>
           </Card>
         ) : tab === 'reports' ? (

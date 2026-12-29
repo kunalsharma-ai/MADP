@@ -31,7 +31,8 @@ async function change<T extends object = object>(
 }
 const seg = encodeURIComponent;
 
-export const saveConnectionAction = async (b: ConnectConnectionSave) => change('PUT', 'connection', b);
+export const saveConnectionAction = async (b: ConnectConnectionSave) =>
+  change<{ problem: string | null }>('PUT', 'connection', b);
 export const saveRulesAction = async (b: ConnectRulesSave) =>
   change<{ panels: Record<string, string | null> }>('PATCH', 'rules', b);
 export const saveSegmentAction = async (key: string, b: ConnectSegmentSave) =>

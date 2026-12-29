@@ -14,6 +14,7 @@ import { and, desc, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm'
 import type { ApiEnv } from '@madp/config';
 import {
   PanelConnectMembers,
+  readConnectCode,
   type BrandSelection,
   type ConnectSupportChat,
   type ConnectSupportList,
@@ -47,6 +48,7 @@ import { PANEL_ADMIN_ROUTES as R } from '@madp/connectors';
 import type { PoolClient } from 'pg';
 import { API_ENV } from '../common/tokens.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
+import { ContractCheck } from '../connectors/contract-check.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { Database } from '../db/database.js';
 import {
@@ -131,6 +133,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly registry: ConnectorRegistry,
     private readonly directory: PanelDirectory,
     private readonly panel: PanelAdminService,
+    private readonly contract: ContractCheck,
   ) {}
 
   onApplicationBootstrap() {
@@ -165,7 +168,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (!c)
       throw new ServiceUnavailableException({
         code: 'connect_not_configured',
-        message: 'SampConnect has no address and key yet. Save them in SampConnect → Settings.',
+        message: 'SampConnect is not connected yet. Paste its code in SampConnect → Settings.',
       });
     return c;
   }
@@ -246,17 +249,24 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       throw new BadRequestException('Use an https:// address');
   }
 
-  /** Saves the address and key after SampConnect accepted them. */
+  /**
+   * Saves the address and key after SampConnect accepted them, then sets up every panel there, still switched off:
+   * its addresses, its own key, and the same on the panel's side.
+   */
   async saveConnection(body: ConnectConnectionSave, actor: string) {
-    this.checkAddress(body.baseUrl);
     const before = await this.setting();
+    const given = body.code ? readConnectCode(body.code) : null;
+    const baseUrl = given?.baseUrl ?? body.baseUrl ?? before.baseUrl;
+    if (!baseUrl) throw new BadRequestException('Paste the code from SampConnect’s Console first');
+    this.checkAddress(baseUrl);
+    const newKey = given?.key ?? body.key;
     // a saved key is only for the address it was saved with
-    if (!body.key && body.baseUrl !== before.baseUrl)
+    if (!newKey && baseUrl !== before.baseUrl)
       throw new BadRequestException('Enter the key of the new address too');
-    const key = body.key ?? this.crypto.decrypt(before.keyEnc);
+    const key = newKey ?? this.crypto.decrypt(before.keyEnc);
     if (!key) throw new BadRequestException('Enter the key too');
-    await new ConnectClient(body.baseUrl, key).admin(actor, 'GET', 'settings');
-    const moved = before.baseUrl !== null && before.baseUrl !== body.baseUrl;
+    await new ConnectClient(baseUrl, key).admin(actor, 'GET', 'settings');
+    const moved = before.baseUrl !== null && before.baseUrl !== baseUrl;
     if (moved && (await this.db.$count(connectAccounts, isNotNull(connectAccounts.sentHash))))
       throw new ConflictException({
         code: 'connect_has_accounts',
@@ -266,7 +276,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     await this.db
       .update(connectSettings)
       .set({
-        baseUrl: body.baseUrl,
+        baseUrl,
         keyEnc: this.crypto.encrypt(key),
         nameStyle: body.nameStyle,
         ...(moved ? { staffKeyEnc: null, staff: [] } : {}),
@@ -277,8 +287,37 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (moved) await this.db.update(connectPanels).set({ keyEnc: null });
     return {
       before: { baseUrl: before.baseUrl, nameStyle: before.nameStyle },
-      after: { baseUrl: body.baseUrl, nameStyle: body.nameStyle, key: body.key ? 'changed' : 'kept' },
+      after: { baseUrl, nameStyle: body.nameStyle, key: newKey ? 'changed' : 'kept' },
+      panels: await this.setUpPanels(actor),
     };
+  }
+
+  /** The panels without a key from SampConnect yet, or with a problem last time. A panel that can't be reached now gets it from the worker or a save. */
+  private async setUpPanels(actor: string): Promise<Record<string, string | null>> {
+    const rows = (await this.panelRows()).filter((p) => !p.keyEnc || p.problem);
+    const done = await Promise.all(
+      rows.map(async (p) => {
+        try {
+          const { problem } = await this.savePanel(
+            p.panel,
+            {
+              enabled: p.enabled,
+              listing: p.listing === 'join' ? 'join' : 'notice',
+              origins: p.origins,
+              notice: { title: p.noticeTitle, message: p.noticeMessage },
+              guardianMails: p.guardianMails,
+              privacyPageUpdated: p.privacyPageUpdated,
+              reason: 'Set up when SampConnect was connected',
+            },
+            actor,
+          );
+          return [p.panel, problem] as const;
+        } catch (e) {
+          return [p.panel, messageOf(e)] as const;
+        }
+      }),
+    );
+    return Object.fromEntries(done);
   }
 
   async setAuto(on: boolean, actor: string) {
@@ -340,6 +379,11 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       });
     body.origins.forEach((o) => this.checkAddress(o));
     if (body.enabled && !cur.enabled) await this.oneMode(panel);
+    // a panel updated since its last contract check: ask it again, so nobody has to press Check contract first
+    const checked =
+      this.panel.configured(panel) && !this.supported(panel)
+        ? await this.contract.check(panel, actor, { keepOnFailure: true })
+        : null;
     await c.admin(actor, 'PUT', `panels/${connectPanelId(panel)}`, {
       name: info.name,
       origins: body.origins,
@@ -364,7 +408,11 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       .insert(connectPanels)
       .values({ panel, ...values })
       .onConflictDoUpdate({ target: connectPanels.panel, set: values });
-    const problem = await this.push(panel, actor, await c.admin<RemoteRules>(actor, 'GET', 'settings'));
+    let problem = await this.push(panel, actor, await c.admin<RemoteRules>(actor, 'GET', 'settings'));
+    if (problem && checked && !checked.ok) {
+      problem = `${problem}. Its contract check says: ${checked.message}`.slice(0, 500);
+      await this.db.update(connectPanels).set({ problem }).where(eq(connectPanels.panel, panel));
+    }
     const shown = (p: PanelRow) => ({
       enabled: p.enabled,
       listing: p.listing,

@@ -98,9 +98,13 @@ export class ConnectController {
     @CurrentPrincipal() p: Principal,
     @Req() req: Request,
   ) {
-    const r = await this.connect.saveConnection(body, p.id);
-    await this.log(req, 'connect.connection', { ...r, reason: body.reason });
-    return { ok: true };
+    const { before, after, panels } = await this.connect.saveConnection(body, p.id);
+    await this.log(req, 'connect.connection', { before, after, reason: body.reason, metadata: { panels } });
+    const problems = Object.entries(panels).filter(([, x]) => x);
+    return {
+      panels,
+      problem: problems.length ? problems.map(([k, x]) => `${k.toUpperCase()}: ${x}`).join(' · ') : null,
+    };
   }
 
   @RequirePermissions('connect.manage')

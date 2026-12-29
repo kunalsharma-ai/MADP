@@ -1722,6 +1722,12 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
   message, unread badge, a support question from each panel answered with MADP's key, switching one panel off.
 - **Not done**: not deployed, no real account made, every switch is off. Before switching on: the web
   address, updated privacy pages on T2O, MFR and MHO, names of the people handling reports, and the owner's yes.
+- **Connected with one code** (owner, 2026-12-29: no server steps): SampConnect's Console, Connected apps, MADP gives a code
+  (`scc1_…`, address and key). Pasted in Panel → SampConnect → Settings, MADP saves both, sets up the three panels in
+  SampConnect, gives each its key and tells its backend; all stay switched off. A panel whose build was updated is asked for
+  its contract again by itself (`connectors/contract-check.ts`), so Check contract is not a separate step.
+- **Images are built by GitHub** (`.github/workflows/images.yml`): every merge stores `api`, `migrate`, `admin` and `gateway` in
+  `ghcr.io/kunalsharma-ai/madp/…` as `build-<number>`; set `MADP_REGISTRY` and the version in the stack. Nothing is deployed.
 - **Known limit**: erasing a person in MADP closes their Connect account but does not yet erase what SampConnect stores,
   support chats included.
 

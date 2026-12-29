@@ -4,6 +4,7 @@ import { useState } from 'react';
 import {
   CONNECT_SECTIONS,
   TEEN_CONNECT_SECTIONS,
+  readConnectCode,
   type ConnectOverview,
   type ConnectPanelView,
   type ConnectRules,
@@ -70,15 +71,14 @@ export function AutoSwitch({ on }: { on: boolean }) {
 
 export function ConnectionForm({ view, ro }: { view: ConnectOverview['connection']; ro: boolean }) {
   const { pending, run } = useChange();
-  const [baseUrl, setBaseUrl] = useState(view.baseUrl ?? '');
-  const [key, setKey] = useState('');
+  const [code, setCode] = useState('');
   const [nameStyle, setNameStyle] = useState(view.nameStyle);
-  const changed = baseUrl !== (view.baseUrl ?? '') || key !== '' || nameStyle !== view.nameStyle;
+  const inside = code ? readConnectCode(code) : null;
   return (
     <Card>
       <CardHeader
-        title="Where SampConnect runs"
-        hint="The separate SampConnect installation for the panels. Its key is kept encrypted and never shown."
+        title="Connection to SampConnect"
+        hint="One code connects everything: SampConnect, MADP and the panels. No server settings. The key inside it is kept encrypted and never shown."
         action={
           view.keySet ? (
             <Badge tone={view.reachable ? 'teal' : 'danger'}>
@@ -89,29 +89,40 @@ export function ConnectionForm({ view, ro }: { view: ConnectOverview['connection
           )
         }
       />
-      <div className="grid gap-4 px-5 py-4 md:grid-cols-3">
-        <label className="block text-[13px] font-medium">
-          Address
-          <input
-            className={`${input} mt-1`}
-            disabled={ro}
-            value={baseUrl}
-            placeholder="https://connect.example.com"
-            onChange={(e) => setBaseUrl(e.target.value.trim())}
-          />
-        </label>
-        <label className="block text-[13px] font-medium">
-          MADP’s key
-          <input
-            className={`${input} mt-1`}
-            disabled={ro}
-            type="password"
-            autoComplete="off"
-            value={key}
-            placeholder={view.keySet ? 'Saved. Type to replace it' : 'PANEL_NETWORK_KEY'}
-            onChange={(e) => setKey(e.target.value.trim())}
-          />
-        </label>
+      <div className="grid gap-4 px-5 py-4 md:grid-cols-2">
+        <div className="flex flex-col gap-3">
+          {view.keySet ? (
+            <p className="text-[13px]">
+              Connected to <span className="font-medium break-all">{view.baseUrl}</span>
+            </p>
+          ) : null}
+          {ro ? null : (
+            <>
+              <ol className="list-decimal space-y-1 ps-5 text-[13px] text-fg-3">
+                <li>In SampConnect’s Console open Connected apps and find the MADP card.</li>
+                <li>Press {view.keySet ? 'New connection code' : 'Connect'} and copy the code.</li>
+                <li>Paste it here and press {view.keySet ? 'Save' : 'Connect'}.</li>
+              </ol>
+              <label className="block text-[13px] font-medium">
+                {view.keySet ? 'New code (only to replace the connection)' : 'Code from SampConnect'}
+                <input
+                  className={`${input} mt-1`}
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={code}
+                  placeholder="scc1_…"
+                  onChange={(e) => setCode(e.target.value.trim())}
+                />
+              </label>
+              {inside ? (
+                <p className="text-[12.5px] text-muted">
+                  This code connects to <span className="break-all">{inside.baseUrl}</span>
+                </p>
+              ) : null}
+            </>
+          )}
+        </div>
         <label className="block text-[13px] font-medium">
           Names in SampConnect
           <select
@@ -128,18 +139,26 @@ export function ConnectionForm({ view, ro }: { view: ConnectOverview['connection
             do. Of a teen only the first name.
           </span>
         </label>
-        {view.problem ? <p className="text-[12.5px] text-danger md:col-span-3">{view.problem}</p> : null}
+        {view.problem ? <p className="text-[12.5px] text-danger md:col-span-2">{view.problem}</p> : null}
       </div>
       {ro ? null : (
         <SaveBar
+          label={view.keySet ? 'Save' : 'Connect'}
           pending={pending}
-          changed={changed}
+          changed={view.keySet ? code !== '' || nameStyle !== view.nameStyle : code !== ''}
+          problem={
+            code && !inside
+              ? 'This is not a SampConnect code for MADP. Copy it again in SampConnect’s Console.'
+              : null
+          }
           onSave={(reason, clear) =>
             run(
-              () => saveConnectionAction({ baseUrl, nameStyle, reason, ...(key ? { key } : {}) }),
-              'Saved. SampConnect took the key.',
+              () => saveConnectionAction({ nameStyle, reason, ...(code ? { code } : {}) }),
+              code
+                ? 'Connected. The panels are set up and still off: switch them on under Panels.'
+                : 'Saved.',
               () => {
-                setKey('');
+                setCode('');
                 clear();
               },
             )

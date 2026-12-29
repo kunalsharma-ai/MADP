@@ -48,15 +48,48 @@ const WebAddress = z
 const Id = z.string().regex(/^[a-f0-9]{24}$/i, 'an id');
 
 /** Where SampConnect runs, MADP's key for it, and how names are given. */
-export const ConnectConnectionSave = z.object({
-  /** MADP calls `<baseUrl>/api/v1/panel-network/...`; members open the same address. */
-  baseUrl: WebAddress,
-  /** PANEL_NETWORK_KEY of the installation. Left out: the saved one stays. */
-  key: z.string().trim().min(32, 'The key has at least 32 characters').max(200).optional(),
-  /** `initial`: "Asha D."; `full`: "Asha Devi". A name the member chose in Connect later is kept. */
-  nameStyle: z.enum(['initial', 'full']),
-  reason: Reason,
-});
+/**
+ * The code of SampConnect's Console → Connected apps → MADP: its address and MADP's key together, so nobody types
+ * either. As secret as the key inside it. Null when it is not such a code.
+ */
+export function readConnectCode(code: string): { baseUrl: string; key: string } | null {
+  const c = code.trim();
+  if (!c.startsWith('scc1_')) return null;
+  try {
+    const raw = atob(c.slice(5).replace(/-/g, '+').replace(/_/g, '/'));
+    const v = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, (x) => x.charCodeAt(0)))) as {
+      u?: unknown;
+      k?: unknown;
+    };
+    if (typeof v.k !== 'string' || !/^scmadp_[\w-]{32,120}$/.test(v.k)) return null;
+    const url = typeof v.u === 'string' && v.u.endsWith('/api') ? v.u.slice(0, -4) : null;
+    const baseUrl = WebAddress.safeParse(url);
+    return baseUrl.success ? { baseUrl: baseUrl.data, key: v.k } : null;
+  } catch {
+    return null;
+  }
+}
+
+export const ConnectConnectionSave = z
+  .object({
+    /** The code from SampConnect's Console. Left out: the saved connection stays. */
+    code: z.string().trim().max(2000).optional(),
+    /** By hand, in place of the code. MADP calls `<baseUrl>/api/v1/panel-network/...`; members open the same address. */
+    baseUrl: WebAddress.optional(),
+    key: z.string().trim().min(32, 'The key has at least 32 characters').max(200).optional(),
+    /** `initial`: "Asha D."; `full`: "Asha Devi". A name the member chose in Connect later is kept. */
+    nameStyle: z.enum(['initial', 'full']),
+    reason: Reason,
+  })
+  .refine((b) => !b.code || (!b.baseUrl && !b.key), {
+    path: ['code'],
+    error: 'Send the code, or an address and a key',
+  })
+  .refine((b) => !b.code || readConnectCode(b.code), {
+    path: ['code'],
+    error:
+      'This is not a SampConnect code for MADP. Copy it again in SampConnect Console → Connected apps → MADP',
+  });
 export type ConnectConnectionSave = z.infer<typeof ConnectConnectionSave>;
 
 /** What everybody can do in Connect. */
