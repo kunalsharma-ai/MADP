@@ -129,6 +129,8 @@ import { ConnectAccessController } from './connect/connect-access.controller.js'
 import { ConnectAccessControl } from './connect/connect-access.service.js';
 import { ConnectGrievanceController } from './connect/connect-grievance.controller.js';
 import { ConnectJobsController } from './connect/connect-jobs.controller.js';
+import { ConnectPostsController } from './connect/connect-posts.controller.js';
+import { ConnectPosts } from './connect/connect-posts.service.js';
 import { ConnectProfilesController } from './connect/connect-profiles.controller.js';
 import {
   ConnectBroadcastController,
@@ -233,6 +235,7 @@ export class AppModule {
         ConnectGrievanceController,
         ConnectProfilesController,
         ConnectJobsController,
+        ConnectPostsController,
         ConnectSupportController,
         ConnectBroadcastController,
         ConnectController,
@@ -272,6 +275,7 @@ export class AppModule {
         SocialLinkCheck,
         SocialRewards,
         Connect,
+        ConnectPosts,
         ConnectSupport,
         ConnectAccessControl,
         Library,

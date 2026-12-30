@@ -156,7 +156,7 @@ export class ConnectSupport {
 
   file = (actor: string, id: string, file: string) => this.download(actor, chatPath(id, `/files/${file}`));
   private async download(actor: string, path: string) {
-    const f = await (await this.connect.client()).file(actor, path);
+    const f = await (await this.connect.client()).supportFile(actor, path);
     if (!f) throw new NotFoundException('This file is not available');
     return f;
   }

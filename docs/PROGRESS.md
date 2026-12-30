@@ -1,5 +1,14 @@
 # Progress
 
+## SampConnect: switches for the rankings (2026-12-30)
+
+Asked for and approved by Kunal on 30 Dec 2026. Needs the SampConnect build with the rankings (Sampledge-Connect#487). Not deployed.
+
+- SampConnect → Settings: **Rankings** is a section like the others (for everybody or one segment), and each board, the
+  country boards, the weekly leagues and the challenge of the day have a switch of their own. For every panel at once.
+- With an older SampConnect a change of these is refused with the reason, never shown as saved.
+- Every change is in the audit log with its reason. Test: `apps/api/test/connect.test.ts`.
+
 ## Digital Library Management: SampConnect's free e-books, run from MADP (2026-12-29)
 
 How it works: `docs/DIGITAL_LIBRARY.md`.
@@ -1778,6 +1787,23 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
   page (closed, not connected, wrong key, busy) instead of a bare line of text.
 - **Known limit**: erasing a person in MADP closes their Connect account but does not yet erase what SampConnect stores,
   support chats included.
+
+## SampConnect: Community Posts (2026-12-30)
+
+Owner: news and launches reach members from MADP only, in communities (Consumer, Business Professional, Healthcare
+Professional, Caregiver, Patient, and any new one), as text, pictures, video, reels and links; old posts can be deleted.
+
+- **Where**: Panel → SampConnect → Community Posts. API `/connect/community-posts` (`connect-posts.controller.ts`), `connect.read` to look,
+  `connect.manage` to change. Everything is kept in SampConnect; MADP has no table for it.
+- **Posts**: write with a preview, publish, save as a draft or schedule; change, hide, pin to the top, close comments, delete
+  one or a page of them. Before publishing, the number of members who would hear of it is shown.
+- **Files** go through MADP in parts of 900 KB, so the gateway's time and size limits don't matter. Limits are in the settings.
+- **Communities**: name, words, icon, colour, order, on or off. Member types can be told without following, sent as neutral
+  codes. A community about health or care never has member types: only members who follow it themselves are told.
+- **Members** like, react, comment in words, share inside SampConnect, save and pin. All adults read all posts, no teens.
+  MADP sees numbers, and comments with names only on asking, which is audited. It never sees who follows what.
+- **Tested with DEMO data**: `apps/api/test/connect.test.ts` and a browser against a real local SampConnect and local copies of the
+  panels. **Not done**: not merged into live sites, not deployed, no post to a real member.
 
 ## Primary Super Admin (2026-12-29)
 

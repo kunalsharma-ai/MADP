@@ -134,7 +134,13 @@ type RemoteGrievance = Omit<ConnectGrievance, 'memberId'> & { externalUserId: st
 type RemoteReport = Omit<ConnectReportQueue['reports'][number], 'media'> & {
   media?: { url: string; mimeType: string } | null;
 };
-type RemoteRules = ConnectRules & { sectionsOffFor: Record<string, ConnectSection[]> };
+/** What the panels are told of the rules: never the boards. */
+type PanelRules = Omit<ConnectRules, 'rankingsOff'>;
+type RemoteRules = PanelRules & {
+  /** Missing from a SampConnect that has no rankings yet. */
+  rankingsOff?: ConnectRules['rankingsOff'];
+  sectionsOffFor: Record<string, ConnectSection[]>;
+};
 
 export const messageOf = (e: unknown) => {
   const r = e instanceof HttpException ? e.getResponse() : null;
@@ -528,11 +534,16 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   async saveRules(patch: Partial<ConnectRules>, actor: string) {
     const c = await this.client();
     const before = await c.admin<RemoteRules>(actor, 'GET', 'settings');
+    if (patch.rankingsOff && !before.rankingsOff)
+      throw new ConflictException({
+        code: 'connect_version',
+        message: 'This SampConnect has no rankings yet. Its new version has to be put live first.',
+      });
     const after = await c.admin<RemoteRules>(actor, 'PATCH', 'settings', patch);
     // the panels show the menu entry only while SampConnect is open, and count the same notice days
     const told = await this.pushAll(actor, after);
     const keys = Object.keys(patch) as (keyof ConnectRules)[];
-    const pick = (r: ConnectRules) => Object.fromEntries(keys.map((k) => [k, r[k]]));
+    const pick = (r: RemoteRules) => Object.fromEntries(keys.map((k) => [k, r[k]]));
     return { rules: rulesOf(after), before: pick(before), after: pick(after), panels: told };
   }
 
@@ -670,7 +681,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     );
   }
 
-  private async pushAll(actor: string, rules: ConnectRules) {
+  private async pushAll(actor: string, rules: PanelRules) {
     const rows = await this.db.select({ panel: connectPanels.panel }).from(connectPanels);
     const out: Record<string, string | null> = {};
     for (const { panel } of rows) out[panel] = await this.push(panel, actor, rules);
@@ -744,7 +755,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** Tells the panel's backend what to show. Its problem is kept and shown, and the worker tries again. */
-  private async push(panel: PanelCode, actor: string, rules: ConnectRules): Promise<string | null> {
+  private async push(panel: PanelCode, actor: string, rules: PanelRules): Promise<string | null> {
     const [row] = await this.db.select().from(connectPanels).where(eq(connectPanels.panel, panel));
     const s = await this.setting();
     let problem: string | null = null;
@@ -1739,6 +1750,18 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     await (await this.client()).admin(actor, 'POST', `verifications/${encodeURIComponent(id)}`, b);
   }
 
+  /** One call to SampConnect for a section with a service of its own (connect-posts.service.ts). */
+  async ask<T>(actor: string, method: string, path: string, body?: unknown, wait?: number): Promise<T> {
+    return this.newer((await this.client()).admin<T>(actor, method, path, body, wait));
+  }
+  /** Member type -> its neutral code in SampConnect. Teens' types are left out: they have no such sections. */
+  async segmentCodes(): Promise<Map<string, string>> {
+    return new Map((await this.segments()).filter((x) => !x.minors).map((x) => [x.key, `g${x.no}`]));
+  }
+  async file(actor: string, path: string, range?: string): Promise<Response | null> {
+    return (await this.client()).file(actor, path, range);
+  }
+
   async jobSettings(actor: string): Promise<ConnectJobSettings> {
     return this.newer((await this.client()).admin(actor, 'GET', 'jobs/settings'));
   }
@@ -1795,6 +1818,8 @@ function rulesOf(r: RemoteRules): ConnectRules {
     enabled: r.enabled,
     // an older SampConnect still names sections that are gone
     sectionsOff: known(r.sectionsOff),
+    // a SampConnect from before the rankings says nothing of them
+    rankingsOff: r.rankingsOff ?? [],
     connectionRequests: r.connectionRequests,
     messaging: r.messaging,
     maxFileBytes: r.maxFileBytes,
