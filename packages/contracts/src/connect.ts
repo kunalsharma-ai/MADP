@@ -123,6 +123,23 @@ export type ConnectRules = z.infer<typeof ConnectRules>;
 export const ConnectRulesSave = ConnectRules.partial().extend({ reason: Reason }).strict();
 export type ConnectRulesSave = z.infer<typeof ConnectRulesSave>;
 
+/** The sections people play and compete in. They have a screen of their own in MADP, with the ranking boards. */
+export const CONNECT_GAME_SECTIONS = [
+  'games',
+  'brain-arena',
+  'streaks-rewards',
+  'rankings',
+] as const satisfies readonly ConnectSection[];
+/** What is off among those sections and boards. Every other rule stays as it is. */
+export const ConnectGamesSave = z
+  .object({
+    sectionsOff: z.array(z.enum(CONNECT_GAME_SECTIONS)).max(CONNECT_GAME_SECTIONS.length),
+    rankingsOff: z.array(ConnectRanking).max(Object.keys(CONNECT_RANKINGS).length).optional(),
+    reason: Reason,
+  })
+  .strict();
+export type ConnectGamesSave = z.infer<typeof ConnectGamesSave>;
+
 /** Sections hidden for one member type. Whether the type has SampConnect at all is in connect-access.ts. */
 export const ConnectSegmentSave = z.object({
   sectionsOff: z.array(ConnectSection).max(Object.keys(CONNECT_SECTIONS).length),

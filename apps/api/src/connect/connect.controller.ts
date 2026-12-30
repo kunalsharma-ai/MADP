@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   ConnectAutoBody,
   ConnectConnectionSave,
+  ConnectGamesSave,
   ConnectPanelSave,
   ConnectPeopleQuery,
   ConnectReasonBody,
@@ -85,6 +86,19 @@ export class ConnectController {
     const { rules, before, after, panels } = await this.connect.saveRules(patch, p.id);
     await this.log(req, 'connect.rules', { before, after, reason });
     return { rules, panels };
+  }
+
+  /** Games, streaks and rankings only, for admins who may not change the other rules. */
+  @RequirePermissions('connect.manage')
+  @Put('games')
+  async games(
+    @Body(new ZodPipe(ConnectGamesSave)) { reason, ...body }: ConnectGamesSave,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const { before, after, panels } = await this.connect.saveGames(body, p.id);
+    await this.log(req, 'connect.rules', { before, after, reason });
+    return { panels };
   }
 
   @RequirePermissions('connect.manage')

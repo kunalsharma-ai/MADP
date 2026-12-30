@@ -149,7 +149,7 @@ export class ConnectClient {
     if (status === 401)
       throw new BadGatewayException({
         code: 'connect_key',
-        message: 'SampConnect refused the key. Save the right one in SampConnect → Settings.',
+        message: 'SampConnect refused the key. Save the right one in SampConnect → Settings & log.',
       });
     // without an error body it is not SampConnect that says "not found", but whatever runs at that address
     if (status === 404 && !message)

@@ -788,6 +788,25 @@ describe('Connect, run from MADP', () => {
     await call('patch', '/rules', { sectionsOff: [], rankingsOff: [], reason: REASON }).expect(200);
   });
 
+  it('saves the game sections and boards without touching the other rules', async () => {
+    await call('patch', '/rules', { sectionsOff: ['jobs', 'games'], reason: REASON }).expect(200);
+    const save = (body: object) => call('put', '/games', { reason: REASON, ...body });
+    await save({ sectionsOff: ['jobs'] }).expect(400);
+    await save({ sectionsOff: [], enabled: false }).expect(400);
+    await save({ sectionsOff: ['brain-arena'], rankingsOff: ['daily'] }).expect(200);
+    expect((await call('get', '').expect(200)).body.rules).toMatchObject({
+      enabled: true,
+      sectionsOff: ['jobs', 'brain-arena'],
+      rankingsOff: ['daily'],
+    });
+    expect(await audit('connect.rules')).toMatchObject({
+      before: { sectionsOff: ['jobs', 'games'] },
+      after: { sectionsOff: ['jobs', 'brain-arena'] },
+      reason: REASON,
+    });
+    await call('patch', '/rules', { sectionsOff: [], rankingsOff: [], reason: REASON }).expect(200);
+  });
+
   let multi: string;
   let teen: string;
   let patient: string;

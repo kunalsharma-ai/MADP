@@ -22,7 +22,7 @@ export default async function HistoryPage({
   return (
     <>
       <PageHeader
-        eyebrow="Digital library"
+        eyebrow="SampConnect · Digital library"
         title="Library history"
         description="Who did what, and when. Nothing here can be changed."
       />

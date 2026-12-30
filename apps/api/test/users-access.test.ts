@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import request from 'supertest';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -120,6 +121,61 @@ describe('ready-made roles', () => {
 });
 
 describe('rights section by section', () => {
+  it('gives whoever had "SampConnect control" the same rights on each of its parts (migration 0066)', async () => {
+    const file = readFileSync(new URL('../drizzle/0066_connect_sections.sql', import.meta.url), 'utf8');
+    const u = await join(owner, 'standard_member', null, matrix({ dashboard: ['view'] }));
+    const after = async (access: object) => {
+      await exec(sql`update admin_user set access = ${JSON.stringify(access)}::jsonb where id = ${u.id}`);
+      for (const q of file.split('--> statement-breakpoint')) await exec(sql.raw(q));
+      const r = await exec(sql`select access from admin_user where id = ${u.id}`);
+      return (r.rows[0] as { access: AccessMatrix }).access;
+    };
+    const parts = ['people', 'panels', 'posts', 'profiles', 'jobs', 'games', 'settings'];
+    const each = (a: string[]) => Object.fromEntries(parts.map((p) => [`connect_${p}`, a]));
+
+    const looks = await after(matrix({ dashboard: ['view'], connect: ['view'] }));
+    expect(looks.sections).toEqual({ dashboard: ['view'], connect: ['view'], ...each(['view']) });
+    expect(looks.locked).toEqual([]);
+
+    const runs = await after(matrix({ connect: ['view', 'manage'] }));
+    expect(runs.sections).toEqual({
+      connect: ['view', 'manage'],
+      ...each(['view', 'manage']),
+      connect_reports: ['view', 'manage'],
+      connect_log: ['view'],
+    });
+    expect(rolePermissions(runs)).toEqual([
+      'audit.read',
+      'connect.manage',
+      'connect.moderate',
+      'connect.read',
+    ]);
+
+    const shut = await after(matrix({ dashboard: ['view'], connect: ['view'] }, { locked: ['connect'] }));
+    expect([...shut.locked].sort()).toEqual(['connect', ...Object.keys(each([]))].sort());
+
+    const none = matrix({ dashboard: ['view'] });
+    expect(await after(none)).toEqual(none);
+  });
+
+  it('can give one part of SampConnect without the others', async () => {
+    const u = await join(owner, 'standard_member', null, matrix({ connect_games: ['view', 'manage'] }));
+    const status = async (method: Method, path: string, body?: object) =>
+      (await call(u.token, method, path, body)).status;
+    expect(await status('get', '/connect')).toBe(200);
+    // allowed, but the body is not right: the right is checked first
+    expect(await status('put', '/connect/games', {})).toBe(400);
+    expect(await status('put', '/connect/connection', {})).toBe(403);
+    expect(await status('get', '/connect/people')).toBe(403);
+    expect(await status('get', '/connect/community-posts')).toBe(403);
+    expect(await status('get', '/connect/reports')).toBe(403);
+    expect(await status('get', '/connect/audit')).toBe(403);
+    const me = await call(u.token, 'get', '/auth/me', undefined, { 'x-madp-screen': '/connect/games' });
+    expect(me.body.permissions).toContain('connect.manage');
+    const other = await call(u.token, 'get', '/auth/me', undefined, { 'x-madp-screen': '/connect/settings' });
+    expect(other.body.permissions).not.toContain('connect.manage');
+  });
+
   it('opens the sections and actions that are ticked and nothing else, also by a direct address', async () => {
     const u = await join(
       owner,

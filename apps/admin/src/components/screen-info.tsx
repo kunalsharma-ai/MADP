@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { usePathname } from 'next/navigation';
 import { Info, Lightbulb, ListChecks, MapPin, X } from 'lucide-react';
-import { NAV } from './nav';
+import { NAV, locate } from './nav';
 import { helpFor } from '@/lib/screen-help';
 
 /** The "i" button beside every page title: why the screen exists, where its data lives, and how to use it. */
@@ -16,16 +16,28 @@ export function ScreenInfo() {
   useEffect(() => setOpen(false), [path]);
   if (!found) return null;
   const { help, key } = found;
-  const menu = NAV.flatMap((g) => g.items.map((i) => ({ group: g.label, ...i }))).find((i) => i.href === key);
+  const at = locate(
+    NAV.flatMap((g) => g.items.map((i) => ({ group: g.label, ...i }))),
+    key,
+  );
+  const menu = at && (at.item.href === key || at.tab?.href === key) ? at.item : null;
+  const tab = menu && at?.tab && at.tab.label !== menu.label ? at.tab.label : null;
   return (
     <InfoPopover
-      title={`About ${menu?.label ?? 'this screen'}`}
+      title={`About ${tab ?? menu?.label ?? 'this screen'}`}
       label="About this screen"
       help={help}
       where={
         menu ? (
           <>
-            Menu: <strong>{menu.group}</strong> → <strong>{menu.label}</strong>.{' '}
+            Menu: <strong>{menu.group}</strong> → <strong>{menu.label}</strong>
+            {tab ? (
+              <>
+                {' '}
+                → <strong>{tab}</strong>
+              </>
+            ) : null}
+            .{' '}
           </>
         ) : null
       }
@@ -47,11 +59,34 @@ export interface TopicHelp {
  * A small "i" for one feature or setting inside a screen, with the same Why / Where / How card as the page's own
  * button. `align="right"` opens the card leftwards, for buttons near the right edge.
  */
-export function TopicInfo({ title, help, align = 'left', up }: { title: string; help: TopicHelp; align?: 'left' | 'right'; /** Open above the button, e.g. in a bar at the bottom of the screen. */ up?: boolean }) {
+export function TopicInfo({
+  title,
+  help,
+  align = 'left',
+  up,
+}: {
+  title: string;
+  help: TopicHelp;
+  align?: 'left' | 'right';
+  /** Open above the button, e.g. in a bar at the bottom of the screen. */ up?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  return <InfoPopover title={title} label={`About ${title}`} help={help} open={open} setOpen={setOpen} boxRef={box} id={id} small align={align} up={up} />;
+  return (
+    <InfoPopover
+      title={title}
+      label={`About ${title}`}
+      help={help}
+      open={open}
+      setOpen={setOpen}
+      boxRef={box}
+      id={id}
+      small
+      align={align}
+      up={up}
+    />
+  );
 }
 
 function InfoPopover({
@@ -93,7 +128,8 @@ function InfoPopover({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(() => false);
-    const onClick = (e: MouseEvent) => boxRef.current && !boxRef.current.contains(e.target as Node) && setOpen(() => false);
+    const onClick = (e: MouseEvent) =>
+      boxRef.current && !boxRef.current.contains(e.target as Node) && setOpen(() => false);
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onClick);
     return () => {
@@ -116,7 +152,13 @@ function InfoPopover({
             : 'group relative ml-2.5 inline-grid size-7 place-items-center rounded-full bg-gradient-to-br from-[var(--v1)] via-[var(--v2)] to-[var(--v3)] text-white shadow-[0_6px_16px_-6px_rgba(168,85,247,0.8)] transition duration-200 hover:scale-110 hover:rotate-12'
         }
       >
-        {small ? null : <span className="ping-soft absolute inset-0 rounded-full bg-[var(--v2)]" style={{ animationIterationCount: 3 }} aria-hidden />}
+        {small ? null : (
+          <span
+            className="ping-soft absolute inset-0 rounded-full bg-[var(--v2)]"
+            style={{ animationIterationCount: 3 }}
+            aria-hidden
+          />
+        )}
         <Info className={small ? 'relative size-3' : 'relative size-4'} strokeWidth={2.5} aria-hidden />
       </button>
       {open ? (
@@ -168,7 +210,17 @@ function InfoPopover({
   );
 }
 
-function Section({ icon, tint, title, children }: { icon: ReactNode; tint: string; title: string; children: ReactNode }) {
+function Section({
+  icon,
+  tint,
+  title,
+  children,
+}: {
+  icon: ReactNode;
+  tint: string;
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <div className="flex gap-3">
       <span

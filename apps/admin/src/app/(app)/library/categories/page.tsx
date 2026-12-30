@@ -28,7 +28,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader
-        eyebrow="Digital library"
+        eyebrow="SampConnect · Digital library"
         title="Genres & collections"
         description="Make genres, subgenres, age groups and collections yourself; no developer is needed."
       />

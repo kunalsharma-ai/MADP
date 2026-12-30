@@ -5,7 +5,8 @@
 Asked for and approved by Kunal on 30 Dec 2026. How it works: `docs/REWARDS_BENEFITS.md`. Needs the SampConnect build
 with Rewards & Benefits (migration 200). Not deployed. Everything starts switched off.
 
-- A menu group of its own: dashboard, vouchers and offers, scratch cards and wheels, requests and history, settings.
+- One entry in the SampConnect menu with five tabs: dashboard, vouchers and offers, scratch cards and wheels, requests
+  and history, settings.
   Five sections in Users with their own rights; only Super Admins have them at first, brand admins may look.
 - Stock counts itself: a reward without codes says “Out of stock”. Points held are compared with what there is to give.
 - Requests that a safety check stopped wait for a yes; a no gives the points back.
@@ -15,6 +16,19 @@ with Rewards & Benefits (migration 200). Not deployed. Everything starts switche
 ### Not done
 - A supplier's API (codes come by CSV or paste until there is a business account with one).
 - Scratch cards and wheels stay closed until a lawyer has said yes for each country; the terms are a draft.
+
+## One menu section for all of SampConnect (2026-12-30)
+
+Asked for and approved by Kunal on 30 Dec 2026. Only MADP changes; the panels and SampConnect stay as they are. Not deployed.
+
+- **SampConnect** in the menu holds everything about it: Overview, Members & access, Messages & support, Community Posts,
+  Profiles & jobs, Rankings & games, Digital library, Safety, Settings & log, and Open SampConnect. It has the logo and
+  colours of SampConnect and folds. Screens that belong together are tabs under the page title.
+- `/connect` is a start page with a card for each part. The ten `?tab=` screens have addresses of their own
+  (`/connect/people`, `/connect/jobs`, ...); old addresses lead to them with their filters. The other addresses did not change.
+- Rights: each screen can be given by itself in Users (migration 0066 keeps what every admin had). Games, streaks and
+  ranking boards have their own screen and route, `PUT /connect/games`, which can't change any other rule.
+- Tests: `nav.test.ts` (nothing about SampConnect elsewhere in the menu), `users-access.test.ts`, `connect.test.ts`.
 
 ## SampConnect: switches for the rankings (2026-12-30)
 
@@ -1771,7 +1785,7 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
 - **T2O and MFR** adults are listed after a notice with an opt-out; **MHO** members press Join. Teens need the parent's
   yes and get games and official posts only. Nobody sees which panel somebody comes from.
 - **Support chat** (owner, 2026-12-29): every member has "T2O / MFR / MHO Support Team" in SampConnect's Messages, files up
-  to 1 MB. MADP answers all three in one screen, Support → SampConnect support (`/connect-support`, API `/connect/support`,
+  to 1 MB. MADP answers all three in one screen, SampConnect → Messages & support (`/connect-support`, API `/connect/support`,
   permissions `support.read` and `support.reply`, limited to the admin's brands, audited without the words). The chats are
   stored in SampConnect, not in MADP.
 - **Support inbox and a message to everybody** (owner, 2026-12-30): a chat can be taken or given to an admin who may answer
@@ -1791,7 +1805,7 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
 - **Not done**: not deployed, no real account made, every switch is off. Before switching on: the web
   address, updated privacy pages on T2O, MFR and MHO, names of the people handling reports, and the owner's yes.
 - **Connected with one code** (owner, 2026-12-29: no server steps): SampConnect's Console, Connected apps, MADP gives a code
-  (`scc1_…`, address and key). Pasted in Panel → SampConnect → Settings, MADP saves both, sets up the three panels in
+  (`scc1_…`, address and key). Pasted in SampConnect → Settings & log, MADP saves both, sets up the three panels in
   SampConnect, gives each its key and tells its backend; all stay switched off. A panel whose build was updated is asked for
   its contract again by itself (`connectors/contract-check.ts`), so Check contract is not a separate step.
 - **Images are built by GitHub** (`.github/workflows/images.yml`): every merge stores `api`, `migrate`, `admin` and `gateway` in
@@ -1809,7 +1823,7 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
 Owner: news and launches reach members from MADP only, in communities (Consumer, Business Professional, Healthcare
 Professional, Caregiver, Patient, and any new one), as text, pictures, video, reels and links; old posts can be deleted.
 
-- **Where**: Panel → SampConnect → Community Posts. API `/connect/community-posts` (`connect-posts.controller.ts`), `connect.read` to look,
+- **Where**: SampConnect → Community Posts. API `/connect/community-posts` (`connect-posts.controller.ts`), `connect.read` to look,
   `connect.manage` to change. Everything is kept in SampConnect; MADP has no table for it.
 - **Posts**: write with a preview, publish, save as a draft or schedule; change, hide, pin to the top, close comments, delete
   one or a page of them. Before publishing, the number of members who would hear of it is shown.

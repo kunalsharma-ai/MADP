@@ -5,6 +5,7 @@ import type {
   ConnectAttributeSave,
   ConnectBadgeSave,
   ConnectConnectionSave,
+  ConnectGamesSave,
   ConnectJobSettingsSave,
   ConnectPanelSave,
   ConnectProfileSwitches,
@@ -32,7 +33,7 @@ async function change<T extends object = object>(
 ): Promise<ConnectResult<T>> {
   try {
     const r = await api<T>(`/connect/${path}`, { method, json });
-    revalidatePath('/connect');
+    revalidatePath('/connect', 'layout');
     return { ...r, ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof ApiError ? e.message : 'Something went wrong' };
@@ -44,6 +45,8 @@ export const saveConnectionAction = async (b: ConnectConnectionSave) =>
   change<{ problem: string | null }>('PUT', 'connection', b);
 export const saveRulesAction = async (b: ConnectRulesSave) =>
   change<{ panels: Record<string, string | null> }>('PATCH', 'rules', b);
+export const saveGamesAction = async (b: ConnectGamesSave) =>
+  change<{ panels: Record<string, string | null> }>('PUT', 'games', b);
 export const saveSegmentAction = async (key: string, b: ConnectSegmentSave) =>
   change('PUT', `segments/${seg(key)}`, b);
 export const savePanelAction = async (panel: string, b: ConnectPanelSave) =>

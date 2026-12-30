@@ -56,7 +56,7 @@ export default async function GrievanceScreen({
   };
   const header = (
     <PageHeader
-      eyebrow="Support"
+      eyebrow="SampConnect"
       title="SampConnect complaints"
       description="What members wrote to the Grievance Officer in SampConnect. The first answer is due within 24 hours, the solution within 7 days."
     />
