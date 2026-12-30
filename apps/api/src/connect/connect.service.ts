@@ -815,7 +815,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   // ---- basic information ------------------------------------------------------------------------------------------
   /**
    * Members who just agreed to SampConnect's terms find their basic profile filled in. SampConnect asks for them by
-   * name and nobody else's is sent; there each line is seen by the member only, until they open it themselves.
+   * name and nobody else's is sent; there each line is seen by the member only, until they open it themselves; the career of business and
+   * healthcare professionals is open from the start (connect-basics.ts).
    */
   async sendWantedBasics(now = Date.now()): Promise<number | null> {
     const s = await this.setting();

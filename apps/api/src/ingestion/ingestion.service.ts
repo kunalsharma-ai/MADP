@@ -1280,7 +1280,7 @@ export class IngestionService {
     return personId;
   }
 
-  /** Alternate e-mail, alternate phone and postcode: encrypted next to the other contact details. */
+  /** Alternate and work e-mail, alternate phone and postcode: encrypted next to the other contact details. */
   private async keepExtraContact(
     panel: PanelCode,
     dataMode: DataMode,
@@ -1318,7 +1318,8 @@ export class IngestionService {
     for (const r of rows) {
       const had = extraOf(this.crypto, r.enc);
       const now = { ...had, ...said.get(r.member) };
-      if (had.altEmail === now.altEmail && had.altPhone === now.altPhone && had.zip === now.zip) continue;
+      const fields = Object.values(EXTRA_CONTACT_QUESTIONS);
+      if (fields.every((f) => had[f] === now[f])) continue;
       const kept = JSON.stringify(now);
       await db
         .update(sourceIdentities)

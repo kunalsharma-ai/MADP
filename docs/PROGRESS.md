@@ -1,5 +1,21 @@
 # Progress
 
+## SampConnect: career details on My Profile (2026-12-30)
+
+Asked for and approved by Kunal on 30 Dec 2026. Needs the SampConnect build with the same change. Not deployed.
+
+- **More of the basic profile goes to SampConnect**, from all three panels: job title, company, company website, department,
+  industry, sector, job level, company size, healthcare profession, speciality, qualification, place of work, public or
+  private, type of care and the work e-mail. Income, household and health answers still never go. MHO's "Your website" is the
+  member's own site and stays out. Answers such as "Other" or "Not applicable" are left out.
+- **Who sees it**: for accounts that are only business or healthcare professionals the career lines go with `open`, so
+  SampConnect shows them to everyone until the member hides them. For everybody else, and for the work e-mail, nothing opens
+  by itself.
+- **Profiles tab**: switches for the new people filters (job title, department, sector, healthcare profession, speciality).
+- T2O's and MFR's work e-mail is contact data: stored encrypted with the alternate e-mail, never in MongoDB. It arrives with
+  a full import or a direct read of the answers, because the panels' changes feed leaves it out.
+- Test: `apps/api/test/connect.test.ts`.
+
 ## SampConnect: switches for the rankings (2026-12-30)
 
 Asked for and approved by Kunal on 30 Dec 2026. Needs the SampConnect build with the rankings (Sampledge-Connect#487). Not deployed.
