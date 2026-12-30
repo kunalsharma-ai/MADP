@@ -25,7 +25,7 @@ export default async function UploadPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader
-        eyebrow="Digital library"
+        eyebrow="SampConnect · Digital library"
         title="Upload books"
         description="One template for every language and genre. EPUB, PDF, HTML and comics; one by one, many together, or from a spreadsheet."
         actions={

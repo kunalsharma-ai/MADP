@@ -74,7 +74,7 @@ export default async function BooksPage({
   return (
     <>
       <PageHeader
-        eyebrow="Digital library"
+        eyebrow="SampConnect · Digital library"
         title="Books"
         description="Search, filter, publish, schedule, archive or remove one book or many."
         actions={

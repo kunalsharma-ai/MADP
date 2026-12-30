@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import {
+  CONNECT_GAME_SECTIONS,
   CONNECT_RANKINGS,
   CONNECT_SECTIONS,
   readConnectCode,
@@ -17,6 +19,7 @@ import {
   retryAction,
   runAction,
   saveConnectionAction,
+  saveGamesAction,
   savePanelAction,
   saveRulesAction,
   saveSegmentAction,
@@ -27,6 +30,13 @@ import { AskReason, Chip, SaveBar, flip, useChange } from './parts';
 
 const RANKINGS = Object.entries(CONNECT_RANKINGS) as [ConnectRanking, string][];
 const SECTIONS = Object.entries(CONNECT_SECTIONS) as [ConnectSection, string][];
+const OTHER_SECTIONS = SECTIONS.filter(([k]) => !(CONNECT_GAME_SECTIONS as readonly string[]).includes(k));
+const GAME_HINT: Record<(typeof CONNECT_GAME_SECTIONS)[number], string> = {
+  games: 'All games, alone or against somebody.',
+  'brain-arena': 'Quizzes and brain training.',
+  'streaks-rewards': 'Days in a row, points and badges.',
+  rankings: 'The boards below, all at once.',
+};
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function RunButtons({ failed, running }: { failed: number; running: boolean }) {
@@ -251,7 +261,7 @@ export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
         <fieldset className="md:col-span-2" disabled={ro}>
           <legend className="mb-2 text-[13px] font-medium">Sections (the lit ones are on)</legend>
           <div className="flex flex-wrap gap-2">
-            {SECTIONS.map(([k, name]) => (
+            {OTHER_SECTIONS.map(([k, name]) => (
               <Chip
                 key={k}
                 on={!d.sectionsOff.includes(k)}
@@ -262,29 +272,12 @@ export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
               </Chip>
             ))}
           </div>
-        </fieldset>
-        <fieldset
-          className="md:col-span-2"
-          disabled={ro || d.sectionsOff.includes('rankings')}
-          data-testid="connect-rankings"
-        >
-          <legend className="mb-2 text-[13px] font-medium">Rankings (the lit boards are on)</legend>
-          <div className="flex flex-wrap gap-2">
-            {RANKINGS.map(([k, name]) => (
-              <Chip
-                key={k}
-                on={!d.rankingsOff.includes(k)}
-                disabled={ro || d.sectionsOff.includes('rankings')}
-                onClick={() => set({ rankingsOff: flip(d.rankingsOff, k) })}
-              >
-                {name}
-              </Chip>
-            ))}
-          </div>
           <p className="mt-2 text-xs text-fg-3">
-            {d.sectionsOff.includes('rankings')
-              ? 'The section Rankings is off, so no board shows.'
-              : 'People show by their game name, and each can leave the boards. Teens are never on them. Scores are kept while a board is off.'}
+            Games, Brain Arena, Streaks & Rewards and Rankings have their own screen:{' '}
+            <Link className="font-medium text-accent hover:underline" href="/connect/games">
+              Rankings & games
+            </Link>
+            .
           </p>
         </fieldset>
       </div>
@@ -301,6 +294,86 @@ export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
             );
             run(() => saveRulesAction({ ...patch, reason }), 'Saved for every panel', clear);
           }}
+        />
+      )}
+    </Card>
+  );
+}
+
+/** The sections people play and compete in, and the boards. Saved apart from the other rules. */
+export function GamesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
+  const { pending, run } = useChange();
+  const start = {
+    sectionsOff: CONNECT_GAME_SECTIONS.filter((k) => view.sectionsOff.includes(k)),
+    rankingsOff: view.rankingsOff,
+  };
+  const [d, setD] = useState(start);
+  const none = d.sectionsOff.includes('rankings');
+  return (
+    <Card>
+      <CardHeader
+        title="What members can play"
+        hint="For every panel at once. Off: nobody sees it. Scores, streaks and points are kept."
+      />
+      <ul className="divide-y divide-border">
+        {CONNECT_GAME_SECTIONS.map((k) => (
+          <li key={k} className="flex items-center justify-between gap-4 px-5 py-3">
+            <div>
+              <p className="text-[13.5px] font-medium">{CONNECT_SECTIONS[k]}</p>
+              <p className="text-xs text-fg-3">{GAME_HINT[k]}</p>
+            </div>
+            <Toggle
+              on={!d.sectionsOff.includes(k)}
+              readOnly={ro}
+              pending={d.sectionsOff.includes(k) !== start.sectionsOff.includes(k)}
+              label={CONNECT_SECTIONS[k]}
+              onClick={() => setD((x) => ({ ...x, sectionsOff: flip(x.sectionsOff, k) }))}
+            />
+          </li>
+        ))}
+      </ul>
+      <fieldset
+        className="border-t border-border px-5 py-4"
+        disabled={ro || none}
+        data-testid="connect-rankings"
+      >
+        <legend className="sr-only">Ranking boards</legend>
+        <p className="mb-2 text-[13px] font-medium">Ranking boards (the lit ones are on)</p>
+        <div className="flex flex-wrap gap-2">
+          {RANKINGS.map(([k, name]) => (
+            <Chip
+              key={k}
+              on={!d.rankingsOff.includes(k)}
+              disabled={ro || none}
+              onClick={() => setD((x) => ({ ...x, rankingsOff: flip(x.rankingsOff, k) }))}
+            >
+              {name}
+            </Chip>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-fg-3">
+          {none
+            ? 'The section Rankings is off, so no board shows.'
+            : 'People show by their game name, and each can leave the boards. Teens are never on them. Scores are kept while a board is off.'}
+        </p>
+      </fieldset>
+      {ro ? null : (
+        <SaveBar
+          pending={pending}
+          changed={!same(d, start)}
+          problem={null}
+          onSave={(reason, clear) =>
+            run(
+              () =>
+                saveGamesAction({
+                  sectionsOff: d.sectionsOff,
+                  ...(same(d.rankingsOff, start.rankingsOff) ? {} : { rankingsOff: d.rankingsOff }),
+                  reason,
+                }),
+              'Saved for every panel',
+              clear,
+            )
+          }
         />
       )}
     </Card>

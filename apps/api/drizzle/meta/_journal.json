@@ -463,6 +463,13 @@
       "when": 1798593001716,
       "tag": "0065_digital_library",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798611665182,
+      "tag": "0066_connect_sections",
+      "breakpoints": true
     }
   ]
 }

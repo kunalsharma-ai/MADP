@@ -265,7 +265,7 @@ export class ConnectAccessControl {
     return { persons: gone.map((x) => x.id), panels: await this.connect.enforce(actor) };
   }
 
-  /** Panel and member id of these people; no names, as on the People tab of SampConnect control. */
+  /** Panel and member id of these people; no names, as on the People screen of SampConnect. */
   private async accountsOf(ids: string[]) {
     const out = new Map<string, { panel: string; memberId: string }[]>();
     if (!ids.length) return out;
