@@ -17,7 +17,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        eyebrow="Digital library"
+        eyebrow="SampConnect · Digital library"
         title="Reported books"
         description="What readers say is wrong with a book. Who wrote it is not shown."
       />

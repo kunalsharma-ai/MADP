@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
 import { NAV } from './nav';
+import { ScreenTabsSlot } from './screen-tabs';
 import { ICONS, tintFor } from './nav-icons';
 import { helpFor } from '@/lib/screen-help';
 import { cn } from '@/lib/cn';
@@ -62,24 +63,27 @@ export function ScreenIcon() {
 export function PageHero({ children }: { children: ReactNode }) {
   const { from, to } = useScreenTint();
   return (
-    <div
-      className="hero-band rise relative z-10 mb-6 rounded-[26px] border border-white/70 px-5 py-5 shadow-soft sm:px-7 sm:py-6 dark:border-border"
-      style={{ ['--hero-a' as string]: from, ['--hero-b' as string]: to }}
-    >
-      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" aria-hidden>
-        <div
-          className="float-a absolute -right-12 -top-20 size-64 rounded-full opacity-35 blur-3xl"
-          style={{ background: from }}
-        />
-        <div
-          className="float-b absolute -bottom-24 right-1/3 size-56 rounded-full opacity-25 blur-3xl"
-          style={{ background: to }}
-        />
-        <div className="hero-grid absolute inset-0 opacity-60" />
-        <div className="hero-shine absolute inset-y-0 -left-1/3 w-1/3" />
+    <>
+      <div
+        className="hero-band rise relative z-10 mb-6 rounded-[26px] border border-white/70 px-5 py-5 shadow-soft sm:px-7 sm:py-6 dark:border-border"
+        style={{ ['--hero-a' as string]: from, ['--hero-b' as string]: to }}
+      >
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" aria-hidden>
+          <div
+            className="float-a absolute -right-12 -top-20 size-64 rounded-full opacity-35 blur-3xl"
+            style={{ background: from }}
+          />
+          <div
+            className="float-b absolute -bottom-24 right-1/3 size-56 rounded-full opacity-25 blur-3xl"
+            style={{ background: to }}
+          />
+          <div className="hero-grid absolute inset-0 opacity-60" />
+          <div className="hero-shine absolute inset-y-0 -left-1/3 w-1/3" />
+        </div>
+        <div className="relative">{children}</div>
       </div>
-      <div className="relative">{children}</div>
-    </div>
+      <ScreenTabsSlot />
+    </>
   );
 }
 

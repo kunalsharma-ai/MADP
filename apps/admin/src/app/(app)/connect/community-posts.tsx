@@ -121,7 +121,6 @@ function PostList({
   const [gone, setGone] = useState<string[] | null>(null);
   const [talk, setTalk] = useState<CpPost | null>(null);
   const params = {
-    tab: 'posts',
     state: view.state,
     community: view.community || undefined,
     q: view.q || undefined,
@@ -351,7 +350,7 @@ function PostList({
           {ro || view.state !== 'all' ? null : 'Write the first one with “New post”.'}
         </EmptyState>
       )}
-      <Pager total={r.total} page={view.page} size={20} path="/connect" params={params} />
+      <Pager total={r.total} page={view.page} size={20} path="/connect/community-posts" params={params} />
       {gone ? (
         <SmallModal
           title={gone.length === 1 ? 'Delete this post?' : `Delete ${gone.length} posts?`}

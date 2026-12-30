@@ -59,7 +59,7 @@ export default async function ConnectSupportScreen({
   const user = await api<SessionUser>('/auth/me');
   const header = (
     <PageHeader
-      eyebrow="Support"
+      eyebrow="SampConnect"
       title="SampConnect support"
       description="Members ask “T2O Support Team”, “MFR Support Team” and “MHO Support Team” in SampConnect. Read the questions of all panels here and answer them: the member sees the team’s name, never yours."
       actions={

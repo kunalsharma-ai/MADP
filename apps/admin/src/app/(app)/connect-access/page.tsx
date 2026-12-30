@@ -80,7 +80,7 @@ export default async function AccessPage({
                 ? 'It is not connected or does not answer'
                 : v.open
                   ? 'For everyone these settings let in'
-                  : 'For everyone. The main switch is in SampConnect control → Settings.'
+                  : 'For everyone. The main switch is in SampConnect → Settings & log.'
             }
           />
           <Stat

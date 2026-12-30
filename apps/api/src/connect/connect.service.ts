@@ -18,6 +18,7 @@ import {
   accessRulesInOrder,
   type ConnectAccess,
   type ConnectCountryChecks,
+  CONNECT_GAME_SECTIONS,
   CONNECT_SECTIONS,
   PanelConnectMembers,
   readConnectCode,
@@ -45,6 +46,7 @@ import {
   type ConnectReportQueue,
   type ConnectRules,
   type ConnectRunView,
+  type ConnectGamesSave,
   type ConnectSection,
   type ConnectSegmentSave,
   type DataMode,
@@ -229,7 +231,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (!c)
       throw new ServiceUnavailableException({
         code: 'connect_not_configured',
-        message: 'SampConnect is not connected yet. Paste its code in SampConnect → Settings.',
+        message: 'SampConnect is not connected yet. Paste its code in SampConnect → Settings & log.',
       });
     return c;
   }
@@ -413,8 +415,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   cantSwitchOn(p: { panel: PanelCode; privacyPageUpdated: boolean; origins: string[] }): string | null {
     if (!this.supported(p.panel)) return 'its build does not know SampConnect yet';
     if (!p.privacyPageUpdated)
-      return 'confirm in SampConnect control → Panels that its privacy page describes SampConnect';
-    return p.origins.length ? null : 'its addresses are missing in SampConnect control → Panels';
+      return 'confirm in SampConnect → Members & access → Panels that its privacy page describes SampConnect';
+    return p.origins.length ? null : 'its addresses are missing in SampConnect → Members & access → Panels';
   }
   /**
    * After a change of who may use it. The panels hide or show the menu at once; the accounts follow in the background.
@@ -545,6 +547,15 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     const keys = Object.keys(patch) as (keyof ConnectRules)[];
     const pick = (r: RemoteRules) => Object.fromEntries(keys.map((k) => [k, r[k]]));
     return { rules: rulesOf(after), before: pick(before), after: pick(after), panels: told };
+  }
+
+  /** The game sections and boards; what is off among the other sections stays off. */
+  async saveGames(body: Omit<ConnectGamesSave, 'reason'>, actor: string) {
+    const now = await (await this.client()).admin<RemoteRules>(actor, 'GET', 'settings');
+    const others = known(now.sectionsOff).filter(
+      (x) => !(CONNECT_GAME_SECTIONS as readonly string[]).includes(x),
+    );
+    return this.saveRules({ ...body, sectionsOff: [...others, ...body.sectionsOff] }, actor);
   }
 
   async saveSegment(key: string, body: ConnectSegmentSave, actor: string) {
@@ -1352,7 +1363,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (!(await c.admin<RemoteRules>(admin.id, 'GET', 'settings')).enabled)
       throw new ConflictException({
         code: 'connect_closed',
-        message: 'SampConnect is closed for everyone. Open it in SampConnect → Settings → Open or closed.',
+        message: 'SampConnect is closed for everyone. Open it in SampConnect → Settings & log.',
       });
     if (!s.staffKeyEnc) {
       await c.admin(admin.id, 'PUT', `panels/${STAFF_PANEL}`, {

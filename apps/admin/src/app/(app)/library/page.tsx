@@ -23,7 +23,7 @@ export default async function LibraryPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Digital library"
+        eyebrow="SampConnect · Digital library"
         title="Digital Library Management"
         description="The free e-books, comics and children’s stories members read in SampConnect."
         actions={
