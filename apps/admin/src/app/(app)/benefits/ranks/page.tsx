@@ -14,7 +14,7 @@ export default async function RanksPage() {
       <PageHeader
         eyebrow="Rewards & Benefits"
         title="Ranks & achievements"
-        description="Games ranks, Brain Arena ranks, streak titles and achievements. A rank comes only from checked results: SampCoins never buy one."
+        description="Games ranks, Brain Arena ranks, streak titles, achievements and gaming names. A rank comes only from checked results: SampCoins never buy one."
       />
       <RanksForm key={JSON.stringify(view.settings)} view={view} canEdit={!!can.edit} />
     </>

@@ -358,6 +358,18 @@ describe('Rewards & Benefits', () => {
     expect(JSON.stringify(log.after)).toContain('Demo star');
   });
 
+  it('saves the rules of gaming names, and works with a SampConnect that has none', async () => {
+    const names = { changes: 1, days: 60, holdDays: 90, blocked: ['demo word'] };
+    const put = (x: object) =>
+      call(owner, 'put', '/ranks', { settings: { ...RANKS, names: x }, note: 'Demo names' });
+    await put({ ...names, changes: 51 }).expect(400);
+    await put({ ...names, blocked: ['ab'] }).expect(400);
+    expect((await put(names).expect(200)).body.settings.names).toEqual(names);
+    expect(JSON.stringify((await audits('benefits.ranks'))[0]!.after)).toContain('demo word');
+    const old = await call(owner, 'put', '/ranks', { settings: RANKS, note: 'Demo old' }).expect(200);
+    expect(old.body.settings.names).toBeUndefined();
+  });
+
   it('gives MADP’s own name of a panel, and audits who looked at people', async () => {
     const r = await call(owner, 'get', '/orders?state=waiting&page=2').expect(200);
     expect(sc.calls[0]!.path).toContain('state=waiting');

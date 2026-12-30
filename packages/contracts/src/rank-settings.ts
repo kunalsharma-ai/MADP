@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
 /**
- * Ranks of Games and Brain Arena, streak titles and achievements. SampConnect keeps them and checks them
- * once more (its docs/player-ranks.md, packages/contracts/src/{player-ranks,game-achievements,rank-settings}.ts);
+ * Ranks of Games and Brain Arena, streak titles, achievements and gaming names. SampConnect keeps them and checks them
+ * once more (its docs/player-ranks.md and docs/gaming-profile.md,
+ * packages/contracts/src/{player-ranks,game-achievements,rank-settings,gaming-identity}.ts);
  * this mirrors those files: change both.
  */
 export const RANK_COUNT = 10;
@@ -71,6 +72,28 @@ export const RankSettingsSchema = z
         })
         .strict(),
     ),
+    /** Gaming names. A SampConnect from before My Gaming Profile has none. */
+    names: z
+      .object({
+        /** So many changes … */
+        changes: z.number().int().min(0).max(50),
+        /** … in so many days. The first name is always free. */
+        days: z.number().int().min(1).max(365),
+        /** For so many days nobody else can take a name somebody gave up. */
+        holdDays: z.number().int().min(0).max(365),
+        /** Words no gaming name may contain, on top of SampConnect's own list. */
+        blocked: z
+          .array(
+            z
+              .string()
+              .trim()
+              .min(3, 'A blocked word needs 3 letters or more')
+              .max(30, 'A blocked word has 30 letters at most'),
+          )
+          .max(200, '200 blocked words at most'),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type RankSettings = z.infer<typeof RankSettingsSchema>;

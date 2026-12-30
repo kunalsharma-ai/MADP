@@ -16,6 +16,7 @@ import { Toggle } from '@/components/toggle';
 import { Field, Num, useDo } from '../lib';
 
 type System = 'games' | 'brain';
+type NameRules = NonNullable<RankSettings['names']>;
 
 /** Drawn from two numbers by our own code: nothing a person typed is in it. */
 function Emblem({ system, art, size = 56 }: { system: System | 'streak'; art: number; size?: number }) {
@@ -43,9 +44,58 @@ const LADDERS: { id: System; title: string; hint: string }[] = [
   },
 ];
 
+/** The rules of the gaming name members pick on My Gaming Profile. */
+function Names({ value, onChange }: { value: NameRules; onChange: (x: Partial<NameRules>) => void }) {
+  const [words, setWords] = useState(value.blocked.join('\n'));
+  return (
+    <Card id="names">
+      <CardHeader
+        title="Gaming names"
+        hint="Each name exists once in all of SampConnect, capital letters or not. The Player ID never changes."
+      />
+      <div className="grid gap-3.5 px-5 py-4 sm:grid-cols-3">
+        <Field label="Changes allowed" hint="The first name is always free">
+          <Num max={50} value={value.changes} onChange={(n) => onChange({ changes: n ?? 0 })} />
+        </Field>
+        <Field label="In so many days">
+          <Num min={1} max={365} value={value.days} onChange={(n) => onChange({ days: n ?? 1 })} />
+        </Field>
+        <Field label="Days an old name stays locked" hint="So nobody can pose as its last owner">
+          <Num max={365} value={value.holdDays} onChange={(n) => onChange({ holdDays: n ?? 0 })} />
+        </Field>
+        <div className="sm:col-span-3">
+          <Field
+            label="Blocked words"
+            hint="One per line. No gaming name may contain them. SampConnect already blocks abuse and names like Admin or Support."
+          >
+            <textarea
+              className={`${input} h-auto min-h-24 py-2`}
+              value={words}
+              onChange={(e) => {
+                setWords(e.target.value);
+                onChange({
+                  blocked: [
+                    ...new Set(
+                      e.target.value
+                        .split(/[\n,]/)
+                        .map((w) => w.trim())
+                        .filter(Boolean),
+                    ),
+                  ],
+                });
+              }}
+            />
+          </Field>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export function RanksForm({ view, canEdit }: { view: RankSettingsView; canEdit: boolean }) {
   const [s, setS] = useState<RankSettings>(view.settings);
   const [note, setNote] = useState('');
+  const [undo, setUndo] = useState(0);
   const save = useDo();
   const changed = JSON.stringify(s) !== JSON.stringify(view.settings);
   const step = (k: System, i: number, x: Partial<RankStep>) =>
@@ -60,7 +110,7 @@ export function RanksForm({ view, canEdit }: { view: RankSettingsView; canEdit: 
   return (
     <div className="grid gap-5 pb-24">
       <fieldset disabled={!canEdit} className="grid gap-5">
-        <legend className="sr-only">Ranks, streak titles and achievements</legend>
+        <legend className="sr-only">Ranks, streak titles, achievements and gaming names</legend>
         {LADDERS.map((l) => (
           <Card id={l.id} key={l.id}>
             <CardHeader title={l.title} hint={l.hint} />
@@ -201,6 +251,14 @@ export function RanksForm({ view, canEdit }: { view: RankSettingsView; canEdit: 
             })}
           </ul>
         </Card>
+
+        {s.names ? (
+          <Names
+            key={undo}
+            value={s.names}
+            onChange={(x) => setS((o) => ({ ...o, names: { ...o.names!, ...x } }))}
+          />
+        ) : null}
       </fieldset>
 
       {canEdit && changed ? (
@@ -213,7 +271,14 @@ export function RanksForm({ view, canEdit }: { view: RankSettingsView; canEdit: 
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
-          <button type="button" className={btn.ghost} onClick={() => setS(view.settings)}>
+          <button
+            type="button"
+            className={btn.ghost}
+            onClick={() => {
+              setS(view.settings);
+              setUndo((n) => n + 1);
+            }}
+          >
             Undo
           </button>
           <button

@@ -21,7 +21,7 @@ In the menu it is one entry, **SampConnect → Rewards & benefits**, with these 
 | Scratch cards & wheels | `/benefits/games` | `benefits_games` |
 | Requests & history | `/benefits/orders` | `benefits_orders` |
 | SampCoin rules (what brings SampCoins, limits, simulator) | `/benefits/rules` | `benefits_rules` |
-| Ranks & achievements (Games and Brain Arena ranks, streak titles) | `/benefits/ranks` | `benefits_ranks` |
+| Ranks & achievements (Games and Brain Arena ranks, streak titles, rules of gaming names) | `/benefits/ranks` | `benefits_ranks` |
 | Reward settings | `/benefits/settings` | `benefits_settings` |
 
 `apps/api/src/connect/benefits.{service,controller}.ts` checks the right, validates with
