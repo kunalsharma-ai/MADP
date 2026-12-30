@@ -355,6 +355,31 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: 'Rewards & Benefits',
+    items: [
+      { href: '/benefits', label: 'Rewards dashboard', icon: 'ChartColumn', permission: 'benefits.read' },
+      { href: '/benefits/rewards', label: 'Vouchers & offers', icon: 'Gift', permission: 'benefits.read' },
+      {
+        href: '/benefits/games',
+        label: 'Scratch cards & wheels',
+        icon: 'Dices',
+        permission: 'benefits.read',
+      },
+      {
+        href: '/benefits/orders',
+        label: 'Requests & history',
+        icon: 'ClipboardCheck',
+        permission: 'benefits.read',
+      },
+      {
+        href: '/benefits/settings',
+        label: 'Reward settings',
+        icon: 'SlidersHorizontal',
+        permission: 'benefits.read',
+      },
+    ],
+  },
+  {
     label: 'Automated support',
     items: [
       {

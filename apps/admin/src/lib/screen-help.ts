@@ -294,6 +294,58 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Teens are off and see nothing of SampConnect. To open it for them, switch Teens on under “Panels & member types”, or add a rule that names Teens and a country. Before it goes live you confirm a warning, and each teen needs a parent’s yes.',
     ],
   },
+  '/benefits': {
+    why: 'What members do with their SampConnect points: rewards taken, cards and wheels played, partner offers opened, and whether your stock covers the points people hold.',
+    where:
+      'SampConnect keeps the points, the stock and the codes and decides every draw; MADP is the only place anything is set. Every change is in the audit log.',
+    how: [
+      'Look at “Needs you” first: requests that wait for a yes, and rewards that are out or nearly out of stock.',
+      'Narrow by date, country, who, category, brand, campaign or state, and download the days as Excel or CSV.',
+      '“Points held” compares everything members could still use with everything you have to give.',
+    ],
+  },
+  '/benefits/rewards': {
+    why: 'Every voucher, coupon and partner offer members can get for their points, with its brand, price, stock, countries and dates.',
+    where:
+      'SampConnect keeps the points, the stock and the codes and decides every draw; MADP is the only place anything is set. Every change is in the audit log.',
+    how: [
+      'Add the brand, then the reward, then upload its codes as a CSV file or paste them. The check runs before anything is added.',
+      'A reward without stock says “Out of stock” by itself and opens again when you add codes.',
+      '“Prize only” rewards can’t be taken for points; use them in scratch cards and wheels.',
+      'Archive keeps the history. Nothing members already have is taken away.',
+    ],
+  },
+  '/benefits/games': {
+    why: 'Make scratch cards and wheels: the results, their chances, how many there are, and when a member gets a turn.',
+    where:
+      'The server of SampConnect draws; the picture on the screen only shows the answer. Members see the real chances.',
+    how: [
+      'Choose a prize and a weight for every result. The chance in percent changes while you type.',
+      'A turn opens by itself after a number of points, without taking any, or costs points: you choose.',
+      'They stay closed until they are switched on in Reward settings, with your lawyer’s yes.',
+    ],
+  },
+  '/benefits/orders': {
+    why: 'Everything members took or won, and the requests that wait for you: rewards you deliver yourself, and those a safety check stopped.',
+    where:
+      'SampConnect keeps the points, the stock and the codes and decides every draw; MADP is the only place anything is set. Every change is in the audit log.',
+    how: [
+      'Open “Being checked” and answer each request. A yes delivers it, a no gives the points back at once.',
+      'Search by the reference the member sees, or narrow by reward, brand, country or date.',
+      'Codes of members are never shown here.',
+    ],
+  },
+  '/benefits/settings': {
+    why: 'The switches, limits, safety checks, notices and terms of the whole section.',
+    where:
+      'SampConnect keeps the points, the stock and the codes and decides every draw; MADP is the only place anything is set. Every change is in the audit log.',
+    how: [
+      'Everything starts closed. Open the section first, then let members use points.',
+      'Every card has a Save of its own.',
+      'Scratch cards and wheels need the lawyer’s yes, the countries where they are open, and the places that stay closed.',
+      'Changed terms are asked of every member again.',
+    ],
+  },
   '/library': {
     why: 'The free e-books, comics and children’s stories members read in SampConnect, at a glance: how many, in which languages and genres, and what waits for you.',
     where:
