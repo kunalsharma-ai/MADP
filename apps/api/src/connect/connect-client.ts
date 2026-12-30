@@ -19,9 +19,12 @@ export class ConnectClient {
   ) {}
 
   /** MADP's own calls. `by` is the admin's id, for the log on the other side. */
-  admin<T>(by: string, method: string, path: string, body?: unknown): Promise<T> {
-    const wait =
-      path === 'people' || path === 'basics' ? Math.max(this.timeoutMs, PEOPLE_TIMEOUT_MS) : this.timeoutMs;
+  admin<T>(by: string, method: string, path: string, body?: unknown, longer = 0): Promise<T> {
+    const wait = longer
+      ? Math.max(this.timeoutMs, longer)
+      : path === 'people' || path === 'basics'
+        ? Math.max(this.timeoutMs, PEOPLE_TIMEOUT_MS)
+        : this.timeoutMs;
     return this.send<T>(`/admin/${path}`, method, { 'x-madp-actor': by }, body, wait);
   }
 
@@ -48,6 +51,22 @@ export class ConnectClient {
     } catch {
       return null;
     }
+  }
+
+  /** A file of the admin side, passed on while it comes in; a video is asked for in parts. */
+  async file(by: string, path: string, range?: string): Promise<Response | null> {
+    const res = await fetch(`${this.baseUrl}/api/v1/panel-network/admin/${path}`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(10 * 60_000),
+      headers: {
+        authorization: `Bearer ${this.key}`,
+        'x-madp-actor': by,
+        ...(range ? { range } : {}),
+      },
+    }).catch(() => null);
+    if (res && (res.ok || res.status === 416)) return res;
+    await res?.body?.cancel();
+    return null;
   }
 
   /** A file a member sent to the support team. */

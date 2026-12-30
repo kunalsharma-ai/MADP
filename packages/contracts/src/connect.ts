@@ -13,6 +13,7 @@ import { PanelCode } from './panels.js';
 export const CONNECT_SECTIONS = {
   messages: 'Messages',
   network: 'Network',
+  'community-posts': 'Community Posts',
   jobs: 'Jobs',
   'my-space': 'My Space',
   'my-calendar': 'My Calendar',

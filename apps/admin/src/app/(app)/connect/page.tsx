@@ -5,6 +5,10 @@ import {
   type ConnectJobList,
   type ConnectJobSettings,
   type ConnectJobsPage,
+  CpPostsQuery,
+  type CpCommunity,
+  type CpPostsPage,
+  type CpSettings,
 } from '@madp/contracts';
 import type {
   ConnectAccountState,
@@ -36,6 +40,7 @@ import {
   input,
   pill,
 } from '@/components/ui';
+import { CommunityPosts } from './community-posts';
 import { JobAction, JobSettings } from './jobs';
 import { PersonAction, ReportActions, ReportMedia } from './people-actions';
 import { AttributeList, BadgeList, NetworkChoices, ProfileSwitches, TitleChecks } from './profiles';
@@ -50,6 +55,7 @@ const TABS = [
   ['people', 'People'],
   ['panels', 'Panels'],
   ['profiles', 'Profiles'],
+  ['posts', 'Community Posts'],
   ['jobs', 'Jobs'],
   ['settings', 'Settings'],
   ['reports', 'Reports'],
@@ -88,6 +94,9 @@ export default async function ConnectPage({
     page?: string;
     before?: string;
     status?: string;
+    state?: string;
+    community?: string;
+    sort?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -166,6 +175,8 @@ export default async function ConnectPage({
           </Card>
         ) : tab === 'profiles' ? (
           <Profiles canEdit={v.can.manage} />
+        ) : tab === 'posts' ? (
+          <Posts sp={sp} v={v} />
         ) : tab === 'jobs' ? (
           <Jobs sp={sp} canEdit={v.can.manage} canSee={v.can.moderate} />
         ) : tab === 'reports' ? (
@@ -438,6 +449,43 @@ async function Profiles({ canEdit }: { canEdit: boolean }) {
 }
 
 const JOB_LISTS = Object.entries(CONNECT_JOB_LISTS) as [ConnectJobList, string][];
+async function Posts({ sp, v }: { sp: Record<string, string | undefined>; v: View }) {
+  const asked = CpPostsQuery.safeParse(
+    Object.fromEntries(['state', 'community', 'q', 'sort', 'page'].map((k) => [k, sp[k] || undefined])),
+  );
+  const q = asked.success ? asked.data : CpPostsQuery.parse({});
+  const query = Object.entries(q).filter(([, x]) => x !== undefined && x !== '');
+  let page: CpPostsPage;
+  let communities: CpCommunity[];
+  let settings: CpSettings;
+  try {
+    [page, communities, settings] = await Promise.all([
+      api<CpPostsPage>(
+        `/connect/community-posts?${new URLSearchParams(query.map(([k, x]) => [k, String(x)]))}`,
+      ),
+      api<CpCommunity[]>('/connect/community-posts/communities'),
+      api<CpSettings>('/connect/community-posts/settings'),
+    ]);
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    return (
+      <Card>
+        <EmptyState title="Community Posts can’t be managed right now">{e.message}</EmptyState>
+      </Card>
+    );
+  }
+  return (
+    <CommunityPosts
+      page={page}
+      communities={communities}
+      settings={settings}
+      segments={v.segments.map(({ key, label }) => ({ key, label }))}
+      view={{ ...q, community: q.community ?? '' }}
+      ro={!v.can.manage}
+    />
+  );
+}
+
 async function Jobs({
   sp,
   canEdit,

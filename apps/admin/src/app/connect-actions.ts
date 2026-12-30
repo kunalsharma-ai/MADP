@@ -12,6 +12,13 @@ import type {
   ConnectRulesSave,
   ConnectSegmentSave,
   ConnectTitleDecision,
+  CpCommentsPage,
+  CpCommunitySave,
+  CpMediaStart,
+  CpPostChange,
+  CpPostSave,
+  CpReach,
+  CpSettingsSave,
 } from '@madp/contracts';
 import { api, ApiError } from '@/lib/api';
 
@@ -19,9 +26,9 @@ export type ConnectResult<T = object> = ({ ok: true } & T) | { ok: false; error:
 
 /** One change to Connect through MADP's API, which checks the permission, the reason and the values. */
 async function change<T extends object = object>(
-  method: 'POST' | 'PUT' | 'PATCH',
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
-  json: unknown,
+  json?: unknown,
 ): Promise<ConnectResult<T>> {
   try {
     const r = await api<T>(`/connect/${path}`, { method, json });
@@ -64,3 +71,36 @@ export const titleDecisionAction = async (id: string, b: ConnectTitleDecision) =
 export const jobSettingsAction = async (b: ConnectJobSettingsSave) => change('PATCH', 'jobs/settings', b);
 export const jobAction = async (id: string, what: 'remove' | 'restore', reason: string) =>
   change('POST', `jobs/${seg(id)}/${what}`, { reason });
+
+const POSTS = 'community-posts';
+export const savePostAction = async (id: string | null, b: CpPostSave) =>
+  change<{ postId: string }>(id ? 'PUT' : 'POST', `${POSTS}${id ? `/${seg(id)}` : ''}`, b);
+export const changePostAction = async (id: string, b: CpPostChange) =>
+  change('PATCH', `${POSTS}/${seg(id)}`, b);
+export const deletePostsAction = async (ids: string[]) =>
+  change<{ deleted: number }>('POST', `${POSTS}/delete`, { ids });
+export const postReachAction = async (b: CpReach) => change<{ members: number }>('POST', `${POSTS}/reach`, b);
+export const saveCommunityAction = async (id: string | null, b: CpCommunitySave) =>
+  change(id ? 'PUT' : 'POST', `${POSTS}/communities${id ? `/${seg(id)}` : ''}`, b);
+export const orderCommunitiesAction = async (ids: string[]) =>
+  change('PUT', `${POSTS}/communities/order`, { ids });
+export const deleteCommunityAction = async (id: string) =>
+  change('DELETE', `${POSTS}/communities/${seg(id)}`);
+export const postSettingsAction = async (b: CpSettingsSave) => change('PATCH', `${POSTS}/settings`, b);
+export const startPostFileAction = async (b: CpMediaStart) =>
+  change<{ mediaId: string; pieces: number }>('POST', `${POSTS}/media`, b);
+export const finishPostFileAction = async (id: string) =>
+  change<{ mediaId: string }>('POST', `${POSTS}/media/${seg(id)}/finish`);
+export const removeCommentAction = async (id: string) => change('DELETE', `${POSTS}/comments/${seg(id)}`);
+/** Reads only, when the admin opens the comments: each look is in the audit log. */
+export async function postCommentsAction(
+  id: string,
+  before?: string,
+): Promise<ConnectResult<CpCommentsPage>> {
+  try {
+    const q = before ? `?before=${seg(before)}` : '';
+    return { ...(await api<CpCommentsPage>(`/connect/${POSTS}/${seg(id)}/comments${q}`)), ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof ApiError ? e.message : 'Something went wrong' };
+  }
+}
