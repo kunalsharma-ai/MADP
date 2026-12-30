@@ -31,6 +31,9 @@ import {
   type ConnectGrievanceAnswer,
   type ConnectGrievanceList,
   type ConnectGrievancePage,
+  readConnectNotifications,
+  type ConnectNotificationRules,
+  type ConnectNotificationsView,
   type ConnectOverview,
   type ConnectJob,
   type ConnectJobSettings,
@@ -68,6 +71,7 @@ import {
   connectAccounts,
   connectAnswers,
   connectBasics,
+  connectDoors,
   connectPanels,
   connectRuns,
   connectSegments,
@@ -82,6 +86,8 @@ import { ConnectClient } from './connect-client.js';
 import { connectPanelId, readPeople, type ConnectPerson, type ConnectScope } from './connect-people.js';
 
 const TICK_MS = 5 * 60_000;
+/** How long SampConnect's key for comparing e-mails is used before it is asked again. */
+const SALT_MS = 60 * 60_000;
 /** Panels from this contract version on know countries, rules and single members themselves. */
 const ACCESS_CONTRACT = '1.21.0';
 /** The first panel build that tells members about new surveys and profiles (`news`). */
@@ -144,6 +150,8 @@ type RemoteRules = PanelRules & {
   /** Missing from a SampConnect that has no rankings yet. */
   rankingsOff?: ConnectRules['rankingsOff'];
   sectionsOffFor: Record<string, ConnectSection[]>;
+  /** Missing from a SampConnect that has no rules for notifications yet. */
+  notifications?: Parameters<typeof readConnectNotifications>[0];
 };
 
 export const messageOf = (e: unknown) => {
@@ -152,7 +160,8 @@ export const messageOf = (e: unknown) => {
   return String(m ?? (e instanceof Error ? e.message : e)).slice(0, 300);
 };
 /** SampConnect's own “not found” names the thing; an address it does not know has none. */
-const isUnknownRoute = (e: unknown) => e instanceof NotFoundException || codeOf(e) === 'connect_address';
+export const isUnknownRoute = (e: unknown) =>
+  e instanceof NotFoundException || codeOf(e) === 'connect_address';
 const codeOf = (e: unknown) => {
   const r = e instanceof HttpException ? e.getResponse() : null;
   return r && typeof r === 'object' ? (r as { code?: unknown }).code : undefined;
@@ -258,6 +267,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
             privacyPageUpdated: false,
             newsAdults: false,
             newsTeens: false,
+            shutHash: '',
             keyEnc: null,
             readUntil: null,
             readAt: null,
@@ -295,7 +305,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       : 'demo';
   }
 
-  private async scope(s: Setting): Promise<ConnectScope> {
+  private async scope(s: Setting, c?: ConnectClient): Promise<ConnectScope> {
     const dataMode = await this.dataMode();
     const segments = await this.segments();
     return {
@@ -305,7 +315,78 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       access: await this.access(),
       exceptions: await this.exceptions(dataMode),
       nameStyle: s.nameStyle === 'full' ? 'full' : 'initial',
+      doors: await this.doors(dataMode),
+      emailSalt: c ? await this.emailSalt(c) : null,
     };
+  }
+  /** SampConnect makes this key once. Asked again now and then, because the connection can be changed. */
+  private salt = { at: 0, of: '', value: null as string | null };
+  private async emailSalt(c: ConnectClient): Promise<string | null> {
+    if (this.salt.of !== c.address || Date.now() - this.salt.at > SALT_MS) {
+      const value = await c.admin<{ salt: string }>(CONNECT_ACTOR, 'GET', 'email-salt').then(
+        (r) => r.salt || null,
+        (e) => {
+          if (isUnknownRoute(e)) return null;
+          throw e;
+        },
+      );
+      this.salt = { at: Date.now(), of: c.address, value };
+    }
+    return this.salt.value;
+  }
+
+  // ---- one panel opens it ----------------------------------------------------------------------------------------
+  /** What admins picked, by panel account. */
+  async doors(dataMode: DataMode): Promise<Map<string, number>> {
+    const rows = await this.db.select().from(connectDoors).where(eq(connectDoors.dataMode, dataMode));
+    return new Map(rows.map((r) => [r.sourceIdentityId, r.chosenAt.getTime()]));
+  }
+  /** Members, by panel, who open SampConnect from another panel of theirs. */
+  private async shut(): Promise<Map<string, string[]>> {
+    const scope = await this.scope(await this.setting());
+    const out = new Map<string, string[]>();
+    for (let after = '00000000-0000-0000-0000-000000000000'; ;) {
+      const { rows } = await this.db.execute<{ id: string }>(sql`
+        select master_person_id as id from source_identity
+        where data_mode = ${scope.dataMode} and source_active and master_person_id > ${after}::uuid
+        group by 1 having count(*) > 1 order by 1 limit ${BATCH}`);
+      if (!rows.length) break;
+      const ids = rows.map((r) => r.id);
+      const { people } = await readPeople(this.database, this.crypto, scope, { ids }, ids.length);
+      for (const x of people.flatMap((p) => p.shut))
+        out.set(x.panel, [...(out.get(x.panel) ?? []), x.memberId]);
+      after = ids.at(-1)!;
+    }
+    for (const ids of out.values()) ids.sort();
+    return out;
+  }
+  private shutHash = (ids: string[] = []) =>
+    ids.length ? this.crypto.valueHash('connect-shut', ids.join('\n'))! : '';
+  /** Tells a panel when other members of it open SampConnect elsewhere now. */
+  private async syncDoors(c: ConnectClient) {
+    const rows = await this.db.select().from(connectPanels).where(eq(connectPanels.enabled, true));
+    if (rows.length < 2 && !rows.some((r) => r.shutHash)) return;
+    const shut = await this.shut();
+    const stale = rows.filter((r) => r.shutHash !== this.shutHash(shut.get(r.panel)));
+    if (!stale.length) return;
+    const rules = await c.admin<RemoteRules>(CONNECT_ACTOR, 'GET', 'settings');
+    for (const { panel } of stale) await this.push(panel, CONNECT_ACTOR, rules, shut);
+  }
+  /** For these people: which account opens it now. */
+  async doorsOf(ids: string[]): Promise<Map<string, ConnectPerson>> {
+    if (!ids.length) return new Map();
+    const scope = await this.scope(await this.setting());
+    const { people } = await readPeople(this.database, this.crypto, scope, { ids }, ids.length);
+    return new Map(people.map((p) => [p.personId, p]));
+  }
+  /** Sends these people now, for example after two of them became one. */
+  async sendNow(ids: string[], actor: string) {
+    const c = await this.client();
+    const scope = await this.scope(await this.setting(), c);
+    const { people } = await readPeople(this.database, this.crypto, scope, { ids }, ids.length);
+    const counts = emptyCounts();
+    if (people.length) await this.sendBatch(c, actor, scope, people, false, true, counts);
+    return counts;
   }
 
   // ---- who may use it ----------------------------------------------------------------------------------------------
@@ -562,6 +643,27 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     return this.saveRules({ ...body, sectionsOff: [...others, ...body.sectionsOff] }, actor);
   }
 
+  async notifications(actor: string): Promise<ConnectNotificationsView> {
+    const { notifications } = await (await this.client()).admin<RemoteRules>(actor, 'GET', 'settings');
+    return { supported: !!notifications, rules: readConnectNotifications(notifications) };
+  }
+
+  /** What members are told, and what makes a sound. The panels need not know: SampConnect decides it. */
+  async saveNotifications(rules: ConnectNotificationRules, actor: string) {
+    const c = await this.client();
+    const before = await this.notifications(actor);
+    if (!before.supported)
+      throw new ConflictException({
+        code: 'connect_version',
+        message:
+          'This SampConnect has no rules for notifications yet. Its new version has to be put live first.',
+      });
+    const { notifications } = await c.admin<RemoteRules>(actor, 'PATCH', 'settings', {
+      notifications: rules,
+    });
+    return { before: before.rules, after: readConnectNotifications(notifications) };
+  }
+
   async saveSegment(key: string, body: ConnectSegmentSave, actor: string) {
     const c = await this.client();
     // a teen's sections are the same few for everyone (SampConnect: TEEN_CONNECT_SECTIONS)
@@ -705,7 +807,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   private async pushAll(actor: string, rules: PanelRules) {
     const rows = await this.db.select({ panel: connectPanels.panel }).from(connectPanels);
     const out: Record<string, string | null> = {};
-    for (const { panel } of rows) out[panel] = await this.push(panel, actor, rules);
+    const shut = await this.shut();
+    for (const { panel } of rows) out[panel] = await this.push(panel, actor, rules, shut);
     return out;
   }
 
@@ -713,7 +816,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
    * Who may use it, in the panel's own words: its category values instead of MADP's member types, and only the rules
    * that are about this panel. The panel decides from it for each member, also for one who signed up a minute ago.
    */
-  private async panelAccess(panel: PanelCode) {
+  private async panelAccess(panel: PanelCode, elsewhere: string[]) {
     const a = await this.access();
     const rules = await this.db
       .select({ value: segmentRules.sourceValue, segment: segmentRules.segment, minor: segmentRules.minor })
@@ -747,6 +850,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
         sql`, `,
       )}) x(person, allow) join source_identity s on s.master_person_id = x.person and s.panel = ${panel}
       order by s.source_member_id limit 20000`);
+    const shut = new Set(elsewhere);
+    const off = [...new Set([...rows.filter((r) => !r.allow).map((r) => r.id), ...shut])].slice(0, 20_000);
     return {
       categories: of((s, v) =>
         teen.has(v) ? s.every((x) => a.teensOn.includes(x)) : !s.some((x) => a.segmentsOff.includes(x)),
@@ -768,24 +873,32 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
           .filter((r) => r.categories === null || r.categories.length)
           .map((r) => ({ ...r, categories: r.categories ?? [] })),
         members: {
-          on: rows.filter((r) => r.allow).map((r) => r.id),
-          off: rows.filter((r) => !r.allow).map((r) => r.id),
+          on: rows.filter((r) => r.allow && !shut.has(r.id)).map((r) => r.id),
+          // SampConnect refuses these too, so a panel that has not heard yet opens nothing
+          off,
         },
       },
     };
   }
 
   /** Tells the panel's backend what to show. Its problem is kept and shown, and the worker tries again. */
-  private async push(panel: PanelCode, actor: string, rules: PanelRules): Promise<string | null> {
+  private async push(
+    panel: PanelCode,
+    actor: string,
+    rules: PanelRules,
+    known?: Map<string, string[]>,
+  ): Promise<string | null> {
     const [row] = await this.db.select().from(connectPanels).where(eq(connectPanels.panel, panel));
     const s = await this.setting();
     let problem: string | null = null;
     if (!row) return null;
+    let shutHash = row.shutHash;
     try {
       if (!this.supported(panel))
         problem = 'The panel’s build does not know SampConnect yet (Panel API Contract 1.20.0)';
       else {
-        const { categories, access, guardianMails } = await this.panelAccess(panel);
+        const shut = (known ?? (await this.shut())).get(panel) ?? [];
+        const { categories, access, guardianMails } = await this.panelAccess(panel, shut);
         await this.panel.call(panel, actor, 'PUT', R.connectSettings, undefined, {
           live: row.enabled && rules.enabled,
           url: s.baseUrl,
@@ -802,6 +915,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
             : {}),
           reason: 'Set in MADP',
         });
+        shutHash = this.shutHash(shut);
         if ((row.newsAdults || row.newsTeens) && !this.supported(panel, NEWS_CONTRACT))
           problem =
             'The panel’s build can’t tell members about new surveys and profiles yet (Panel API Contract 1.22.0). Update it, then press Check contract on Panel connections';
@@ -809,7 +923,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     } catch (e) {
       problem = messageOf(e);
     }
-    await this.db.update(connectPanels).set({ problem }).where(eq(connectPanels.panel, panel));
+    await this.db.update(connectPanels).set({ problem, shutHash }).where(eq(connectPanels.panel, panel));
     return problem;
   }
 
@@ -828,6 +942,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     )
       await this.pushAll(CONNECT_ACTOR, await c.admin<RemoteRules>(CONNECT_ACTOR, 'GET', 'settings'));
     await this.readAnswers();
+    await this.syncDoors(c);
     if (!s.auto) return null;
     const counts = await this.provision('provision', null);
     await this.refreshBasics();
@@ -894,7 +1009,15 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
             eq(connectAccounts.audience, 'adult'),
           ),
         );
-      const basics = await readBasics(this.database, this.mongo, this.crypto, dataMode, open);
+      // one panel opens it, but the profile is of the person: what they filled in on any panel that may have it
+      const all = await this.doorsOf(open.map((o) => o.personId));
+      const basics = await readBasics(
+        this.database,
+        this.mongo,
+        this.crypto,
+        dataMode,
+        open.map((o) => ({ ...o, accounts: [...o.accounts, ...(all.get(o.personId)?.shut ?? [])] })),
+      );
       const had = new Map(
         (await this.db.select().from(connectBasics).where(inArray(connectBasics.personId, batch))).map(
           (r) => [r.personId, r.sentHash],
@@ -961,7 +1084,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       throw e;
     }
     if (!knocks.length) return { made: 0, refused: 0, unknown: 0 };
-    const scope = await this.scope(s);
+    const scope = await this.scope(s, c);
     if (await this.foreignAccounts(scope.dataMode)) return null;
     const codes = new Map(
       (await this.panelRows())
@@ -1095,7 +1218,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   ) {
     const s = await this.setting();
     const c = await this.client();
-    const scope = await this.scope(s);
+    const scope = await this.scope(s, c);
     const counts = emptyCounts();
     const by = actor ?? CONNECT_ACTOR;
     const startedAt = new Date();
@@ -1467,7 +1590,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       n(sql`select 'provisioned' as k, count(*) filter (where sent_hash is not null and active)::int as n from connect_account where data_mode = ${dataMode} and (audience = 'adult' or active)
         union all select 'eligible', count(*) filter (where active)::int from connect_account where data_mode = ${dataMode} and (audience = 'adult' or active)
         union all select 'matched', count(*) filter (where active and sent_hash is not null and
-          (select count(distinct a->>'panel') from jsonb_array_elements(accounts) a) > 1)::int from connect_account where data_mode = ${dataMode} and (audience = 'adult' or active)
+          (select count(*) from source_identity i where i.master_person_id = person_id and i.source_active) > 1)::int from connect_account where data_mode = ${dataMode} and (audience = 'adult' or active)
         union all select 'duplicates', count(*)::int from identity_match_candidate where data_mode = ${dataMode} and status = 'pending'`),
       n(sql`select a->>'panel' as k, count(distinct person_id)::int as n from connect_account, jsonb_array_elements(accounts) a
         where data_mode = ${dataMode} and (audience = 'adult' or active) and active and sent_hash is not null group by 1`),
@@ -1564,7 +1687,10 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
         ? undefined
         : uuid
           ? eq(connectAccounts.personId, q.q)
-          : sql`${connectAccounts.accounts} @> ${JSON.stringify([{ memberId: q.q }])}::jsonb`,
+          : // also by the member id of a panel that doesn't open it
+            sql`(${connectAccounts.accounts} @> ${JSON.stringify([{ memberId: q.q }])}::jsonb
+              or ${connectAccounts.personId} in (select master_person_id from source_identity
+                where data_mode = ${dataMode} and source_member_id = ${q.q}))`,
     );
     const [total, items] = await Promise.all([
       this.db.$count(connectAccounts, where),

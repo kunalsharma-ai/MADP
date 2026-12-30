@@ -13,6 +13,23 @@ Asked for and approved by Kunal on 30 Dec 2026. Needs the SampConnect build with
 - With an older SampConnect the screen says that the new build is needed.
 - Test: `apps/api/test/connect.test.ts`.
 
+## SampConnect: one account per person, opened from one panel (2026-12-30)
+
+Asked for by Kunal on 30 Dec 2026. Needs the SampConnect build with the same change. No change in T2O, MFR or MHO. Not deployed.
+
+- SampConnect → Members & access → **One account each** (`/connect-duplicates`), a section of its own in Users: hidden in the
+  ready-made roles until a Super Admin ticks it. Joining also needs the right for Identity review.
+- **Which panel opens it**: the panel account that was made first (`source_created_at`; without it, the day it came into MADP).
+  Closed, or SampConnect off there: the next one. An admin can pick another; it stays until changed (`connect_door`, who, when,
+  why). The other panels get the member in `access.members.off` of the panel contract (1.21.0), so no button, bell or old link.
+- **Same e-mail twice**: SampConnect finds the pairs. MADP sends keyed hashes of e-mails a panel confirmed, never an address and
+  nothing of a teen. Compare, make one with a reason, undo for 30 days. Two persons of two panels become one in MADP first.
+- **Same e-mail on two panels** is looked for again after every sync (`IdentityService.recheck`), for an e-mail confirmed or
+  changed later and for two panels imported at the same moment. Joined by itself only when both confirmed it, nobody is a teen and
+  they don't both have a SampConnect account; otherwise a match in Identity review. A rejected match stays rejected.
+- Tests with DEMO data: `apps/api/test/connect.test.ts`.
+- **Not done**: accounts on the same panel stay two members; nothing was joined on live data.
+
 ## Rewards & Benefits: what SampConnect points can be used for (2026-12-30)
 
 Asked for and approved by Kunal on 30 Dec 2026. How it works: `docs/REWARDS_BENEFITS.md`. Needs the SampConnect build

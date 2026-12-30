@@ -129,6 +129,8 @@ import { ConnectAccessController } from './connect/connect-access.controller.js'
 import { ConnectAccessControl } from './connect/connect-access.service.js';
 import { ConnectGrievanceController } from './connect/connect-grievance.controller.js';
 import { ConnectJobsController } from './connect/connect-jobs.controller.js';
+import { ConnectDuplicatesController } from './connect/connect-duplicates.controller.js';
+import { ConnectDuplicates } from './connect/connect-duplicates.service.js';
 import { ConnectSecurityController } from './connect/connect-security.controller.js';
 import { ConnectNewsController } from './connect/connect-news.controller.js';
 import { ConnectNews } from './connect/connect-news.service.js';
@@ -243,6 +245,7 @@ export class AppModule {
         ConnectProfilesController,
         ConnectJobsController,
         ConnectSecurityController,
+        ConnectDuplicatesController,
         ConnectPostsController,
         ConnectNewsController,
         ConnectReadyController,
@@ -291,6 +294,7 @@ export class AppModule {
         ConnectReady,
         ConnectSupport,
         ConnectAccessControl,
+        ConnectDuplicates,
         Library,
         Benefits,
         GuardianReminders,
