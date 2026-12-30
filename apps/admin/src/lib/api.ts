@@ -130,8 +130,13 @@ export async function apiRaw(
 }
 
 /** Sends the bytes of one request on to the API, with the same session (a page of a book, a piece of a file). No brand: the library is shared by all. */
-export async function apiSend(path: string, bytes: ArrayBuffer): Promise<Response> {
+export async function apiSend(
+  path: string,
+  bytes: ArrayBuffer,
+  opts: { brand?: boolean } = {},
+): Promise<Response> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const brand = opts.brand ? await currentBrand() : null;
   return fetch(`${API}${path}`, {
     method: 'POST',
     cache: 'no-store',
@@ -140,6 +145,7 @@ export async function apiSend(path: string, bytes: ArrayBuffer): Promise<Respons
     headers: {
       accept: 'application/json',
       'content-type': 'application/octet-stream',
+      ...(brand ? { 'x-madp-brand': brand } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
   });
