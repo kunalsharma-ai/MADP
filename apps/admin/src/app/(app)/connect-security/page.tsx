@@ -77,7 +77,11 @@ export default async function LinkSecurityPage({
             tone={s.pending ? 'accent' : 'teal'}
             hint={s.pending ? 'Reports and mistakes that wait for you' : 'Nothing waits'}
           />
-          <Stat label="Links removed" value={fmt(s.removed)} hint={`In the last ${s.days} days`} />
+          <Stat
+            label="Links removed"
+            value={fmt(s.removed)}
+            hint={`In ${s.days} days. The same link from the same person counts once`}
+          />
           <Stat label="Reported" value={fmt(s.reported)} hint={`By members, in ${s.days} days`} />
           <Stat
             label="Removed by mistake"

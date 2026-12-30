@@ -193,7 +193,7 @@ export function Websites({ kind, sites, ro }: { kind: keyof typeof KIND; sites: 
         </div>
       ) : (
         <div>
-          <div className="border-t border-border px-5 pt-4">
+          <div className="border-t border-border px-5 py-4">
             <input
               className={`${input} max-w-md`}
               value={text}
