@@ -608,6 +608,15 @@ const DEFS = [
     actions: { view: ['connect.read'], manage: ['connect.manage'] },
   },
   {
+    // What members are told, and what makes a sound.
+    key: 'connect_notifications',
+    group: 'SampConnect',
+    label: 'SampConnect notifications',
+    paths: ['/connect/notifications'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
     // What members reported, with names, photos and videos.
     key: 'connect_reports',
     group: 'SampConnect',
@@ -641,6 +650,15 @@ const DEFS = [
     paths: ['/connect-access'],
     scope: 'all',
     actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
+    // Two accounts of one person: which panel opens it, and making two accounts one. Joining also joins them in MADP.
+    key: 'connect_duplicates',
+    group: 'SampConnect',
+    label: 'SampConnect one account each',
+    paths: ['/connect-duplicates'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage', 'identity.review'] },
   },
   {
     // Reported and removed links, with the sender's name: only for those who are ticked.

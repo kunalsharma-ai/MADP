@@ -18,7 +18,7 @@ import { ConnectAccessControl, pack } from './connect-access.service.js';
 const Discard = z.object({ version: z.number().int().min(0) });
 const Before = z.object({ before: z.coerce.number().int().positive().optional() });
 const Page = z.object({ page: z.coerce.number().int().min(1).max(100_000).default(1) });
-const problemOf = (panels: Record<string, string | null>) => {
+export const problemOf = (panels: Record<string, string | null>) => {
   const bad = Object.entries(panels).filter(([, x]) => x);
   return bad.length ? bad.map(([k, x]) => `${k.toUpperCase()}: ${x}`).join(' · ') : null;
 };

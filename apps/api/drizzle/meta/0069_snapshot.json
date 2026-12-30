@@ -1,5 +1,5 @@
 {
-  "id": "f48d8d8e-6ca2-4a4a-9736-a6b0170c1e7f",
+  "id": "dbe44e8d-29a3-451e-9363-d04ebfc0aef4",
   "prevId": "9f90cab2-3cea-4cd2-85bb-3a042017ea8f",
   "version": "7",
   "dialect": "postgresql",
@@ -3217,12 +3217,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "asked_at": {
-          "name": "asked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "guardian_consent_at": {
           "name": "guardian_consent_at",
           "type": "timestamp with time zone",
@@ -3319,6 +3313,65 @@
         }
       },
       "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.connect_door": {
+      "name": "connect_door",
+      "schema": "",
+      "columns": {
+        "source_identity_id": {
+          "name": "source_identity_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "data_mode": {
+          "name": "data_mode",
+          "type": "data_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chosen_by": {
+          "name": "chosen_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "chosen_at": {
+          "name": "chosen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "connect_door_source_identity_id_source_identity_id_fk": {
+          "name": "connect_door_source_identity_id_source_identity_id_fk",
+          "tableFrom": "connect_door",
+          "tableTo": "source_identity",
+          "columnsFrom": [
+            "source_identity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -3487,6 +3540,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "shut_hash": {
+          "name": "shut_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         },
         "key_enc": {
           "name": "key_enc",

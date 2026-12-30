@@ -71,10 +71,11 @@ export class ConnectAccessControl {
   ): Promise<ConnectAccessCounts[]> {
     const mode = await this.connect.dataMode();
     const exceptions = await this.connect.exceptions(mode);
-    const key = JSON.stringify([[...known.segments.keys()], [...known.minors], [...exceptions]]);
+    const doors = await this.connect.doors(mode);
+    const key = JSON.stringify([[...known.segments.keys()], [...known.minors], [...exceptions], [...doors]]);
     const had = this.population;
     if (!had || had.mode !== mode || had.key !== key || Date.now() - +had.at > POPULATION_MS) {
-      const groups = readPopulation(this.database, this.crypto, mode, known, exceptions);
+      const groups = readPopulation(this.database, this.crypto, mode, known, exceptions, doors);
       const now = { mode, key, at: new Date(), groups };
       this.population = now;
       groups.catch(() => {

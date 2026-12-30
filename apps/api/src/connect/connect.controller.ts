@@ -4,6 +4,7 @@ import {
   ConnectAutoBody,
   ConnectConnectionSave,
   ConnectGamesSave,
+  ConnectNotificationsSave,
   ConnectPanelSave,
   ConnectPeopleQuery,
   ConnectReasonBody,
@@ -99,6 +100,24 @@ export class ConnectController {
     const { before, after, panels } = await this.connect.saveGames(body, p.id);
     await this.log(req, 'connect.rules', { before, after, reason });
     return { panels };
+  }
+
+  @RequirePermissions('connect.read')
+  @Get('notifications')
+  notifications(@CurrentPrincipal() p: Principal) {
+    return this.connect.notifications(p.id);
+  }
+
+  @RequirePermissions('connect.manage')
+  @Put('notifications')
+  async saveNotifications(
+    @Body(new ZodPipe(ConnectNotificationsSave)) { reason, ...rules }: ConnectNotificationsSave,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const { before, after } = await this.connect.saveNotifications(rules, p.id);
+    await this.log(req, 'connect.notifications', { before, after, reason });
+    return { rules: after };
   }
 
   @RequirePermissions('connect.manage')

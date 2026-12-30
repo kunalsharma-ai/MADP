@@ -2131,6 +2131,20 @@ export const connectExceptions = pgTable(
   (t) => [index('connect_access_exception_group_idx').on(t.dataMode, t.grp)],
 );
 
+/**
+ * The panel account an admin picked to open SampConnect, for a person with accounts on several panels. Without a row
+ * the account that was made first opens it. It hangs on the panel account, so it follows merges and unmerges.
+ */
+export const connectDoors = pgTable('connect_door', {
+  sourceIdentityId: uuid('source_identity_id')
+    .primaryKey()
+    .references(() => sourceIdentities.id, { onDelete: 'cascade' }),
+  dataMode: dataMode('data_mode').notNull(),
+  reason: text('reason').notNull(),
+  chosenBy: uuid('chosen_by'),
+  chosenAt: timestamp('chosen_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** One panel's part in Connect: the switch, how its members are listed, the notice, its launch key. */
 export const connectPanels = pgTable('connect_panel', {
   panel: text('panel')
@@ -2146,6 +2160,8 @@ export const connectPanels = pgTable('connect_panel', {
   /** New surveys and profiles of the panel are told in its bell and in SampConnect inside its dashboard. */
   newsAdults: boolean('news_adults').notNull().default(false),
   newsTeens: boolean('news_teens').notNull().default(false),
+  /** Which of its members open SampConnect from another panel, as the panel was last told. */
+  shutHash: text('shut_hash').notNull().default(''),
   keyEnc: text('key_enc'),
   /** Members' answers on the panel are read from here on. */
   readUntil: timestamp('read_until', { withTimezone: true }),
