@@ -386,6 +386,16 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'To hide a section for one member type only, use Settings & log.',
     ],
   },
+  '/connect/notifications': {
+    why: 'Members should hear what matters and nothing else. Here you decide which kinds they get, which make a sound, and how many a day.',
+    where:
+      'Passed on to SampConnect at once, for the full app and every panel. Every change is in the audit log with its reason. What a member switched off themselves stays off.',
+    how: [
+      'Switch a kind off, or leave it on without a sound: then it only waits in the bell.',
+      'Set how many less urgent sounds one member hears in a day.',
+      'Support Team, messages and account safety are always told.',
+    ],
+  },
   '/connect/reports': {
     why: 'Members report what is wrong, and SampConnect hides what looks wrong until you decide.',
     where: 'Read live from SampConnect. Every look at a report, photo or video is in the audit log.',

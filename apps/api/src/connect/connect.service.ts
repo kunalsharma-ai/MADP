@@ -31,6 +31,9 @@ import {
   type ConnectGrievanceAnswer,
   type ConnectGrievanceList,
   type ConnectGrievancePage,
+  readConnectNotifications,
+  type ConnectNotificationRules,
+  type ConnectNotificationsView,
   type ConnectOverview,
   type ConnectJob,
   type ConnectJobSettings,
@@ -144,6 +147,8 @@ type RemoteRules = PanelRules & {
   /** Missing from a SampConnect that has no rankings yet. */
   rankingsOff?: ConnectRules['rankingsOff'];
   sectionsOffFor: Record<string, ConnectSection[]>;
+  /** Missing from a SampConnect that has no rules for notifications yet. */
+  notifications?: Parameters<typeof readConnectNotifications>[0];
 };
 
 export const messageOf = (e: unknown) => {
@@ -560,6 +565,27 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       (x) => !(CONNECT_GAME_SECTIONS as readonly string[]).includes(x),
     );
     return this.saveRules({ ...body, sectionsOff: [...others, ...body.sectionsOff] }, actor);
+  }
+
+  async notifications(actor: string): Promise<ConnectNotificationsView> {
+    const { notifications } = await (await this.client()).admin<RemoteRules>(actor, 'GET', 'settings');
+    return { supported: !!notifications, rules: readConnectNotifications(notifications) };
+  }
+
+  /** What members are told, and what makes a sound. The panels need not know: SampConnect decides it. */
+  async saveNotifications(rules: ConnectNotificationRules, actor: string) {
+    const c = await this.client();
+    const before = await this.notifications(actor);
+    if (!before.supported)
+      throw new ConflictException({
+        code: 'connect_version',
+        message:
+          'This SampConnect has no rules for notifications yet. Its new version has to be put live first.',
+      });
+    const { notifications } = await c.admin<RemoteRules>(actor, 'PATCH', 'settings', {
+      notifications: rules,
+    });
+    return { before: before.rules, after: readConnectNotifications(notifications) };
   }
 
   async saveSegment(key: string, body: ConnectSegmentSave, actor: string) {
