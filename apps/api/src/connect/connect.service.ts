@@ -33,7 +33,10 @@ import {
   type ConnectGrievancePage,
   type ConnectOverview,
   type ConnectJob,
-  type ConnectJobSettings,
+  ConnectJobSettings,
+  type ConnectJobCompaniesPage,
+  type ConnectJobCompaniesQuery,
+  type ConnectJobCompany,
   type ConnectJobsPage,
   type ConnectJobsQuery,
   type ConnectProfileOptions,
@@ -1746,10 +1749,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       return await work;
     } catch (e) {
       if (!isUnknownRoute(e)) throw e;
-      throw new ConflictException({
-        code: 'connect_older',
-        message: 'This needs the newest build of SampConnect. Update it first.',
-      });
+      throw older();
     }
   }
   async profileOptions(actor: string): Promise<ConnectProfileOptions> {
@@ -1816,7 +1816,11 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   async jobSettings(actor: string): Promise<ConnectJobSettings> {
-    return this.newer((await this.client()).admin(actor, 'GET', 'jobs/settings'));
+    const r = ConnectJobSettings.safeParse(
+      await this.newer((await this.client()).admin(actor, 'GET', 'jobs/settings')),
+    );
+    if (!r.success) throw older();
+    return r.data;
   }
   async saveJobSettings(actor: string, patch: Partial<ConnectJobSettings>): Promise<void> {
     await this.newer((await this.client()).admin(actor, 'PATCH', 'jobs/settings', patch));
@@ -1844,6 +1848,9 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
         comments: j.comments,
         reports: j.reports,
         removedReason: j.removedReason,
+        marks: j.marks,
+        featured: j.featured,
+        verified: j.verified,
       })),
     };
   }
@@ -1853,7 +1860,47 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   async restoreJob(actor: string, id: string): Promise<void> {
     await (await this.client()).admin(actor, 'POST', `jobs/${id}/restore`, {});
   }
+  async releaseJob(actor: string, id: string): Promise<void> {
+    await (await this.client()).admin(actor, 'POST', `jobs/${id}/release`, {});
+  }
+  async featureJob(actor: string, id: string, on: boolean): Promise<void> {
+    await (await this.client()).admin(actor, 'POST', `jobs/${id}/feature`, { on });
+  }
+  async jobCompanies(actor: string, q: ConnectJobCompaniesQuery): Promise<ConnectJobCompaniesPage> {
+    const query = new URLSearchParams({
+      q: q.q,
+      page: String(q.page),
+      ...(q.verified ? { verified: q.verified } : {}),
+    });
+    const r = await this.newer(
+      (await this.client()).admin<{
+        items: (ConnectJobCompany & { by: { name: string } })[];
+        total: number;
+      }>(actor, 'GET', `jobs/companies?${query}`),
+    );
+    return {
+      total: r.total,
+      items: r.items.map((c) => ({
+        companyId: c.companyId,
+        name: c.name,
+        website: c.website,
+        addedBy: c.by.name,
+        openJobs: c.openJobs,
+        verified: c.verified,
+        createdAt: c.createdAt,
+      })),
+    };
+  }
+  async verifyJobCompany(actor: string, id: string, on: boolean): Promise<void> {
+    await (await this.client()).admin(actor, 'POST', `jobs/companies/${id}/verify`, { on });
+  }
 }
+
+const older = () =>
+  new ConflictException({
+    code: 'connect_older',
+    message: 'This needs the newest build of SampConnect. Update it first.',
+  });
 
 /** The Learning Hub became two sections; a switch saved before that is for both. */
 const known = (s: string[]) => [

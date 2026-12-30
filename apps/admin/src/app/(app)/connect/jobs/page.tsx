@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   CONNECT_JOB_LISTS,
+  CONNECT_JOB_MARKS,
+  type ConnectJobCompaniesPage,
   type ConnectJobList,
   type ConnectJobSettings,
   type ConnectJobsPage,
@@ -20,7 +22,7 @@ import {
   input,
   pill,
 } from '@/components/ui';
-import { JobAction, JobSettings } from '../jobs';
+import { CompanyAction, JobAction, JobSettings } from '../jobs';
 import { NotReachable, Trouble, loadConnect } from '../load';
 import { PageHeader } from '@/components/ui';
 
@@ -29,7 +31,7 @@ export const metadata: Metadata = { title: 'SampConnect jobs' };
 export default async function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; page?: string; cq?: string; cpage?: string }>;
 }) {
   const sp = await searchParams;
   const { v, manage, moderate, connected } = await loadConnect();
@@ -51,26 +53,35 @@ export default async function JobsPage({
   );
 }
 
+const pageOf = (p?: string) => Math.max(1, Math.min(500, Math.trunc(Number(p)) || 1));
 const JOB_LISTS = Object.entries(CONNECT_JOB_LISTS) as [ConnectJobList, string][];
 async function Jobs({
   sp,
   canEdit,
   canSee,
 }: {
-  sp: { status?: string; q?: string; page?: string };
+  sp: { status?: string; q?: string; page?: string; cq?: string; cpage?: string };
   canEdit: boolean;
   canSee: boolean;
 }) {
   const status = JOB_LISTS.find(([k]) => k === sp.status)?.[0] ?? 'open';
   const q = (sp.q ?? '').trim().slice(0, 80);
-  const page = Math.max(1, Math.min(500, Number(sp.page) || 1));
+  const page = pageOf(sp.page);
+  const cq = (sp.cq ?? '').trim().slice(0, 80);
+  const cpage = pageOf(sp.cpage);
   let settings: ConnectJobSettings;
   let r: ConnectJobsPage | null;
+  let companies: ConnectJobCompaniesPage | null;
   try {
-    [settings, r] = await Promise.all([
+    [settings, r, companies] = await Promise.all([
       api<ConnectJobSettings>('/connect/jobs/settings'),
       canSee
         ? api<ConnectJobsPage>(`/connect/jobs?${new URLSearchParams({ status, q, page: String(page) })}`)
+        : null,
+      canSee
+        ? api<ConnectJobCompaniesPage>(
+            `/connect/jobs/companies?${new URLSearchParams({ q: cq, page: String(cpage) })}`,
+          )
         : null,
     ]);
   } catch (e) {
@@ -83,7 +94,7 @@ async function Jobs({
         <Card>
           <CardHeader
             title="Jobs"
-            hint="Who applied and their CVs are only for the person who posted the job. MADP never gets them."
+            hint="Who applied and what they wrote are only for the person who posted the job. MADP never gets them."
           />
           <div className="flex flex-wrap items-center gap-2 px-5 py-4">
             {JOB_LISTS.map(([k, name]) => (
@@ -112,8 +123,15 @@ async function Jobs({
               {r.items.map((j) => (
                 <tr key={j.jobId}>
                   <td className="px-5 py-2.5">
-                    <p className="text-[13.5px] font-medium">{j.title}</p>
+                    <p className="text-[13.5px] font-medium">
+                      {j.title} {j.featured ? <Badge tone="teal">Featured</Badge> : null}
+                    </p>
                     <p className="text-xs text-fg-3">{[j.company, j.place].filter(Boolean).join(' · ')}</p>
+                    {j.marks.map((m) => (
+                      <p key={m} className="text-xs text-danger">
+                        {CONNECT_JOB_MARKS[m] ?? m}
+                      </p>
+                    ))}
                     {j.removedReason ? <p className="text-xs text-danger">{j.removedReason}</p> : null}
                   </td>
                   <td className="px-5 py-2.5">{j.postedBy}</td>
@@ -142,6 +160,55 @@ async function Jobs({
             size={25}
             path="/connect/jobs"
             params={{ status, q: q || undefined }}
+          />
+        </Card>
+      ) : null}
+      {companies ? (
+        <Card>
+          <CardHeader
+            title="Companies"
+            hint="Members write these themselves. Give the tick only after you checked the company: its website, its address, and that this person works there."
+          />
+          <form className="flex justify-end gap-2 px-5 py-4">
+            <input type="hidden" name="status" value={status} />
+            <input
+              name="cq"
+              defaultValue={cq}
+              className={`${input} w-64 py-1.5`}
+              placeholder="Company"
+              aria-label="Search companies"
+            />
+            <button className={btn.secondary}>Search</button>
+          </form>
+          {companies.items.length ? (
+            <Table head={['Company', 'Added by', 'Added', 'Open jobs', '']}>
+              {companies.items.map((c) => (
+                <tr key={c.companyId}>
+                  <td className="px-5 py-2.5">
+                    <p className="text-[13.5px] font-medium">
+                      {c.name} {c.verified ? <Badge tone="teal">Verified</Badge> : null}
+                    </p>
+                    <p className="break-all text-xs text-fg-3">{c.website || 'No website'}</p>
+                  </td>
+                  <td className="px-5 py-2.5">{c.addedBy}</td>
+                  <td className="whitespace-nowrap px-5 py-2.5">{fmtDate(c.createdAt)}</td>
+                  <td className="num px-5 py-2.5">{fmt(c.openJobs)}</td>
+                  <td className="whitespace-nowrap px-5 py-2.5">
+                    <CompanyAction company={c} />
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          ) : (
+            <EmptyState title={cq ? 'No company found' : 'No companies yet'} />
+          )}
+          <Pager
+            total={companies.total}
+            page={cpage}
+            size={25}
+            path="/connect/jobs"
+            pageParam="cpage"
+            params={{ status, q: q || undefined, cq: cq || undefined }}
           />
         </Card>
       ) : null}

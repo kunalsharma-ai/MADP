@@ -78,8 +78,12 @@ export const saveBadgeAction = async (id: string, b: ConnectBadgeSave) =>
 export const titleDecisionAction = async (id: string, b: ConnectTitleDecision) =>
   change('POST', `profiles/checks/${seg(id)}`, b);
 export const jobSettingsAction = async (b: ConnectJobSettingsSave) => change('PATCH', 'jobs/settings', b);
-export const jobAction = async (id: string, what: 'remove' | 'restore', reason: string) =>
+export const jobAction = async (id: string, what: 'remove' | 'restore' | 'release', reason: string) =>
   change('POST', `jobs/${seg(id)}/${what}`, { reason });
+export const jobFeatureAction = async (id: string, on: boolean, reason: string) =>
+  change('POST', `jobs/${seg(id)}/feature`, { on, reason });
+export const jobCompanyAction = async (id: string, on: boolean, reason: string) =>
+  change('POST', `jobs/companies/${seg(id)}/verify`, { on, reason });
 
 const POSTS = 'community-posts';
 export const savePostAction = async (id: string | null, b: CpPostSave) =>

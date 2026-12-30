@@ -766,21 +766,82 @@ export const ConnectTitleDecision = z.strictObject({
 });
 export type ConnectTitleDecision = z.infer<typeof ConnectTitleDecision>;
 
-/** Jobs in SampConnect: the switches and limits, as SampConnect keeps them (its `packages/contracts/src/jobs.ts`). */
+/** What a job can be, as SampConnect names it (its `packages/contracts/src/jobs.ts`). */
+export const CONNECT_JOB_CATEGORIES = {
+  it: 'IT and software',
+  research: 'Market research',
+  business: 'Business development',
+  sales: 'Sales and marketing',
+  finance: 'Finance and accounting',
+  hr: 'Human resources',
+  operations: 'Operations',
+  support: 'Customer support',
+  design: 'Design and creative',
+  health: 'Healthcare',
+  data: 'Data and analytics',
+  engineering: 'Engineering',
+  education: 'Education',
+  other: 'Other work',
+} as const;
+export const CONNECT_JOB_TYPES = {
+  full_time: 'Full-time',
+  part_time: 'Part-time',
+  contract: 'Contract',
+  freelance: 'Freelance',
+  internship: 'Internship',
+  temporary: 'Temporary',
+} as const;
+export const CONNECT_JOB_EXPERIENCE = {
+  fresher: 'Fresher',
+  under_1: 'Less than 1 year',
+  '1_3': '1 to 3 years',
+  '3_5': '3 to 5 years',
+  '5_8': '5 to 8 years',
+  '8_12': '8 to 12 years',
+  '12_plus': 'More than 12 years',
+} as const;
+export const CONNECT_JOB_REVIEW = {
+  none: 'None',
+  marked: 'Jobs a rule marks',
+  all: 'Every new job',
+} as const;
+/** Why a job waits for the team. Plain rules, the same for everybody. */
+export const CONNECT_JOB_MARKS = {
+  money: 'Asks applicants for money',
+  papers: 'Asks for bank details, passwords or identity papers',
+  same: 'The same job is already online',
+  pay: 'The pay is far above what is usual',
+  reports: 'Members reported it',
+} as const;
+const oneOf = <T extends string>(o: Record<T, unknown>) => z.enum(Object.keys(o) as [T, ...T[]]);
+/** Never all of them: then nobody could post. */
+const off = <T extends string>(o: Record<T, unknown>) => z.array(oneOf(o)).max(Object.keys(o).length - 1);
+
+/** Jobs in SampConnect: the switches and limits, as SampConnect keeps them. Nobody uploads a CV or a file. */
 export const ConnectJobSettings = z.strictObject({
   enabled: z.boolean(),
   posting: z.boolean(),
+  discovery: z.boolean(),
   applications: z.boolean(),
-  cv: z.boolean(),
-  documents: z.boolean(),
   comments: z.boolean(),
+  questions: z.boolean(),
   alerts: z.boolean(),
-  /** Of a CV and of a job's document. Never more than 3 MB. */
-  maxFileMb: z.number().int().min(1).max(3),
+  /** Which new jobs the team sees before members do. */
+  review: oneOf(CONNECT_JOB_REVIEW),
   postsPerDay: z.number().int().min(1).max(50),
+  openJobs: z.number().int().min(1).max(500),
   applicationsPerDay: z.number().int().min(1).max(200),
   commentsPerHour: z.number().int().min(1).max(200),
   alertsPerDay: z.number().int().min(1).max(20),
+  /** Applications go so many days after the job ended; 0: they stay. */
+  keepDays: z.number().int().min(0).max(3650),
+  /** What nobody can choose for a new job. */
+  offCategories: off(CONNECT_JOB_CATEGORIES),
+  offTypes: off(CONNECT_JOB_TYPES),
+  offExperience: off(CONNECT_JOB_EXPERIENCE),
+  offCurrencies: z
+    .array(z.string().regex(/^[A-Z]{3}$/, 'Use the 3 letters of the currency, such as USD'))
+    .max(100),
 });
 export type ConnectJobSettings = z.infer<typeof ConnectJobSettings>;
 export const ConnectJobSettingsSave = ConnectJobSettings.partial().extend({ reason: Reason });
@@ -788,6 +849,7 @@ export type ConnectJobSettingsSave = z.infer<typeof ConnectJobSettingsSave>;
 
 export const CONNECT_JOB_LISTS = {
   open: 'Open',
+  review: 'To check',
   reported: 'Reported',
   closed: 'Closed',
   removed: 'Taken down',
@@ -801,21 +863,47 @@ export const ConnectJobsQuery = z.object({
 export type ConnectJobsQuery = z.output<typeof ConnectJobsQuery>;
 export const ConnectJobId = z.string().regex(/^[\w-]{1,64}$/);
 export const ConnectJobAct = z.strictObject({ reason: Reason });
+/** Featured on a job, the verified tick on a company. */
+export const ConnectJobMarkSet = z.strictObject({ on: z.boolean(), reason: Reason });
+export const ConnectJobCompaniesQuery = z.object({
+  q: z.string().trim().max(80).default(''),
+  verified: z.enum(['true', 'false']).optional(),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+});
+export type ConnectJobCompaniesQuery = z.output<typeof ConnectJobCompaniesQuery>;
+/** A company members post jobs for. Its tick is given by hand only. */
+export interface ConnectJobCompany {
+  companyId: string;
+  name: string;
+  website: string;
+  addedBy: string;
+  openJobs: number;
+  verified: boolean;
+  createdAt: string;
+}
+export interface ConnectJobCompaniesPage {
+  items: ConnectJobCompany[];
+  total: number;
+}
 
-/** A job as the team sees it: who posted it and how many answered, never who applied or their CV. */
+/** A job as the team sees it: who posted it and how many answered, never who applied or what they wrote. */
 export interface ConnectJob {
   jobId: string;
   title: string;
   company: string;
   place: string;
   postedBy: string;
-  status: 'open' | 'closed' | 'expired' | 'removed';
+  status: 'open' | 'review' | 'paused' | 'closed' | 'expired' | 'archived' | 'removed';
   postedAt: string;
   deadline: string;
   applications: number;
   comments: number;
   reports: number;
   removedReason: string | null;
+  marks: (keyof typeof CONNECT_JOB_MARKS)[];
+  featured: boolean;
+  /** Its company has the tick. */
+  verified: boolean;
 }
 export interface ConnectJobsPage {
   items: ConnectJob[];

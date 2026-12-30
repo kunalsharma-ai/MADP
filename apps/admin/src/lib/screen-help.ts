@@ -369,11 +369,13 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/connect/jobs': {
     why: 'Members post jobs for each other. Here you set the rules and take down what is not right.',
     where:
-      'Read live from SampConnect. Who applied and their CVs are only for the person who posted the job; MADP never gets them.',
+      'Read live from SampConnect. Who applied and what they wrote are only for the person who posted the job; MADP never gets them. Nobody can upload a CV or a file.',
     how: [
       'Set the rules at the top.',
       'Look through the open jobs, or search a title or company.',
+      'Open “To check” and put a good job online, or take it down.',
       'Remove a job with a reason. It can be restored.',
+      'Give a company the verified tick only after you checked it yourself.',
     ],
   },
   '/connect/games': {
