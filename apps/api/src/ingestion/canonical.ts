@@ -404,6 +404,7 @@ export const EXTRA_CONTACT_QUESTIONS = {
   'alternate-email': 'altEmail',
   'alternate-phone': 'altPhone',
   zipcode: 'zip',
+  workemail: 'workEmail',
 } as const;
 export const isAskedAsAnswer = (id: string) =>
   !DIRECT_IDENTIFIER_QUESTIONS.has(id) || Object.hasOwn(EXTRA_CONTACT_QUESTIONS, id);

@@ -1,9 +1,10 @@
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { DataMode } from '@madp/contracts';
 import type { FieldCrypto } from '../crypto/field-crypto.js';
 import type { Database } from '../db/database.js';
-import { sourceIdentities } from '../db/schema.js';
+import { categoryMemberships, sourceIdentities } from '../db/schema.js';
 import type { Mongo } from '../mongo/mongo.js';
+import { COMPANY_IDS, WEBSITE_IDS } from '../verification/business-rules.js';
 import { countryCode } from './connect-people.js';
 import { stateName } from './state-names.js';
 
@@ -12,12 +13,14 @@ export interface Basic {
   value: string;
   verified: boolean;
   at: string | null;
+  /** Everyone in SampConnect sees it until the member hides it. */
+  open?: true;
 }
 export type Basics = Record<string, Basic>;
 
 /**
  * The questions of the panels' basic profile that go to the member's own profile in SampConnect, where only the member
- * sees them until they open a line themselves. Everything else stays in MADP: health and survey answers, religion,
+ * sees them until they open a line themselves, except the career of professionals (OPEN_FIELDS). Everything else stays in MADP: health and survey answers, religion,
  * ethnicity, income and what a caregiver said about somebody else. A new line here is a decision, never a default.
  */
 const FROM_ANSWERS: Record<string, string> = {
@@ -41,27 +44,76 @@ const FROM_ANSWERS: Record<string, string> = {
   'doc-employment-status': 'employmentStatus',
   'employment-status': 'employmentStatus',
   'empstat-homeuser': 'employmentStatus',
+  // ---- the career -------------------------------------------------------------------------------------------------
   jobrole: 'occupation',
   'patient-jobrole': 'occupation',
   'employment-jobrole': 'occupation',
   'cg-jobrole': 'occupation',
-  'doc-joblevel': 'jobLevel',
-  'healthcare-management-job-role': 'jobLevel',
-  industry: 'industry',
-  'employment-industry': 'industry',
-  department: 'department',
-  'employment-department': 'department',
-  sector: 'specialisation',
+  'add-jobtitle': 'occupation',
+  // MHO calls it the job level; the answers are designations ("Acute Care Nurse Practitioner")
+  'healthcare-management-job-role': 'occupation',
+  'doc-joblevel': 'occupation',
+  'doc-expertise': 'profession',
   'doc-specialization': 'specialisation',
   specialization: 'specialisation',
+  industry: 'industry',
+  'employment-industry': 'industry',
+  sector: 'sector',
+  'patient-sector': 'sector',
+  'employment-sector': 'sector',
+  department: 'department',
+  'employment-department': 'department',
+  'add-department': 'department',
+  'add-seniority': 'jobLevel',
   experience: 'experience',
   'experience-patient': 'experience',
   'experience-caregiver': 'experience',
+  'cg-professional-experience': 'experience',
+  'professional-caregiver-experience': 'experience',
+  'add-years-experience': 'experience',
+  'professional-qualification': 'qualification',
+  orgsize: 'companySize',
+  'patient-orgsize': 'companySize',
+  'facility-type': 'workplace',
+  'cg-professional-primary-employment': 'workplace',
+  'primary-work-facility-type': 'workplace',
+  'cg-professional-caregivingtype': 'careType',
+  'name-of-employer': 'company',
+  ...Object.fromEntries([...COMPANY_IDS].map((id) => [id, 'company'])),
+  // on MHO "website" is the member's own, see NOT_THERE
+  ...Object.fromEntries([...WEBSITE_IDS].map((id) => [id, 'companyWebsite'])),
+  // MHO's "Company Email ID"; the work e-mail of T2O and MFR is contact data (extraContactEnc)
+  'email-id': 'workEmail',
   languages: 'preferredLanguage',
   hobbies: 'hobbies',
 };
 /** The same name, another question: on MHO "sector" asks for public or private. */
-const NOT_THERE = new Set(['mho:sector']);
+const ON_PANEL: Record<string, string> = { 'mho:sector': 'workSector' };
+/** The same name, but not about the company. */
+const NOT_THERE = new Set(['mho:website']);
+const fieldOf = (panel: string, question: string) =>
+  ON_PANEL[`${panel}:${question}`] ?? FROM_ANSWERS[question]!;
+/** The career lines everyone may see from the start (Kunal, 30 Dec 2026), for these members only. */
+const OPEN_FIELDS = new Set([
+  'occupation',
+  'company',
+  'companyWebsite',
+  'profession',
+  'specialisation',
+  'department',
+  'industry',
+  'sector',
+  'jobLevel',
+  'experience',
+  'qualification',
+  'workplace',
+  'workSector',
+  'companySize',
+  'employmentStatus',
+]);
+const OPEN_SEGMENTS = new Set(['business_professional', 'healthcare_professional']);
+/** Answers that say nothing. */
+const NOTHING = /^(others?|none|not applicable|n\/?a|prefer not to (say|answer))\.?$/i;
 const ASKED = Object.keys(FROM_ANSWERS);
 const RANK = new Map(ASKED.map((q, i) => [q, i]));
 
@@ -76,26 +128,38 @@ const LONGEST: Record<string, number> = {
   industry: 120,
   department: 120,
   experience: 120,
+  sector: 120,
+  profession: 120,
+  company: 120,
+  companyWebsite: 160,
+  workplace: 120,
+  careType: 120,
+  workEmail: 254,
 };
+
+/** Typed by the member as it is: "acme-tools" stays "acme-tools". */
+const TYPED = new Set(['company', 'companyWebsite', 'workEmail']);
 
 /** What the panel keeps as an answer but is contact data: encrypted on source_identity, never in MongoDB. */
 export interface ExtraContact {
   altEmail?: string;
   altPhone?: string;
+  workEmail?: string;
   zip?: string;
 }
 
-const spoken = (v: string) => v.charAt(0).toUpperCase() + v.slice(1).replaceAll('-', ' ');
+const spoken = (v: string) => v.charAt(0).toUpperCase() + v.slice(1).replace(/-(?!\d)|(?<!\d)-/g, ' ');
 
 /** Whole answers, joined, as many as fit on the line. */
 function joined(field: string, labels: string[]): string {
   const max = LONGEST[field] ?? 80;
   let out = '';
   for (const l of new Set(labels.map((x) => x.replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim()))) {
-    if (!l) continue;
+    if (!l || ((OPEN_FIELDS.has(field) || field === 'careType') && NOTHING.test(l))) continue;
     const next = out ? `${out}, ${l}` : l;
     if (next.length <= max) out = next;
   }
+  if (field === 'companySize' && out) return out === '1' ? '1 person' : `${out} people`;
   if (field === 'experience' && /^\d+$/.test(out)) return `${out} ${out === '1' ? 'year' : 'years'}`;
   return out;
 }
@@ -123,6 +187,7 @@ export async function readBasics(
   const identities = (
     await database.db.select().from(sourceIdentities).where(inArray(sourceIdentities.masterPersonId, ids))
   ).filter((i) => i.dataMode === dataMode && uses.has(`${i.masterPersonId}:${i.panel}:${i.sourceMemberId}`));
+  const openAccounts = await openCareers(database, dataMode, ids);
   const offered = new Map<string, Map<string, (Basic & { rank: number })[]>>();
   const offer = (
     person: string,
@@ -131,6 +196,7 @@ export async function readBasics(
     at: Date | null,
     verified = false,
     rank = 0,
+    open = false,
   ) => {
     const v = value?.trim();
     if (!v) return;
@@ -138,7 +204,7 @@ export async function readBasics(
     offered.set(person, fields);
     fields.set(field, [
       ...(fields.get(field) ?? []),
-      { value: v, verified, at: at?.toISOString() ?? null, rank },
+      { value: v, verified, at: at?.toISOString() ?? null, rank, ...(open ? { open } : {}) },
     ]);
   };
   for (const i of identities) {
@@ -158,6 +224,7 @@ export async function readBasics(
     const extra = extraOf(crypto, i.extraContactEnc);
     tell('altEmail', extra.altEmail ?? null);
     tell('altMobile', extra.altPhone ?? null);
+    tell('workEmail', extra.workEmail ?? null);
     tell('postalCode', extra.zip ?? null);
   }
   const answers = (
@@ -171,30 +238,66 @@ export async function readBasics(
   );
   const labels = await labelsOf(mongo, dataMode, answers);
   for (const a of answers) {
-    const field = FROM_ANSWERS[a.sourceQuestionId]!;
+    const field = fieldOf(a.panel, a.sourceQuestionId);
     const known = labels.get(`${a.panel}:${a.sourceQuestionId}`);
     const value = joined(
       field,
       // job titles are a list MADP keeps no copy of: "sales-manager" reads as "Sales manager"
-      a.values.map((v) => known?.get(v) ?? (/^[a-z0-9]+(-[a-z0-9]+)+$/.test(v) ? spoken(v) : v)),
+      a.values.map(
+        (v) => known?.get(v) ?? (!TYPED.has(field) && /^[a-z0-9]+(-[a-z0-9]+)+$/.test(v) ? spoken(v) : v),
+      ),
     );
-    offer(a.personId, field, value, a.sourceUpdatedAt, false, RANK.get(a.sourceQuestionId));
+    offer(
+      a.personId,
+      field,
+      value,
+      a.sourceUpdatedAt,
+      false,
+      RANK.get(a.sourceQuestionId),
+      OPEN_FIELDS.has(field) && openAccounts.has(`${a.personId}:${a.panel}`),
+    );
   }
   for (const [person, fields] of offered)
     for (const [field, all] of fields) {
       const [best] = all.sort(
         (x, y) =>
           Number(y.verified) - Number(x.verified) ||
+          // the job they gave as a professional goes before the one they gave as a consumer or patient
+          Number(y.open ?? false) - Number(x.open ?? false) ||
           // a doctorate says more than the bachelor's degree before it, whichever was filled in last
           (field === 'qualification' ? x.rank - y.rank : 0) ||
           (y.at ?? '').localeCompare(x.at ?? '') ||
           x.rank - y.rank,
       );
-      out.get(person)![field] = { value: best!.value, verified: best!.verified, at: best!.at };
+      out.get(person)![field] = {
+        value: best!.value,
+        verified: best!.verified,
+        at: best!.at,
+        ...(best!.open ? { open: true } : {}),
+      };
     }
   // always in the same order, so an unchanged member looks unchanged
   for (const [id, f] of out)
     out.set(id, Object.fromEntries(Object.entries(f).sort(([a], [b]) => (a < b ? -1 : 1))));
+  return out;
+}
+
+/** The accounts of business and healthcare professionals. One other member type on the account and it stays closed. */
+async function openCareers(database: Database, dataMode: DataMode, ids: string[]): Promise<Set<string>> {
+  const rows = await database.db
+    .select({
+      person: categoryMemberships.masterPersonId,
+      panel: categoryMemberships.panel,
+      category: categoryMemberships.category,
+      minor: categoryMemberships.isMinor,
+    })
+    .from(categoryMemberships)
+    .where(and(eq(categoryMemberships.dataMode, dataMode), inArray(categoryMemberships.masterPersonId, ids)));
+  const out = new Set<string>();
+  const closed = new Set<string>();
+  for (const r of rows)
+    (!r.minor && OPEN_SEGMENTS.has(r.category) ? out : closed).add(`${r.person}:${r.panel}`);
+  for (const k of closed) out.delete(k);
   return out;
 }
 

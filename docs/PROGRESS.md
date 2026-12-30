@@ -17,6 +17,21 @@ with Rewards & Benefits (migration 200). Not deployed. Everything starts switche
 - A supplier's API (codes come by CSV or paste until there is a business account with one).
 - Scratch cards and wheels stay closed until a lawyer has said yes for each country; the terms are a draft.
 
+## SampConnect: Link security (2026-12-30)
+
+Asked for by Kunal on 30 Dec 2026 ("restrict dangerous links, not normal communication") and approved the same day. Needs the
+SampConnect build with the same change (Sampledge-Connect#489). Not deployed.
+
+- SampConnect → Safety → **Link security**: what waits for a decision, reported links, removed links, mistakes, links checked, day by
+  day. Search by website or number. A record opens with the full address and a reference to the message, never its words.
+- Decide: dangerous or safe, for one address or the whole website, always with a reason.
+- Settings: checking, the warning, "Report link", what short, new, unreachable and download links do, how many days records
+  are kept; trusted and blocked websites; how the free lists are doing.
+- A section of its own in Users, "SampConnect link security": hidden in the ready-made roles until a Super Admin ticks it.
+- Every change, every decision and every look at a full address is in the audit log.
+- With an older SampConnect the screen says that the new build is needed.
+- Test: `apps/api/test/connect.test.ts`.
+
 ## One menu section for all of SampConnect (2026-12-30)
 
 Asked for and approved by Kunal on 30 Dec 2026. Only MADP changes; the panels and SampConnect stay as they are. Not deployed.
@@ -29,6 +44,22 @@ Asked for and approved by Kunal on 30 Dec 2026. Only MADP changes; the panels an
 - Rights: each screen can be given by itself in Users (migration 0066 keeps what every admin had). Games, streaks and
   ranking boards have their own screen and route, `PUT /connect/games`, which can't change any other rule.
 - Tests: `nav.test.ts` (nothing about SampConnect elsewhere in the menu), `users-access.test.ts`, `connect.test.ts`.
+
+## SampConnect: career details on My Profile (2026-12-30)
+
+Asked for and approved by Kunal on 30 Dec 2026. Needs the SampConnect build with the same change. Not deployed.
+
+- **More of the basic profile goes to SampConnect**, from all three panels: job title, company, company website, department,
+  industry, sector, job level, company size, healthcare profession, speciality, qualification, place of work, public or
+  private, type of care and the work e-mail. Income, household and health answers still never go. MHO's "Your website" is the
+  member's own site and stays out. Answers such as "Other" or "Not applicable" are left out.
+- **Who sees it**: for accounts that are only business or healthcare professionals the career lines go with `open`, so
+  SampConnect shows them to everyone until the member hides them. For everybody else, and for the work e-mail, nothing opens
+  by itself.
+- **Profiles tab**: switches for the new people filters (job title, department, sector, healthcare profession, speciality).
+- T2O's and MFR's work e-mail is contact data: stored encrypted with the alternate e-mail, never in MongoDB. It arrives with
+  a full import or a direct read of the answers, because the panels' changes feed leaves it out.
+- Test: `apps/api/test/connect.test.ts`.
 
 ## SampConnect: switches for the rankings (2026-12-30)
 

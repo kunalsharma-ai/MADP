@@ -232,7 +232,7 @@ export const sourceIdentities = pgTable(
     dateOfBirthEnc: text('date_of_birth_enc'),
     /** Path of the member's photo on the panel's storage; the picture itself is never kept here. */
     photoPathEnc: text('photo_path_enc'),
-    /** Alternate e-mail, alternate phone and postcode: JSON {altEmail, altPhone, zip}. */
+    /** Alternate and work e-mail, alternate phone and postcode: JSON {altEmail, workEmail, altPhone, zip}. */
     extraContactEnc: text('extra_contact_enc'),
     emailVerification: verificationState('email_verification').notNull().default('unverified'),
     phoneVerification: verificationState('phone_verification').notNull().default('unverified'),

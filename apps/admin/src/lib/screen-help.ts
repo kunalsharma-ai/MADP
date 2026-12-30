@@ -450,6 +450,19 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Changed terms are asked of every member again.',
     ],
   },
+  '/connect-security': {
+    why: 'Members can share anything they like: phone numbers, e-mail addresses, codes and links. Only a link that is known to be dangerous is taken out. Here you see what was removed or reported, and decide.',
+    where:
+      'SampConnect checks every link on its own server, against free lists of dangerous websites it downloads itself and against your two lists below. No message is ever sent to another company. MADP sees the website, who sent it and the reason, never the words of a message. Every look at a full address and every decision is in the audit log.',
+    how: [
+      'To decide: a member reported a link, or says that a link was removed by mistake. Look at the record, then press “It is dangerous” or “It is safe”.',
+      'Tick “the whole website” when every page of it is dangerous or safe, not only this one.',
+      'Trusted websites open at once, without a question. Leave out websites where anybody can make a page.',
+      'An unknown website is never stopped: the reader sees “This website is not verified” and may continue.',
+      'Who may see this screen: Users → the role → “SampConnect link security”.',
+      'No list knows every dangerous website. A brand-new one passes with the warning until somebody reports it.',
+    ],
+  },
   '/library': {
     why: 'The free e-books, comics and children’s stories members read in SampConnect, at a glance: how many, in which languages and genres, and what waits for you.',
     where:

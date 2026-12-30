@@ -635,6 +635,15 @@ const DEFS = [
     actions: { view: ['connect.read'], manage: ['connect.manage'] },
   },
   {
+    // Reported and removed links, with the sender's name: only for those who are ticked.
+    key: 'connect_security',
+    group: 'SampConnect',
+    label: 'SampConnect link security',
+    paths: ['/connect-security'],
+    scope: 'all',
+    actions: { view: ['connect.moderate'], edit: ['connect.moderate'], manage: ['connect.manage'] },
+  },
+  {
     key: 'library',
     group: 'SampConnect',
     label: 'Digital library books',

@@ -111,6 +111,30 @@ function fakeConnect() {
     segments: ['consumer', 'professional', 'healthcare', 'caregiver', 'patient'],
     peopleFilters: ['countries', 'status', 'skills'],
   };
+  const security = {
+    days: 30,
+    checked: 9,
+    removed: 2,
+    reported: 1,
+    pending: 1,
+    mistakes: 0,
+    perDay: [],
+    policy: {
+      links: { scan: true, warn: true, reports: true, keepDays: 365 },
+      rules: { shortLinks: 'warn', unreachable: 'warn', newDomains: 'warn', downloads: 'block' },
+      trustedDomains: ['youtube.com'],
+      blockedDomains: [] as string[],
+    },
+    lists: [],
+  };
+  const linkRecord = {
+    id: 'demo-link-1',
+    ref: 'SEC-DEMO0001',
+    website: 'new-scam.example',
+    status: 'held',
+    address: null,
+    sender: { personId: 'demo-person', name: 'Demo Member' },
+  };
   const check = {
     id: `${'a'.repeat(24)}:cardiologist`,
     userId: 'a'.repeat(24),
@@ -273,6 +297,23 @@ function fakeConnect() {
       if (m[1] !== job.jobId) return no(404, 'Job');
       job.status = m[2] === 'remove' ? 'removed' : 'open';
       return send(204, undefined);
+    }
+    if (/^security(\/|\?|$)/.test(p)) {
+      if (ctl.old) return no(404, `Cannot ${req.method} ${req.url}`);
+      const at = p.slice(9);
+      if (!at && req.method === 'PATCH') Object.assign(security.policy, json);
+      if (!at) return send(200, security);
+      if (at === 'websites') {
+        const list = json.action === 'trust' ? 'trustedDomains' : 'blockedDomains';
+        if (json.action !== 'forget') security.policy[list].push(json.website);
+        return send(200, security);
+      }
+      if (at.startsWith('links?')) return send(200, { items: [linkRecord], next: null, total: 1 });
+      if (!at.startsWith(`links/${linkRecord.id}`)) return no(404, 'Incident');
+      return send(200, {
+        ...linkRecord,
+        address: at.endsWith('decision') ? null : 'https://new-scam.example/win?mail=demo@example.invalid',
+      });
     }
     if (p === 'verifications') return send(200, { items: [check] });
     if (p === `verifications/${encodeURIComponent(check.id)}`) {
@@ -1479,9 +1520,66 @@ describe('Connect, run from MADP', () => {
       expect(fields.mobile).toMatchObject({ value: '+15550002222', verified: true });
       expect(fields.email!.verified).toBe(false);
       expect(fields).not.toHaveProperty('specialisation');
+      expect(fields.workSector!.value).toBe('Private');
+      // consumers and patients: nothing is open by itself
+      expect(JSON.stringify(fields)).not.toContain('"open"');
       expect(JSON.stringify(fields)).not.toMatch(/SECRET|mho|t2o|mfr|patient/);
       const row = (await sql.query('select * from connect_basics where person_id = $1', [who])).rows[0];
       expect(JSON.stringify(row)).not.toMatch(/Asha|55500/);
+    });
+
+    it('opens the career of business and healthcare professionals, and of nobody else', async () => {
+      const segment = (panel: Brand, category: string) =>
+        sql.query('update category_membership set category = $3 where master_person_id = $1 and panel = $2', [
+          who,
+          panel,
+          category,
+        ]);
+      const read = async () => {
+        sc.calls.length = 0;
+        sc.ctl.wanted = [who];
+        await connect.sendWantedBasics();
+        return sent()[0]!.people[0]!.fields as Record<string, { value: string; open?: boolean }>;
+      };
+      await answer('t2o', 'b1', 'add-company', ['acme-tools'], '2026-01-01');
+      await answer('t2o', 'b1', 'orgwebsite', ['https://acme-tools.example'], '2026-01-01');
+      await answer('mho', 'b3', 'website', ['https://asha.example'], '2026-06-01');
+      await answer('t2o', 'b1', 'sector', ['Automotive Sector'], '2026-01-01');
+      await answer('t2o', 'b1', 'orgsize', ['11-50'], '2026-01-01');
+      await answer('mho', 'b3', 'doc-expertise', ['Surgeons'], '2026-01-01');
+      await answer('mho', 'b3', 'doc-specialization', ['Cardiology'], '2026-01-01');
+      await answer('mho', 'b3', 'facility-type', ['Hospital'], '2026-01-01');
+      await answer('mho', 'b3', 'email-id', ['asha@clinic.example'], '2019-01-01');
+      await answer('mho', 'b3', 'cg-professional-caregivingtype', ['Other '], '2026-01-01');
+      await segment('mho', 'caregiver');
+      expect(JSON.stringify(await read())).not.toContain('"open"');
+
+      await segment('t2o', 'business_professional');
+      let f = await read();
+      // the newer job title is the patient's or caregiver's: the one of the professional account goes first
+      expect(f.occupation).toMatchObject({ value: 'Painter', open: true });
+      expect(f.company).toMatchObject({ value: 'acme-tools', open: true });
+      expect(f.companyWebsite).toMatchObject({ value: 'https://acme-tools.example', open: true });
+      expect(f.sector).toMatchObject({ value: 'Automotive Sector', open: true });
+      expect(f.companySize).toMatchObject({ value: '11-50 people', open: true });
+      expect(f.profession).toMatchObject({ value: 'Surgeons' });
+      for (const id of ['profession', 'specialisation', 'workplace', 'gender', 'firstName', 'hobbies'])
+        expect(f[id], id).not.toHaveProperty('open');
+      expect(f).not.toHaveProperty('careType');
+
+      await segment('mho', 'healthcare_professional');
+      f = await read();
+      for (const id of ['profession', 'specialisation', 'workplace', 'workSector'])
+        expect(f[id], id).toMatchObject({ open: true });
+      // a way to reach somebody is never open by itself
+      expect(f.workEmail).toMatchObject({ value: 'asha@clinic.example' });
+      for (const id of ['workEmail', 'email', 'mobile', 'dateOfBirth'])
+        expect(f[id], id).not.toHaveProperty('open');
+      await segment('t2o', 'consumer');
+      await segment('mho', 'consumer');
+      await t.app.get(Mongo).profileAnswers.deleteOne({ personId: who, sourceQuestionId: 'email-id' });
+      await connect.refreshBasics();
+      sc.calls.length = 0;
     });
 
     it('follows a change on the panel, and nothing goes twice', async () => {
@@ -1508,6 +1606,7 @@ describe('Connect, run from MADP', () => {
         say('alternate-email', 'other@example.invalid'),
         say('alternate-phone', '15550003333'),
         say('zipcode', '411001'),
+        say('workemail', 'asha@acme.example.invalid'),
         say('mail', 'main@example.invalid'),
       ];
       expect(await take(three)).toBe(1);
@@ -1525,6 +1624,7 @@ describe('Connect, run from MADP', () => {
         altEmail: { value: 'other@example.invalid', verified: false },
         altMobile: { value: '15550003333' },
         postalCode: { value: '411001' },
+        workEmail: { value: 'asha@acme.example.invalid', verified: false },
       });
       await take([say('zipcode', '')]);
       sc.calls.length = 0;
@@ -1663,6 +1763,68 @@ describe('Connect, run from MADP', () => {
       await call('post', '/jobs/demo-job-1/restore', { reason: REASON }).expect(200);
       expect(await audit('connect.jobs.restored')).toMatchObject({ reason: REASON });
       await call('post', '/jobs/demo-none/remove', { reason: REASON }).expect(404);
+    });
+  });
+
+  describe('link security', () => {
+    const at = (path = '') => `/security${path}`;
+    const policy = {
+      links: { scan: true, warn: false, reports: true, keepDays: 90 },
+      rules: { shortLinks: 'warn', unreachable: 'allow', newDomains: 'warn', downloads: 'block' },
+    };
+
+    it('has settings and two lists of websites, each change with its reason in the audit log', async () => {
+      expect((await call('get', at()).expect(200)).body).toMatchObject({ pending: 1, removed: 2 });
+      await call('patch', at(), policy).expect(400);
+      await call('patch', at(), { ...policy, trustedDomains: [], reason: REASON }).expect(400);
+      const short = { ...policy, links: { ...policy.links, keepDays: 5 }, reason: REASON };
+      await call('patch', at(), short).expect(400);
+      await call('patch', at(), { ...policy, reason: REASON }).expect(200);
+      expect(sc.calls.at(-1)).toMatchObject({ method: 'PATCH', body: policy });
+      expect(await audit('connect.links.settings')).toMatchObject({
+        before: { links: { warn: true, keepDays: 365 } },
+        after: { links: { warn: false, keepDays: 90 } },
+        reason: REASON,
+      });
+      const site = { action: 'block', website: 'https://www.New-Scam.example/win?a=1', reason: REASON };
+      await call('post', at('/websites'), { ...site, website: 'not a website' }).expect(400);
+      await call('post', at('/websites'), site).expect(200);
+      expect(sc.calls.at(-1)!.body).toEqual({ action: 'block', website: 'new-scam.example' });
+      expect(await audit('connect.links.website_block')).toMatchObject({
+        target_id: 'new-scam.example',
+        reason: REASON,
+      });
+    });
+
+    it('lists records without the full address; opening one and deciding are written down', async () => {
+      const page = (await call('get', at('/links?view=pending&q=scam')).expect(200)).body;
+      expect(page.items[0]).toMatchObject({ website: 'new-scam.example', address: null });
+      await call('get', at('/links?view=everything')).expect(400);
+      expect((await call('get', at('/links/demo-link-1')).expect(200)).body.address).toContain('win?');
+      const opened = await audit('connect.links.opened');
+      expect(opened).toMatchObject({ target_id: 'demo-link-1' });
+      expect(JSON.stringify(opened)).not.toContain('demo@example.invalid');
+      await call('get', at('/links/demo-none')).expect(404);
+      await call('post', at('/links/demo-link-1/decision'), { action: 'confirm' }).expect(400);
+      await call('post', at('/links/demo-link-1/decision'), { action: 'confirm', reason: REASON }).expect(
+        200,
+      );
+      expect(sc.calls.at(-1)!.body).toEqual({ action: 'confirm', note: REASON });
+      expect(await audit('connect.links.confirmed')).toMatchObject({ reason: REASON });
+    });
+
+    it('is closed for everybody without its right, and says so when SampConnect is older', async () => {
+      for (const who of ['manager', 'mfrOnly']) {
+        await call('get', at(), undefined, who).expect(403);
+        await call('get', at('/links'), undefined, who).expect(403);
+        await call('patch', at(), { ...policy, reason: REASON }, who).expect(403);
+      }
+      sc.ctl.old = true;
+      try {
+        expect((await call('get', at()).expect(409)).body.message).toMatch(/newest build/);
+      } finally {
+        sc.ctl.old = false;
+      }
     });
   });
 
