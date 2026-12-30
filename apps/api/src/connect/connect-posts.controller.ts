@@ -6,7 +6,6 @@ import {
   HttpCode,
   Param,
   Patch,
-  PayloadTooLargeException,
   Post,
   Put,
   Query,
@@ -34,22 +33,12 @@ import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
 import type { Principal } from '../auth/auth.types.js';
 import { CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
+import { bytesOf } from '../common/bytes-of.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { ConnectPosts } from './connect-posts.service.js';
 
 const Id = new ZodPipe(CpId);
 const Piece = new ZodPipe(z.string().regex(/^\d{1,4}$/));
-
-async function bytesOf(req: Request): Promise<Uint8Array> {
-  const parts: Buffer[] = [];
-  let size = 0;
-  for await (const c of req as AsyncIterable<Buffer>) {
-    size += c.length;
-    if (size > CP_PIECE_BYTES) throw new PayloadTooLargeException('This part is too large');
-    parts.push(c);
-  }
-  return new Uint8Array(Buffer.concat(parts));
-}
 
 /**
  * Community Posts in SampConnect: MADP is the only place they are written. Members read, react, comment and share;
@@ -212,7 +201,7 @@ export class ConnectPostsController {
     @CurrentPrincipal() p: Principal,
     @Req() req: Request,
   ) {
-    await this.posts.putPiece(p.id, id, n, await bytesOf(req));
+    await this.posts.putPiece(p.id, id, n, await bytesOf(req, CP_PIECE_BYTES));
     return {};
   }
   @RequirePermissions('connect.manage')

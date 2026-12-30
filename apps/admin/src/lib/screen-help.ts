@@ -331,6 +331,31 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Open the comments of a post to remove what does not belong there.',
     ],
   },
+  '/connect/news': {
+    why: 'Daily News is a page of SampConnect. Here our own team writes news for it.',
+    where:
+      'Our stories are kept by SampConnect and stand among the others as “From our team”, in the app and in every panel. Every change is in the audit log.',
+    how: [
+      'Write a headline and the story, choose a category, and publish now or on a date.',
+      'Leave the country empty to show it in every country.',
+      'A story is out for 7 days. Hide takes it away at once; Delete is for good.',
+    ],
+  },
+  '/connect/news/sources': {
+    why: 'The other stories come from free sources that allow it. Here they are switched on and off.',
+    where:
+      'SampConnect reads them every 30 minutes and saves none of their stories. Every publisher is named with its licence.',
+    how: [
+      'Switch a source off and its stories leave Daily News at once.',
+      'To add one, try its feed, read its terms, and confirm that a company may show it without asking.',
+      '“Not answering” shows sources that failed the last time.',
+    ],
+  },
+  '/connect/news/stories': {
+    why: 'Shows what the sources published in the last 7 days.',
+    where: 'Straight from the memory of SampConnect. Nothing here is saved, in MADP or in SampConnect.',
+    how: ['Hide a story that does not belong there.', 'Pin one to keep it at the top.'],
+  },
   '/connect/profiles': {
     why: 'Decides what members can show about themselves, and who gets the blue tick.',
     where:
