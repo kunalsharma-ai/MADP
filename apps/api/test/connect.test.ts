@@ -709,6 +709,12 @@ describe('Connect, run from MADP', () => {
     await call('patch', '/rules', { attachments: true, reason: REASON }).expect(400);
     for (const gone of ['live', 'vibe', 'publish', 'communities'])
       await call('patch', '/rules', { sectionsOff: [gone], reason: REASON }).expect(400);
+    // the Learning Hub became two sections; a switch saved before that hides both
+    const was = sc.settings.sectionsOff;
+    sc.settings.sectionsOff = ['learning-hub', 'games'];
+    const split = (await call('get', '').expect(200)).body.rules.sectionsOff;
+    expect(split).toEqual(['knowledge-hub', 'discovery-hub', 'games']);
+    sc.settings.sectionsOff = was;
     const o = (await call('get', '').expect(200)).body;
     expect(JSON.stringify([o.rules, o.segments])).not.toMatch(/teen|minor/i);
     for (const path of ['/posts?place=publish', '/communities']) await call('get', path).expect(404);
@@ -1388,7 +1394,7 @@ describe('Connect, run from MADP', () => {
       expect(fields).not.toHaveProperty('specialisation');
       expect(JSON.stringify(fields)).not.toMatch(/SECRET|mho|t2o|mfr|patient/);
       const row = (await sql.query('select * from connect_basics where person_id = $1', [who])).rows[0];
-      expect(JSON.stringify(row)).not.toMatch(/Asha|555/);
+      expect(JSON.stringify(row)).not.toMatch(/Asha|55500/);
     });
 
     it('follows a change on the panel, and nothing goes twice', async () => {

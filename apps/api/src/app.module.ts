@@ -134,6 +134,8 @@ import { ConnectPosts } from './connect/connect-posts.service.js';
 import { ConnectProfilesController } from './connect/connect-profiles.controller.js';
 import { ConnectSupportController } from './connect/connect-support.controller.js';
 import { Connect } from './connect/connect.service.js';
+import { LibraryController } from './connect/library.controller.js';
+import { Library } from './connect/library.service.js';
 import { SocialRewards } from './panel-admin/social-rewards.service.js';
 import { RatingsController } from './panel-admin/ratings.controller.js';
 import { ChatController } from './panel-admin/chat.controller.js';
@@ -232,6 +234,7 @@ export class AppModule {
         ConnectPostsController,
         ConnectSupportController,
         ConnectController,
+        LibraryController,
         RatingsController,
         ChatController,
         ReportsController,
@@ -269,6 +272,7 @@ export class AppModule {
         Connect,
         ConnectPosts,
         ConnectAccessControl,
+        Library,
         GuardianReminders,
         MemberTypes,
         MemberTagStore,

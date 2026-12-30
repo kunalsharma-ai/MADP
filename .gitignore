@@ -14,3 +14,5 @@ test-results/
 /source-snapshots/
 # Server-side values for ops/deploy/docker-compose.yml.
 madp.env
+# Fonts and character maps of pdf.js, copied from node_modules by apps/admin/scripts/pdf-files.mjs.
+/apps/admin/public/pdfjs/

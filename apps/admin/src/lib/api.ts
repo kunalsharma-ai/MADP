@@ -144,3 +144,19 @@ export async function apiRaw(
     },
   });
 }
+
+/** Sends the bytes of one request on to the API, with the same session (a page of a book, a piece of a file). No brand: the library is shared by all. */
+export async function apiSend(path: string, bytes: ArrayBuffer): Promise<Response> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return fetch(`${API}${path}`, {
+    method: 'POST',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(API_WAIT_MS),
+    body: bytes,
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/octet-stream',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+  });
+}
