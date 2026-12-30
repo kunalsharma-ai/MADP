@@ -353,6 +353,12 @@ export const NAV: NavGroup[] = [
             label: 'Access & eligibility',
             permission: 'connect.read',
           },
+          {
+            key: 'duplicates',
+            href: '/connect-duplicates',
+            label: 'One account each',
+            permission: 'connect.read',
+          },
         ],
       },
       {
@@ -422,6 +428,13 @@ export const NAV: NavGroup[] = [
         icon: 'Trophy',
         permission: 'connect.read',
         hint: 'Games, streaks and each ranking board',
+      },
+      {
+        href: '/connect/notifications',
+        label: 'Notifications',
+        icon: 'BellRing',
+        permission: 'connect.read',
+        hint: 'What members hear, and how often',
       },
       {
         href: '/benefits',

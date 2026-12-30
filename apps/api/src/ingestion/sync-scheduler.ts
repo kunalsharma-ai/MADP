@@ -10,6 +10,7 @@ import type { PanelCode } from '@madp/contracts';
 import { API_ENV } from '../common/tokens.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { Database } from '../db/database.js';
+import { IdentityService } from '../identity/identity.service.js';
 import { IngestionService } from './ingestion.service.js';
 
 /** How long to wait before asking again a panel that does not serve its changes feed yet. */
@@ -40,6 +41,7 @@ export class SyncScheduler implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly registry: ConnectorRegistry,
     private readonly database: Database,
     private readonly ingestion: IngestionService,
+    private readonly identity: IdentityService,
   ) {}
 
   /** Panels the schedule covers: live, approved, with an interval above 0. */
@@ -117,6 +119,11 @@ export class SyncScheduler implements OnApplicationBootstrap, OnModuleDestroy {
           this.notSupportedUntil.set(panel, Date.now() + NOT_SUPPORTED_BACKOFF_MS);
           this.log.warn(`${panel}: ${res.error}. Asking again in an hour.`);
         } else this.notSupportedUntil.delete(panel);
+        // an e-mail may have been confirmed or changed since; its problem is not the sync's
+        if (res.status === 'succeeded')
+          await this.identity
+            .recheck(this.registry.get(panel).dataMode)
+            .catch((e: Error) => this.log.warn(`Looking for the same person on two panels: ${e.message}`));
         return res;
       } finally {
         await client.query('select pg_advisory_unlock(hashtext($1))', [key]);
