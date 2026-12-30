@@ -1479,9 +1479,66 @@ describe('Connect, run from MADP', () => {
       expect(fields.mobile).toMatchObject({ value: '+15550002222', verified: true });
       expect(fields.email!.verified).toBe(false);
       expect(fields).not.toHaveProperty('specialisation');
+      expect(fields.workSector!.value).toBe('Private');
+      // consumers and patients: nothing is open by itself
+      expect(JSON.stringify(fields)).not.toContain('"open"');
       expect(JSON.stringify(fields)).not.toMatch(/SECRET|mho|t2o|mfr|patient/);
       const row = (await sql.query('select * from connect_basics where person_id = $1', [who])).rows[0];
       expect(JSON.stringify(row)).not.toMatch(/Asha|55500/);
+    });
+
+    it('opens the career of business and healthcare professionals, and of nobody else', async () => {
+      const segment = (panel: Brand, category: string) =>
+        sql.query('update category_membership set category = $3 where master_person_id = $1 and panel = $2', [
+          who,
+          panel,
+          category,
+        ]);
+      const read = async () => {
+        sc.calls.length = 0;
+        sc.ctl.wanted = [who];
+        await connect.sendWantedBasics();
+        return sent()[0]!.people[0]!.fields as Record<string, { value: string; open?: boolean }>;
+      };
+      await answer('t2o', 'b1', 'add-company', ['acme-tools'], '2026-01-01');
+      await answer('t2o', 'b1', 'orgwebsite', ['https://acme-tools.example'], '2026-01-01');
+      await answer('mho', 'b3', 'website', ['https://asha.example'], '2026-06-01');
+      await answer('t2o', 'b1', 'sector', ['Automotive Sector'], '2026-01-01');
+      await answer('t2o', 'b1', 'orgsize', ['11-50'], '2026-01-01');
+      await answer('mho', 'b3', 'doc-expertise', ['Surgeons'], '2026-01-01');
+      await answer('mho', 'b3', 'doc-specialization', ['Cardiology'], '2026-01-01');
+      await answer('mho', 'b3', 'facility-type', ['Hospital'], '2026-01-01');
+      await answer('mho', 'b3', 'email-id', ['asha@clinic.example'], '2019-01-01');
+      await answer('mho', 'b3', 'cg-professional-caregivingtype', ['Other '], '2026-01-01');
+      await segment('mho', 'caregiver');
+      expect(JSON.stringify(await read())).not.toContain('"open"');
+
+      await segment('t2o', 'business_professional');
+      let f = await read();
+      // the newer job title is the patient's or caregiver's: the one of the professional account goes first
+      expect(f.occupation).toMatchObject({ value: 'Painter', open: true });
+      expect(f.company).toMatchObject({ value: 'acme-tools', open: true });
+      expect(f.companyWebsite).toMatchObject({ value: 'https://acme-tools.example', open: true });
+      expect(f.sector).toMatchObject({ value: 'Automotive Sector', open: true });
+      expect(f.companySize).toMatchObject({ value: '11-50 people', open: true });
+      expect(f.profession).toMatchObject({ value: 'Surgeons' });
+      for (const id of ['profession', 'specialisation', 'workplace', 'gender', 'firstName', 'hobbies'])
+        expect(f[id], id).not.toHaveProperty('open');
+      expect(f).not.toHaveProperty('careType');
+
+      await segment('mho', 'healthcare_professional');
+      f = await read();
+      for (const id of ['profession', 'specialisation', 'workplace', 'workSector'])
+        expect(f[id], id).toMatchObject({ open: true });
+      // a way to reach somebody is never open by itself
+      expect(f.workEmail).toMatchObject({ value: 'asha@clinic.example' });
+      for (const id of ['workEmail', 'email', 'mobile', 'dateOfBirth'])
+        expect(f[id], id).not.toHaveProperty('open');
+      await segment('t2o', 'consumer');
+      await segment('mho', 'consumer');
+      await t.app.get(Mongo).profileAnswers.deleteOne({ personId: who, sourceQuestionId: 'email-id' });
+      await connect.refreshBasics();
+      sc.calls.length = 0;
     });
 
     it('follows a change on the panel, and nothing goes twice', async () => {
@@ -1508,6 +1565,7 @@ describe('Connect, run from MADP', () => {
         say('alternate-email', 'other@example.invalid'),
         say('alternate-phone', '15550003333'),
         say('zipcode', '411001'),
+        say('workemail', 'asha@acme.example.invalid'),
         say('mail', 'main@example.invalid'),
       ];
       expect(await take(three)).toBe(1);
@@ -1525,6 +1583,7 @@ describe('Connect, run from MADP', () => {
         altEmail: { value: 'other@example.invalid', verified: false },
         altMobile: { value: '15550003333' },
         postalCode: { value: '411001' },
+        workEmail: { value: 'asha@acme.example.invalid', verified: false },
       });
       await take([say('zipcode', '')]);
       sc.calls.length = 0;

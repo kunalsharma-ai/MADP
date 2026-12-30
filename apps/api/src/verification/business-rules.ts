@@ -13,7 +13,7 @@ export const BUSINESS_PANELS = ['t2o', 'mfr'] as const;
  * The panels' website questions: "Organisation website" (orgwebsite, T2O and MFR) and T2O's "Company website"
  * (add-company-website, in Additional details → Work & business).
  */
-const WEBSITE_IDS = new Set([
+export const WEBSITE_IDS = new Set([
   'add-company-website',
   'orgwebsite',
   'org-website',
@@ -26,7 +26,7 @@ const WEBSITE_IDS = new Set([
  * Company name questions: T2O's "Company / organisation name" (add-company) and likely ids of the one added on MFR;
  * the label is checked too, as the id is set on the panel.
  */
-const COMPANY_IDS = new Set([
+export const COMPANY_IDS = new Set([
   'add-company',
   'orgname',
   'org-name',
