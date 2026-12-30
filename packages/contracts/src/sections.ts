@@ -637,7 +637,7 @@ const DEFS = [
     // Who may use SampConnect: countries, panels, member types, single members.
     key: 'connect_access',
     group: 'SampConnect',
-    label: 'SAM Connect Access & Eligibility',
+    label: 'SampConnect Access & Eligibility',
     paths: ['/connect-access'],
     scope: 'all',
     actions: { view: ['connect.read'], manage: ['connect.manage'] },

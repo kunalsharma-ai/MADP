@@ -31,7 +31,7 @@ import { AccessEditor } from './editor';
 import { AddMembers, EndMembers } from './members';
 import { changes, type Names } from './words';
 
-export const metadata: Metadata = { title: 'SAM Connect Access & Eligibility Management' };
+export const metadata: Metadata = { title: 'SampConnect Access & Eligibility Management' };
 
 const TABS = [
   ['settings', 'Access settings'],
@@ -66,7 +66,7 @@ export default async function AccessPage({
     <>
       <PageHeader
         eyebrow="SampConnect"
-        title="SAM Connect Access & Eligibility Management"
+        title="SampConnect Access & Eligibility Management"
         description="Who may use SampConnect: by country, panel, member type, any mix of these, and single members. Who may not sees nothing of it and can’t open it by a link either."
       />
       <div className="flex flex-col gap-5">
@@ -110,7 +110,7 @@ export default async function AccessPage({
             hint={`${fmt(typesOff)} member ${typesOff === 1 ? 'type' : 'types'} off, ${fmt(v.live.rules.length)} combined ${v.live.rules.length === 1 ? 'rule' : 'rules'}`}
           />
         </div>
-        <nav className="flex flex-wrap items-center gap-2" aria-label="SAM Connect Access">
+        <nav className="flex flex-wrap items-center gap-2" aria-label="SampConnect Access">
           {TABS.map(([k, name]) => (
             <Link
               key={k}

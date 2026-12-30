@@ -41,7 +41,7 @@ const ACTIONS = {
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /**
- * SAM Connect Access & Eligibility Management (asked for by Kunal on 29 Dec 2026): who may use SampConnect, by country,
+ * SampConnect Access & Eligibility Management (asked for by Kunal on 29 Dec 2026): who may use SampConnect, by country,
  * panel, member type, any mix, and single members. "Save" keeps a draft for the team; "Apply" puts it live. Connect
  * carries it out: the panels hide the menu and refuse the address, and SampConnect closes the accounts without deleting
  * anything, so switching on again brings everything back.
