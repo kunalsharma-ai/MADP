@@ -30,6 +30,8 @@ export const EXPORT_SCREENS = {
   audience_segments: { title: 'Audience segments', pii: false, needs: null },
   audit: { title: 'Audit log', pii: true, needs: 'audit.read' },
   automations: { title: 'Automations', pii: false, needs: null },
+  benefit_orders: { title: 'Rewards & Benefits requests', pii: true, needs: 'benefits.read' },
+  benefit_stats: { title: 'Rewards & Benefits numbers', pii: false, needs: 'benefits.read' },
   connectors: { title: 'Connectors and syncs', pii: false, needs: null },
   connector_import: { title: 'Import run', pii: false, needs: null },
   consent: { title: 'Consent', pii: true, needs: null },

@@ -20,6 +20,7 @@ export const CONNECT_SECTIONS = {
   'my-journey': 'My Journey',
   'streaks-rewards': 'Streaks & Rewards',
   rankings: 'Rankings',
+  'rewards-benefits': 'Rewards & Benefits',
   'avatar-studio': 'Avatar Studio',
   celebration: 'Celebration',
   insights: 'Insights',

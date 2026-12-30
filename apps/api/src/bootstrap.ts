@@ -61,6 +61,8 @@ export async function createApp(env: ApiEnv, opts: { logger?: boolean } = {}) {
   app.use('/api/v1/support/intake', largeJson(4 * 1024 * 1024));
   // Up to 200 books of a spreadsheet at once (files of books come in pieces of their own).
   app.use('/api/v1/library', largeJson(4 * 1024 * 1024));
+  // A lot of voucher codes at once, and pictures of up to 900 KB.
+  app.use('/api/v1/benefits', largeJson(1024 * 1024));
   // Support bank CSV imports and replay files.
   app.use(['/api/v1/support/config/import', '/api/v1/support/config/replay'], largeJson(12 * 1024 * 1024));
   app.enableCors({ origin: env.ADMIN_ORIGIN, credentials: true });

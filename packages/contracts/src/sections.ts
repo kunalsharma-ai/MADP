@@ -618,6 +618,63 @@ const DEFS = [
     actions: { view: ['library.read'] },
   },
   {
+    key: 'benefits',
+    group: 'Rewards & Benefits',
+    label: 'Overview & numbers',
+    paths: ['/benefits'],
+    scope: 'all',
+    actions: { view: ['benefits.read'], export: ['export.read'] },
+  },
+  {
+    // Rewards, their codes and stock, categories and brands.
+    key: 'benefits_rewards',
+    group: 'Rewards & Benefits',
+    label: 'Vouchers & offers',
+    paths: ['/benefits/rewards'],
+    scope: 'all',
+    actions: {
+      view: ['benefits.read'],
+      create: ['benefits.manage'],
+      edit: ['benefits.manage'],
+      delete: ['benefits.manage'],
+      // Tell members about a reward, upload what a partner reports.
+      manage: ['benefits.manage'],
+    },
+  },
+  {
+    key: 'benefits_games',
+    group: 'Rewards & Benefits',
+    label: 'Scratch cards & wheels',
+    paths: ['/benefits/games'],
+    scope: 'all',
+    actions: {
+      view: ['benefits.read'],
+      create: ['benefits.manage'],
+      edit: ['benefits.manage'],
+      delete: ['benefits.manage'],
+    },
+  },
+  {
+    key: 'benefits_orders',
+    group: 'Rewards & Benefits',
+    label: 'Requests & history',
+    paths: ['/benefits/orders'],
+    scope: 'all',
+    actions: {
+      view: ['benefits.read', 'members.read'],
+      manage: ['benefits.manage'],
+      export: ['export.read', 'export.pii'],
+    },
+  },
+  {
+    key: 'benefits_settings',
+    group: 'Rewards & Benefits',
+    label: 'Reward settings',
+    paths: ['/benefits/settings'],
+    scope: 'all',
+    actions: { view: ['benefits.read'], edit: ['benefits.manage'] },
+  },
+  {
     key: 'support_inbox',
     group: 'Automated support',
     label: 'Support inbox',

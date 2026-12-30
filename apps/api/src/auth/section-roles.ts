@@ -21,6 +21,11 @@ const LATER_SECTIONS: SectionKey[] = [
   'library_template',
   'library_reports',
   'library_history',
+  'benefits',
+  'benefits_rewards',
+  'benefits_games',
+  'benefits_orders',
+  'benefits_settings',
 ];
 
 type Rule = AccessAction[] | 'all';
