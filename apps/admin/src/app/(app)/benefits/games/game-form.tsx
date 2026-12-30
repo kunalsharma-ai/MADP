@@ -40,11 +40,11 @@ import { Wheel } from '../look';
 
 const TINTS = ['#7C3AED', '#0E7490', '#C2410C', '#047857', '#BE123C', '#1D4ED8', '#A16207', '#9D174D'];
 const TURN: Record<BenefitTurn, [string, string]> = {
-  milestone: ['At a number of points', 'Opens by itself; no points are taken'],
+  milestone: ['At a number of SampCoins', 'Opens by itself; no SampCoins are taken'],
   free: ['Free, again and again', 'One turn every day, week or month'],
   activity: ['For being active', 'One turn on a day with enough finished activities'],
   campaign: ['Free turns, once', 'Everybody gets this many, for a campaign'],
-  points: ['Costs points', 'Points are taken for every turn'],
+  points: ['Costs SampCoins', 'SampCoins are taken for every turn'],
 };
 const PRIZES = BENEFIT_ARTS;
 const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, 'x');
@@ -147,10 +147,10 @@ export function GameForm({
     game
       ? (gameValues(game).parts as BenefitPart[])
       : [
-          part(0, { label: '50 points', points: 50, weight: 30 }),
+          part(0, { label: '50 SC', points: 50, weight: 30 }),
           part(1),
           part(2, { label: 'Try again', art: 'again', weight: 30 }),
-          part(3, { label: '10 points', points: 10, weight: 30 }),
+          part(3, { label: '10 SC', points: 10, weight: 30 }),
           part(4),
           part(5, { label: 'Better luck next time', art: 'luck', weight: 30 }),
         ],
@@ -232,14 +232,14 @@ export function GameForm({
           </div>
           {v.turn === 'points' ? (
             <p role="note" className="text-[12.5px] text-warn">
-              Paying points for a chance to win is treated like a stake in some countries. Ask your lawyer
+              Paying SampCoins for a chance to win is treated like a stake in some countries. Ask your lawyer
               about this one by itself.
             </p>
           ) : null}
         </fieldset>
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-5">
           {v.turn === 'milestone' || v.turn === 'points' ? (
-            <Field label={v.turn === 'points' ? 'Points for a turn' : 'Points to earn'} must>
+            <Field label={v.turn === 'points' ? 'SampCoins for a turn' : 'SampCoins to earn'} must>
               <Num value={v.points ?? 10_000} min={1} onChange={(n) => set({ points: n || 1 })} />
             </Field>
           ) : null}
@@ -278,8 +278,8 @@ export function GameForm({
           <Switch
             on={!!v.again}
             onChange={(again) => set({ again })}
-            label={`Again after every ${(v.points ?? 10_000).toLocaleString('en-IN')} points`}
-            hint="Off: one turn for each member, ever. Points won on a wheel don’t count towards the next turn."
+            label={`Again after every ${(v.points ?? 10_000).toLocaleString('en-IN')} SC`}
+            hint="Off: one turn for each member, ever. SampCoins won on a wheel don’t count towards the next turn."
           />
         ) : null}
 
@@ -348,7 +348,7 @@ export function GameForm({
                                   ? {
                                       rewardId: null,
                                       points: 50,
-                                      ...(p.label.trim() ? {} : { label: '50 points' }),
+                                      ...(p.label.trim() ? {} : { label: '50 SC' }),
                                     }
                                   : {
                                       rewardId: id || null,
@@ -363,7 +363,7 @@ export function GameForm({
                             }
                           >
                             <option value="">Nothing won</option>
-                            <option value="points">Points</option>
+                            <option value="points">SampCoins</option>
                             {rewards.map((x) => (
                               <option key={x.rewardId} value={x.rewardId}>
                                 {x.title}
@@ -377,7 +377,7 @@ export function GameForm({
                           </Choose>
                         </Field>
                         {p.points ? (
-                          <Field label="Points won">
+                          <Field label="SampCoins won">
                             <Num
                               value={p.points}
                               min={1}
@@ -385,7 +385,7 @@ export function GameForm({
                                 const points = Math.max(1, Math.round(n ?? 1));
                                 change(p.id, {
                                   points,
-                                  ...(p.label === `${p.points} points` ? { label: `${points} points` } : {}),
+                                  ...(p.label === `${p.points} SC` ? { label: `${points} SC` } : {}),
                                 });
                               }}
                             />

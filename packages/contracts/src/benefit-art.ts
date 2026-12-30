@@ -1,3 +1,5 @@
+import { coinParts } from './sampcoin-art.js';
+
 /**
  * The drawings of Rewards & Benefits (docs/rewards-benefits.md → Look): our own artwork for cards,
  * wheels and prizes, so nothing needs a brand's picture. SVG text, the same on the web, on the phone
@@ -30,7 +32,7 @@ export const BENEFIT_ART_LABELS: Record<BenefitArt, string> = {
   home: 'Home',
   book: 'Books',
   ticket: 'Ticket',
-  coin: 'Points',
+  coin: 'SampCoins',
   star: 'Star',
   luck: 'Better luck next time',
   again: 'Try again',
@@ -85,8 +87,8 @@ const defs = (u: string) =>
   ]);
 
 const DRAW: Record<BenefitArt, (u: string) => string> = {
-  coin: (u) =>
-    `<circle cx="50" cy="55" r="42" fill="#a95f00"/><circle cx="50" cy="48" r="42" fill="url(#${u}au)"/><circle cx="50" cy="48" r="32" fill="#f2a900" stroke="#fff0a8" stroke-width="3"/><path d="M50 25l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z" fill="#fff6cf"/>`,
+  // The SampCoin itself, in this set's box of 100.
+  coin: (u) => `<g transform="scale(.8333)">${coinParts(u)}</g>`,
   star: (u) =>
     `<path d="M50 10l13 27 30 4-22 21 6 30-27-15-27 15 6-30L7 41l30-4z" fill="#a95f00"/><path d="M50 5l13 27 30 4-22 21 6 30-27-15-27 15 6-30L7 36l30-4z" fill="url(#${u}au)"/><path d="M50 5l13 27L50 72 37 32z" fill="#ffffff" fill-opacity=".28"/>`,
   gift: (u) =>

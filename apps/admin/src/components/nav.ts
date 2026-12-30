@@ -421,7 +421,7 @@ export const NAV: NavGroup[] = [
         label: 'Rewards & benefits',
         icon: 'Gift',
         permission: 'benefits.read',
-        hint: 'What points can be used for: vouchers, offers, cards and wheels',
+        hint: 'What SampCoins can be used for: vouchers, offers, cards and wheels',
         tabs: [
           { key: 'dashboard', href: '/benefits', label: 'Dashboard', permission: 'benefits.read' },
           {

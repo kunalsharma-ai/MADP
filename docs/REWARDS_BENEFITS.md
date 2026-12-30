@@ -1,5 +1,8 @@
 # Rewards & Benefits
 
+> Since 30 December 2026 the points of SampConnect are called **SampCoin (SC)**. Only the name changed: 1 point = 1 SC,
+> and the fields in the code and the API are still called `points`. The survey points of the panels keep their name.
+
 What members can use their **SampConnect** points for: vouchers, coupons, partner offers, scratch cards and wheels. It is
 not the panels' reward catalogue: survey points of T2O, MFR and MHO are never read, moved or mixed in.
 

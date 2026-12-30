@@ -14,8 +14,8 @@ import { Wheel } from '../look';
 function turnWords(g: BenefitAdminGame): string {
   const every = { day: 'day', week: 'week', month: 'month' }[g.every ?? 'day'];
   const base = {
-    milestone: `A turn ${g.again ? 'for every' : 'once at'} ${fmt(g.points)} points earned. No points are taken.`,
-    points: `One turn costs ${fmt(g.points)} points`,
+    milestone: `A turn ${g.again ? 'for every' : 'once at'} ${fmt(g.points)} SC earned. No SampCoins are taken.`,
+    points: `One turn costs ${fmt(g.points)} SC`,
     free: `One free turn every ${every}`,
     activity: `One turn on a day with ${fmt(g.needs)} finished activities`,
     campaign: `${fmt(g.bonus)} free turns for everybody, once`,

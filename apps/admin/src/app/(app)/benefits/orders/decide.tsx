@@ -42,7 +42,7 @@ export function Decide({ order: o }: { order: BenefitAdminOrder }) {
                 : ''}{' '}
               {open === 'refuse'
                 ? o.points
-                  ? `${fmt(o.points)} points go back to the wallet at once.`
+                  ? `${fmt(o.points)} SC go back to the wallet at once.`
                   : 'The piece goes back into the stock.'
                 : 'The person gets a notification and finds it under My Rewards.'}
             </p>
@@ -116,7 +116,7 @@ export function DownloadOrders({ search, shown }: { search: string; shown: numbe
         { key: 'brand', label: 'Brand' },
         { key: 'worth', label: 'Worth' },
         { key: 'source', label: 'Got by' },
-        { key: 'points', label: 'Points', type: 'number' },
+        { key: 'points', label: 'SampCoins', type: 'number' },
         { key: 'state', label: 'State' },
         { key: 'at', label: 'When', type: 'date' },
         { key: 'viewed', label: 'Viewed', type: 'date' },

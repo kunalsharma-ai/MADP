@@ -34,7 +34,7 @@ const OTHER_SECTIONS = SECTIONS.filter(([k]) => !(CONNECT_GAME_SECTIONS as reado
 const GAME_HINT: Record<(typeof CONNECT_GAME_SECTIONS)[number], string> = {
   games: 'All games, alone or against somebody.',
   'brain-arena': 'Quizzes and brain training.',
-  'streaks-rewards': 'Days in a row, points and badges.',
+  'streaks-rewards': 'Days in a row, SampCoins and badges.',
   rankings: 'The boards below, all at once.',
 };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -313,7 +313,7 @@ export function GamesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
     <Card>
       <CardHeader
         title="What members can play"
-        hint="For every panel at once. Off: nobody sees it. Scores, streaks and points are kept."
+        hint="For every panel at once. Off: nobody sees it. Scores, streaks and SampCoins are kept."
       />
       <ul className="divide-y divide-border">
         {CONNECT_GAME_SECTIONS.map((k) => (

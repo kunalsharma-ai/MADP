@@ -29,7 +29,7 @@ export default async function BenefitRewardsPage({
       <PageHeader
         eyebrow="Rewards & Benefits"
         title="Vouchers & offers"
-        description="What members can get for their SampConnect points. Only put up what you really have: a brand appears here only because you added it."
+        description="What members can get for their SampCoins. Only put up what you really have: a brand appears here only because you added it."
       />
       <nav aria-label="Part" className="mb-4 flex flex-wrap gap-2">
         {(Object.keys(TABS) as Tab[]).map((t) => (
