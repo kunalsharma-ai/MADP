@@ -12,6 +12,8 @@ export function contentSecurityPolicy(nonce: string, dev: boolean): string {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob:",
+    // blob: a video the admin just chose is shown before it is sent.
+    "media-src 'self' blob:",
     "font-src 'self' data: https://fonts.gstatic.com",
     "connect-src 'self'",
     "frame-src 'self'",
