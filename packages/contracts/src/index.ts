@@ -40,3 +40,4 @@ export * from './connect-posts.js';
 export * from './connect-access.js';
 export * from './connect-security.js';
 export * from './library.js';
+export * from './benefits.js';

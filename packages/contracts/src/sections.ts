@@ -709,6 +709,63 @@ const DEFS = [
     actions: { view: ['library.read'] },
   },
   {
+    key: 'benefits',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: numbers',
+    paths: ['/benefits'],
+    scope: 'all',
+    actions: { view: ['benefits.read'], export: ['export.read'] },
+  },
+  {
+    // Rewards, their codes and stock, categories and brands.
+    key: 'benefits_rewards',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: vouchers & offers',
+    paths: ['/benefits/rewards'],
+    scope: 'all',
+    actions: {
+      view: ['benefits.read'],
+      create: ['benefits.manage'],
+      edit: ['benefits.manage'],
+      delete: ['benefits.manage'],
+      // Tell members about a reward, upload what a partner reports.
+      manage: ['benefits.manage'],
+    },
+  },
+  {
+    key: 'benefits_games',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: scratch cards & wheels',
+    paths: ['/benefits/games'],
+    scope: 'all',
+    actions: {
+      view: ['benefits.read'],
+      create: ['benefits.manage'],
+      edit: ['benefits.manage'],
+      delete: ['benefits.manage'],
+    },
+  },
+  {
+    key: 'benefits_orders',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: requests & history',
+    paths: ['/benefits/orders'],
+    scope: 'all',
+    actions: {
+      view: ['benefits.read', 'members.read'],
+      manage: ['benefits.manage'],
+      export: ['export.read', 'export.pii'],
+    },
+  },
+  {
+    key: 'benefits_settings',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: settings',
+    paths: ['/benefits/settings'],
+    scope: 'all',
+    actions: { view: ['benefits.read'], edit: ['benefits.manage'] },
+  },
+  {
     key: 'support_inbox',
     group: 'Automated support',
     label: 'Support inbox',

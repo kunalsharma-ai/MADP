@@ -405,6 +405,35 @@ export const NAV: NavGroup[] = [
         hint: 'Games, streaks and each ranking board',
       },
       {
+        href: '/benefits',
+        label: 'Rewards & benefits',
+        icon: 'Gift',
+        permission: 'benefits.read',
+        hint: 'What points can be used for: vouchers, offers, cards and wheels',
+        tabs: [
+          { key: 'dashboard', href: '/benefits', label: 'Dashboard', permission: 'benefits.read' },
+          {
+            key: 'rewards',
+            href: '/benefits/rewards',
+            label: 'Vouchers & offers',
+            permission: 'benefits.read',
+          },
+          {
+            key: 'games',
+            href: '/benefits/games',
+            label: 'Scratch cards & wheels',
+            permission: 'benefits.read',
+          },
+          {
+            key: 'orders',
+            href: '/benefits/orders',
+            label: 'Requests & history',
+            permission: 'benefits.read',
+          },
+          { key: 'settings', href: '/benefits/settings', label: 'Settings', permission: 'benefits.read' },
+        ],
+      },
+      {
         href: '/library',
         label: 'Digital library',
         icon: 'LibraryBig',

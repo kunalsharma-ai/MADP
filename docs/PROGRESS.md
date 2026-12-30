@@ -1,5 +1,22 @@
 # Progress
 
+## Rewards & Benefits: what SampConnect points can be used for (2026-12-30)
+
+Asked for and approved by Kunal on 30 Dec 2026. How it works: `docs/REWARDS_BENEFITS.md`. Needs the SampConnect build
+with Rewards & Benefits (migration 200). Not deployed. Everything starts switched off.
+
+- One entry in the SampConnect menu with five tabs: dashboard, vouchers and offers, scratch cards and wheels, requests
+  and history, settings.
+  Five sections in Users with their own rights; only Super Admins have them at first, brand admins may look.
+- Stock counts itself: a reward without codes says “Out of stock”. Points held are compared with what there is to give.
+- Requests that a safety check stopped wait for a yes; a no gives the points back.
+- Downloads (Excel, CSV) go through the second admin like every other download.
+- Tests: `apps/api/test/benefits.test.ts`, and the engine's in SampConnect `apps/api/test/benefits.test.ts`.
+
+### Not done
+- A supplier's API (codes come by CSV or paste until there is a business account with one).
+- Scratch cards and wheels stay closed until a lawyer has said yes for each country; the terms are a draft.
+
 ## SampConnect: Link security (2026-12-30)
 
 Asked for by Kunal on 30 Dec 2026 ("restrict dangerous links, not normal communication") and approved the same day. Needs the

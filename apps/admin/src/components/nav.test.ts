@@ -10,7 +10,7 @@ const ours = NAV.find((g) => g.label === SAMPCONNECT)!;
 describe('the SampConnect section of the menu', () => {
   it('holds every SampConnect screen, and no other section has one', () => {
     const about = (x: { href: string; label: string }) =>
-      /^\/(connect(-|\/|$)|library)/.test(x.href) || /samp?.?connect/i.test(x.label);
+      /^\/(connect(-|\/|$)|library|benefits)/.test(x.href) || /samp?.?connect/i.test(x.label);
     expect(
       NAV.filter((g) => g !== ours)
         .flatMap(links)
@@ -40,6 +40,7 @@ describe('the SampConnect section of the menu', () => {
     expect(at('/connect-support/abc')).toEqual(['Messages & support', 'Support chats']);
     expect(at('/connect-grievances')).toEqual(['Safety', 'Complaints']);
     expect(at('/library/books/12')).toEqual(['Digital library', 'Books']);
+    expect(at('/benefits/games')).toEqual(['Rewards & benefits', 'Scratch cards & wheels']);
     expect(at('/connectors')).toBeNull();
   });
 

@@ -25,6 +25,11 @@ export class ConnectClient {
     return this.send<T>(`/admin/${path}`, method, { 'x-madp-actor': by }, body, wait);
   }
 
+  /** Where SampConnect runs, for the addresses an admin hands on. */
+  get address(): string {
+    return this.baseUrl;
+  }
+
   /** A one-use address that opens SampConnect for one member; `key` is the panel's, not MADP's. */
   launch(key: string, externalUserId: string): Promise<{ url: string; expiresAt: string }> {
     return this.send(
@@ -39,6 +44,8 @@ export class ConnectClient {
   reviewFile = (path: string) => this.get(`/api${path}`);
   /** A cover or a page of a book in the library. Everybody who reads may see it, so it needs no key. */
   picture = (id: string) => this.get(`/api/v1/learning/books/pictures/${encodeURIComponent(id)}`);
+  /** A picture of Rewards & Benefits; members see it too, so it needs no key. */
+  benefitPicture = (id: string) => this.get(`/api/v1/benefits/pictures/${encodeURIComponent(id)}`);
   private async get(path: string): Promise<{ type: string; bytes: Buffer } | null> {
     try {
       const res = await fetch(`${this.baseUrl}${path}`, {

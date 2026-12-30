@@ -138,6 +138,11 @@ export const Permission = z.enum([
   'library.read',
   /** Any change to the library; what an admin may change is chosen section by section. Super Admin only by default. */
   'library.manage',
+  // --- Rewards & Benefits: what SampConnect points can be used for. Shared by the panels, so not per brand. ---
+  /** Rewards, codes (their last four characters), orders and numbers of Rewards & Benefits. */
+  'benefits.read',
+  /** Any change to it; what an admin may change is chosen section by section. Super Admin only by default. */
+  'benefits.manage',
 ]);
 export type Permission = z.infer<typeof Permission>;
 

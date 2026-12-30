@@ -470,6 +470,13 @@
       "when": 1798611665182,
       "tag": "0066_connect_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798612000000,
+      "tag": "0067_rewards_benefits",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,284 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { sql } from 'drizzle-orm';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULT_BENEFIT_SETTINGS, type AccessMatrix } from '@madp/contracts';
+import { ConnectClient } from '../src/connect/connect-client.js';
+import { Connect } from '../src/connect/connect.service.js';
+import { Database } from '../src/db/database.js';
+import { startTestApp } from './helpers.js';
+
+/**
+ * Rewards & Benefits. A stand-in for SampConnect keeps the shape of its API; what is tested is MADP's part: who may take
+ * which step, that nothing wrong is sent on, the audit trail (without codes) and the links back to MADP's members.
+ */
+const KEY = 'scmadp_demo-madp-benefits-key-0123456789abcdef';
+const ID = 'a'.repeat(24);
+type Call = { method: string; path: string; actor: string; key: string; body: unknown; bytes: number };
+
+function fake() {
+  const calls: Call[] = [];
+  const ctl = { old: false };
+  const desk = {
+    settings: { ...DEFAULT_BENEFIT_SETTINGS },
+    earning: { activitiesDay: 300, gamesDay: 600, streakDay: 10, weeklyBonus: 50, monthlyBonus: 100 },
+    categories: [],
+    brands: [],
+    rewards: [
+      { rewardId: ID, title: 'Demo voucher', points: 100, stock: null, on: true, to: null, countries: [] },
+    ],
+    games: [],
+    waiting: 1,
+    startedAt: null,
+  };
+  const server: Server = createServer((req, res) => {
+    const parts: Buffer[] = [];
+    req.on('data', (d: Buffer) => parts.push(d));
+    req.on('end', () => {
+      const send = (status: number, body: unknown) => {
+        res.writeHead(status, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(body));
+      };
+      const raw = Buffer.concat(parts);
+      if (req.url === `/api/v1/benefits/pictures/${ID}`) {
+        res.writeHead(200, { 'content-type': 'image/png' });
+        return res.end(Buffer.from('demo-picture'));
+      }
+      if (req.url?.startsWith('/api/v1/benefits/pictures/')) {
+        res.writeHead(200, { 'content-type': 'text/html' });
+        return res.end('<script>1</script>');
+      }
+      if (ctl.old) return send(404, { error: { code: 'X', message: `Cannot ${req.method} ${req.url}` } });
+      const path = req.url!.replace('/api/v1/panel-network/admin/benefits', '');
+      const json = req.headers['content-type'] === 'application/json' && raw.length;
+      const body = json ? JSON.parse(`${raw}`) : null;
+      calls.push({
+        method: req.method!,
+        path,
+        actor: String(req.headers['x-madp-actor']),
+        key: String(req.headers.authorization),
+        body,
+        bytes: raw.length,
+      });
+      if (path === '/settings') Object.assign(desk.settings, body);
+      if (path === '/pictures') return send(200, { pictureId: ID });
+      if (path === '/partner') return send(200, { path: '/api/v1/benefits/partner/k?click={click}' });
+      if (path.startsWith('/orders?'))
+        return send(200, {
+          total: 1,
+          pages: 1,
+          items: [
+            {
+              orderId: ID,
+              name: 'Demo Asha',
+              accounts: [
+                { panel: 't2o', externalUserId: 'demo-1' },
+                { panel: 'gone', externalUserId: 'demo-2' },
+              ],
+            },
+          ],
+        });
+      if (path.endsWith('/decide')) return send(200, { state: 'ready' });
+      if (/\/codes/.test(path))
+        return send(200, req.method === 'GET' ? { items: [], total: 0 } : req.method === 'DELETE' ? { removed: 1 } : { added: body.codes.length, twice: 0, old: 0 }); // prettier-ignore
+      if (path === '/conversions') return send(200, { counted: 1 });
+      return send(200, desk);
+    });
+  });
+  return { server, calls, ctl };
+}
+
+let t: Awaited<ReturnType<typeof startTestApp>>;
+let sc: ReturnType<typeof fake>;
+let base: string;
+let owner: string;
+let ownerId: string;
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
+const call = (token: string, method: Method, path: string, body?: object) => {
+  const r = request(t.server)[method](`/api/v1/benefits${path}`).set('authorization', `Bearer ${token}`);
+  return body ? r.send(body) : r;
+};
+const audits = async (action: string) =>
+  (
+    await t.app
+      .get(Database)
+      .db.execute(sql`select * from audit_event where action = ${action} order by id desc`)
+  ).rows as { target_id: string; before: unknown; after: unknown; metadata: unknown }[];
+let n = 0;
+async function member(sections: AccessMatrix['sections']) {
+  const { token } = await t.adminToken('standard_member', `ben${++n}@example.invalid`);
+  const me = await request(t.server).get('/api/v1/auth/me').set('authorization', `Bearer ${token}`);
+  await request(t.server)
+    .put(`/api/v1/admins/${me.body.id}`)
+    .set('authorization', `Bearer ${owner}`)
+    .send({ access: { sections, locked: [], special: [] }, reason: 'Rights for the test' })
+    .expect(200);
+  return token;
+}
+const reward = {
+  categoryId: ID,
+  title: 'Demo voucher',
+  delivery: 'shared',
+  code: 'DEMO-SECRET-1',
+  points: 100,
+};
+const game = {
+  kind: 'wheel',
+  title: 'Demo wheel',
+  points: 10_000,
+  parts: [
+    { id: 'aaaa', label: 'A prize', weight: 1, rewardId: ID },
+    { id: 'bbbb', label: 'Next time', weight: 9 },
+  ],
+};
+
+describe('Rewards & Benefits', () => {
+  beforeAll(async () => {
+    sc = fake();
+    await new Promise<void>((r) => sc.server.listen(0, '127.0.0.1', () => r()));
+    base = `http://127.0.0.1:${(sc.server.address() as AddressInfo).port}`;
+    t = await startTestApp({ REQUIRE_MFA: 'false', RATE_LIMIT_PER_MINUTE: '5000' });
+    owner = (await t.adminToken('super_admin', 'ben.owner@example.invalid')).token;
+    ownerId = (await request(t.server).get('/api/v1/auth/me').set('authorization', `Bearer ${owner}`)).body
+      .id;
+    const no = await call(owner, 'get', '').expect(503);
+    expect(no.body.message).toContain('not connected');
+    t.app.get(Connect).client = async () => new ConnectClient(base, KEY);
+  }, 120_000);
+  beforeEach(() => {
+    sc.calls.length = 0;
+    sc.ctl.old = false;
+  });
+  afterAll(async () => {
+    await t?.stop();
+    sc.server.close();
+  });
+
+  it('needs a login, and calls SampConnect with MADP’s key and the admin’s id', async () => {
+    await request(t.server).get('/api/v1/benefits').expect(401);
+    expect((await call(owner, 'get', '').expect(200)).body.settings.enabled).toBe(false);
+    expect(sc.calls).toEqual([
+      expect.objectContaining({ method: 'GET', path: '', actor: ownerId, key: `Bearer ${KEY}` }),
+    ]);
+  });
+
+  it('keeps each step behind its own right, also by a direct address', async () => {
+    const view = await member({ benefits: ['view'] });
+    const shop = await member({ benefits_rewards: ['view', 'create', 'edit'] });
+    const teller = await member({ benefits_rewards: ['view', 'manage'] });
+    const wheels = await member({ benefits_games: ['view', 'create'] });
+    const desk = await member({ benefits_orders: ['view', 'manage'] });
+    const boss = await member({ benefits_settings: ['view', 'edit'] });
+    const nobody = await member({ dashboard: ['view'] });
+    const steps: [string, Method, string, object?][] = [
+      ['stats', 'get', '/stats'],
+      ['reward', 'post', '/rewards', reward],
+      ['codes', 'post', `/rewards/${ID}/codes`, { codes: [{ code: 'DEMO-1' }] }],
+      ['archive', 'post', `/rewards/${ID}/archive`],
+      ['tell', 'post', `/rewards/${ID}/tell`],
+      ['game', 'post', '/games', game],
+      ['orders', 'get', '/orders'],
+      ['decide', 'post', `/orders/${ID}/decide`, { decision: 'deliver' }],
+      ['settings', 'patch', '/settings', { enabled: true }],
+    ];
+    const allowed = async (token: string) => {
+      const out: string[] = [];
+      for (const [name, method, path, body] of steps) {
+        const { status } = await call(token, method, path, body);
+        expect([200, 403], `${name}: ${status}`).toContain(status);
+        if (status === 200) out.push(name);
+      }
+      return out;
+    };
+    expect(await allowed(view)).toEqual(['stats']);
+    expect(await allowed(shop)).toEqual(['reward', 'codes']);
+    expect(await allowed(teller)).toEqual(['tell']);
+    expect(await allowed(wheels)).toEqual(['game']);
+    expect(await allowed(desk)).toEqual(['orders', 'decide']);
+    expect(await allowed(boss)).toEqual(['settings']);
+    expect(await allowed(nobody)).toEqual([]);
+    await call(nobody, 'get', '').expect(403);
+  });
+
+  it('sends on only what makes sense', async () => {
+    const bad: [Method, string, object][] = [
+      ['post', '/rewards', { ...reward, points: -1 }],
+      ['post', '/rewards', { ...reward, delivery: 'link', url: 'javascript:alert(1)' }],
+      ['post', '/rewards', { ...reward, from: '2027-02-01T00:00:00.000Z', to: '2027-01-01T00:00:00.000Z' }],
+      ['post', '/games', { ...game, parts: game.parts.map((p) => ({ ...p, weight: 0 })) }],
+      ['patch', '/settings', { enabled: 'yes' }],
+      ['patch', '/settings', { somethingElse: true }],
+      ['post', `/rewards/${ID}/codes`, { codes: [{ code: 'a\nb' }] }],
+      ['post', `/orders/${ID}/decide`, { decision: 'refuse' }],
+      ['put', '/rewards/not-an-id', reward],
+    ];
+    for (const [m, p, b] of bad)
+      expect((await call(owner, m, p, b)).status, `${m} ${p}`).toBeGreaterThanOrEqual(400);
+    expect(sc.calls).toEqual([]);
+  });
+
+  it('writes down what changed, and never a code', async () => {
+    await call(owner, 'patch', '/settings', { redeem: true, maxOrdersDay: 3 }).expect(200);
+    const [s] = await audits('benefits.settings');
+    expect(s).toMatchObject({
+      before: { redeem: false, maxOrdersDay: 5 },
+      after: { redeem: true, maxOrdersDay: 3 },
+    });
+    await call(owner, 'put', `/rewards/${ID}`, reward).expect(200);
+    expect((await audits('benefits.reward.edit'))[0]).toMatchObject({
+      target_id: ID,
+      after: { code: 'changed' },
+    });
+    await call(owner, 'post', `/rewards/${ID}/codes`, {
+      codes: [{ code: 'DEMO-SECRET-2', pin: '9911' }],
+      batch: 'January',
+    }).expect(200);
+    await call(owner, 'post', `/orders/${ID}/decide`, {
+      decision: 'deliver',
+      code: 'DEMO-SECRET-3',
+    }).expect(200);
+    // A look before the codes are added is no change.
+    const before = (await audits('benefits.codes.add')).length;
+    await call(owner, 'post', `/rewards/${ID}/codes`, { codes: [{ code: 'DEMO-9' }], dry: true });
+    expect(await audits('benefits.codes.add')).toHaveLength(before);
+    const all = await t.app
+      .get(Database)
+      .db.execute(sql`select * from audit_event where action like 'benefits.%'`);
+    expect(JSON.stringify(all.rows)).not.toMatch(/SECRET|9911/);
+  });
+
+  it('gives MADP’s own name of a panel, and audits who looked at people', async () => {
+    const r = await call(owner, 'get', '/orders?state=waiting&page=2').expect(200);
+    expect(sc.calls[0]!.path).toContain('state=waiting');
+    expect(r.body.items[0].accounts).toEqual([{ panel: 't2o', externalUserId: 'demo-1' }]);
+    expect((await audits('benefits.orders.viewed'))[0]!.metadata).toMatchObject({ page: 2, shown: 1 });
+  });
+
+  it('shows the partner address in full, and pictures only when they are pictures', async () => {
+    expect((await call(owner, 'get', '/partner').expect(200)).body.url).toBe(
+      `${base}/api/v1/benefits/partner/k?click={click}`,
+    );
+    const p = await call(owner, 'get', `/pictures/${ID}`).expect(200);
+    expect(p.headers['content-type']).toContain('image/png');
+    await call(owner, 'get', `/pictures/${'b'.repeat(24)}`).expect(404);
+    const up = (size: number) =>
+      call(owner, 'post', '/pictures')
+        .set('content-type', 'application/octet-stream')
+        .send(Buffer.alloc(size, 1));
+    await up(2000).expect(200);
+    expect(sc.calls.at(-1)).toMatchObject({ path: '/pictures', bytes: 2000 });
+    await up(901 * 1024).expect(413);
+  });
+
+  it('takes a thousand codes at once', async () => {
+    const codes = Array.from({ length: 1000 }, (_, i) => ({ code: `DEMO-${i}-${'X'.repeat(60)}` }));
+    expect((await call(owner, 'post', `/rewards/${ID}/codes`, { codes }).expect(200)).body.added).toBe(1000);
+  });
+
+  it('says so when SampConnect is older than this', async () => {
+    sc.ctl.old = true;
+    const r = await call(owner, 'get', '').expect(409);
+    expect(r.body.message).toContain('older build');
+  });
+});
