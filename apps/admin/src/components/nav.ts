@@ -273,6 +273,22 @@ export const NAV: NavGroup[] = [
         icon: 'SampConnectLogo',
         permission: 'support.read',
         brandScoped: true,
+        tabs: [
+          {
+            key: 'chats',
+            href: '/connect-support',
+            label: 'SampConnect support',
+            permission: 'support.read',
+            anyBrand: true,
+          },
+          {
+            key: 'everybody',
+            href: '/connect-support/everybody',
+            label: 'SampConnect message to everybody',
+            permission: 'connect.manage',
+            anyBrand: true,
+          },
+        ],
       },
       {
         href: '/connect-grievances',

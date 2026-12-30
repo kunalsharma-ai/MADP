@@ -400,19 +400,45 @@ export interface ConnectGrievancePage {
 export const ConnectSupportId = z.string().regex(/^[a-z][a-z0-9-]{1,23}:[^\s/?#]{1,128}$/, 'a chat id');
 export const ConnectSupportList = z.object({
   /** `waiting`: the member wrote last and nobody has answered. */
-  state: z.enum(['waiting', 'open', 'closed', 'all']).default('waiting'),
+  state: z.enum(['waiting', 'late', 'open', 'closed', 'all']).default('waiting'),
+  /** `me`: the chats given to this admin; `none`: the ones nobody takes care of. */
+  who: z.enum(['all', 'me', 'none']).default('all'),
   q: z.string().trim().max(80).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
 export type ConnectSupportList = z.infer<typeof ConnectSupportList>;
-export const ConnectSupportReply = z.object({
-  /** The same id twice is one message, so a double click never answers twice. */
-  clientId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
-  text: z.string().trim().min(1, 'Write an answer').max(2000),
-  close: z.boolean().default(false),
-});
+const ConnectClientId = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
+export const ConnectSupportFileId = z.string().regex(/^[A-Za-z0-9-]{8,64}$/);
+export const ConnectSupportReply = z
+  .object({
+    /** The same id twice is one message, so a double click never answers twice. */
+    clientId: ConnectClientId,
+    text: z.string().trim().max(2000).default(''),
+    /** A file added to this chat a moment ago. */
+    fileId: ConnectSupportFileId.optional(),
+    close: z.boolean().default(false),
+  })
+  .refine((m) => m.text || m.fileId, 'Write an answer or add a file');
 export type ConnectSupportReply = z.infer<typeof ConnectSupportReply>;
-export const ConnectSupportState = z.object({ state: z.enum(['open', 'closed']) });
+/** `closed` is called Resolved on the screens. `assignedTo` is an admin's id, or null for nobody. */
+export const ConnectSupportState = z
+  .object({ state: z.enum(['open', 'closed']), assignedTo: z.uuid().nullable() })
+  .partial()
+  .refine((p) => p.state || p.assignedTo !== undefined, 'Nothing to change');
+export type ConnectSupportState = z.infer<typeof ConnectSupportState>;
+export const ConnectSupportReaction = z.object({
+  emoji: z
+    .string()
+    .min(1)
+    .max(16)
+    .regex(/\p{Extended_Pictographic}/u)
+    .nullable(),
+});
+export const ConnectSupportVote = z.object({ options: z.array(z.number().int().min(0).max(5)).max(6) });
+/** The most a file in a support chat can be, in both directions. */
+export const CONNECT_SUPPORT_FILE_BYTES = 1_048_576;
+export const CONNECT_SUPPORT_FILE_KINDS = '.png,.jpg,.jpeg,.webp,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx';
+export const ConnectFileName = z.string().trim().min(1).max(200);
 
 export interface ConnectSupportFile {
   fileId: string;
@@ -431,13 +457,21 @@ export interface ConnectSupportChat {
   waiting: boolean;
   unread: number;
   last: { from: 'member' | 'team'; text: string; at: string } | null;
+  /** Since when the member waits, and whether that is more than a day. */
+  waitingSince: string | null;
+  late: boolean;
+  assignedTo: ConnectSupportAdmin | null;
+}
+export interface ConnectSupportAdmin {
+  id: string;
+  name: string;
 }
 export interface ConnectSupportPage {
   items: ConnectSupportChat[];
   total: number;
   page: number;
   limit: number;
-  counts: { waiting: number; open: number; closed: number };
+  counts: { waiting: number; late: number; open: number; closed: number };
 }
 export interface ConnectSupportThread extends ConnectSupportChat {
   messages: {
@@ -446,11 +480,74 @@ export interface ConnectSupportThread extends ConnectSupportChat {
     /** Who of the team wrote it: for MADP only, the member sees the team's name. */
     by: string | null;
     text: string;
+    /** The message in words, also when it is a sticker, a greeting card or a poll. */
+    line: string;
     file: ConnectSupportFile | null;
     at: string;
+    poll?: { question: string; options: string[]; multiple: boolean; chosen: number[] };
+    link?: { url: string; label: string };
+    replyTo?: { messageId: string; from: 'member' | 'team'; text: string };
+    reactions?: { member?: string; team?: string };
   }[];
   before: string | null;
   seenAt: string | null;
+  /** Who can take care of this chat: admins who may answer on its panel. */
+  team: ConnectSupportAdmin[];
+  me: string;
+}
+
+// ---- one message to all members of a panel, in the chat each of them has with the support team ----
+const BroadcastPanels = z
+  .array(PanelCode)
+  .min(1, 'Pick at least one panel')
+  .max(20)
+  .transform((p) => [...new Set(p)]);
+export const ConnectBroadcastAudience = z.object({ panels: BroadcastPanels });
+export const ConnectBroadcastSend = z
+  .object({
+    clientId: ConnectClientId,
+    panels: BroadcastPanels,
+    text: z.string().trim().max(2000).default(''),
+    fileId: ConnectSupportFileId.optional(),
+    link: z
+      .object({
+        url: z.url({ protocol: /^https$/, message: 'The link must start with https://' }).max(500),
+        label: z.string().trim().min(1).max(40).default('Open'),
+      })
+      .optional(),
+  })
+  .refine((m) => m.text || m.fileId, 'Write a message or add a file');
+export type ConnectBroadcastSend = z.infer<typeof ConnectBroadcastSend>;
+export const ConnectBroadcastId = z.string().regex(/^[A-Za-z0-9-]{8,64}$/);
+export const ConnectBroadcastList = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export interface ConnectBroadcast {
+  broadcastId: string;
+  panels: PanelCode[];
+  text: string;
+  file: ConnectSupportFile | null;
+  link: { url: string; label: string } | null;
+  status: 'sending' | 'sent' | 'withdrawing' | 'withdrawn';
+  /** Members it was meant for, and members who have it by now. */
+  total: number;
+  reached: number;
+  by: string;
+  at: string;
+  finishedAt: string | null;
+  withdrawnAt: string | null;
+  /** It went only to panels this admin works on, so they may take it back. */
+  mine: boolean;
+}
+export interface ConnectBroadcastPage {
+  items: ConnectBroadcast[];
+  total: number;
+  page: number;
+  limit: number;
+}
+export interface ConnectBroadcastReach {
+  total: number;
+  panels: Partial<Record<PanelCode, number>>;
 }
 
 /** What a panel's backend answers on `admin/connect/members` (contract 1.20.0). */

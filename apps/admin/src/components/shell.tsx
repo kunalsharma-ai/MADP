@@ -15,6 +15,7 @@ import { setBrand } from '@/app/super-admin-actions';
 import { BrandLogo } from './brand-logo';
 import { PanelsProvider } from './panels-context';
 import { NewMembersBell, NewMembersNavBadge, NewMembersProvider } from './new-members';
+import { ConnectSupportCount } from './connect-support-count';
 import { DownloadAlert } from './download-alert';
 import { FraudAlert } from './fraud-alert';
 import { RuleAlert } from './rule-alert';
@@ -170,7 +171,10 @@ export function Shell({
                                 <Lock className="ml-auto size-3.5 shrink-0 text-fg-3" aria-label="Locked" />
                               ) : null}
                               {i.href === '/members' ? <NewMembersNavBadge brand={brand} /> : null}
-                              {active && i.href !== '/members' ? (
+                              {i.href === '/connect-support' && !i.locked ? (
+                                <ConnectSupportCount brand={brand} />
+                              ) : null}
+                              {active && i.href !== '/members' && i.href !== '/connect-support' ? (
                                 <span
                                   className="ml-auto size-1.5 rounded-full"
                                   style={{ background: tint[1] }}

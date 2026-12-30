@@ -76,21 +76,14 @@ export class ConnectClient {
     return null;
   }
 
-  /** A file a member sent to the support team. */
-  async supportFile(
-    by: string,
-    chatId: string,
-    fileId: string,
-  ): Promise<{ type: string; name: string; bytes: Buffer } | null> {
+  /** A file from a support chat, or of a message to everybody. `path` starts after `admin/`. */
+  async supportFile(by: string, path: string): Promise<{ type: string; name: string; bytes: Buffer } | null> {
     try {
-      const res = await fetch(
-        `${this.baseUrl}/api/v1/panel-network/admin/support/${encodeURIComponent(chatId)}/files/${fileId}`,
-        {
-          redirect: 'error',
-          signal: AbortSignal.timeout(this.timeoutMs),
-          headers: { authorization: `Bearer ${this.key}`, 'x-madp-actor': by },
-        },
-      );
+      const res = await fetch(`${this.baseUrl}/api/v1/panel-network/admin/${path}`, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(this.timeoutMs),
+        headers: { authorization: `Bearer ${this.key}`, 'x-madp-actor': by },
+      });
       if (!res.ok) return null;
       const name = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '')?.[1];
       return {

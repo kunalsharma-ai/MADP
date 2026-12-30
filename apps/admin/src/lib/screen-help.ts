@@ -420,12 +420,26 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/connect-support': {
     why: 'Every member has a chat with their panel’s support team in SampConnect: “T2O Support Team”, “MFR Support Team” or “MHO Support Team”. All questions arrive here, in one place.',
     where:
-      'Read live from SampConnect; MADP keeps no copy. The member sees the team’s name, never yours. Files are up to 1 MB. Every look, answer and close is in the audit log, without the words.',
+      'Read live from SampConnect; MADP keeps no copy. The member sees the team’s name, never yours. Files are up to 1 MB, in both directions. Every look, answer and change is in the audit log, without the words.',
     how: [
       'Pick a panel at the top, or all of them together. “Needs an answer” shows who waits longest first.',
-      'Open a chat, read the question and its file, write the answer and press Send, or Send and close.',
+      '“Late” shows questions older than 24 hours. The number next to this screen in the menu is how many members wait.',
+      'Open a chat, press Take it or give it to somebody under Assigned to. “My chats” shows yours.',
+      'Write the answer, add a file if it helps, and press Send, or Send and resolve.',
       'The member sees it in SampConnect, and the bell of their dashboard says there is an answer.',
-      'A closed chat opens again by itself when the member writes.',
+      'The member sees “Resolved” too. A resolved chat opens again by itself when the member writes.',
+    ],
+  },
+  '/connect-support/everybody': {
+    why: 'News that every member of a panel should have: one message, and it stands in each member’s chat with their support team.',
+    where:
+      'SampConnect sends it and keeps it; MADP counts, sends and takes back. Members see “T2O Support Team” (or MFR, MHO), never your name. Only admins with this right see the screen, and the audit log says who sent what where, without the words.',
+    how: [
+      'Pick one or more panels. The number of members who would get it is shown at once.',
+      'Write the message. A file of up to 1 MB and a button with a link are optional.',
+      'Press Check and send, look at the preview and the number, then press Send.',
+      '“Take back” removes it from every chat. Members who join later don’t get old messages.',
+      'When a member answers, only that member’s chat shows up in SampConnect support.',
     ],
   },
   '/connect-grievances': {

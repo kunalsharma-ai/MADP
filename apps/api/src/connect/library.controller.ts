@@ -9,7 +9,6 @@ import {
   NotFoundException,
   Param,
   Patch,
-  PayloadTooLargeException,
   Post,
   Put,
   Query,
@@ -42,6 +41,7 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import type { Principal } from '../auth/auth.types.js';
 import { CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
+import { rawBody } from '../common/raw-body.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { Library } from './library.service.js';
 
@@ -60,21 +60,6 @@ const HistoryQuery = z.object({
   page: z.coerce.number().int().min(0).max(1000).default(0),
 });
 const OrderBody = z.object({ ids: z.array(LibraryBookId).max(LIBRARY_COLLECTIONS_MOST) }).strict();
-
-/** The bytes of one request: a page, a cover or a piece of a file. */
-async function raw(req: Request): Promise<Uint8Array> {
-  const parts: Buffer[] = [];
-  let size = 0;
-  for await (const c of req as AsyncIterable<Buffer>) {
-    size += c.length;
-    // the rest is read and dropped, so the answer still arrives
-    if (size <= LIBRARY_PIECE_BYTES + 100_000) parts.push(c);
-  }
-  if (size > LIBRARY_PIECE_BYTES + 100_000)
-    throw new PayloadTooLargeException('This part is larger than 1 MB');
-  if (!size) throw new BadRequestException('Nothing has arrived');
-  return new Uint8Array(Buffer.concat(parts));
-}
 
 /**
  * Digital Library Management (Kunal, 29 Dec 2026). Each step has a route of its own, so "may upload", "may publish" and
@@ -215,7 +200,7 @@ export class LibraryController {
     @CurrentPrincipal() p: Principal,
     @Req() req: Request,
   ) {
-    return this.lib.piece(p.id, id, n, q.set, await raw(req));
+    return this.lib.piece(p.id, id, n, q.set, await rawBody(req, LIBRARY_PIECE_BYTES + 100_000));
   }
   @RequirePermissions('library.manage')
   @Post('books/:id/file')
@@ -241,7 +226,7 @@ export class LibraryController {
     @CurrentPrincipal() p: Principal,
     @Req() req: Request,
   ) {
-    return this.lib.picturePage(p.id, id, n, q.set, await raw(req));
+    return this.lib.picturePage(p.id, id, n, q.set, await rawBody(req, LIBRARY_PIECE_BYTES + 100_000));
   }
   @RequirePermissions('library.manage')
   @Post('books/:id/pages')
@@ -260,7 +245,7 @@ export class LibraryController {
   @Post('books/:id/cover')
   @HttpCode(200)
   async cover(@Param('id', Id) id: string, @CurrentPrincipal() p: Principal, @Req() req: Request) {
-    const b = await this.lib.cover(p.id, id, await raw(req));
+    const b = await this.lib.cover(p.id, id, await rawBody(req, LIBRARY_PIECE_BYTES + 100_000));
     await this.log(req, 'book.cover', id);
     return b;
   }
