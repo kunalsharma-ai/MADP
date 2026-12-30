@@ -27,6 +27,7 @@ import type {
   CpPostSave,
   CpReach,
   CpSettingsSave,
+  CrLineSave,
 } from '@madp/contracts';
 import { api, ApiError } from '@/lib/api';
 
@@ -119,6 +120,13 @@ export const switchNewsSourceAction = async (id: string, on: boolean) =>
 export const dropNewsSourceAction = async (id: string) => change('DELETE', `${NEWS}/sources/${seg(id)}`);
 export const changeNewsItemAction = async (id: string, b: CnItemChange) =>
   change('PATCH', `${NEWS}/stories/${seg(id)}`, b);
+
+const READY = 'ready-messages';
+export const saveReadyAction = async (id: string | null, b: CrLineSave) =>
+  change(id ? 'PUT' : 'POST', `${READY}${id ? `/${seg(id)}` : ''}`, b);
+export const switchReadyAction = async (id: string, on: boolean) =>
+  change('PATCH', `${READY}/${seg(id)}`, { on });
+export const removeReadyAction = async (id: string) => change('DELETE', `${READY}/${seg(id)}`);
 
 /** Reads only, when the admin opens the comments: each look is in the audit log. */
 export async function postCommentsAction(
