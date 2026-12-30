@@ -104,10 +104,6 @@ export type ConnectConnectionSave = z.infer<typeof ConnectConnectionSave>;
 /** What SampConnect does not let members send each other. SampConnect finds it; MADP switches it. */
 export const CONNECT_GUARD_KINDS = {
   link: 'Links to unknown websites',
-  email: 'E-mail addresses',
-  phone: 'Phone numbers',
-  payment: 'UPI, card and bank details',
-  code: 'OTPs and other codes',
   script: 'Program code',
 } as const;
 export type ConnectGuardKind = keyof typeof CONNECT_GUARD_KINDS;

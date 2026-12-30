@@ -55,7 +55,7 @@ const TABS = [
   ['panels', 'Panels'],
   ['profiles', 'Profiles'],
   ['jobs', 'Jobs'],
-  ['safety', 'Links & codes'],
+  ['safety', 'Links'],
   ['settings', 'Settings'],
   ['reports', 'Reports'],
   ['log', 'Log'],

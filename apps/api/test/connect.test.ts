@@ -315,7 +315,7 @@ function fakeConnect() {
       return send(200, {
         days: 30,
         total: 3,
-        byKind: { link: 2, email: 0, phone: 1, payment: 0, code: 0, script: 0 },
+        byKind: { link: 2, script: 1 },
         people: [],
       });
     if (p === 'analytics')

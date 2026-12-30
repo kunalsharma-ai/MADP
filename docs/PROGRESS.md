@@ -1,12 +1,12 @@
 # Progress
 
-## SampConnect: no unknown links, numbers or codes between members (2026-12-30)
+## SampConnect: no unknown links between members (2026-12-30)
 
-Asked for and approved by Kunal on 30 Dec 2026 ("only links of trusted websites"). Needs the SampConnect build with
-the same rule. Not deployed.
+Asked for by Kunal on 30 Dec 2026; the same day he limited it to links: phone numbers, e-mail addresses and codes may be
+sent, and so may links to Instagram, Facebook and the like. Needs the SampConnect build with the same rule. Not deployed.
 
-- SampConnect → **Links & codes**: the switch, the list of trusted websites, how often members were stopped in 30 days
-  and who most often. SampConnect finds and refuses it on its server; what somebody wrote is never kept or shown.
+- SampConnect → **Links**: the switch, the list of trusted websites, how often members were stopped in 30 days and who most
+  often. SampConnect finds and refuses it on its server; what somebody wrote is never kept or shown.
 - Changing it needs `connect.manage`, asks for a reason and is in the audit log.
 - With an older SampConnect the screen says that the new build is needed, and a change is refused.
 - Test: `apps/api/test/connect.test.ts`.

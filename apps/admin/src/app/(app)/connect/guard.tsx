@@ -25,7 +25,7 @@ export function GuardForm({ view, ro }: { view: ConnectTextGuard; ro: boolean })
   return (
     <Card>
       <CardHeader
-        title="Links, numbers and codes between members"
+        title="Links between members"
         hint="Checked on SampConnect’s server in chats, comments, status, profiles, names, jobs, game chat and calendar invitations, in the full app and in every panel."
       />
       <div className="flex flex-wrap items-center gap-3 px-5 py-4">
@@ -33,21 +33,21 @@ export function GuardForm({ view, ro }: { view: ConnectTextGuard; ro: boolean })
           on={on}
           readOnly={ro}
           pending={on !== view.enabled}
-          label="Stop unknown links, numbers and codes"
+          label="Stop unknown links"
           onClick={() => setOn(!on)}
         />
         <ToggleLabel on={on} />
         <p className="min-w-60 flex-1 text-[13px] text-fg-2">
           {on
-            ? 'Members can’t send each other links to unknown websites, phone numbers, e-mail addresses, UPI or bank details, OTPs and other codes.'
-            : 'Off: only links known to be dangerous and clear fraud are stopped.'}
+            ? 'Members can send each other links to the trusted websites below, and no others. Phone numbers, e-mail addresses and codes are not stopped.'
+            : 'Off: any link may be sent; only links known to be dangerous and clear fraud are stopped.'}
         </p>
       </div>
       <div className="border-t border-border px-5 py-4">
         <h3 className="text-[13px] font-medium">Trusted websites</h3>
         <p className="mt-0.5 text-xs text-fg-3">
-          Links to these may be sent. Add only websites where nobody else can put up a page: with google.com,
-          for example, anybody’s form would pass.
+          Links to these may be sent, also to their posts and profiles. Leave out short links (bit.ly) and
+          websites where anybody can make a form, such as google.com.
         </p>
         <ul className="mt-3 flex flex-wrap gap-2" data-testid="trusted-sites">
           {sites.map((s) => (
@@ -98,8 +98,7 @@ export function GuardForm({ view, ro }: { view: ConnectTextGuard; ro: boolean })
           </form>
         )}
         <p className="mt-3 text-xs text-fg-3">
-          Not checked: the chat with the Support Team, what MADP posts, and a company’s own workspace. In a
-          job application people may give each other a phone number and an e-mail address.
+          Not checked: the chat with the Support Team, what MADP posts, and a company’s own workspace.
         </p>
       </div>
       {ro ? null : (
