@@ -31,6 +31,13 @@ is complete; readers keep their place, bookmarks, highlights and notes.
 
 Super Admins hold all of them, brand admins may look, and the other ready-made roles see nothing until someone ticks it.
 
+## Key points of a chapter
+
+`PUT /library/books/:id/parts/:n/aid` (right: library, edit). An admin opens a chapter under "Look inside" and writes up
+to 8 key points, up to 8 words with their meaning and one question. Readers see them below the chapter in SampConnect's
+reader; a chapter without them shows nothing. The book's own text can't be changed there, nothing is written by a
+machine, and a replaced file keeps them with the chapter of the same name. Saving an empty form takes them away.
+
 ## Licences
 
 Public domain, open and Creative Commons licences, own content, and the rights holder's permission. A licence that

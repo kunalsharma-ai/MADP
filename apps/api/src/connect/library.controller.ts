@@ -24,6 +24,7 @@ import {
   LIBRARY_STEPS,
   LibraryAdd,
   LibraryAgeSave,
+  LibraryAid,
   LibraryBookId,
   LibraryBookInput,
   LibraryBooksQuery,
@@ -184,6 +185,21 @@ export class LibraryController {
   @Get('books/:id/parts/:n')
   part(@Param('id', Id) id: string, @Param('n', Num) n: number, @CurrentPrincipal() p: Principal) {
     return this.lib.part(p.id, id, n);
+  }
+
+  /** What readers see after a chapter. The book's own text can't be changed here. */
+  @RequirePermissions('library.manage')
+  @Put('books/:id/parts/:n/aid')
+  async aid(
+    @Param('id', Id) id: string,
+    @Param('n', Num) n: number,
+    @Body(new ZodPipe(LibraryAid)) body: LibraryAid,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const b = await this.lib.aid(p.id, id, n, body);
+    await this.log(req, 'book.keypoints', id, { metadata: { chapter: n + 1 }, after: body });
+    return b;
   }
 
   // ─── files ────────────────────────────────────────────────────────────────

@@ -430,6 +430,7 @@ export const SECTION_ROUTES: Record<string, RouteRule> = {
   'POST /library/books/:id/pages': 'library:create library:edit',
   'POST /library/books/:id/pages/:n': 'library:create library:edit',
   'GET /library/books/:id/parts/:n': 'library:view',
+  'PUT /library/books/:id/parts/:n/aid': 'library:edit',
   'POST /library/books/:id/pieces/:n': 'library:create library:edit',
   'POST /library/bulk': 'library:create',
   'PUT /library/collection-order': 'library_categories:edit',

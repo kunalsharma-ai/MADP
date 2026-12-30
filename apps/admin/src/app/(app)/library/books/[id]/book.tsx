@@ -11,9 +11,10 @@ import {
 } from '@madp/contracts';
 import { editBookAction, readPartAction, removeCoverAction } from '@/app/library-actions';
 import { SmallModal } from '@/components/small-modal';
-import { Card, CardHeader, btn } from '@/components/ui';
+import { Badge, Card, CardHeader, btn } from '@/components/ui';
 import { BOOK_ACCEPT, COVER_ACCEPT, sendBook, sendCover } from '@/lib/library-files';
 import { BookForm, draftNeeds, draftOf, toBook } from '../../book-form';
+import { KeyPoints } from './key-points';
 import { Drop, Missing, Progress, useDo, type Desk } from '../../lib';
 
 export function EditBook({
@@ -142,7 +143,7 @@ export function Files({ b, canRemove }: { b: LibraryBookPage; canRemove: boolean
 }
 
 /** A look inside: the pages of a comic, or a chapter as readers get it. */
-export function Inside({ b }: { b: LibraryBookPage }) {
+export function Inside({ b, can }: { b: LibraryBookPage; can: boolean }) {
   const [part, setPart] = useState<LibraryPart | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
   const [pending, start] = useTransition();
@@ -157,7 +158,11 @@ export function Inside({ b }: { b: LibraryBookPage }) {
     <Card>
       <CardHeader
         title="Look inside"
-        hint={b.pages.length ? `${b.pages.length} pages` : `${b.contents.length} chapters`}
+        hint={
+          b.pages.length
+            ? `${b.pages.length} pages`
+            : `${b.contents.length} chapters. Open one${can ? ' to read it and to write its key points' : ''}.`
+        }
       />
       {b.pages.length ? (
         <div className="grid max-h-96 grid-cols-4 gap-2 overflow-y-auto px-5 py-4">
@@ -190,7 +195,8 @@ export function Inside({ b }: { b: LibraryBookPage }) {
                 className="flex w-full justify-between gap-3 py-1.5 text-left hover:text-accent"
                 onClick={() => open(c.n)}
               >
-                <span className="min-w-0 truncate">{c.title || `Part ${c.n + 1}`}</span>
+                <span className="min-w-0 flex-1 truncate">{c.title || `Part ${c.n + 1}`}</span>
+                {c.aid ? <Badge tone="teal">Key points</Badge> : null}
                 <span className="num shrink-0 text-fg-3">{c.words.toLocaleString('en-IN')} words</span>
               </button>
             </li>
@@ -198,7 +204,8 @@ export function Inside({ b }: { b: LibraryBookPage }) {
         </ol>
       )}
       {part ? (
-        <SmallModal title={part.title || `Part ${part.n + 1}`} onClose={() => setPart(null)}>
+        <SmallModal wide title={part.title || `Part ${part.n + 1}`} onClose={() => setPart(null)}>
+          <KeyPoints key={part.n} book={b.id} part={part} can={can} onDone={() => setPart(null)} />
           <div dir="auto" className="grid gap-3 text-[15px] leading-7">
             {part.blocks.slice(0, 120).map((x, i) => (
               <p

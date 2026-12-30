@@ -296,7 +296,8 @@ export interface LibraryLog {
   total: number;
 }
 export interface LibraryBookPage extends LibraryRow {
-  contents: { n: number; title: string; words: number }[];
+  /** `aid`: something was written for the end of this chapter. An older SampConnect does not say. */
+  contents: { n: number; title: string; words: number; aid?: boolean }[];
   pages: { id: string; w: number; h: number }[];
   reports: LibraryReport[];
   log: LibraryLogRow[];
@@ -306,7 +307,25 @@ export interface LibraryPart {
   title: string;
   /** Every second string of `s` is in italics. */
   blocks: { t: 'h' | 'p' | 'q' | 'v' | 'r'; s: string[] }[];
+  aid?: LibraryAid | null;
 }
+/** Shown after a chapter: key points, words worth knowing and one question. The same limits as in SampConnect. */
+export const LIBRARY_AID_MOST = 8;
+export const LibraryAid = z
+  .object({
+    points: z.array(z.string().trim().min(1).max(300)).max(LIBRARY_AID_MOST).default([]),
+    words: z
+      .array(
+        z
+          .object({ word: z.string().trim().min(1).max(80), means: z.string().trim().min(1).max(300) })
+          .strict(),
+      )
+      .max(LIBRARY_AID_MOST)
+      .default([]),
+    question: z.string().trim().max(300).default(''),
+  })
+  .strict();
+export type LibraryAid = z.infer<typeof LibraryAid>;
 /** What a file said about itself, to fill the form with. */
 export interface LibraryFileRead {
   book: LibraryBookPage;

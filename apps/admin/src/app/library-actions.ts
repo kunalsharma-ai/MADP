@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import {
   stepOf,
+  type LibraryAid,
   type LibraryBookInput,
   type LibraryBookPage,
   type LibraryBulkResult,
@@ -49,6 +50,8 @@ export const findBooksAction = async (q: string) =>
   call<LibraryList>('GET', `/books?size=10&sort=changed&q=${seg(q)}`, undefined, false);
 export const readPartAction = async (id: string, n: number) =>
   call<LibraryPart>('GET', `/books/${seg(id)}/parts/${n}`, undefined, false);
+export const saveAidAction = async (id: string, n: number, aid: LibraryAid) =>
+  call<LibraryBookPage>('PUT', `/books/${seg(id)}/parts/${n}/aid`, aid);
 
 export type Shelf = 'languages' | 'genres' | 'ages' | 'collections';
 export const saveShelfAction = async (kind: Shelf, id: string, body: object, isNew: boolean) =>
