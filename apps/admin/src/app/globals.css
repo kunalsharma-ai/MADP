@@ -172,9 +172,21 @@ html,
 body {
   background: var(--bg);
   background-image:
-    radial-gradient(60rem 40rem at 100% -10%, color-mix(in oklab, var(--v1-pale) 22%, transparent), transparent 70%),
-    radial-gradient(50rem 36rem at -10% 110%, color-mix(in oklab, var(--glow) 20%, transparent), transparent 70%),
-    radial-gradient(40rem 30rem at 60% 50%, color-mix(in oklab, var(--v3-pale) 12%, transparent), transparent 70%);
+    radial-gradient(
+      60rem 40rem at 100% -10%,
+      color-mix(in oklab, var(--v1-pale) 22%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      50rem 36rem at -10% 110%,
+      color-mix(in oklab, var(--glow) 20%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      40rem 30rem at 60% 50%,
+      color-mix(in oklab, var(--v3-pale) 12%, transparent),
+      transparent 70%
+    );
   background-attachment: fixed;
   color: var(--text);
   font-feature-settings: 'ss01', 'cv11';
@@ -507,7 +519,14 @@ body {
   );
 }
 .btn-shine {
-  background-image: linear-gradient(100deg, var(--b1) 0%, var(--b2) 40%, var(--v2-soft) 50%, var(--b2) 60%, var(--b1) 100%);
+  background-image: linear-gradient(
+    100deg,
+    var(--b1) 0%,
+    var(--b2) 40%,
+    var(--v2-soft) 50%,
+    var(--b2) 60%,
+    var(--b1) 100%
+  );
   background-size: 250% 100%;
   background-position: 100% 0;
   transition:
@@ -525,9 +544,21 @@ body {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(28rem 22rem at 20% 25%, color-mix(in oklab, var(--v1-pale) 22%, transparent), transparent 70%),
-    radial-gradient(26rem 20rem at 80% 70%, color-mix(in oklab, var(--v3-pale) 16%, transparent), transparent 70%),
-    radial-gradient(24rem 20rem at 60% 15%, color-mix(in oklab, var(--glow) 18%, transparent), transparent 70%);
+    radial-gradient(
+      28rem 22rem at 20% 25%,
+      color-mix(in oklab, var(--v1-pale) 22%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      26rem 20rem at 80% 70%,
+      color-mix(in oklab, var(--v3-pale) 16%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      24rem 20rem at 60% 15%,
+      color-mix(in oklab, var(--glow) 18%, transparent),
+      transparent 70%
+    );
   animation: aurora 26s ease-in-out infinite;
 }
 .dark .aurora {
@@ -560,7 +591,11 @@ body {
 }
 .dark body {
   background-image:
-    radial-gradient(60rem 40rem at 100% -10%, color-mix(in oklab, var(--v1) 16%, transparent), transparent 70%),
+    radial-gradient(
+      60rem 40rem at 100% -10%,
+      color-mix(in oklab, var(--v1) 16%, transparent),
+      transparent 70%
+    ),
     radial-gradient(50rem 36rem at -10% 110%, color-mix(in oklab, var(--v4) 9%, transparent), transparent 70%);
 }
 
@@ -586,29 +621,62 @@ body {
 
 /* ---- Audience screens: columns rising, lines drawing, flowing links ---- */
 @keyframes grow-y {
-  from { transform: scaleY(0); }
-  to { transform: scaleY(1); }
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
 }
 @keyframes draw-line {
-  from { stroke-dashoffset: 400; }
-  to { stroke-dashoffset: 0; }
+  from {
+    stroke-dashoffset: 400;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 @keyframes flow-dash {
-  to { stroke-dashoffset: -24; }
+  to {
+    stroke-dashoffset: -24;
+  }
 }
-.grow-y { transform-origin: bottom; animation: grow-y 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.draw-line { stroke-dasharray: 400; animation: draw-line 1.4s ease-out both; }
+.grow-y {
+  transform-origin: bottom;
+  animation: grow-y 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.draw-line {
+  stroke-dasharray: 400;
+  animation: draw-line 1.4s ease-out both;
+}
 @keyframes slide-in {
-  from { transform: translateX(100%); opacity: 0.4; }
-  to { transform: translateX(0); opacity: 1; }
+  from {
+    transform: translateX(100%);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
 }
-.flow-dash { stroke-dasharray: 6 6; animation: flow-dash 1.2s linear infinite; }
-.slide-in { animation: slide-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.flow-dash {
+  stroke-dasharray: 6 6;
+  animation: flow-dash 1.2s linear infinite;
+}
+.slide-in {
+  animation: slide-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 @keyframes indeterminate {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(200%); }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(200%);
+  }
 }
-.indeterminate { animation: indeterminate 1.1s ease-in-out infinite; }
+.indeterminate {
+  animation: indeterminate 1.1s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .grow-y,
   .draw-line,
@@ -617,7 +685,9 @@ body {
   .indeterminate {
     animation: none;
   }
-  .draw-line { stroke-dasharray: none; }
+  .draw-line {
+    stroke-dasharray: none;
+  }
 }
 
 /* Confetti for the mapping workbench's focus mode: a short burst when a batch is finished. */
@@ -652,11 +722,19 @@ body {
   -webkit-user-select: none;
   user-select: none;
 }
-.no-copy :is(input, textarea, select, [contenteditable='true'], [contenteditable=''], [data-copyable], [data-copyable] *) {
+.no-copy
+  :is(
+    input,
+    textarea,
+    select,
+    [contenteditable='true'],
+    [contenteditable=''],
+    [data-copyable],
+    [data-copyable] *
+  ) {
   -webkit-user-select: text;
   user-select: text;
 }
-
 
 /* ---- The MADP logo: three streams (T2O, MFR, MHO) that form an M and meet in one core. ---- */
 .madp-logo .s {
@@ -880,4 +958,16 @@ body:has(.madp-loader) .madp-busy {
   .intro-scene * {
     animation: none !important;
   }
+}
+
+/* The SampConnect section of the menu: its logo's green and orange, so it is found at a glance. */
+.sc-group {
+  padding: 0.4rem;
+  border: 1px solid color-mix(in oklab, #0f9b78 32%, var(--side-border));
+  border-radius: 1.1rem;
+  background: linear-gradient(
+    165deg,
+    color-mix(in oklab, #2bdca6 17%, transparent),
+    color-mix(in oklab, #ffb347 15%, transparent)
+  );
 }

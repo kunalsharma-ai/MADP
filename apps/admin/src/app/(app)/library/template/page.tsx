@@ -11,7 +11,7 @@ export default async function TemplatePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Digital library"
+        eyebrow="SampConnect · Digital library"
         title="Upload template"
         description="One template for every upload. Choose which fields are mandatory, and what a new form starts with."
       />

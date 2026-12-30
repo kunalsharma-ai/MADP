@@ -27,7 +27,7 @@ export default async function EverybodyScreen({
   const brand = await currentBrand();
   const header = (
     <PageHeader
-      eyebrow="Support"
+      eyebrow="SampConnect"
       title="Message to everybody"
       description="One message to all members of a panel at once. It lands in the chat each of them has with their panel’s support team in SampConnect, under the team’s name, never yours."
       actions={

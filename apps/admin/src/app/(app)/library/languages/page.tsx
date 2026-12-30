@@ -10,7 +10,7 @@ export default async function LanguagesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Digital library"
+        eyebrow="SampConnect · Digital library"
         title="Languages"
         description="The languages books can be in. Members see a language once it has a published book."
       />
