@@ -14,6 +14,7 @@ const OWNER_SECTIONS: SectionKey[] = ['users', 'sessions', 'brands', 'switches',
 /** Added after migration 0060: hidden in the ready-made roles until a Super Admin ticks them. */
 const LATER_SECTIONS: SectionKey[] = [
   'connect_grievances',
+  'connect_broadcast',
   'connect_access',
   'library',
   'library_categories',

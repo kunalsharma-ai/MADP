@@ -132,7 +132,11 @@ import { ConnectJobsController } from './connect/connect-jobs.controller.js';
 import { ConnectPostsController } from './connect/connect-posts.controller.js';
 import { ConnectPosts } from './connect/connect-posts.service.js';
 import { ConnectProfilesController } from './connect/connect-profiles.controller.js';
-import { ConnectSupportController } from './connect/connect-support.controller.js';
+import {
+  ConnectBroadcastController,
+  ConnectSupportController,
+} from './connect/connect-support.controller.js';
+import { ConnectSupport } from './connect/connect-support.service.js';
 import { Connect } from './connect/connect.service.js';
 import { LibraryController } from './connect/library.controller.js';
 import { Library } from './connect/library.service.js';
@@ -233,6 +237,7 @@ export class AppModule {
         ConnectJobsController,
         ConnectPostsController,
         ConnectSupportController,
+        ConnectBroadcastController,
         ConnectController,
         LibraryController,
         RatingsController,
@@ -271,6 +276,7 @@ export class AppModule {
         SocialRewards,
         Connect,
         ConnectPosts,
+        ConnectSupport,
         ConnectAccessControl,
         Library,
         GuardianReminders,
