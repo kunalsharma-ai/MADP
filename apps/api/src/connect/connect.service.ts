@@ -224,7 +224,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     return s.baseUrl && key ? new ConnectClient(s.baseUrl, key) : null;
   }
   /** The client, or a plain "not connected yet". */
-  private async client(): Promise<ConnectClient> {
+  async client(): Promise<ConnectClient> {
     const c = this.clientOf(await this.setting());
     if (!c)
       throw new ServiceUnavailableException({
@@ -555,7 +555,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     const now = await this.segments();
     const rules = await c.admin<RemoteRules>(actor, 'PATCH', 'settings', {
       sectionsOffFor: Object.fromEntries(
-        now.filter((x) => x.sectionsOff.length).map((x) => [`g${x.no}`, x.sectionsOff]),
+        now.filter((x) => x.sectionsOff.length).map((x) => [`g${x.no}`, known(x.sectionsOff)]),
       ),
     });
     const told = await this.pushAll(actor, rules);
@@ -1701,8 +1701,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     return { ...g, replies: g.replies.map((x) => ({ ...x, by: names.get(idOf(x.by)) ?? 'Team' })) };
   }
 
-  /** The display names of the admins behind `madp:<id>` or a bare id. */
-  private async adminNames(by: (string | null)[]): Promise<Map<string, string>> {
+  /** SampConnect knows MADP's admins by id only; their names are put back here. */
+  async adminNames(by: (string | null)[]): Promise<Map<string, string>> {
     const ids = [...new Set(by.map((x) => idOf(x ?? '')).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))];
     if (!ids.length) return new Map();
     const rows = await this.db
@@ -1845,9 +1845,16 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   }
 }
 
-const known = (s: string[]) => s.filter((x): x is ConnectSection => x in CONNECT_SECTIONS);
+/** The Learning Hub became two sections; a switch saved before that is for both. */
+const known = (s: string[]) => [
+  ...new Set(
+    s
+      .flatMap((x) => (x === 'learning-hub' ? ['knowledge-hub', 'discovery-hub'] : [x]))
+      .filter((x): x is ConnectSection => x in CONNECT_SECTIONS),
+  ),
+];
 /** `madp:<id>` and a bare id are the same admin. */
-const idOf = (by: string) => by.replace(/^madp:/, '');
+export const idOf = (by: string) => by.replace(/^madp:/, '');
 
 function rulesOf(r: RemoteRules): ConnectRules {
   return {

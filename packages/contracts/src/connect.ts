@@ -23,7 +23,8 @@ export const CONNECT_SECTIONS = {
   insights: 'Insights',
   games: 'Games',
   'brain-arena': 'Brain Arena',
-  'learning-hub': 'Learning Hub',
+  'knowledge-hub': 'Knowledge Hub',
+  'discovery-hub': 'Discovery Hub',
 } as const;
 export type ConnectSection = keyof typeof CONNECT_SECTIONS;
 export const ConnectSection = z.enum(Object.keys(CONNECT_SECTIONS) as [ConnectSection, ...ConnectSection[]]);

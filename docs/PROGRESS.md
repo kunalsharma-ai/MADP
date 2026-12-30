@@ -1,5 +1,26 @@
 # Progress
 
+## Digital Library Management: SampConnect's free e-books, run from MADP (2026-12-29)
+
+How it works: `docs/DIGITAL_LIBRARY.md`.
+
+### Completed and tested
+- A menu group of its own, **Digital library**: dashboard, books, upload, genres and collections, languages, upload
+  template, reported books, history.
+- One upload template with every language and genre; which fields are mandatory is set in MADP. EPUB, PDF, HTML, comics
+  (CBZ, ZIP or pictures) and covers; one book, many files, a spreadsheet, or files for books already there.
+- Drafts, approval, publishing now or later, unpublish, archive, remove; for one book or up to 200. A file or title that
+  is there already, a missing licence and an empty mandatory field are caught first.
+- Six sections in Users: who may upload, edit, publish, remove, make categories, manage languages and the template,
+  answer reports. Only Super Admins have them at first; brand admins may look.
+- Every change is audited in MADP and in the library's history.
+- Tests: `apps/api/test/library.test.ts`, `packages/contracts/src/library.test.ts`,
+  `apps/admin/src/lib/library-files.test.ts`. Checked in a browser against a local SampConnect with DEMO files on a
+  desktop and a phone.
+
+### Not done
+- Not deployed. It needs the SampConnect build with the digital library; with an older one the screens say so.
+
 ## SampConnect: basic profile, attributes, badges and Jobs (2026-12-29)
 
 Asked for and approved by Kunal on 29 Dec 2026. Needs the SampConnect build with the same change. Not deployed.

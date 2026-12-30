@@ -11,8 +11,17 @@ import {
 
 /** Rights over accounts, sign-ins, panels and money switches stay out of the ready-made roles. */
 const OWNER_SECTIONS: SectionKey[] = ['users', 'sessions', 'brands', 'switches', 'downloads'];
-/** Added after migration 0060: hidden in the ready-made roles until someone ticks them. */
-const LATER_SECTIONS: SectionKey[] = ['connect_grievances', 'connect_access'];
+/** Added after migration 0060: hidden in the ready-made roles until a Super Admin ticks them. */
+const LATER_SECTIONS: SectionKey[] = [
+  'connect_grievances',
+  'connect_access',
+  'library',
+  'library_categories',
+  'library_languages',
+  'library_template',
+  'library_reports',
+  'library_history',
+];
 
 type Rule = AccessAction[] | 'all';
 function matrix(pick: (s: (typeof SECTIONS)[number]) => Rule | null): AccessMatrix {

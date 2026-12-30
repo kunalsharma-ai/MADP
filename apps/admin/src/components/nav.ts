@@ -327,6 +327,34 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    label: 'Digital library',
+    items: [
+      { href: '/library', label: 'Library dashboard', icon: 'LibraryBig', permission: 'library.read' },
+      { href: '/library/books', label: 'Books', icon: 'BookOpen', permission: 'library.read' },
+      { href: '/library/upload', label: 'Upload books', icon: 'Upload', permission: 'library.manage' },
+      {
+        href: '/library/categories',
+        label: 'Genres & collections',
+        icon: 'Tags',
+        permission: 'library.read',
+      },
+      { href: '/library/languages', label: 'Languages', icon: 'Globe2', permission: 'library.read' },
+      {
+        href: '/library/template',
+        label: 'Upload template',
+        icon: 'SlidersHorizontal',
+        permission: 'library.read',
+      },
+      { href: '/library/reports', label: 'Reported books', icon: 'Megaphone', permission: 'library.read' },
+      {
+        href: '/library/history',
+        label: 'Library history',
+        icon: 'ClipboardList',
+        permission: 'library.read',
+      },
+    ],
+  },
+  {
     label: 'Automated support',
     items: [
       {

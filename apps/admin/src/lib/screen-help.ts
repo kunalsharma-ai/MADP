@@ -294,6 +294,77 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Teens are off and see nothing of SampConnect. To open it for them, switch Teens on under “Panels & member types”, or add a rule that names Teens and a country. Before it goes live you confirm a warning, and each teen needs a parent’s yes.',
     ],
   },
+  '/library': {
+    why: 'The free e-books, comics and children’s stories members read in SampConnect, at a glance: how many, in which languages and genres, and what waits for you.',
+    where:
+      'SampConnect keeps the books, the files and the readers’ notes; MADP is the only place they are managed from. Every change is in the library’s history and in the audit log.',
+    how: [
+      'Look at “Needs you” first: books waiting for approval, reports and links that stopped working.',
+      'Click a number, a language or a genre to see those books.',
+    ],
+  },
+  '/library/books': {
+    why: 'Every book in the library, with search and filters, to publish, schedule, unpublish, archive or remove one or many.',
+    where:
+      'SampConnect keeps the books, the files and the readers’ notes; MADP is the only place they are managed from. Every change is in the library’s history and in the audit log.',
+    how: [
+      'Filter by status, language, genre, age or licence, or search a title, an author or an ISBN.',
+      'Tick some books and choose what to do with them. A book that misses something stays where it is, and the reason is shown.',
+      'Open a book to change its details, its cover or its file. Bookmarks, notes and reading places are kept.',
+    ],
+  },
+  '/library/upload': {
+    why: 'Add books with one template for every language and genre: one at a time, many files together, or a spreadsheet.',
+    where:
+      'EPUB, HTML, PDF and comics (CBZ, ZIP or pictures) are read in your browser and sent to SampConnect in small parts. Only upload what is in the public domain, freely licensed, or yours.',
+    how: [
+      'One book: fill in the template, add the file and the cover, then save a draft, send it for approval, publish it or give it a date.',
+      'Many files: drop them together with their covers; a cover with the same file name finds its book by itself.',
+      'Spreadsheet: download the sheet, fill it in, and look at the check before anything is added.',
+    ],
+  },
+  '/library/categories': {
+    why: 'Make genres, subgenres, age groups and collections yourself, for example “Indian Folk Tales”, without a developer.',
+    where:
+      'SampConnect keeps the books, the files and the readers’ notes; MADP is the only place they are managed from. Every change is in the library’s history and in the audit log.',
+    how: [
+      'Genres: add one, or put it inside another as a subgenre. Switch off what members should not see.',
+      'Collections: choose books one by one, or by language, genre and age, and show them as a row on the E-Books home page.',
+    ],
+  },
+  '/library/languages': {
+    why: 'Choose the languages books can be in, and add new ones.',
+    where:
+      'SampConnect keeps the books, the files and the readers’ notes; MADP is the only place they are managed from. Every change is in the library’s history and in the audit log.',
+    how: [
+      'Add a language with its code and its own name. It appears in the upload template at once.',
+      'Members see a language only when it has a published book.',
+    ],
+  },
+  '/library/template': {
+    why: 'One template for all uploads. Decide which fields are mandatory, optional or not shown.',
+    where:
+      'SampConnect keeps the books, the files and the readers’ notes; MADP is the only place they are managed from. Every change is in the library’s history and in the audit log.',
+    how: [
+      'Mark a field mandatory, optional or hidden. Title, language, genre, file, licence and source are always mandatory.',
+      'Give starting values, so a series of books needs less typing.',
+    ],
+  },
+  '/library/reports': {
+    why: 'Readers can report a problem with a book: wrong text, a missing page or a question about its rights.',
+    where:
+      'SampConnect keeps the books, the files and the readers’ notes; MADP is the only place they are managed from. Every change is in the library’s history and in the audit log.',
+    how: [
+      'Read the report and open the book.',
+      'Correct, unpublish or remove the book, then settle the report with a short note.',
+    ],
+  },
+  '/library/history': {
+    why: 'Who did what in the library, and when.',
+    where:
+      'SampConnect keeps the books, the files and the readers’ notes; MADP is the only place they are managed from. Every change is in the library’s history and in the audit log.',
+    how: ['Search a title or an action. Nothing here can be changed or deleted.'],
+  },
   '/connect-support': {
     why: 'Every member has a chat with their panel’s support team in SampConnect: “T2O Support Team”, “MFR Support Team” or “MHO Support Team”. All questions arrive here, in one place.',
     where:

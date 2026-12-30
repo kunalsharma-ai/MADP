@@ -133,6 +133,11 @@ export const Permission = z.enum([
   /** Publish, Vibe questions and Communities. */
   /** Reports about members, suspending and restoring in Connect. */
   'connect.moderate',
+  // --- Digital library: the free books members read in SampConnect. Shared by the panels, so not per brand. ---
+  /** Books, categories, reports and history of the library. */
+  'library.read',
+  /** Any change to the library; what an admin may change is chosen section by section. Super Admin only by default. */
+  'library.manage',
 ]);
 export type Permission = z.infer<typeof Permission>;
 

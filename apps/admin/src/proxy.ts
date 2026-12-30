@@ -22,8 +22,9 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      // Pages and route handlers; not Next's static files, images or the public brand and mailer assets.
-      source: '/((?!_next/static|_next/image|favicon.ico|brands/|mailers/).*)',
+      // Pages and route handlers; not Next's static files, images, the public brand and mailer assets, or the
+      // upload address of the library (it answers JSON only, and a proxy would keep every body in memory).
+      source: '/((?!_next/static|_next/image|favicon.ico|brands/|mailers/|pdfjs/|library/send/).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },
