@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
+  type LibraryAid,
   type LibraryBookInput,
   type LibraryBookPage,
   type LibraryBooksQuery,
@@ -53,6 +54,8 @@ export class Library {
   book = (by: string, b: string) => this.page(this.call(by, 'GET', `/books/${id(b)}`));
   part = (by: string, b: string, n: number) =>
     this.call<LibraryPart>(by, 'GET', `/books/${id(b)}/parts/${n}`);
+  aid = (by: string, b: string, n: number, body: LibraryAid) =>
+    this.page(this.call(by, 'PUT', `/books/${id(b)}/parts/${n}/aid`, body));
   add = (by: string, body: { book: LibraryBookInput; again: boolean }) =>
     this.page(this.call(by, 'POST', '/books', body));
   edit = (by: string, b: string, body: LibraryBookInput) =>

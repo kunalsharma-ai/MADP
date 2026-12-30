@@ -113,7 +113,7 @@ export default async function BookPage({ params }: { params: Promise<{ id: strin
         <EditBook key={b.changedAt} b={b} desk={d} countries={countryList()} can={can.edit} />
         <div className="grid gap-5">
           {can.edit || can.create ? <Files b={b} canRemove={can.edit} /> : null}
-          <Inside b={b} />
+          <Inside b={b} can={can.edit} />
           <Card>
             <CardHeader title="History of this book" />
             <ol className="grid gap-3 px-5 py-4 text-[13px]">

@@ -187,6 +187,20 @@ describe('Digital Library Management', () => {
     await call(nobody, 'get', '/library/books').expect(403);
   });
 
+  it('sends key points on, for those who may edit a book only', async () => {
+    const editor = await member({ library: ['view', 'edit'] });
+    const uploader = await member({ library: ['view', 'create'] });
+    const aid = { points: ['The lamp never stops'], words: [{ word: 'Keeper', means: 'Looks after the light' }], question: '' }; // prettier-ignore
+    const path = '/library/books/b1/parts/2/aid';
+    await call(uploader, 'put', path, aid).expect(403);
+    lib.calls.length = 0;
+    await call(editor, 'put', path, aid).expect(200);
+    expect(lib.calls[0]).toMatchObject({ method: 'PUT', path: '/books/b1/parts/2/aid', body: aid });
+    expect((await audits('library.book.keypoints'))[0]).toMatchObject({ target_id: 'b1', metadata: { chapter: 3 } }); // prettier-ignore
+    await call(editor, 'put', path, { points: [''] }).expect(400);
+    await call(editor, 'put', path, { words: [{ word: 'Keeper' }] }).expect(400);
+  });
+
   it('does not take a step through the address of another', async () => {
     await call(owner, 'post', '/library/submit', { ids: ['b1'], to: 'published' }).expect(400);
     await call(owner, 'post', '/library/publish', { ids: ['b1'], to: 'removed', note: 'Not here' }).expect(
