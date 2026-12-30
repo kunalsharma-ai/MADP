@@ -628,8 +628,8 @@ const DEFS = [
   },
   {
     key: 'benefits',
-    group: 'Rewards & Benefits',
-    label: 'Overview & numbers',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: numbers',
     paths: ['/benefits'],
     scope: 'all',
     actions: { view: ['benefits.read'], export: ['export.read'] },
@@ -637,8 +637,8 @@ const DEFS = [
   {
     // Rewards, their codes and stock, categories and brands.
     key: 'benefits_rewards',
-    group: 'Rewards & Benefits',
-    label: 'Vouchers & offers',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: vouchers & offers',
     paths: ['/benefits/rewards'],
     scope: 'all',
     actions: {
@@ -652,8 +652,8 @@ const DEFS = [
   },
   {
     key: 'benefits_games',
-    group: 'Rewards & Benefits',
-    label: 'Scratch cards & wheels',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: scratch cards & wheels',
     paths: ['/benefits/games'],
     scope: 'all',
     actions: {
@@ -665,8 +665,8 @@ const DEFS = [
   },
   {
     key: 'benefits_orders',
-    group: 'Rewards & Benefits',
-    label: 'Requests & history',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: requests & history',
     paths: ['/benefits/orders'],
     scope: 'all',
     actions: {
@@ -677,8 +677,8 @@ const DEFS = [
   },
   {
     key: 'benefits_settings',
-    group: 'Rewards & Benefits',
-    label: 'Reward settings',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: settings',
     paths: ['/benefits/settings'],
     scope: 'all',
     actions: { view: ['benefits.read'], edit: ['benefits.manage'] },

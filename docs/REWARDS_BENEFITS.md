@@ -9,6 +9,8 @@ SampConnect keeps the points, the stock, the codes and the draws. MADP is the on
 calls `/v1/panel-network/admin/benefits` with the key of the SampConnect connection, so nothing is set on a server. The
 rules (price, limits, stock, refunds, chances) are described in SampConnect's `docs/rewards-benefits.md`.
 
+In the menu it is one entry, **SampConnect → Rewards & benefits**, with these screens as its tabs.
+
 | Screen | Path | Section in Users |
 | --- | --- | --- |
 | Rewards dashboard | `/benefits` | `benefits` |

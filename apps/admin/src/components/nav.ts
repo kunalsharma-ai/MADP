@@ -37,6 +37,14 @@ export const AUDIENCE_TABS: NavTab[] = [
     anyBrand: true,
   },
 ];
+/** Rewards & Benefits of SampConnect: one menu entry, five tabs (every SampConnect screen is in one group). */
+export const BENEFIT_TABS: NavTab[] = [
+  { key: 'dashboard', href: '/benefits', label: 'Dashboard', permission: 'benefits.read' },
+  { key: 'rewards', href: '/benefits/rewards', label: 'Vouchers & offers', permission: 'benefits.read' },
+  { key: 'games', href: '/benefits/games', label: 'Scratch cards & wheels', permission: 'benefits.read' },
+  { key: 'orders', href: '/benefits/orders', label: 'Requests & history', permission: 'benefits.read' },
+  { key: 'settings', href: '/benefits/settings', label: 'Settings', permission: 'benefits.read' },
+];
 export const canOpen = (
   t: NavTab,
   me: Pick<SessionUser, 'permissions' | 'brandPermissions' | 'sections'>,
@@ -340,6 +348,13 @@ export const NAV: NavGroup[] = [
       },
       { href: '/connect', label: 'SampConnect control', icon: 'SampConnectLogo', permission: 'connect.read' },
       { href: '/connect-access', label: 'SAM Connect access', icon: 'Globe2', permission: 'connect.read' },
+      {
+        href: '/benefits',
+        label: 'Rewards & benefits',
+        icon: 'Gift',
+        permission: 'benefits.read',
+        tabs: BENEFIT_TABS,
+      },
     ],
   },
   {
@@ -367,31 +382,6 @@ export const NAV: NavGroup[] = [
         label: 'Library history',
         icon: 'ClipboardList',
         permission: 'library.read',
-      },
-    ],
-  },
-  {
-    label: 'Rewards & Benefits',
-    items: [
-      { href: '/benefits', label: 'Rewards dashboard', icon: 'ChartColumn', permission: 'benefits.read' },
-      { href: '/benefits/rewards', label: 'Vouchers & offers', icon: 'Gift', permission: 'benefits.read' },
-      {
-        href: '/benefits/games',
-        label: 'Scratch cards & wheels',
-        icon: 'Dices',
-        permission: 'benefits.read',
-      },
-      {
-        href: '/benefits/orders',
-        label: 'Requests & history',
-        icon: 'ClipboardCheck',
-        permission: 'benefits.read',
-      },
-      {
-        href: '/benefits/settings',
-        label: 'Reward settings',
-        icon: 'SlidersHorizontal',
-        permission: 'benefits.read',
       },
     ],
   },
