@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   Param,
@@ -19,14 +20,17 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import {
   AddBenefitCodesSchema,
+  AnswerBenefitHelpSchema,
   BENEFIT_PICTURE_BYTES,
   BenefitAdminOrdersQuerySchema,
   BenefitConversionsSchema,
   BenefitEarningSchema,
   BenefitOrderSchema,
   BenefitStatsQuerySchema,
+  ConfirmBenefitsSchema,
   DecideBenefitOrderSchema,
   SaveBenefitBrandSchema,
+  SaveBenefitCampaignSchema,
   SaveBenefitCategorySchema,
   SaveBenefitGameSchema,
   SaveBenefitRewardSchema,
@@ -35,6 +39,7 @@ import {
 } from '@madp/contracts';
 import { AuditService } from '../audit/audit.service.js';
 import type { Principal } from '../auth/auth.types.js';
+import { mayOn } from '../auth/access.js';
 import { CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { Benefits } from './benefits.service.js';
@@ -181,11 +186,55 @@ export class BenefitsController {
     return d;
   }
 
+  // ─── campaigns ────────────────────────────────────────────────────────────
+
+  @RequirePermissions('benefits.manage')
+  @Post('campaigns')
+  @HttpCode(200)
+  async addCampaign(
+    @Body(new ZodPipe(SaveBenefitCampaignSchema)) b: z.output<typeof SaveBenefitCampaignSchema>,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const d = await this.svc.save(p.id, 'campaigns', null, b);
+    await this.log(req, 'campaign.add', undefined, { after: b });
+    return d;
+  }
+  @RequirePermissions('benefits.manage')
+  @Put('campaigns/:id')
+  async editCampaign(
+    @Param('id', Id) id: string,
+    @Body(new ZodPipe(SaveBenefitCampaignSchema)) b: z.output<typeof SaveBenefitCampaignSchema>,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const d = await this.svc.save(p.id, 'campaigns', id, b);
+    await this.log(req, 'campaign.edit', id, { after: b });
+    return d;
+  }
+  @RequirePermissions('benefits.manage')
+  @Delete('campaigns/:id')
+  async dropCampaign(@Param('id', Id) id: string, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+    const d = await this.svc.drop(p.id, 'campaigns', id);
+    await this.log(req, 'campaign.delete', id);
+    return d;
+  }
+
   // ─── rewards and codes ────────────────────────────────────────────────────
 
   /** What of a reward goes into the log: never its coupon code. */
-  private words({ code, ...b }: z.output<typeof SaveBenefitRewardSchema>) {
-    return { ...b, ...(code ? { code: 'changed' } : {}) };
+  private words({ code, audience, ...b }: z.output<typeof SaveBenefitRewardSchema>) {
+    // Chosen people are counted, not named.
+    return {
+      ...b,
+      audience: { ...audience, people: audience.people.length },
+      ...(code ? { code: 'changed' } : {}),
+    };
+  }
+  /** A notice to members needs the same right as "Tell members". */
+  private mayTell(p: Principal, asked: boolean) {
+    if (asked && !p.panels.every((b) => mayOn(p, b, { section: 'benefits_rewards', action: 'manage' })))
+      throw new ForbiddenException('You may save this reward, but not tell members about it');
   }
   private reward(d: BenefitDesk, id: string) {
     const r = d.rewards.find((x) => x.rewardId === id);
@@ -201,6 +250,7 @@ export class BenefitsController {
     @CurrentPrincipal() p: Principal,
     @Req() req: Request,
   ) {
+    this.mayTell(p, b.notify.on);
     const d = await this.svc.save(p.id, 'rewards', null, b);
     await this.log(req, 'reward.add', undefined, { after: this.words(b) });
     return d;
@@ -224,7 +274,9 @@ export class BenefitsController {
     @CurrentPrincipal() p: Principal,
     @Req() req: Request,
   ) {
-    const before = this.reward(await this.svc.desk(p.id), id);
+    const now = await this.svc.desk(p.id);
+    const before = this.reward(now, id);
+    this.mayTell(p, b.notify.on && !now.rewards.find((r) => r.rewardId === id)?.notify?.on);
     const d = await this.svc.save(p.id, 'rewards', id, b);
     await this.log(req, 'reward.edit', id, { before, after: this.words(b) });
     return d;
@@ -299,6 +351,10 @@ export class BenefitsController {
 
   // ─── scratch cards and wheels ─────────────────────────────────────────────
 
+  private gameWords = ({ audience, ...b }: z.output<typeof SaveBenefitGameSchema>) => ({
+    ...b,
+    audience: { ...audience, people: audience.people.length },
+  });
   @RequirePermissions('benefits.manage')
   @Post('games')
   @HttpCode(200)
@@ -308,7 +364,7 @@ export class BenefitsController {
     @Req() req: Request,
   ) {
     const d = await this.svc.save(p.id, 'games', null, b);
-    await this.log(req, 'game.add', undefined, { after: b });
+    await this.log(req, 'game.add', undefined, { after: this.gameWords(b) });
     return d;
   }
   @RequirePermissions('benefits.manage')
@@ -334,7 +390,7 @@ export class BenefitsController {
           rewardId: x.rewardId,
         })),
       },
-      after: b,
+      after: this.gameWords(b),
     });
     return d;
   }
@@ -376,6 +432,33 @@ export class BenefitsController {
   ) {
     const r = await this.svc.decide(p.id, id, b);
     await this.log(req, `order.${b.decision}`, id, { reason: b.note || undefined });
+    return r;
+  }
+
+  @RequirePermissions('benefits.manage')
+  @Post('orders/:id/help')
+  @HttpCode(200)
+  async answer(
+    @Param('id', Id) id: string,
+    @Body(new ZodPipe(AnswerBenefitHelpSchema)) b: z.output<typeof AnswerBenefitHelpSchema>,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const r = await this.svc.answer(p.id, id, b);
+    await this.log(req, 'order.help', id);
+    return r;
+  }
+  /** The shop's or the partner's own list of what was used at the till. */
+  @RequirePermissions('benefits.manage')
+  @Post('confirm')
+  @HttpCode(200)
+  async confirm(
+    @Body(new ZodPipe(ConfirmBenefitsSchema)) b: z.output<typeof ConfirmBenefitsSchema>,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const r = await this.svc.confirm(p.id, b.refs);
+    await this.log(req, 'orders.confirm', undefined, { metadata: { sent: b.refs.length, ...r } });
     return r;
   }
 

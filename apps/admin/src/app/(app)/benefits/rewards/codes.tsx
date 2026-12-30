@@ -4,12 +4,39 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { readBenefitCodes, type BenefitAdminReward, type BenefitCodeRow } from '@madp/contracts';
 import { addBenefitCodesAction, benefitCodesAction, dropBenefitCodesAction } from '@/app/benefit-actions';
+import { parseFileAction } from '@/app/file-actions';
+import { DownloadMenu, toBase64 } from '@/components/files';
 import { SmallModal } from '@/components/small-modal';
 import { Badge, Table, btn, fmt, fmtDate, input } from '@/components/ui';
 import { Drop, Field, useDo, type Can } from '../lib';
 
 const AT_ONCE = 500;
-const LABEL = { free: 'Free', given: 'Given', removed: 'Removed', expired: 'Ran out' } as const;
+const LABEL = {
+  available: 'Available',
+  reserved: 'Reserved',
+  issued: 'Issued',
+  redeemed: 'Used at the shop',
+  expired: 'Expired',
+  cancelled: 'Cancelled',
+} as const;
+const TONE = {
+  available: 'teal',
+  reserved: 'warn',
+  issued: 'accent',
+  redeemed: 'accent',
+  expired: 'neutral',
+  cancelled: 'neutral',
+} as const;
+/** A file as text: a sheet becomes lines of code, PIN and last day. */
+async function textOf(f: File): Promise<string> {
+  if (!/\.xlsx$/i.test(f.name)) return f.text();
+  const r = await parseFileAction(f.name, 'table', toBase64(new Uint8Array(await f.arrayBuffer())));
+  if (!r.ok) throw new Error(r.error);
+  const rows = r.data.kind === 'table' ? (r.data.sheets[0]?.rows ?? []) : [];
+  return rows
+    .map((c) => [c[0] ?? '', c[1] ?? '', (c[2] ?? '').slice(0, 10)].map((x) => x.trim()).join(','))
+    .join('\n');
+}
 type Read = ReturnType<typeof readBenefitCodes>;
 type Check = { added: number; twice: number; old: number };
 
@@ -57,7 +84,7 @@ export function Codes({
   const look = async () => {
     setBusy(true);
     try {
-      const r = readBenefitCodes(files[0] ? await files[0].text() : text);
+      const r = readBenefitCodes(files[0] ? await textOf(files[0]) : text);
       if (!r.codes.length) {
         toast.error(
           r.wrong.length ? `Line ${r.wrong[0]!.line}: ${r.wrong[0]!.why}` : 'There are no codes in it',
@@ -66,6 +93,8 @@ export function Codes({
       }
       const check = await send(r.codes, true);
       if (check) setRead({ ...r, check });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'The file could not be read');
     } finally {
       setBusy(false);
     }
@@ -85,7 +114,9 @@ export function Codes({
       setBusy(false);
     }
   };
-  const batches = [...new Set(rows?.items.filter((c) => c.state === 'free' && c.batch).map((c) => c.batch))];
+  const batches = [
+    ...new Set(rows?.items.filter((c) => c.state === 'available' && c.batch).map((c) => c.batch)),
+  ];
   return (
     <SmallModal wide title={`Codes of ${reward.title}`} onClose={onClose}>
       {can.create || can.edit ? (
@@ -124,9 +155,9 @@ export function Codes({
         ) : (
           <div className="grid gap-3.5 sm:grid-cols-2">
             <Drop
-              label="Drop a CSV file here, or press to choose"
-              hint="One code in each line: code, PIN, last day (2027-03-31)"
-              accept=".csv,.txt,text/csv,text/plain"
+              label="Drop an Excel or CSV file here, or press to choose"
+              hint="One code in each row: code, PIN, last day (2027-03-31)"
+              accept=".xlsx,.csv,.txt,text/csv,text/plain"
               files={files}
               onFiles={setFiles}
             />
@@ -170,8 +201,62 @@ export function Codes({
           </div>
         )
       ) : null}
-      <h3 className="mb-1 mt-6 text-[14px] font-bold">
+      <dl className="mt-5 grid grid-cols-3 gap-2 text-center text-[12px] sm:grid-cols-7">
+        {(
+          [
+            ['Available', reward.stockNow.left ?? 0],
+            ['Reserved', reward.stockNow.reserved],
+            ['Issued', reward.stockNow.issued],
+            ['Viewed', reward.stockNow.viewed],
+            ['Used at the shop', reward.stockNow.confirmed],
+            ['Expired', reward.stockNow.expired],
+            ['Cancelled', reward.stockNow.cancelled],
+          ] as const
+        ).map(([label, n]) => (
+          <div key={label} className="flex flex-col-reverse rounded-xl bg-surface-2 px-2 py-2.5">
+            <dt className="text-fg-3">{label}</dt>
+            <dd className="num text-[20px] font-extrabold">{fmt(n)}</dd>
+          </div>
+        ))}
+      </dl>
+      <h3 className="mb-1 mt-6 flex flex-wrap items-center gap-2 text-[14px] font-bold">
         In the list <span className="num font-normal text-fg-3">{fmt(rows?.total)}</span>
+        <span className="ml-auto">
+          <DownloadMenu
+            screen="benefit_stats"
+            title={`Codes of ${reward.title}`}
+            subtitle="Only the last four characters of a code are shown"
+            columns={[
+              { key: 'code', label: 'Code ends with' },
+              { key: 'state', label: 'State' },
+              { key: 'ref', label: 'Reference' },
+              { key: 'lastDay', label: 'Last day' },
+              { key: 'batch', label: 'List' },
+              { key: 'addedAt', label: 'Added', type: 'date' },
+            ]}
+            rows={[]}
+            load={async () => {
+              const all: BenefitCodeRow[] = [];
+              for (let p = 1; p <= 200; p++) {
+                const r = await benefitCodesAction(reward.rewardId, p);
+                if (!r.ok) return r;
+                all.push(...r.data.items);
+                if (all.length >= r.data.total || !r.data.items.length) break;
+              }
+              return {
+                ok: true,
+                data: all.map((c) => ({
+                  code: c.end,
+                  state: LABEL[c.state],
+                  ref: c.ref,
+                  lastDay: c.expiresOn,
+                  batch: c.batch,
+                  addedAt: c.addedAt,
+                })),
+              };
+            }}
+          />
+        </span>
       </h3>
       <p className="mb-2 text-[12.5px] text-fg-3">
         Codes are kept sealed: only their last four characters are shown, also to you.
@@ -187,12 +272,11 @@ export function Codes({
                 <td className="px-5 py-2">{c.batch || '—'}</td>
                 <td className="px-5 py-2">{fmtDate(c.addedAt)}</td>
                 <td className="px-5 py-2">
-                  <Badge tone={c.state === 'free' ? 'teal' : c.state === 'given' ? 'accent' : 'neutral'}>
-                    {LABEL[c.state]}
-                  </Badge>
+                  <Badge tone={TONE[c.state]}>{LABEL[c.state]}</Badge>
+                  {c.ref ? <span className="block font-mono text-[11.5px] text-fg-3">{c.ref}</span> : null}
                 </td>
                 <td className="px-5 py-2 text-right">
-                  {can.delete && c.state === 'free' ? (
+                  {can.delete && c.state === 'available' ? (
                     <button
                       type="button"
                       className={btn.ghost}
@@ -223,12 +307,12 @@ export function Codes({
                     onClick={() =>
                       run(
                         () => dropBenefitCodesAction(reward.rewardId, { batch: b }),
-                        (r) => toast.success(`${fmt(r.removed)} free codes removed`),
+                        (r) => toast.success(`${fmt(r.removed)} unused codes removed`),
                         () => void load(page),
                       )
                     }
                   >
-                    Remove all free codes of “{b}”
+                    Remove all unused codes of “{b}”
                   </button>
                 ))
               : null}

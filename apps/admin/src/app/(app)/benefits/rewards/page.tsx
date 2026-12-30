@@ -2,12 +2,18 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHeader, pill } from '@/components/ui';
 import { canIn, loadBenefits } from '../load';
+import { Campaigns } from './campaigns';
 import { Brands, Categories } from './shelves';
 import { Rewards } from './rewards';
 
 export const metadata: Metadata = { title: 'Vouchers & offers' };
 
-const TABS = { rewards: 'Rewards', brands: 'Brands', categories: 'Categories' } as const;
+const TABS = {
+  rewards: 'Rewards',
+  campaigns: 'Campaigns',
+  brands: 'Brands',
+  categories: 'Categories',
+} as const;
 type Tab = keyof typeof TABS;
 
 export default async function BenefitRewardsPage({
@@ -39,6 +45,8 @@ export default async function BenefitRewardsPage({
       </nav>
       {tab === 'rewards' ? (
         <Rewards desk={d} can={can} openNew={sp.new === '1' && can.create} />
+      ) : tab === 'campaigns' ? (
+        <Campaigns rows={d.campaigns} can={can} />
       ) : tab === 'brands' ? (
         <Brands rows={d.brands} can={can} />
       ) : (

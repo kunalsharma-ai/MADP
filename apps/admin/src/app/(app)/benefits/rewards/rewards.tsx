@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import {
   BENEFIT_DELIVERY_LABELS,
-  worthText,
+  BENEFIT_OFFER_LABELS,
+  offerBig,
   type BenefitAdminReward,
   type BenefitDesk,
   type BenefitRewardState,
@@ -15,11 +16,12 @@ import { DownloadMenu } from '@/components/files';
 import { SmallModal } from '@/components/small-modal';
 import { Toggle } from '@/components/toggle';
 import { Badge, Card, CardHeader, EmptyState, Table, btn, fmt, fmtDate, input, pill } from '@/components/ui';
-import { RewardState, STATE_LABEL, useDo, type Can } from '../lib';
+import { RewardState, STATE_LABEL, audienceWords, useDo, type Can } from '../lib';
+import { OfferCard } from '../look';
 import { Codes } from './codes';
 import { RewardForm, valuesOf } from './reward-form';
 
-const SHOW = ['all', 'live', 'out', 'scheduled', 'off', 'ended', 'archived'] as const;
+const SHOW = ['all', 'live', 'scheduled', 'draft', 'off', 'out', 'ended', 'archived'] as const;
 
 export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; openNew: boolean }) {
   const [show, setShow] = useState<(typeof SHOW)[number]>('all');
@@ -59,11 +61,16 @@ export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; o
                 { key: 'title', label: 'Reward' },
                 { key: 'brand', label: 'Brand' },
                 { key: 'category', label: 'Category' },
+                { key: 'offer', label: 'Kind' },
                 { key: 'delivery', label: 'Delivered as' },
                 { key: 'worth', label: 'Worth' },
                 { key: 'points', label: 'Points', type: 'number' },
                 { key: 'left', label: 'Left', type: 'number' },
-                { key: 'given', label: 'Given', type: 'number' },
+                { key: 'given', label: 'Issued', type: 'number' },
+                { key: 'viewed', label: 'Viewed', type: 'number' },
+                { key: 'used', label: 'Marked as used', type: 'number' },
+                { key: 'confirmed', label: 'Used at the shop', type: 'number' },
+                { key: 'audience', label: 'For' },
                 { key: 'state', label: 'State' },
                 { key: 'to', label: 'Until', type: 'date' },
               ]}
@@ -71,18 +78,23 @@ export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; o
                 title: r.title,
                 brand: r.brandName,
                 category: r.categoryName,
+                offer: BENEFIT_OFFER_LABELS[r.offer ?? 'deal'],
                 delivery: BENEFIT_DELIVERY_LABELS[r.delivery],
-                worth: worthText(r.worth ?? null),
+                worth: offerBig({ offer: r.offer ?? 'deal', percent: r.percent ?? null }, r.worth),
                 points: r.points,
                 left: r.stockNow.left,
-                given: r.stockNow.given,
+                given: r.stockNow.issued,
+                viewed: r.stockNow.viewed,
+                used: r.stockNow.used,
+                confirmed: r.stockNow.confirmed,
+                audience: audienceWords(r.audience, desk),
                 state: STATE_LABEL[r.state],
                 to: r.to ?? null,
               }))}
             />
             {can.create ? (
               <button type="button" className={btn.primary} onClick={() => setEdit('new')}>
-                Add a reward
+                New gift card or voucher
               </button>
             ) : null}
           </span>
@@ -117,21 +129,44 @@ export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; o
             return (
               <tr key={r.rewardId}>
                 <td className="px-5 py-2.5">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    {r.title}
-                    {r.featured ? <Badge tone="accent">Featured</Badge> : null}
-                    {r.prizeOnly ? <Badge>Prize only</Badge> : null}
-                    {r.affiliate ? <Badge>Affiliate</Badge> : null}
-                  </span>
-                  <span className="text-fg-3">
-                    {[
-                      r.brandName,
-                      r.categoryName,
-                      worthText(r.worth ?? null),
-                      BENEFIT_DELIVERY_LABELS[r.delivery],
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                  <span className="flex items-center gap-3">
+                    <span className="w-24 shrink-0">
+                      <OfferCard
+                        small
+                        look={{
+                          title: r.title,
+                          offer: r.offer ?? 'deal',
+                          percent: r.percent ?? null,
+                          minSpend: null,
+                          maxOff: null,
+                          currency: r.currency ?? 'INR',
+                          worth: r.worth ?? null,
+                          art: r.art ?? 'gift',
+                          colors: r.colors ?? ['#FF4F7B', '#8D1168'],
+                          pictureId: r.pictureId ?? null,
+                          tag: 'none',
+                          brand: null,
+                        }}
+                      />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="flex flex-wrap items-center gap-1.5 font-medium">
+                        {r.title}
+                        {r.featured ? <Badge tone="accent">Featured</Badge> : null}
+                        {r.prizeOnly ? <Badge>Prize only</Badge> : null}
+                        {r.affiliate ? <Badge>Affiliate</Badge> : null}
+                      </span>
+                      <span className="text-fg-3">
+                        {[
+                          r.brandName,
+                          r.categoryName,
+                          BENEFIT_OFFER_LABELS[r.offer ?? 'deal'],
+                          BENEFIT_DELIVERY_LABELS[r.delivery],
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </span>
                   </span>
                 </td>
                 <td className="num px-5 py-2.5 font-semibold">{r.points ? fmt(r.points) : 'Free'}</td>
@@ -140,11 +175,14 @@ export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; o
                     {r.stockNow.left === null ? 'No limit' : `${fmt(r.stockNow.left)} left`}
                   </span>
                   <span className="block text-[12px] text-fg-3">
-                    {fmt(r.stockNow.given)} given
+                    {fmt(r.stockNow.issued)} issued · {fmt(r.stockNow.viewed)} viewed ·{' '}
+                    {fmt(r.stockNow.confirmed)} used at the shop
+                    {r.stockNow.reserved ? ` · ${fmt(r.stockNow.reserved)} reserved` : ''}
                     {r.stockNow.expired ? ` · ${fmt(r.stockNow.expired)} ran out unused` : ''}
                   </span>
                 </td>
                 <td className="px-5 py-2.5">
+                  <span className="block max-w-44">{audienceWords(r.audience, desk)}</span>
                   {r.countries?.length ? (
                     <span className="flex flex-wrap gap-1" title={r.countries.map(countryName).join(', ')}>
                       {r.countries.slice(0, 6).map((c) => (
@@ -154,7 +192,7 @@ export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; o
                       <span className="sr-only">{r.countries.map(countryName).join(', ')}</span>
                     </span>
                   ) : (
-                    'Everywhere'
+                    <span className="text-fg-3">Everywhere</span>
                   )}
                 </td>
                 <td className="px-5 py-2.5">
@@ -176,7 +214,9 @@ export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; o
                       onClick={() =>
                         run(
                           () => saveBenefitRewardAction(r.rewardId, { ...valuesOf(r), on: !r.on }),
-                          r.on ? `${r.title} is off` : `${r.title} is on`,
+                          r.on
+                            ? `${r.title} is paused. What members have stays theirs.`
+                            : `${r.title} is published`,
                         )
                       }
                     />
@@ -211,7 +251,7 @@ export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; o
                         Codes<span className="sr-only"> of {r.title}</span>
                       </button>
                     ) : null}
-                    {can.manage && r.state === 'live' && !r.prizeOnly ? (
+                    {can.manage && r.state === 'live' && !r.prizeOnly && r.told == null && !r.notify?.on ? (
                       <button type="button" className={btn.ghost} onClick={() => setAsk({ r, what: 'tell' })}>
                         Tell members<span className="sr-only"> about {r.title}</span>
                       </button>
@@ -268,6 +308,7 @@ export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; o
           key={edit === 'new' ? 'new' : edit.rewardId}
           reward={edit === 'new' ? null : edit}
           desk={desk}
+          canTell={can.manage}
           onClose={() => setEdit(null)}
           onCodes={(id) => {
             setEdit(null);
@@ -283,7 +324,7 @@ export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; o
         >
           <p className="text-[13.5px] text-fg-2">
             {ask.what === 'tell'
-              ? `Every adult in SampConnect ${ask.r.countries?.length ? `in ${ask.r.countries.map(countryName).join(', ')} ` : ''}gets one notification, except those who switched such news off. This can be done once for each reward and can’t be taken back.`
+              ? `${audienceWords(ask.r.audience, desk)}${ask.r.countries?.length ? ` in ${ask.r.countries.map(countryName).join(', ')}` : ''}: each gets one notification, except those who switched such news off. This can be done once for each reward and can’t be taken back.`
               : 'It leaves the shop, the scratch cards and the wheels at once. People who have it keep it. You can restore it later.'}
           </p>
           <div className="mt-5 flex justify-end gap-2">

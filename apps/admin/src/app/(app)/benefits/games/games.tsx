@@ -1,14 +1,27 @@
 'use client';
 
 import { useState } from 'react';
-import type { BenefitAdminGame, BenefitDesk } from '@madp/contracts';
+import { partArt, partWins, type BenefitAdminGame, type BenefitDesk } from '@madp/contracts';
 import { saveBenefitGameAction, stepBenefitAction } from '@/app/benefit-actions';
 import { DownloadMenu } from '@/components/files';
 import { Toggle } from '@/components/toggle';
 import { Badge, Card, CardHeader, EmptyState, btn, fmt, fmtDate } from '@/components/ui';
-import { RewardState, STATE_LABEL, useDo, type Can } from '../lib';
+import { RewardState, STATE_LABEL, audienceWords, useDo, type Can } from '../lib';
 import { GameForm, gameValues } from './game-form';
-import { Wheel } from './wheel';
+import { Wheel } from '../look';
+
+/** When a member gets a turn, in one line. */
+function turnWords(g: BenefitAdminGame): string {
+  const every = { day: 'day', week: 'week', month: 'month' }[g.every ?? 'day'];
+  const base = {
+    milestone: `A turn ${g.again ? 'for every' : 'once at'} ${fmt(g.points)} points earned. No points are taken.`,
+    points: `One turn costs ${fmt(g.points)} points`,
+    free: `One free turn every ${every}`,
+    activity: `One turn on a day with ${fmt(g.needs)} finished activities`,
+    campaign: `${fmt(g.bonus)} free turns for everybody, once`,
+  }[g.turn ?? 'milestone'];
+  return g.bonus && g.turn !== 'campaign' ? `${base}, and ${fmt(g.bonus)} bonus turns once` : base;
+}
 
 export function Games({ desk, can }: { desk: BenefitDesk; can: Can }) {
   const [edit, setEdit] = useState<BenefitAdminGame | 'scratch' | 'wheel' | null>(null);
@@ -76,11 +89,7 @@ export function Games({ desk, can }: { desk: BenefitDesk; can: Can }) {
             <Card key={g.gameId}>
               <CardHeader
                 title={`${g.emoji} ${g.title}`}
-                hint={
-                  g.turn === 'milestone'
-                    ? `A turn ${g.again ? 'for every' : 'once at'} ${fmt(g.points)} points earned. No points are taken.`
-                    : `One turn costs ${fmt(g.points)} points`
-                }
+                hint={turnWords(g)}
                 action={
                   <span className="flex items-center gap-2">
                     <RewardState state={g.state} />
@@ -104,7 +113,21 @@ export function Games({ desk, can }: { desk: BenefitDesk; can: Can }) {
               />
               <div className="flex flex-wrap items-start gap-5 px-5 py-4">
                 {g.kind === 'wheel' ? (
-                  <Wheel parts={g.parts.filter((p) => p.on)} size={150} />
+                  <Wheel
+                    size={170}
+                    parts={g.parts
+                      .filter((p) => p.on)
+                      .map((p) => ({
+                        label: p.label,
+                        color: p.color ?? '#4F46E5',
+                        art: partArt({
+                          art: p.art ?? null,
+                          points: p.points ?? 0,
+                          prize: partWins({ rewardId: p.rewardId ?? null, points: p.points }),
+                        }),
+                        picture: p.pictureId ? `/benefits/picture/${p.pictureId}` : null,
+                      }))}
+                  />
                 ) : (
                   <div
                     aria-hidden
@@ -147,6 +170,7 @@ export function Games({ desk, can }: { desk: BenefitDesk; can: Can }) {
                 <span>
                   <strong className="num">{fmt(g.wins)}</strong> won something
                 </span>
+                <span>For: {audienceWords(g.audience, desk)}</span>
                 {g.to ? <Badge>until {fmtDate(g.to)}</Badge> : null}
                 <span className="ml-auto flex gap-1">
                   {g.archivedAt ? (

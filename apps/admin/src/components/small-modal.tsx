@@ -16,7 +16,7 @@ export function SmallModal({
   onClose: () => void;
   children: ReactNode;
   /** For a longer form with two columns. */
-  wide?: boolean;
+  wide?: boolean | 'xl';
 }) {
   const box = useRef<HTMLDivElement>(null);
   // Escape only reaches the dialog when the focus is inside it: at the start, and after a button in it went away.
@@ -44,7 +44,7 @@ export function SmallModal({
         onClick={onClose}
       />
       <div
-        className={`pop-in relative max-h-[90vh] w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} overflow-y-auto rounded-3xl border border-border bg-surface p-5 shadow-2xl`}
+        className={`pop-in relative max-h-[90vh] w-full ${wide === 'xl' ? 'max-w-6xl' : wide ? 'max-w-4xl' : 'max-w-lg'} overflow-y-auto rounded-3xl border border-border bg-surface p-5 shadow-2xl`}
       >
         <div className="mb-3 flex items-start gap-2">
           <h2 className="flex-1 text-[16px] font-bold text-fg">{title}</h2>

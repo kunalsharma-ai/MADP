@@ -10,6 +10,7 @@ import type {
   BenefitEarning,
   BenefitSettings,
   SaveBenefitBrand,
+  SaveBenefitCampaign,
   SaveBenefitCategory,
   SaveBenefitGame,
   SaveBenefitReward,
@@ -44,7 +45,9 @@ export const saveBenefitRewardAction = async (id: string | null, v: SaveBenefitR
   call<BenefitDesk>(how(id), at('rewards', id), v);
 export const saveBenefitGameAction = async (id: string | null, v: SaveBenefitGame) =>
   call<BenefitDesk>(how(id), at('games', id), v);
-export const dropBenefitAction = async (kind: 'categories' | 'brands', id: string) =>
+export const saveBenefitCampaignAction = async (id: string | null, v: SaveBenefitCampaign) =>
+  call<BenefitDesk>(how(id), at('campaigns', id), v);
+export const dropBenefitAction = async (kind: 'categories' | 'brands' | 'campaigns', id: string) =>
   call<BenefitDesk>('DELETE', at(kind, id));
 export const orderBenefitsAction = async (kind: 'category' | 'reward', ids: string[]) =>
   call<BenefitDesk>('PUT', `/${kind}-order`, { ids });
@@ -74,6 +77,10 @@ export const decideBenefitAction = async (
   id: string,
   v: { decision: 'deliver' | 'refuse'; note: string; code?: string },
 ) => call<{ state: string }>('POST', `/orders/${seg(id)}/decide`, v);
+export const answerBenefitAction = async (id: string, answer: string) =>
+  call<{ ok: true }>('POST', `/orders/${seg(id)}/help`, { answer });
+export const confirmBenefitsAction = async (refs: string[]) =>
+  call<{ counted: number }>('POST', '/confirm', { refs });
 export const benefitConversionsAction = async (clicks: string[]) =>
   call<{ counted: number }>('POST', '/conversions', { clicks });
 
