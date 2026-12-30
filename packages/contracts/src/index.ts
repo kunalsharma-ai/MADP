@@ -37,6 +37,7 @@ export * from './sections.js';
 export * from './users.js';
 export * from './connect.js';
 export * from './connect-posts.js';
+export * from './connect-news.js';
 export * from './connect-access.js';
 export * from './connect-security.js';
 export * from './library.js';

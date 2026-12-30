@@ -576,6 +576,14 @@ const DEFS = [
     actions: { view: ['connect.read'], manage: ['connect.manage'] },
   },
   {
+    key: 'connect_news',
+    group: 'SampConnect',
+    label: 'SampConnect Daily News',
+    paths: ['/connect/news', '/connect/news/sources', '/connect/news/stories'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
     key: 'connect_profiles',
     group: 'SampConnect',
     label: 'SampConnect profiles',

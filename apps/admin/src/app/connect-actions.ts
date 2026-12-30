@@ -2,6 +2,12 @@
 
 import { revalidatePath } from 'next/cache';
 import type {
+  CnItemChange,
+  CnSourceAdd,
+  CnStoryChange,
+  CnStorySave,
+  CnTried,
+  CnTry,
   ConnectAttributeSave,
   ConnectBadgeSave,
   ConnectConnectionSave,
@@ -95,6 +101,22 @@ export const startPostFileAction = async (b: CpMediaStart) =>
 export const finishPostFileAction = async (id: string) =>
   change<{ mediaId: string }>('POST', `${POSTS}/media/${seg(id)}/finish`);
 export const removeCommentAction = async (id: string) => change('DELETE', `${POSTS}/comments/${seg(id)}`);
+
+const NEWS = 'news';
+export const saveNewsAction = async (id: string | null, b: CnStorySave) =>
+  change(id ? 'PUT' : 'POST', `${NEWS}/own${id ? `/${seg(id)}` : ''}`, b);
+export const changeNewsAction = async (id: string, b: CnStoryChange) =>
+  change('PATCH', `${NEWS}/own/${seg(id)}`, b);
+export const deleteNewsAction = async (id: string) => change('DELETE', `${NEWS}/own/${seg(id)}`);
+export const readNewsAction = async () => change('POST', `${NEWS}/run`);
+export const tryNewsFeedAction = async (b: CnTry) => change<CnTried>('POST', `${NEWS}/try`, b);
+export const addNewsSourceAction = async (b: CnSourceAdd) => change('POST', `${NEWS}/sources`, b);
+export const switchNewsSourceAction = async (id: string, on: boolean) =>
+  change('PATCH', `${NEWS}/sources/${seg(id)}`, { on });
+export const dropNewsSourceAction = async (id: string) => change('DELETE', `${NEWS}/sources/${seg(id)}`);
+export const changeNewsItemAction = async (id: string, b: CnItemChange) =>
+  change('PATCH', `${NEWS}/stories/${seg(id)}`, b);
+
 /** Reads only, when the admin opens the comments: each look is in the audit log. */
 export async function postCommentsAction(
   id: string,

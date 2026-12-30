@@ -288,6 +288,21 @@ function fakeConnect() {
         return send(200, { items: [], total: 0, pages: 1, counts: { all: 0 } });
       return send(200, { postId: HEX, state: json.when === 'draft' ? 'draft' : 'published' });
     }
+    if (/^news(\/|$)/.test(p) && !ctl.old) {
+      const at = p.replace(/^news\/?/, '').split('?')[0]!;
+      if (!at || at.startsWith('sources')) return send(200, { on: true, sources: [] });
+      if (at === 'try') return send(200, { n: 1, dated: 1, items: [] });
+      if (at === 'own/pictures') return send(200, { id: HEX });
+      if (at === `own/pictures/${HEX}`) {
+        res.writeHead(200, { 'content-type': 'image/png' });
+        return res.end('png');
+      }
+      if (at === 'stories') return send(200, []);
+      if (at === 'own' && req.method === 'GET') return send(200, { items: [], total: 0, counts: { all: 0 } });
+      if (at.startsWith('own'))
+        return send(200, { id: HEX, state: json.when === 'draft' ? 'draft' : 'published' });
+      return send(200, { ok: true });
+    }
     if (p === 'jobs/settings' && !ctl.old) {
       if (req.method === 'PATCH') Object.assign(jobSettings, json);
       return send(200, jobSettings);
@@ -1962,6 +1977,100 @@ describe('Connect, run from MADP', () => {
         after: { videoMaxMb: 200 },
         reason: REASON,
       });
+      sc.ctl.old = true;
+      try {
+        expect((await call('get', at()).expect(409)).body.message).toMatch(/newest build/);
+      } finally {
+        sc.ctl.old = false;
+      }
+    });
+  });
+
+  describe('daily news', () => {
+    const at = (path = '') => `/news${path}`;
+    const HEX = 'c'.repeat(24);
+    const story = {
+      title: 'A room opens',
+      text: 'Secret launch words',
+      lang: 'en',
+      cats: ['world'],
+      when: 'now',
+    };
+
+    it('is written, changed and deleted by who may manage SampConnect, and logged without the text', async () => {
+      await call('get', at('/own?page=2'), undefined, 'manager').expect(200);
+      expect(sc.calls.at(-1)!.path).toMatch(/news\/own\?.*page=1/);
+      await call('post', at('/own'), story, 'manager').expect(403);
+      expect((await call('post', at('/own'), story).expect(200)).body.id).toBe(HEX);
+      expect(sc.calls.at(-1)).toMatchObject({
+        method: 'POST',
+        body: { title: 'A room opens', countries: [] },
+      });
+      const log = await audit('connect.news.written');
+      expect(log).toMatchObject({ target_id: HEX, after: { state: 'published', title: 'A room opens' } });
+      expect(JSON.stringify(log)).not.toContain('Secret launch');
+      for (const bad of [{ title: 'Hi' }, { cats: [] }, { link: 'javascript:alert(1)' }, { when: 'soon' }])
+        await call('post', at('/own'), { ...story, ...bad }).expect(400);
+      await call('put', at(`/own/${HEX}`), { ...story, when: 'draft' }).expect(200);
+      await call('patch', at(`/own/${HEX}`), { hidden: true }).expect(200);
+      expect(await audit('connect.news.changed')).toMatchObject({ after: { hidden: true } });
+      await call('delete', at(`/own/${HEX}`), undefined, 'manager').expect(403);
+      await call('delete', at(`/own/${HEX}`)).expect(200);
+      expect(await audit('connect.news.deleted')).toMatchObject({ target_id: HEX });
+    });
+
+    it('takes one small picture and gives it back', async () => {
+      const send = (who: string, bytes: Buffer, q = '?w=10&h=8') =>
+        call('post', at(`/own/pictures${q}`), undefined, who)
+          .set('content-type', 'application/octet-stream')
+          .send(bytes);
+      await send('manager', Buffer.from('x')).expect(403);
+      await send('super', Buffer.from('x'), '').expect(400);
+      await send('super', Buffer.alloc(900 * 1024 + 1)).expect(413);
+      expect((await send('super', Buffer.from([0, 255, 7])).expect(200)).body).toEqual({ id: HEX });
+      expect(sc.calls.at(-1)).toMatchObject({ method: 'POST', body: Buffer.from([0, 255, 7]) });
+      const r = await call('get', at(`/own/pictures/${HEX}`)).expect(200);
+      expect(r.headers).toMatchObject({ 'content-type': 'image/png', 'x-content-type-options': 'nosniff' });
+    });
+
+    it('switches sources, and adds one only when its terms were read', async () => {
+      const source = {
+        name: 'Demo Paper',
+        feed: 'https://news.example.invalid/rss',
+        home: 'https://news.example.invalid/',
+        lang: 'en',
+        category: 'world',
+        licence: 'CC BY 4.0',
+        terms: 'https://news.example.invalid/terms',
+      };
+      await call('get', at(), undefined, 'manager').expect(200);
+      await call('patch', at('/sources/gv-en'), { on: false }, 'manager').expect(403);
+      await call('patch', at('/sources/gv-en'), { on: false }).expect(200);
+      expect(await audit('connect.news.source_switched')).toMatchObject({
+        target_id: 'gv-en',
+        after: { on: false },
+      });
+      await call('post', at('/sources'), source).expect(400);
+      await call('post', at('/sources'), {
+        ...source,
+        termsRead: true,
+        feed: 'http://news.example.invalid/',
+      }).expect(400);
+      await call('post', at('/sources'), { ...source, termsRead: true }).expect(200);
+      expect(await audit('connect.news.source_added')).toMatchObject({
+        after: { name: 'Demo Paper', termsRead: true },
+      });
+      await call('delete', at('/sources/own-demo-paper')).expect(200);
+      await call('post', at('/try'), { feed: source.feed, lang: 'en', category: 'world' }).expect(200);
+      await call('post', at('/run')).expect(200);
+      await call('patch', at('/stories/abc_1'), { hidden: true }).expect(200);
+      expect(await audit('connect.news.story_set')).toMatchObject({
+        target_id: 'abc_1',
+        after: { hidden: true },
+      });
+    });
+
+    it('says so when SampConnect is older', async () => {
       sc.ctl.old = true;
       try {
         expect((await call('get', at()).expect(409)).body.message).toMatch(/newest build/);
