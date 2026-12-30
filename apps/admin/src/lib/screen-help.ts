@@ -480,6 +480,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Filter by status, language, genre, age or licence, or search a title, an author or an ISBN.',
       'Tick some books and choose what to do with them. A book that misses something stays where it is, and the reason is shown.',
       'Open a book to change its details, its cover or its file. Bookmarks, notes and reading places are kept.',
+      'In “Look inside”, open a chapter to write its key points, words to know and a question. Readers see them below the chapter.',
     ],
   },
   '/library/upload': {
