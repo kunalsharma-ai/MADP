@@ -411,7 +411,7 @@ export function LiveForm({ view, on, ro }: { view: ConnectLive; on: boolean; ro:
         type="number"
         min={key === 'awayMinutes' ? 5 : 1}
         max={max}
-        className={`${input} num mt-1 max-w-40`}
+        className={`${input} num mt-1.5 block max-w-40`}
         disabled={ro}
         value={d[key] || ''}
         onChange={(e) => set({ [key]: Number(e.target.value) })}
