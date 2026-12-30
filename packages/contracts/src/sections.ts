@@ -463,6 +463,15 @@ const DEFS = [
     actions: { view: ['support.read'], edit: ['support.reply'] },
   },
   {
+    // One message to all members of a panel: only for admins somebody gives this right.
+    key: 'connect_broadcast',
+    group: 'Support',
+    label: 'SampConnect message to everybody',
+    paths: ['/connect-support/everybody'],
+    scope: 'brand',
+    actions: { view: ['connect.manage'], create: ['connect.manage'], delete: ['connect.manage'] },
+  },
+  {
     // What members write to the Grievance Officer: not for every support agent.
     key: 'connect_grievances',
     group: 'Support',

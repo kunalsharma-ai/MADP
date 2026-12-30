@@ -178,7 +178,11 @@ function fakeConnect() {
     waiting: true,
     unread: 1,
     last: { from: 'member', text: 'Where are my points?', at: AT },
+    waitingSince: AT,
+    late: panel === 'mfr',
+    assignedTo: null as string | null,
   }));
+  const broadcasts: Record<string, unknown>[] = [];
   const stateOf = (p: Person) =>
     !p.active ? 'off' : p.audience === 'teen' ? (p.guardianConsentAt ? 'teen' : 'guardian') : 'waiting';
   const jobSettings: Record<string, unknown> = { enabled: true, cv: true, maxFileMb: 3, postsPerDay: 5 };
@@ -424,12 +428,18 @@ function fakeConnect() {
         total: items.length,
         page: 1,
         limit: 30,
-        counts: { waiting: 1, open: 1, closed: 0 },
+        counts: { waiting: 1, late: 1, open: 1, closed: 0 },
       });
     }
-    if ((m = /^support\/([^/?]+)(\/messages|\/files\/[\w-]+)?$/.exec(p))) {
+    if (
+      (m = /^support\/([^/?]+)(\/messages(?:\/\w+\/(?:reaction|vote))?|\/files(?:\/[\w-]+|\?name=.*))?$/.exec(
+        p,
+      ))
+    ) {
       const chat = support.find((c) => c.chatId === decodeURIComponent(m![1]!));
       if (!chat) return no(404, 'Chat not found');
+      if (m[2]?.startsWith('/files?'))
+        return send(200, { fileId: '0123456789', name: 'demo.txt', size: 4, mimeType: 'text/plain' });
       if (m[2]?.startsWith('/files')) {
         res.writeHead(200, {
           'content-type': 'image/png',
@@ -437,7 +447,11 @@ function fakeConnect() {
         });
         return res.end('png');
       }
-      if (req.method === 'PATCH') return send(200, json);
+      if (req.method === 'PATCH') {
+        // as SampConnect keeps it
+        if (json.assignedTo !== undefined) chat.assignedTo = json.assignedTo && `madp:${json.assignedTo}`;
+        return send(200, json);
+      }
       if (m[2]) return send(200, { messageId: 'x' });
       return send(200, {
         ...chat,
@@ -448,6 +462,39 @@ function fakeConnect() {
           { messageId: '2', from: 'team', by: ctl.answeredBy, text: 'Today.', file: null, at: AT },
         ],
       });
+    }
+    if (p === 'support-broadcasts/audience')
+      return send(200, {
+        total: 2 * json.panels.length,
+        panels: Object.fromEntries(json.panels.map((x: string) => [x, 2])),
+      });
+    if (p.startsWith('support-broadcasts/files?'))
+      return send(200, { fileId: 'demo-file-1', name: 'demo.png', size: 4, mimeType: 'image/png' });
+    if (p === 'support-broadcasts') {
+      const b = {
+        broadcastId: `demo-broadcast-${broadcasts.length + 1}`,
+        panels: json.panels,
+        text: json.text,
+        file: null,
+        link: json.link ?? null,
+        status: 'sending',
+        total: 2 * json.panels.length,
+        reached: 0,
+        by: `madp:${req.headers['x-madp-actor']}`,
+        at: AT,
+        finishedAt: null,
+        withdrawnAt: null,
+      };
+      broadcasts.push(b);
+      return send(200, b);
+    }
+    if (p.startsWith('support-broadcasts?'))
+      return send(200, { items: broadcasts, total: broadcasts.length, page: 1, limit: 20 });
+    if ((m = /^support-broadcasts\/([\w-]+)(\/take-back)?$/.exec(p))) {
+      const b = broadcasts.find((x) => x.broadcastId === m![1]);
+      if (!b) return no(404, 'Not found');
+      if (m[2]) b.status = 'withdrawing';
+      return send(200, b);
     }
     return no(404, 'Not found');
   });
@@ -1904,6 +1951,86 @@ describe('Connect, run from MADP', () => {
       expect(f.headers['content-type']).toBe('image/png');
       expect(f.headers['content-disposition']).toContain('my%20screen.png');
       expect((await audit('connect.support.file')).target_id).toBe('mfr:demo-mfr');
+    });
+
+    it('is given to an admin who may answer, and to nobody else', async () => {
+      const chat = await ask('get', MINE, 'support', 'all');
+      const me = chat.body.me as string;
+      expect(chat.body.team.map((x: { id: string }) => x.id)).toContain(me);
+      expect(chat.body.late).toBe(true);
+      expect((await ask('patch', MINE, 'support', 'mfr', { assignedTo: me })).status).toBe(200);
+      expect((await audit('connect.support.assign')).target_id).toBe('mfr:demo-mfr');
+      expect((await ask('get', MINE, 'support', 'mfr')).body.assignedTo.id).toBe(me);
+      const other = (await sql.query(`select id from admin_user where email = 'c.manager@example.invalid'`))
+        .rows[0].id;
+      expect((await ask('patch', MINE, 'support', 'mfr', { assignedTo: other })).status).toBe(403);
+      expect((await ask('patch', MINE, 'support', 'mfr', {})).status).toBe(400);
+      await ask('get', '?who=me&state=late', 'support', 'mfr');
+      expect(sc.calls.at(-1)!.path).toContain(`assignedTo=${me}`);
+      expect((await ask('get', '/count', 'support', 'mfr')).body).toEqual({ waiting: 1, late: 1 });
+    });
+
+    it('takes a file of up to 1 MB, a reaction and an answer to a poll', async () => {
+      const file = (bytes: Buffer, name = 'demo.txt') =>
+        request(t.server)
+          .post(`/api/v1/connect/support${MINE}/files?name=${name}`)
+          .set('authorization', `Bearer ${tok.support}`)
+          .set('x-madp-brand', 'mfr')
+          .set('content-type', 'application/octet-stream')
+          .send(bytes);
+      const f = await file(Buffer.from('demo'));
+      expect(f.status, JSON.stringify(f.body)).toBe(200);
+      expect((await file(Buffer.alloc(1_048_577))).status).toBe(413);
+      const reply = { clientId: 'demo-client-2', fileId: f.body.fileId };
+      expect((await ask('post', `${MINE}/reply`, 'support', 'mfr', reply)).status).toBe(200);
+      expect(sc.calls.at(-1)!.body).toMatchObject({ fileId: '0123456789', text: '' });
+      const put = (path: string, body: object) =>
+        call('put', `/support${MINE}/messages/01234567/${path}`, body, 'support').set('x-madp-brand', 'mfr');
+      expect((await put('reaction', { emoji: '👍' })).status).toBe(200);
+      expect((await put('reaction', { emoji: 'words' })).status).toBe(400);
+      expect((await put('vote', { options: [0] })).status).toBe(200);
+    });
+  });
+
+  describe('a message to everybody', () => {
+    const ask = (method: 'get' | 'post', path: string, who: string, brand: string, body?: object) =>
+      call(method, `/broadcasts${path}`, body, who).set('x-madp-brand', brand);
+    const text = 'Demo: the new games are here.';
+
+    it('is only for admins with that right', async () => {
+      for (const [m, path] of [
+        ['get', ''],
+        ['post', ''],
+        ['post', '/audience'],
+      ] as const)
+        expect((await ask(m, path, 'support', 'mfr', { panels: ['mfr'], text })).status).toBe(403);
+    });
+
+    it('is counted first, sent once to the panels chosen, and audited without the words', async () => {
+      const n = await ask('post', '/audience', 'super', 'all', { panels: ['t2o', 'mfr'] });
+      expect(n.body, JSON.stringify(n.body)).toEqual({ total: 4, panels: { t2o: 2, mfr: 2 } });
+      expect((await ask('post', '/audience', 'super', 'mfr', { panels: ['t2o'] })).status).toBe(403);
+      const body = { clientId: 'demo-client-3', panels: ['t2o', 'mfr'], text };
+      const bad = { ...body, link: { url: 'http://example.com' } };
+      expect((await ask('post', '', 'super', 'all', bad)).status).toBe(400);
+      expect((await ask('post', '', 'super', 'all', { ...body, text: 'Hi {name}' })).status).toBe(422);
+      const r = await ask('post', '', 'super', 'all', { ...body, link: { url: 'https://example.com/' } });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      expect(sc.calls.at(-1)!.body).toMatchObject({ link: { url: 'https://example.com/', label: 'Open' } });
+      const row = await audit('connect.broadcast.send');
+      expect(row.target_id).toBe(r.body.broadcastId);
+      expect(JSON.stringify(row)).not.toContain('new games');
+    });
+
+    it('is taken back only by who works on all its panels', async () => {
+      const list = await ask('get', '', 'super', 'mfr');
+      expect(list.body.items[0]).toMatchObject({ panels: ['t2o', 'mfr'], mine: false });
+      const id = list.body.items[0].broadcastId;
+      expect((await ask('post', `/${id}/take-back`, 'super', 'mfr')).status).toBe(403);
+      expect((await ask('get', `/${id}`, 'super', 'mho')).status).toBe(403);
+      const r = await ask('post', `/${id}/take-back`, 'super', 'all');
+      expect(r.body.status).toBe('withdrawing');
+      expect((await audit('connect.broadcast.take_back')).target_id).toBe(id);
     });
   });
 });
