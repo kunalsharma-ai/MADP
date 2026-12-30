@@ -195,7 +195,35 @@ function fakeConnect() {
   const broadcasts: Record<string, unknown>[] = [];
   const stateOf = (p: Person) =>
     !p.active ? 'off' : p.audience === 'teen' ? (p.guardianConsentAt ? 'teen' : 'guardian') : 'waiting';
-  const jobSettings: Record<string, unknown> = { enabled: true, cv: true, maxFileMb: 3, postsPerDay: 5 };
+  const jobSettings: Record<string, unknown> = {
+    enabled: true,
+    posting: true,
+    discovery: true,
+    applications: true,
+    comments: true,
+    questions: true,
+    alerts: true,
+    review: 'marked',
+    postsPerDay: 5,
+    openJobs: 50,
+    applicationsPerDay: 30,
+    commentsPerHour: 20,
+    alertsPerDay: 3,
+    keepDays: 0,
+    offCategories: [],
+    offTypes: [],
+    offExperience: [],
+    offCurrencies: [],
+  };
+  const jobCompany = {
+    companyId: 'demo-company-1',
+    name: 'Demo company',
+    website: 'https://company.example.invalid',
+    by: { userId: 'demo-poster', name: 'Demo Member' },
+    openJobs: 1,
+    verified: false,
+    createdAt: AT,
+  };
   const HEX = 'c'.repeat(24);
   const postSettings: Record<string, unknown> = { enabled: true, comments: true, videoMaxMb: 100 };
   const community: Record<string, unknown> = { communityId: HEX, name: 'Consumer', groups: ['g1'], posts: 0 };
@@ -213,6 +241,9 @@ function fakeConnect() {
     comments: 1,
     reports: 0,
     removedReason: null,
+    marks: [],
+    featured: false,
+    verified: false,
   };
   const server = createServer(async (req, res) => {
     const raw = await readBody(req);
@@ -367,10 +398,20 @@ function fakeConnect() {
       return send(200, jobSettings);
     }
     if (p.startsWith('jobs?') && !ctl.old)
-      return send(200, { items: [job], total: 1, counts: { open: 1, closed: 0, removed: 0, reported: 0 } });
-    if ((m = /^jobs\/([\w-]+)\/(remove|restore)$/.exec(p))) {
+      return send(200, {
+        items: [job],
+        total: 1,
+        counts: { open: 1, review: 0, closed: 0, removed: 0, reported: 0 },
+      });
+    if (p.startsWith('jobs/companies?')) return send(200, { items: [jobCompany], total: 1 });
+    if (p === `jobs/companies/${jobCompany.companyId}/verify`) {
+      jobCompany.verified = json.on;
+      return send(204, undefined);
+    }
+    if ((m = /^jobs\/([\w-]+)\/(remove|restore|release|feature)$/.exec(p))) {
       if (m[1] !== job.jobId) return no(404, 'Job');
-      job.status = m[2] === 'remove' ? 'removed' : 'open';
+      if (m[2] === 'feature') job.featured = json.on;
+      else job.status = m[2] === 'remove' ? 'removed' : 'open';
       return send(204, undefined);
     }
     if (/^security(\/|\?|$)/.test(p)) {
@@ -2142,15 +2183,19 @@ describe('Connect, run from MADP', () => {
 
   describe('jobs', () => {
     it('have switches and limits a Super Admin changes, with the reason kept', async () => {
-      expect((await call('get', '/jobs/settings', undefined, 'manager').expect(200)).body.cv).toBe(true);
-      const b = { cv: false, maxFileMb: 2, reason: REASON };
+      expect((await call('get', '/jobs/settings', undefined, 'manager').expect(200)).body.review).toBe(
+        'marked',
+      );
+      const b = { review: 'all', offTypes: ['temporary'], reason: REASON };
       await call('patch', '/jobs/settings', b, 'manager').expect(403);
-      await call('patch', '/jobs/settings', { ...b, maxFileMb: 4 }).expect(400);
+      await call('patch', '/jobs/settings', { ...b, postsPerDay: 0 }).expect(400);
+      // Nobody uploads a CV any more, so there is no switch for it.
+      await call('patch', '/jobs/settings', { cv: true, reason: REASON }).expect(400);
       await call('patch', '/jobs/settings', b).expect(200);
-      expect(sc.calls.at(-1)!.body).toEqual({ cv: false, maxFileMb: 2 });
+      expect(sc.calls.at(-1)!.body).toEqual({ review: 'all', offTypes: ['temporary'] });
       expect(await audit('connect.jobs.settings')).toMatchObject({
-        before: { cv: true, maxFileMb: 3 },
-        after: { cv: false, maxFileMb: 2 },
+        before: { review: 'marked', offTypes: [] },
+        after: { review: 'all', offTypes: ['temporary'] },
         reason: REASON,
       });
     });
@@ -2167,6 +2212,31 @@ describe('Connect, run from MADP', () => {
       await call('post', '/jobs/demo-job-1/restore', { reason: REASON }).expect(200);
       expect(await audit('connect.jobs.restored')).toMatchObject({ reason: REASON });
       await call('post', '/jobs/demo-none/remove', { reason: REASON }).expect(404);
+    });
+
+    it('are put online after a check and featured, each with a reason', async () => {
+      await call('post', '/jobs/demo-job-1/release', {}).expect(400);
+      await call('post', '/jobs/demo-job-1/release', { reason: REASON }, 'manager').expect(403);
+      await call('post', '/jobs/demo-job-1/release', { reason: REASON }).expect(200);
+      expect(await audit('connect.jobs.released')).toMatchObject({ target_id: 'demo-job-1', reason: REASON });
+      await call('post', '/jobs/demo-job-1/feature', { on: true, reason: REASON }).expect(200);
+      expect(sc.calls.at(-1)!.body).toEqual({ on: true });
+      expect((await call('get', '/jobs').expect(200)).body.items[0].featured).toBe(true);
+    });
+
+    it('have companies whose tick only the team gives', async () => {
+      await call('get', '/jobs/companies', undefined, 'manager').expect(403);
+      const { items } = (await call('get', '/jobs/companies').expect(200)).body;
+      expect(items[0]).toMatchObject({ name: 'Demo company', addedBy: 'Demo Member', verified: false });
+      expect(JSON.stringify(items)).not.toContain('demo-poster');
+      const verify = '/jobs/companies/demo-company-1/verify';
+      await call('post', verify, { on: true }).expect(400);
+      await call('post', verify, { on: true, reason: REASON }).expect(200);
+      expect(await audit('connect.jobs.company_verified')).toMatchObject({
+        target_id: 'demo-company-1',
+        reason: REASON,
+      });
+      expect((await call('get', '/jobs/companies').expect(200)).body.items[0].verified).toBe(true);
     });
   });
 

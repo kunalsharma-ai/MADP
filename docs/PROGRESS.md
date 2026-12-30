@@ -141,8 +141,8 @@ Asked for and approved by Kunal on 29 Dec 2026. Needs the SampConnect build with
   alone sees them until they open a line. Survey and health answers never go.
 - **Profiles tab**: switches for badges, own words and title checks; the Network's tabs and filters; the lists of attributes and
   badges; titles to check.
-- **Jobs tab**: seven switches, five limits, the list of jobs (open, reported, closed, taken down), take down and bring back
-  with a reason. MADP sees how many applied, never who, and never a CV.
+- **Jobs tab**: the switches and limits, which new jobs are checked first, what a job can be, the list of jobs (open, to check, reported, closed, taken down), put online, feature, take down and bring back
+  with a reason, and the companies with their verified tick. MADP sees how many applied, never who or what they wrote.
 - Every change is in the audit log with its reason. Tests: `apps/api/test/connect.test.ts`; the tabs were checked in a browser against
   a local SampConnect with DEMO data.
 
