@@ -232,6 +232,8 @@ export const sourceIdentities = pgTable(
     dateOfBirthEnc: text('date_of_birth_enc'),
     /** Path of the member's photo on the panel's storage; the picture itself is never kept here. */
     photoPathEnc: text('photo_path_enc'),
+    /** Alternate e-mail, alternate phone and postcode: JSON {altEmail, altPhone, zip}. */
+    extraContactEnc: text('extra_contact_enc'),
     emailVerification: verificationState('email_verification').notNull().default('unverified'),
     phoneVerification: verificationState('phone_verification').notNull().default('unverified'),
     qualityScore: integer('quality_score'),
@@ -2202,6 +2204,22 @@ export const connectAccounts = pgTable(
     index('connect_account_state_idx').on(t.dataMode, t.state),
     index('connect_account_accounts_idx').using('gin', t.accounts),
   ],
+);
+
+/**
+ * Whose basic information SampConnect has. Only a hash of what was sent, to see when it changed; a member appears here
+ * once they agreed to SampConnect's terms.
+ */
+export const connectBasics = pgTable(
+  'connect_basics',
+  {
+    personId: uuid('person_id').primaryKey(),
+    dataMode: dataMode('data_mode').notNull(),
+    sentHash: text('sent_hash').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('connect_basics_checked_idx').on(t.dataMode, t.checkedAt)],
 );
 
 /** What a member (or a teen's parent) answered about Connect on a panel. The panel is where they say it. */

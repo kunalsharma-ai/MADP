@@ -2,11 +2,16 @@
 
 import { revalidatePath } from 'next/cache';
 import type {
+  ConnectAttributeSave,
+  ConnectBadgeSave,
   ConnectConnectionSave,
+  ConnectJobSettingsSave,
   ConnectPanelSave,
+  ConnectProfileSwitches,
   ConnectReportAction,
   ConnectRulesSave,
   ConnectSegmentSave,
+  ConnectTitleDecision,
 } from '@madp/contracts';
 import { api, ApiError } from '@/lib/api';
 
@@ -48,3 +53,14 @@ export const personAction = async (id: string, what: 'suspend' | 'restore', reas
   });
 export const reportAction = async (id: string, b: ConnectReportAction) =>
   change('POST', `reports/${seg(id)}/action`, b);
+export const profileSwitchesAction = async (b: ConnectProfileSwitches) =>
+  change('PATCH', 'profiles/switches', b);
+export const saveAttributeAction = async (id: string, b: ConnectAttributeSave) =>
+  change('PUT', `profiles/attributes/${seg(id)}`, b);
+export const saveBadgeAction = async (id: string, b: ConnectBadgeSave) =>
+  change('PUT', `profiles/badges/${seg(id)}`, b);
+export const titleDecisionAction = async (id: string, b: ConnectTitleDecision) =>
+  change('POST', `profiles/checks/${seg(id)}`, b);
+export const jobSettingsAction = async (b: ConnectJobSettingsSave) => change('PATCH', 'jobs/settings', b);
+export const jobAction = async (id: string, what: 'remove' | 'restore', reason: string) =>
+  change('POST', `jobs/${seg(id)}/${what}`, { reason });

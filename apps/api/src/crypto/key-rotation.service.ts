@@ -13,6 +13,7 @@ export const ENCRYPTED_COLUMNS: Record<string, string[]> = {
     'last_name_enc',
     'date_of_birth_enc',
     'photo_path_enc',
+    'extra_contact_enc',
   ],
   admin_user: ['totp_secret_enc'],
   service_client: ['secret_enc'],
