@@ -608,6 +608,14 @@ const DEFS = [
     actions: { view: ['connect.read'], manage: ['connect.manage'] },
   },
   {
+    key: 'connect_live',
+    group: 'SampConnect',
+    label: 'SampConnect LIVE NOW',
+    paths: ['/connect/live-now'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
     // What members reported, with names, photos and videos.
     key: 'connect_reports',
     group: 'SampConnect',

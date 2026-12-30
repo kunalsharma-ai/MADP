@@ -410,6 +410,13 @@ export const NAV: NavGroup[] = [
         ],
       },
       {
+        href: '/connect/live-now',
+        label: 'LIVE NOW',
+        icon: 'Radio',
+        permission: 'connect.read',
+        hint: 'Who is online: on or off, and who sees whom',
+      },
+      {
         href: '/connect/games',
         label: 'Rankings & games',
         icon: 'Trophy',

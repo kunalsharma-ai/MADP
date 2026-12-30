@@ -47,6 +47,8 @@ import {
   type ConnectRules,
   type ConnectRunView,
   type ConnectGamesSave,
+  type ConnectLive,
+  type ConnectLiveSave,
   type ConnectSection,
   type ConnectSegmentSave,
   type DataMode,
@@ -144,6 +146,10 @@ type RemoteRules = PanelRules & {
   /** Missing from a SampConnect that has no rankings yet. */
   rankingsOff?: ConnectRules['rankingsOff'];
   sectionsOffFor: Record<string, ConnectSection[]>;
+  /** Missing from a SampConnect that has no LIVE NOW yet. */
+  liveVisibility?: ConnectLive['visibility'];
+  liveAwayMinutes?: number;
+  requestsPerHour?: number;
 };
 
 export const messageOf = (e: unknown) => {
@@ -560,6 +566,26 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       (x) => !(CONNECT_GAME_SECTIONS as readonly string[]).includes(x),
     );
     return this.saveRules({ ...body, sectionsOff: [...others, ...body.sectionsOff] }, actor);
+  }
+
+  /** LIVE NOW only; every other section and rule stays as it is. Nothing of it goes to the panels. */
+  async saveLive({ on, ...body }: Omit<ConnectLiveSave, 'reason'>, actor: string) {
+    const c = await this.client();
+    const now = await c.admin<RemoteRules>(actor, 'GET', 'settings');
+    if (!liveOf(now))
+      throw new ConflictException({
+        code: 'connect_version',
+        message: 'This SampConnect has no LIVE NOW yet. Its new version has to be put live first.',
+      });
+    const others = known(now.sectionsOff).filter((x) => x !== 'live-now');
+    const after = await c.admin<RemoteRules>(actor, 'PATCH', 'settings', {
+      sectionsOff: on ? others : [...others, 'live-now'],
+      liveVisibility: body.visibility,
+      liveAwayMinutes: body.awayMinutes,
+      requestsPerHour: body.requestsPerHour,
+    });
+    const view = (r: RemoteRules) => ({ on: !r.sectionsOff.includes('live-now'), ...liveOf(r) });
+    return { before: view(now), after: view(after) };
   }
 
   async saveSegment(key: string, body: ConnectSegmentSave, actor: string) {
@@ -1535,6 +1561,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
           people: bySegment.get(x.key) ?? 0,
         })),
       rules: remote ? rulesOf(remote) : null,
+      live: remote ? liveOf(remote) : null,
       runs: runs.map((r): ConnectRunView => ({
         id: r.id,
         kind: r.kind as ConnectRunView['kind'],
@@ -1865,6 +1892,15 @@ const known = (s: string[]) => [
 ];
 /** `madp:<id>` and a bare id are the same admin. */
 export const idOf = (by: string) => by.replace(/^madp:/, '');
+
+function liveOf(r: RemoteRules): ConnectLive | null {
+  if (!r.liveVisibility || !r.liveAwayMinutes || !r.requestsPerHour) return null;
+  return {
+    visibility: r.liveVisibility,
+    awayMinutes: r.liveAwayMinutes,
+    requestsPerHour: r.requestsPerHour,
+  };
+}
 
 function rulesOf(r: RemoteRules): ConnectRules {
   return {

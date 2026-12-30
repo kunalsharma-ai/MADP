@@ -13,6 +13,7 @@ import type {
   ConnectConnectionSave,
   ConnectGamesSave,
   ConnectJobSettingsSave,
+  ConnectLiveSave,
   ConnectPanelSave,
   ConnectProfileSwitches,
   ConnectReportAction,
@@ -53,6 +54,7 @@ export const saveRulesAction = async (b: ConnectRulesSave) =>
   change<{ panels: Record<string, string | null> }>('PATCH', 'rules', b);
 export const saveGamesAction = async (b: ConnectGamesSave) =>
   change<{ panels: Record<string, string | null> }>('PUT', 'games', b);
+export const saveLiveAction = async (b: ConnectLiveSave) => change('PUT', 'live-now', b);
 export const saveSegmentAction = async (key: string, b: ConnectSegmentSave) =>
   change('PUT', `segments/${seg(key)}`, b);
 export const savePanelAction = async (panel: string, b: ConnectPanelSave) =>

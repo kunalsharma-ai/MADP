@@ -376,6 +376,16 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Remove a job with a reason. It can be restored.',
     ],
   },
+  '/connect/live-now': {
+    why: 'LIVE NOW shows members who else is online, so they can meet and connect. Here you switch it on or off and set what holds for everybody.',
+    where:
+      'Passed on to SampConnect at once; the panels need nothing. A member’s own choice (hide me, only my connections, appear offline) always wins.',
+    how: [
+      'Switch the section on or off.',
+      'Choose who finds members who chose nothing themselves, and after how long an unused screen drops out.',
+      'Write a reason and save. It counts for every panel.',
+    ],
+  },
   '/connect/games': {
     why: 'Games, Brain Arena, streaks and rankings bring members back. Here each of them, and each ranking board, has its own switch.',
     where:

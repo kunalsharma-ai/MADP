@@ -459,7 +459,7 @@ export const SECTION_ROUTES: Record<string, RouteRule> = {
   'PUT /library/template': 'library_template:edit',
   // whether SampConnect answers, and the member types: every one of its screens starts with this
   'GET /connect':
-    'connect:view connect_people:view connect_panels:view connect_posts:view connect_news:view connect_profiles:view connect_jobs:view connect_games:view connect_reports:view connect_settings:view connect_log:view',
+    'connect:view connect_people:view connect_panels:view connect_posts:view connect_news:view connect_profiles:view connect_jobs:view connect_games:view connect_live:view connect_reports:view connect_settings:view connect_log:view',
   'GET /connect/access': 'connect_access:view',
   'POST /connect/access/apply': 'connect_access:manage',
   'GET /connect/access/country-checks': 'connect_access:view',
@@ -503,6 +503,7 @@ export const SECTION_ROUTES: Record<string, RouteRule> = {
   'POST /connect/jobs/:id/remove': 'connect_jobs:manage',
   'POST /connect/jobs/:id/restore': 'connect_jobs:manage',
   'POST /connect/open': 'sampconnect:view',
+  'PUT /connect/live-now': 'connect_live:manage',
   'GET /connect/news': 'connect_news:view',
   'GET /connect/news/own': 'connect_news:view',
   'POST /connect/news/own': 'connect_news:manage',

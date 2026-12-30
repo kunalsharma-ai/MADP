@@ -7,6 +7,7 @@ import {
   CONNECT_RANKINGS,
   CONNECT_SECTIONS,
   readConnectCode,
+  type ConnectLive,
   type ConnectOverview,
   type ConnectPanelView,
   type ConnectRanking,
@@ -20,6 +21,7 @@ import {
   runAction,
   saveConnectionAction,
   saveGamesAction,
+  saveLiveAction,
   savePanelAction,
   saveRulesAction,
   saveSegmentAction,
@@ -30,7 +32,8 @@ import { AskReason, Chip, SaveBar, flip, useChange } from './parts';
 
 const RANKINGS = Object.entries(CONNECT_RANKINGS) as [ConnectRanking, string][];
 const SECTIONS = Object.entries(CONNECT_SECTIONS) as [ConnectSection, string][];
-const OTHER_SECTIONS = SECTIONS.filter(([k]) => !(CONNECT_GAME_SECTIONS as readonly string[]).includes(k));
+const OWN_SCREEN: readonly string[] = [...CONNECT_GAME_SECTIONS, 'live-now'];
+const OTHER_SECTIONS = SECTIONS.filter(([k]) => !OWN_SCREEN.includes(k));
 const GAME_HINT: Record<(typeof CONNECT_GAME_SECTIONS)[number], string> = {
   games: 'All games, alone or against somebody.',
   'brain-arena': 'Quizzes and brain training.',
@@ -277,6 +280,10 @@ export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
             <Link className="font-medium text-accent hover:underline" href="/connect/games">
               Rankings & games
             </Link>
+            . So has{' '}
+            <Link className="font-medium text-accent hover:underline" href="/connect/live-now">
+              LIVE NOW
+            </Link>
             .
           </p>
         </fieldset>
@@ -373,6 +380,122 @@ export function GamesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
               'Saved for every panel',
               clear,
             )
+          }
+        />
+      )}
+    </Card>
+  );
+}
+
+const LIVE_TO = [
+  ['everyone', 'Every adult member', 'Connected or not. Strangers can only send a connection request.'],
+  ['connections', 'Only their connections', 'Strangers see a member only if the member chose “Everyone”.'],
+] as const;
+
+/** LIVE NOW: the switch, and what holds for members who chose nothing themselves. */
+export function LiveForm({ view, on, ro }: { view: ConnectLive; on: boolean; ro: boolean }) {
+  const { pending, run } = useChange();
+  const start = { on, ...view };
+  const [d, setD] = useState(start);
+  const set = (v: Partial<typeof start>) => setD((x) => ({ ...x, ...v }));
+  const whole = (n: number, from: number, to: number) => Number.isInteger(n) && n >= from && n <= to;
+  const problem = !whole(d.awayMinutes, 5, 240)
+    ? 'A member leaves the list after 5 to 240 minutes.'
+    : !whole(d.requestsPerHour, 1, 40)
+      ? 'Between 1 and 40 requests an hour.'
+      : null;
+  const number = (key: 'awayMinutes' | 'requestsPerHour', title: string, hint: string, max: number) => (
+    <label className="block text-[13px] font-medium">
+      {title}
+      <input
+        type="number"
+        min={key === 'awayMinutes' ? 5 : 1}
+        max={max}
+        className={`${input} num mt-1 max-w-40`}
+        disabled={ro}
+        value={d[key] || ''}
+        onChange={(e) => set({ [key]: Number(e.target.value) })}
+      />
+      <span className="mt-1 block text-xs font-normal text-fg-3">{hint}</span>
+    </label>
+  );
+  return (
+    <Card>
+      <CardHeader
+        title="Who is online"
+        hint="For every panel at once. Nobody gets a notification because somebody came online, and teens are never in the list."
+      />
+      <div className="flex items-center justify-between gap-4 px-5 py-3">
+        <div>
+          <p className="text-[13.5px] font-medium">LIVE NOW is on</p>
+          <p className="text-xs text-fg-3">
+            Off: the section is gone for everybody and nobody is listed. Members keep their own choices.
+          </p>
+        </div>
+        <Toggle
+          on={d.on}
+          readOnly={ro}
+          pending={d.on !== on}
+          label="LIVE NOW is on"
+          onClick={() => set({ on: !d.on })}
+        />
+      </div>
+      <fieldset className="border-t border-border px-5 py-4" disabled={ro}>
+        <legend className="sr-only">Who finds a member there</legend>
+        <p className="mb-2 text-[13px] font-medium">Who finds a member who chose nothing</p>
+        <div className="grid gap-2 md:grid-cols-2">
+          {LIVE_TO.map(([id, title, hint]) => (
+            <label key={id} className="flex cursor-pointer gap-3 rounded-xl border border-border p-3">
+              <input
+                type="radio"
+                name="live-visibility"
+                className="mt-1"
+                checked={d.visibility === id}
+                onChange={() => set({ visibility: id })}
+              />
+              <span>
+                <span className="block text-[13px] font-medium">{title}</span>
+                <span className="block text-xs text-fg-3">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-fg-3">
+          Each member can hide, choose their connections only, or appear offline. That always wins.
+        </p>
+      </fieldset>
+      <div className="grid gap-4 border-t border-border px-5 py-4 md:grid-cols-2">
+        {number(
+          'awayMinutes',
+          'Leaves the list after so many minutes without use',
+          'SampConnect is still open but nobody touches it. Whoever closes it leaves within a minute or two.',
+          240,
+        )}
+        {number(
+          'requestsPerHour',
+          'Connection requests one member can send in an hour',
+          'Against spam, on every screen of SampConnect. The weekly limit of SampConnect holds as well.',
+          40,
+        )}
+      </div>
+      <p className="border-t border-border px-5 py-3 text-xs text-fg-3">
+        New requests can be stopped altogether in{' '}
+        <Link className="font-medium text-accent hover:underline" href="/connect/settings">
+          Settings
+        </Link>
+        . What members report is in{' '}
+        <Link className="font-medium text-accent hover:underline" href="/connect/reports">
+          Reports
+        </Link>
+        ; people who blocked each other never see each other here.
+      </p>
+      {ro ? null : (
+        <SaveBar
+          pending={pending}
+          changed={!same(d, start)}
+          problem={problem}
+          onSave={(reason, clear) =>
+            run(() => saveLiveAction({ ...d, reason }), 'Saved for every panel', clear)
           }
         />
       )}

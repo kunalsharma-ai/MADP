@@ -4,6 +4,7 @@ import {
   ConnectAutoBody,
   ConnectConnectionSave,
   ConnectGamesSave,
+  ConnectLiveSave,
   ConnectPanelSave,
   ConnectPeopleQuery,
   ConnectReasonBody,
@@ -99,6 +100,19 @@ export class ConnectController {
     const { before, after, panels } = await this.connect.saveGames(body, p.id);
     await this.log(req, 'connect.rules', { before, after, reason });
     return { panels };
+  }
+
+  /** Who is online: on or off, and what holds for members who chose nothing. */
+  @RequirePermissions('connect.manage')
+  @Put('live-now')
+  async live(
+    @Body(new ZodPipe(ConnectLiveSave)) { reason, ...body }: ConnectLiveSave,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const { before, after } = await this.connect.saveLive(body, p.id);
+    await this.log(req, 'connect.live', { before, after, reason });
+    return after;
   }
 
   @RequirePermissions('connect.manage')

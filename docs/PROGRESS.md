@@ -32,6 +32,18 @@ SampConnect build with the same change (Sampledge-Connect#489). Not deployed.
 - With an older SampConnect the screen says that the new build is needed.
 - Test: `apps/api/test/connect.test.ts`.
 
+## LIVE NOW in SampConnect (2026-12-30)
+
+Asked for and approved by Kunal on 30 Dec 2026. Needs the SampConnect build with LIVE NOW (`docs/live-now.md` there); with an
+older one the screen says so and saves nothing. The panels stay as they are. Not deployed.
+
+- **SampConnect → LIVE NOW** (`/connect/live-now`, `PUT /connect/live-now`): the section on or off, who finds members who chose
+  nothing (every adult, or only their connections), after how many unused minutes somebody leaves the list, and how many
+  connection requests one member can send in an hour. Every change needs a reason and is in the log as `connect.live`.
+- A member's own choice always wins, so nothing here can show somebody who hid themselves. Teens are never listed.
+- The right `connect_live` is new: hidden in the ready-made roles until a Super Admin ticks it.
+- Tests: `connect.test.ts` (saves only its own rules, older SampConnect, limits, log), `nav.test.ts`, `users-access.test.ts`.
+
 ## One menu section for all of SampConnect (2026-12-30)
 
 Asked for and approved by Kunal on 30 Dec 2026. Only MADP changes; the panels and SampConnect stay as they are. Not deployed.

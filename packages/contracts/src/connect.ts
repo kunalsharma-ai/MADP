@@ -13,6 +13,7 @@ import { PanelCode } from './panels.js';
 export const CONNECT_SECTIONS = {
   messages: 'Messages',
   network: 'Network',
+  'live-now': 'LIVE NOW',
   'community-posts': 'Community Posts',
   jobs: 'Jobs',
   'my-space': 'My Space',
@@ -140,6 +141,22 @@ export const ConnectGamesSave = z
   })
   .strict();
 export type ConnectGamesSave = z.infer<typeof ConnectGamesSave>;
+
+/**
+ * LIVE NOW: who is online in SampConnect. What holds for members who chose nothing themselves; a member's own choice in
+ * SampConnect always wins. Nobody is told that somebody came online.
+ */
+export const ConnectLive = z.object({
+  /** Who finds a member there: every adult member, or only the people they are connected with. */
+  visibility: z.enum(['everyone', 'connections']),
+  /** SampConnect is open but untouched for longer: the member leaves the list. */
+  awayMinutes: z.number().int().min(5).max(240),
+  /** New connection requests one member can send in an hour, from any screen. */
+  requestsPerHour: z.number().int().min(1).max(40),
+});
+export type ConnectLive = z.infer<typeof ConnectLive>;
+export const ConnectLiveSave = ConnectLive.extend({ on: z.boolean(), reason: Reason }).strict();
+export type ConnectLiveSave = z.infer<typeof ConnectLiveSave>;
 
 /** Sections hidden for one member type. Whether the type has SampConnect at all is in connect-access.ts. */
 export const ConnectSegmentSave = z.object({
@@ -303,6 +320,8 @@ export interface ConnectOverview {
     people: number;
   }[];
   rules: ConnectRules | null;
+  /** null: SampConnect is not reachable, or its version has no LIVE NOW yet. */
+  live: ConnectLive | null;
   runs: ConnectRunView[];
 }
 
