@@ -27,6 +27,7 @@ export const CONNECT_SECTIONS = {
   games: 'Games',
   'brain-arena': 'Brain Arena',
   'knowledge-hub': 'Knowledge Hub',
+  'my-notes': 'My Notes',
   'discovery-hub': 'Discovery Hub',
 } as const;
 export type ConnectSection = keyof typeof CONNECT_SECTIONS;
