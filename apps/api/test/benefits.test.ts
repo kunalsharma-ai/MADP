@@ -26,7 +26,20 @@ function fake() {
     categories: [],
     brands: [],
     rewards: [
-      { rewardId: ID, title: 'Demo voucher', points: 100, stock: null, on: true, to: null, countries: [] },
+      {
+        rewardId: ID,
+        title: 'Demo voucher',
+        points: 100,
+        stock: null,
+        on: true,
+        to: null,
+        countries: [],
+        audience: {
+          groups: ['g1', 'g999'],
+          others: false,
+          people: [{ panel: 't2o', externalUserId: 'demo-1' }],
+        },
+      },
     ],
     games: [],
     waiting: 1,
@@ -106,7 +119,14 @@ const audits = async (action: string) =>
       .db.execute(sql`select * from audit_event where action = ${action} order by id desc`)
   ).rows as { target_id: string; before: unknown; after: unknown; metadata: unknown }[];
 let n = 0;
-async function member(sections: AccessMatrix['sections']) {
+const members = new Map<string, Promise<string>>();
+/** An admin with these rights only; made once for each set. */
+const member = (sections: AccessMatrix['sections']) => {
+  const key = JSON.stringify(sections);
+  if (!members.has(key)) members.set(key, newMember(sections));
+  return members.get(key)!;
+};
+async function newMember(sections: AccessMatrix['sections']) {
   const { token } = await t.adminToken('standard_member', `ben${++n}@example.invalid`);
   const me = await request(t.server).get('/api/v1/auth/me').set('authorization', `Bearer ${token}`);
   await request(t.server)
@@ -269,6 +289,58 @@ describe('Rewards & Benefits', () => {
     await up(2000).expect(200);
     expect(sc.calls.at(-1)).toMatchObject({ path: '/pictures', bytes: 2000 });
     await up(901 * 1024).expect(413);
+  });
+
+  it('offers rewards to member types by a neutral code, never to one about health or for teens', async () => {
+    const d = (await call(owner, 'get', '').expect(200)).body;
+    const keys = d.segments.map((x: { key: string }) => x.key);
+    expect(keys).toEqual(
+      expect.arrayContaining(['consumer', 'business_professional', 'healthcare_professional']),
+    );
+    expect(keys).not.toContain('patient');
+    expect(keys).not.toContain('caregiver');
+    expect(keys.some((k: string) => k.includes('teen') || k.includes('minor'))).toBe(false);
+    // A type that is gone stays named, so the offer never opens to everybody by itself.
+    expect(d.rewards[0].audience.segments).toContain('gone:g999');
+    const save = (segments: string[], people: object[] = []) =>
+      call(owner, 'post', '/rewards', { ...reward, audience: { segments, others: false, people } });
+    sc.calls.length = 0;
+    for (const k of ['patient', 'caregiver', 'gone:g999', 'nothing']) await save([k]).expect(400);
+    await save([], [{ panel: 'nowhere', externalUserId: 'demo-1' }]).expect(400);
+    expect(sc.calls).toEqual([]);
+    await save(['consumer'], [{ panel: 't2o', externalUserId: 'demo-77' }]).expect(200);
+    const sent = sc.calls[0]!.body as { audience: { groups: string[]; people: object[] } };
+    expect(sent.audience.groups).toEqual([expect.stringMatching(/^g[0-9]+$/)]);
+    expect(JSON.stringify(sent)).not.toContain('consumer');
+    expect(sent.audience.people).toEqual([{ panel: 't2o', externalUserId: 'demo-77' }]);
+    // Chosen people are counted in the log, not named.
+    const [a] = await audits('benefits.reward.add');
+    expect(a!.after).toMatchObject({ audience: { segments: ['consumer'], people: 1 } });
+    expect(JSON.stringify(a)).not.toContain('demo-77');
+  });
+
+  it('lets only who may tell members publish with a notice', async () => {
+    const notify = { on: true, title: 'New', text: 'A new demo voucher' };
+    const shop = await member({ benefits_rewards: ['view', 'create', 'edit'] });
+    await call(shop, 'post', '/rewards', { ...reward, notify }).expect(403);
+    await call(shop, 'put', `/rewards/${ID}`, { ...reward, notify }).expect(403);
+    await call(shop, 'post', '/rewards', reward).expect(200);
+    const all = await member({ benefits_rewards: ['view', 'create', 'manage'] });
+    await call(all, 'post', '/rewards', { ...reward, notify }).expect(200);
+    await call(owner, 'post', '/rewards', { ...reward, notify }).expect(200);
+  });
+
+  it('keeps campaigns, answers and what a shop confirmed, each behind its right', async () => {
+    const shop = await member({ benefits_rewards: ['view', 'create', 'edit'] });
+    const desk = await member({ benefits_orders: ['view', 'manage'] });
+    const camp = { title: 'Demo new year', on: true };
+    await call(shop, 'post', '/campaigns', camp).expect(200);
+    await call(shop, 'delete', `/campaigns/${ID}`).expect(403);
+    await call(desk, 'post', '/campaigns', camp).expect(403);
+    await call(desk, 'post', `/orders/${ID}/help`, { answer: 'We look into it' }).expect(200);
+    await call(desk, 'post', '/confirm', { refs: ['RB-7K3M-9QTX'] }).expect(200);
+    await call(shop, 'post', '/confirm', { refs: ['RB-7K3M-9QTX'] }).expect(403);
+    await call(desk, 'post', '/confirm', { refs: ['not one'] }).expect(400);
   });
 
   it('takes a thousand codes at once', async () => {

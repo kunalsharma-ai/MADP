@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CircleCheck, Circle } from 'lucide-react';
 import {
+  BENEFIT_OFFERS,
+  BENEFIT_OFFER_LABELS,
   BENEFIT_ORDER_LABELS,
   BENEFIT_ORDER_STATES,
   BenefitStatsQuerySchema,
@@ -68,6 +70,9 @@ export default async function BenefitsPage({
   const needs: [string, string][] = [
     ...(d.waiting
       ? ([[`${fmt(d.waiting)} waiting for your yes`, '/benefits/orders?state=waiting']] as const)
+      : []),
+    ...(d.helpOpen
+      ? ([[`${fmt(d.helpOpen)} questions about a reward`, '/benefits/orders?help=open']] as const)
       : []),
     ...out.slice(0, 5).map((r): [string, string] => [`${r.title} is out of stock`, '/benefits/rewards']),
     ...l.low
@@ -180,8 +185,18 @@ export default async function BenefitsPage({
           )}
           {pick(
             'gameId',
-            'Campaign',
+            'Wheel or card',
             d.games.map((g) => [g.gameId, g.title]),
+          )}
+          {pick(
+            'campaignId',
+            'Campaign',
+            d.campaigns.map((c) => [c.campaignId, c.title]),
+          )}
+          {pick(
+            'offer',
+            'Kind',
+            BENEFIT_OFFERS.map((k) => [k, BENEFIT_OFFER_LABELS[k]]),
           )}
           {pick(
             'state',
@@ -203,7 +218,11 @@ export default async function BenefitsPage({
       </Card>
 
       <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Points earned" value={fmt(s.points.earned)} hint="By everybody, in this time" />
+        <Stat
+          label="Points earned"
+          value={fmt(s.points.earned)}
+          hint={s.won ? `${fmt(s.won)} of them won on wheels and cards` : 'By everybody, in this time'}
+        />
         <Stat
           label="Points used"
           value={fmt(s.points.used)}
@@ -217,6 +236,36 @@ export default async function BenefitsPage({
           hint={out.length ? `${fmt(out.length)} out of stock` : 'None out of stock'}
         />
       </div>
+
+      <Card className="mb-5">
+        <CardHeader
+          title="From handed over to used"
+          hint="Each step is counted on its own. “Used at the shop” only when a shop or partner said so."
+        />
+        <ol className="grid gap-3 px-5 py-4 sm:grid-cols-5">
+          {(
+            [
+              ['Issued', s.steps.issued],
+              ['Viewed', s.steps.viewed],
+              ['Code copied', s.steps.copied],
+              ['Marked as used', s.steps.used],
+              ['Used at the shop', s.steps.confirmed],
+            ] as const
+          ).map(([label, n]) => {
+            const share = s.steps.issued ? Math.round((n / s.steps.issued) * 100) : 0;
+            return (
+              <li key={label} className="rounded-2xl bg-surface-2 p-3.5 text-[13px]">
+                <span className="text-fg-3">{label}</span>
+                <b className="num block text-[22px]">{fmt(n)}</b>
+                <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-border">
+                  <span className="block h-full rounded-full bg-accent" style={{ width: `${share}%` }} />
+                </span>
+                <span className="text-[12px] text-fg-3">{share}% of the issued</span>
+              </li>
+            );
+          })}
+        </ol>
+      </Card>
 
       <div className="mb-5 grid items-start gap-5 xl:grid-cols-3">
         <Card className="xl:col-span-2">

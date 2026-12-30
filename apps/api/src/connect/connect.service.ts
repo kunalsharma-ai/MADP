@@ -1770,6 +1770,28 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   async segmentCodes(): Promise<Map<string, string>> {
     return new Map((await this.segments()).filter((x) => !x.minors).map((x) => [x.key, `g${x.no}`]));
   }
+  /**
+   * Member types a reward can be offered to. Left out: teens, patients and caregivers, and any other type a health panel
+   * fills, because an offer only they get would tell something about their health.
+   */
+  async offerSegments(): Promise<{ key: string; label: string; code: string }[]> {
+    const health = this.directory
+      .all()
+      .filter((p) => p.sensitive)
+      .map((p) => p.code);
+    const rules = health.length
+      ? await this.db
+          .select({ segment: segmentRules.segment })
+          .from(segmentRules)
+          .where(and(inArray(segmentRules.panel, health), eq(segmentRules.status, 'active')))
+      : [];
+    const hidden = new Set(['patient', 'caregiver', ...rules.map((r) => r.segment)]);
+    // A profession, not a condition.
+    hidden.delete('healthcare_professional');
+    return (await this.segments())
+      .filter((x) => !x.minors && !hidden.has(x.key))
+      .map((x) => ({ key: x.key, label: x.label, code: `g${x.no}` }));
+  }
   async file(actor: string, path: string, range?: string): Promise<Response | null> {
     return (await this.client()).file(actor, path, range);
   }
