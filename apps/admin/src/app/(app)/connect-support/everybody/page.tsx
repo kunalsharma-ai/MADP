@@ -47,9 +47,17 @@ export default async function EverybodyScreen({
         {header}
         <Card>
           <EmptyState
-            title={e.status === 503 ? 'SampConnect is not connected yet' : 'Not available right now'}
+            title={
+              e.status === 503
+                ? 'SampConnect is not connected yet'
+                : e.status === 403
+                  ? 'You don’t have this right'
+                  : 'Not available right now'
+            }
           >
-            {e.message}
+            {e.status === 403
+              ? 'Only admins with this right can write to everybody. A Super Admin gives it in Users.'
+              : e.message}
           </EmptyState>
         </Card>
       </>

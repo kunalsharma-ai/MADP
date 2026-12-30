@@ -1749,6 +1749,15 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
   to 1 MB. MADP answers all three in one screen, Support → SampConnect support (`/connect-support`, API `/connect/support`,
   permissions `support.read` and `support.reply`, limited to the admin's brands, audited without the words). The chats are
   stored in SampConnect, not in MADP.
+- **Support inbox and a message to everybody** (owner, 2026-12-30): a chat can be taken or given to an admin who may answer
+  on its panel; filters for my chats, nobody's and late (more than 24 hours); files up to 1 MB from the team too; reactions
+  and answers to a member's poll; "Resolved" in place of "Closed", also for the member; the number of waiting members in the
+  menu. **Message to everybody** (`/connect-support/everybody`, API `/connect/broadcasts`, section `connect_broadcast`,
+  permission `connect.manage`, so only Super Admins until somebody ticks it for others) sends one message with an optional
+  file and link to all members of the chosen panels, shows the number of members first, and can be taken back. Who works on
+  one panel can't take back a message that also went to another. Audited without the words. No calls. Needs the SampConnect
+  build with migration `198-support-broadcasts`. Tested with DEMO data against a local SampConnect. Not deployed; the first
+  real message needs the owner's yes.
 - **In the dashboards**: an announcement that closes by itself, an opening animation, the full screen, a round button beside
   WhatsApp, what is waiting in the dashboard's bell (numbers only), suggestions, a tour and an "i" on every section.
 - **Tested with DEMO data**: `apps/api/test/connect.test.ts`; against a real local SampConnect 1,479 DEMO accounts were made

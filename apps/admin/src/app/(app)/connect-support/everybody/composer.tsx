@@ -20,11 +20,14 @@ function Preview({
   panel,
   text,
   file,
+  picture,
   label,
 }: {
   panel: string;
   text: string;
   file: ConnectSupportFile | null;
+  /** The picture itself, when the file is one. */
+  picture: string | null;
   label: string | null;
 }) {
   return (
@@ -36,6 +39,10 @@ function Preview({
         {panel.toUpperCase()} Support Team
       </p>
       <div className="max-w-[92%] rounded-2xl rounded-tl-md border border-border bg-surface px-3.5 py-2.5 shadow-soft">
+        {picture ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={picture} alt="" className="mb-1.5 max-h-48 w-full rounded-lg object-cover" />
+        ) : null}
         {file ? (
           <p className="mb-1.5 truncate rounded-lg bg-surface-2 px-2.5 py-1.5 text-[12.5px]">
             📎 {file.name} ({fileSize(file.size)})
@@ -59,6 +66,12 @@ export function Composer({ panels, all }: { panels: string[]; all: boolean }) {
   const [picked, setPicked] = useState<string[]>(panels.length === 1 ? panels : []);
   const [text, setText] = useState('');
   const [file, setFile] = useState<ConnectSupportFile | null>(null);
+  const [picture, setPicture] = useState<string | null>(null);
+  const pickFile = (f: ConnectSupportFile | null, raw?: File) => {
+    if (picture) URL.revokeObjectURL(picture);
+    setPicture(raw && f?.mimeType.startsWith('image/') ? URL.createObjectURL(raw) : null);
+    setFile(f);
+  };
   const [url, setUrl] = useState('');
   const [label, setLabel] = useState('');
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
@@ -104,7 +117,7 @@ export function Composer({ panels, all }: { panels: string[]; all: boolean }) {
       toast.success(`On its way to ${people(reach!.total)}`);
       setSure(false);
       setText('');
-      setFile(null);
+      pickFile(null);
       setUrl('');
       setLabel('');
       setClientId(crypto.randomUUID());
@@ -114,6 +127,7 @@ export function Composer({ panels, all }: { panels: string[]; all: boolean }) {
       panel={picked[0] ?? panels[0] ?? 't2o'}
       text={text.trim()}
       file={file}
+      picture={picture}
       label={link ? label.trim() || 'Open' : null}
     />
   );
@@ -168,7 +182,7 @@ export function Composer({ panels, all }: { panels: string[]; all: boolean }) {
           ) : null}
           <PlaceholderWarning left={left} />
           <div className="flex flex-wrap items-center gap-2">
-            <FilePick chat="everybody" file={file} onFile={setFile} disabled={pending} />
+            <FilePick chat="everybody" file={file} onFile={pickFile} disabled={pending} />
             <span className="ml-auto text-[11px] text-fg-3">{text.length}/2000</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

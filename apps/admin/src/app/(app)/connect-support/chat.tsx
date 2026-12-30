@@ -155,7 +155,8 @@ export function FilePick({
 }: {
   chat: string;
   file: ConnectSupportFile | null;
-  onFile: (f: ConnectSupportFile | null) => void;
+  /** The file as SampConnect keeps it, and as it is on this computer. */
+  onFile: (f: ConnectSupportFile | null, raw?: File) => void;
   disabled?: boolean;
 }) {
   const box = useRef<HTMLInputElement>(null);
@@ -163,7 +164,7 @@ export function FilePick({
   const add = async (f: File) => {
     setAdding(true);
     try {
-      onFile(await sendFile(chat, f));
+      onFile(await sendFile(chat, f), f);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'The file could not be added');
     } finally {
@@ -259,7 +260,7 @@ export function SupportReply({
   return (
     <div className="flex flex-col gap-2 border-t border-border px-5 py-4">
       <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-fg-2">
-        <label className="flex items-center gap-2">
+        <label className="flex items-center gap-2 whitespace-nowrap">
           Assigned to
           <select
             className={`${input} w-auto max-w-56 py-1 text-[12.5px]`}
