@@ -1,14 +1,18 @@
 # Progress
 
-## SampConnect: no unknown links between members (2026-12-30)
+## SampConnect: Link security (2026-12-30)
 
-Asked for by Kunal on 30 Dec 2026; the same day he limited it to links: phone numbers, e-mail addresses and codes may be
-sent, and so may links to Instagram, Facebook and the like. Needs the SampConnect build with the same rule. Not deployed.
+Asked for by Kunal on 30 Dec 2026 ("restrict dangerous links, not normal communication") and approved the same day. Needs the
+SampConnect build with the same change (Sampledge-Connect#489). Not deployed.
 
-- SampConnect → **Links**: the switch, the list of trusted websites, how often members were stopped in 30 days and who most
-  often. SampConnect finds and refuses it on its server; what somebody wrote is never kept or shown.
-- Changing it needs `connect.manage`, asks for a reason and is in the audit log.
-- With an older SampConnect the screen says that the new build is needed, and a change is refused.
+- SampConnect → **Link security**: what waits for a decision, reported links, removed links, mistakes, links checked, day by
+  day. Search by website or number. A record opens with the full address and a reference to the message, never its words.
+- Decide: dangerous or safe, for one address or the whole website, always with a reason.
+- Settings: checking, the warning, "Report link", what short, new, unreachable and download links do, how many days records
+  are kept; trusted and blocked websites; how the free lists are doing.
+- A section of its own in Users, "SampConnect link security": hidden in the ready-made roles until a Super Admin ticks it.
+- Every change, every decision and every look at a full address is in the audit log.
+- With an older SampConnect the screen says that the new build is needed.
 - Test: `apps/api/test/connect.test.ts`.
 
 ## SampConnect: switches for the rankings (2026-12-30)

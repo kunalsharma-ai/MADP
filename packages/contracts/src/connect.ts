@@ -102,55 +102,6 @@ export const ConnectConnectionSave = z
   });
 export type ConnectConnectionSave = z.infer<typeof ConnectConnectionSave>;
 
-/** What SampConnect does not let members send each other. SampConnect finds it; MADP switches it. */
-export const CONNECT_GUARD_KINDS = {
-  link: 'Links to unknown websites',
-  script: 'Program code',
-} as const;
-export type ConnectGuardKind = keyof typeof CONNECT_GUARD_KINDS;
-/** "https://www.Example.com/page" is saved as "example.com"; its subdomains count too. */
-export const ConnectTrustedSite = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .transform((s) =>
-    s
-      .replace(/^[a-z]+:\/\//, '')
-      .replace(/[/?#].*$/, '')
-      .replace(/^(\*?\.|www\.)+/, ''),
-  )
-  .pipe(
-    z
-      .string()
-      .max(253)
-      .regex(
-        /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/,
-        'Use a website name like example.com',
-      ),
-  );
-export const ConnectTextGuard = z.object({
-  enabled: z.boolean(),
-  trusted: z
-    .array(ConnectTrustedSite)
-    .max(500)
-    .transform((l) => [...new Set(l)].sort()),
-});
-export type ConnectTextGuard = z.infer<typeof ConnectTextGuard>;
-/** How often members were stopped. What they wrote is never kept, so it is not here. */
-export interface ConnectTextGuardReport {
-  days: number;
-  total: number;
-  byKind: Record<ConnectGuardKind, number>;
-  people: {
-    /** MADP's person, or null for somebody of the full app who is on no panel. */
-    personId: string | null;
-    name: string;
-    count: number;
-    byKind: Partial<Record<ConnectGuardKind, number>>;
-    lastAt: string;
-  }[];
-}
-
 /** What everybody can do in Connect. */
 export const ConnectRules = z.object({
   enabled: z.boolean(),
@@ -166,13 +117,9 @@ export const ConnectRules = z.object({
     .max(CONNECT_MAX_FILE_BYTES),
   /** Days between the notice and being listed in the Network, so members can opt out first. */
   noticeDays: z.number().int().min(1).max(90),
-  /** Null: a SampConnect that has no such rule yet. */
-  textGuard: ConnectTextGuard.nullable(),
 });
 export type ConnectRules = z.infer<typeof ConnectRules>;
-export const ConnectRulesSave = ConnectRules.partial()
-  .extend({ textGuard: ConnectTextGuard.optional(), reason: Reason })
-  .strict();
+export const ConnectRulesSave = ConnectRules.partial().extend({ reason: Reason }).strict();
 export type ConnectRulesSave = z.infer<typeof ConnectRulesSave>;
 
 /** Sections hidden for one member type. Whether the type has SampConnect at all is in connect-access.ts. */

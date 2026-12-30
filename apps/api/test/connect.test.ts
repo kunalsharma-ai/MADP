@@ -111,6 +111,30 @@ function fakeConnect() {
     segments: ['consumer', 'professional', 'healthcare', 'caregiver', 'patient'],
     peopleFilters: ['countries', 'status', 'skills'],
   };
+  const security = {
+    days: 30,
+    checked: 9,
+    removed: 2,
+    reported: 1,
+    pending: 1,
+    mistakes: 0,
+    perDay: [],
+    policy: {
+      links: { scan: true, warn: true, reports: true, keepDays: 365 },
+      rules: { shortLinks: 'warn', unreachable: 'warn', newDomains: 'warn', downloads: 'block' },
+      trustedDomains: ['youtube.com'],
+      blockedDomains: [] as string[],
+    },
+    lists: [],
+  };
+  const linkRecord = {
+    id: 'demo-link-1',
+    ref: 'SEC-DEMO0001',
+    website: 'new-scam.example',
+    status: 'held',
+    address: null,
+    sender: { personId: 'demo-person', name: 'Demo Member' },
+  };
   const check = {
     id: `${'a'.repeat(24)}:cardiologist`,
     userId: 'a'.repeat(24),
@@ -270,6 +294,23 @@ function fakeConnect() {
       job.status = m[2] === 'remove' ? 'removed' : 'open';
       return send(204, undefined);
     }
+    if (/^security(\/|\?|$)/.test(p)) {
+      if (ctl.old) return no(404, `Cannot ${req.method} ${req.url}`);
+      const at = p.slice(9);
+      if (!at && req.method === 'PATCH') Object.assign(security.policy, json);
+      if (!at) return send(200, security);
+      if (at === 'websites') {
+        const list = json.action === 'trust' ? 'trustedDomains' : 'blockedDomains';
+        if (json.action !== 'forget') security.policy[list].push(json.website);
+        return send(200, security);
+      }
+      if (at.startsWith('links?')) return send(200, { items: [linkRecord], next: null, total: 1 });
+      if (!at.startsWith(`links/${linkRecord.id}`)) return no(404, 'Incident');
+      return send(200, {
+        ...linkRecord,
+        address: at.endsWith('decision') ? null : 'https://new-scam.example/win?mail=demo@example.invalid',
+      });
+    }
     if (p === 'verifications') return send(200, { items: [check] });
     if (p === `verifications/${encodeURIComponent(check.id)}`) {
       Object.assign(check, {
@@ -349,13 +390,6 @@ function fakeConnect() {
         ],
       });
     if (/^reports\/[\w-]+\/action$/.test(p)) return send(200, { ok: true });
-    if (p === 'text-guard')
-      return send(200, {
-        days: 30,
-        total: 3,
-        byKind: { link: 2, script: 1 },
-        people: [],
-      });
     if (p === 'analytics')
       return send(200, {
         days: [],
@@ -725,29 +759,6 @@ describe('Connect, run from MADP', () => {
     const o = (await call('get', '').expect(200)).body;
     expect(JSON.stringify([o.rules, o.segments])).not.toMatch(/teen|minor/i);
     for (const path of ['/posts?place=publish', '/communities']) await call('get', path).expect(404);
-  });
-
-  it('runs what members can’t send each other: the switch, the trusted websites, the numbers', async () => {
-    const save = (textGuard: unknown, as?: string) =>
-      call('patch', '/rules', { textGuard, reason: REASON }, as);
-    // a SampConnect from before: MADP says so, and nothing is "saved" for nothing
-    expect((await call('get', '').expect(200)).body.rules.textGuard).toBeNull();
-    expect((await save({ enabled: false, trusted: [] }).expect(409)).body.code).toBe('connect_version');
-    sc.settings.textGuard = { enabled: true, trusted: ['youtube.com'] };
-    await save({ enabled: true, trusted: ['not a site'] }).expect(400);
-    await save(null).expect(400);
-    await save({ enabled: false, trusted: [] }, 'manager').expect(403);
-    const r = await save({ enabled: true, trusted: ['https://www.Example.com/x', 'example.com'] }).expect(
-      200,
-    );
-    expect(r.body.rules.textGuard).toEqual({ enabled: true, trusted: ['example.com'] });
-    expect(await audit('connect.rules')).toMatchObject({
-      before: { textGuard: { trusted: ['youtube.com'] } },
-      after: { textGuard: { trusted: ['example.com'] } },
-    });
-    expect((await call('get', '/text-guard', undefined, 'manager').expect(200)).body.total).toBe(3);
-    await call('get', '/text-guard', undefined, 'mfrOnly').expect(403);
-    delete sc.settings.textGuard;
   });
 
   it('switches single ranking boards, and says so when SampConnect has no rankings yet', async () => {
@@ -1627,6 +1638,68 @@ describe('Connect, run from MADP', () => {
       await call('post', '/jobs/demo-job-1/restore', { reason: REASON }).expect(200);
       expect(await audit('connect.jobs.restored')).toMatchObject({ reason: REASON });
       await call('post', '/jobs/demo-none/remove', { reason: REASON }).expect(404);
+    });
+  });
+
+  describe('link security', () => {
+    const at = (path = '') => `/security${path}`;
+    const policy = {
+      links: { scan: true, warn: false, reports: true, keepDays: 90 },
+      rules: { shortLinks: 'warn', unreachable: 'allow', newDomains: 'warn', downloads: 'block' },
+    };
+
+    it('has settings and two lists of websites, each change with its reason in the audit log', async () => {
+      expect((await call('get', at()).expect(200)).body).toMatchObject({ pending: 1, removed: 2 });
+      await call('patch', at(), policy).expect(400);
+      await call('patch', at(), { ...policy, trustedDomains: [], reason: REASON }).expect(400);
+      const short = { ...policy, links: { ...policy.links, keepDays: 5 }, reason: REASON };
+      await call('patch', at(), short).expect(400);
+      await call('patch', at(), { ...policy, reason: REASON }).expect(200);
+      expect(sc.calls.at(-1)).toMatchObject({ method: 'PATCH', body: policy });
+      expect(await audit('connect.links.settings')).toMatchObject({
+        before: { links: { warn: true, keepDays: 365 } },
+        after: { links: { warn: false, keepDays: 90 } },
+        reason: REASON,
+      });
+      const site = { action: 'block', website: 'https://www.New-Scam.example/win?a=1', reason: REASON };
+      await call('post', at('/websites'), { ...site, website: 'not a website' }).expect(400);
+      await call('post', at('/websites'), site).expect(200);
+      expect(sc.calls.at(-1)!.body).toEqual({ action: 'block', website: 'new-scam.example' });
+      expect(await audit('connect.links.website_block')).toMatchObject({
+        target_id: 'new-scam.example',
+        reason: REASON,
+      });
+    });
+
+    it('lists records without the full address; opening one and deciding are written down', async () => {
+      const page = (await call('get', at('/links?view=pending&q=scam')).expect(200)).body;
+      expect(page.items[0]).toMatchObject({ website: 'new-scam.example', address: null });
+      await call('get', at('/links?view=everything')).expect(400);
+      expect((await call('get', at('/links/demo-link-1')).expect(200)).body.address).toContain('win?');
+      const opened = await audit('connect.links.opened');
+      expect(opened).toMatchObject({ target_id: 'demo-link-1' });
+      expect(JSON.stringify(opened)).not.toContain('demo@example.invalid');
+      await call('get', at('/links/demo-none')).expect(404);
+      await call('post', at('/links/demo-link-1/decision'), { action: 'confirm' }).expect(400);
+      await call('post', at('/links/demo-link-1/decision'), { action: 'confirm', reason: REASON }).expect(
+        200,
+      );
+      expect(sc.calls.at(-1)!.body).toEqual({ action: 'confirm', note: REASON });
+      expect(await audit('connect.links.confirmed')).toMatchObject({ reason: REASON });
+    });
+
+    it('is closed for everybody without its right, and says so when SampConnect is older', async () => {
+      for (const who of ['manager', 'mfrOnly']) {
+        await call('get', at(), undefined, who).expect(403);
+        await call('get', at('/links'), undefined, who).expect(403);
+        await call('patch', at(), { ...policy, reason: REASON }, who).expect(403);
+      }
+      sc.ctl.old = true;
+      try {
+        expect((await call('get', at()).expect(409)).body.message).toMatch(/newest build/);
+      } finally {
+        sc.ctl.old = false;
+      }
     });
   });
 

@@ -15,6 +15,7 @@ const OWNER_SECTIONS: SectionKey[] = ['users', 'sessions', 'brands', 'switches',
 const LATER_SECTIONS: SectionKey[] = [
   'connect_grievances',
   'connect_access',
+  'connect_security',
   'library',
   'library_categories',
   'library_languages',
