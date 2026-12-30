@@ -75,7 +75,7 @@ export function NotificationsForm({ view, ro }: { view: ConnectNotificationsView
           title="Always told"
           hint="These have no switch here. Each member still has their own for the Support Team and messages."
         />
-        <ul className="grid gap-px bg-border sm:grid-cols-3">
+        <ul className="grid gap-px overflow-hidden rounded-b-2xl bg-border sm:grid-cols-3">
           {ALWAYS.map(({ icon: Icon, label, hint }) => (
             <li key={label} className="flex gap-3 bg-surface px-5 py-4">
               <Icon size={20} className="mt-0.5 shrink-0 text-accent" aria-hidden />
@@ -108,16 +108,18 @@ export function NotificationsForm({ view, ro }: { view: ConnectNotificationsView
               </div>
               {level === 'soft' ? (
                 <label className="flex items-center gap-2 text-[12.5px] font-medium">
-                  All together, a day
-                  <input
-                    type="number"
-                    min={0}
-                    max={20}
-                    className={`${input} num w-20`}
-                    disabled={ro}
-                    value={Number.isNaN(d.softPerDay) ? '' : d.softPerDay}
-                    onChange={(e) => setD((x) => ({ ...x, softPerDay: e.target.valueAsNumber }))}
-                  />
+                  <span className="whitespace-nowrap">All together, a day</span>
+                  <span className="w-20 shrink-0">
+                    <input
+                      type="number"
+                      min={0}
+                      max={20}
+                      className={`${input} num w-20`}
+                      disabled={ro}
+                      value={Number.isNaN(d.softPerDay) ? '' : d.softPerDay}
+                      onChange={(e) => setD((x) => ({ ...x, softPerDay: e.target.valueAsNumber }))}
+                    />
+                  </span>
                 </label>
               ) : null}
             </div>
