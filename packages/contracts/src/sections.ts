@@ -800,6 +800,24 @@ const DEFS = [
     },
   },
   {
+    // What brings SampCoins, the limits, and trying new rules out.
+    key: 'benefits_rules',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: how SampCoins are earned',
+    paths: ['/benefits/rules'],
+    scope: 'all',
+    actions: { view: ['benefits.read'], edit: ['benefits.manage'] },
+  },
+  {
+    // Rank names, ratings and emblems, streak titles, achievements.
+    key: 'benefits_ranks',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: ranks & achievements',
+    paths: ['/benefits/ranks'],
+    scope: 'all',
+    actions: { view: ['benefits.read'], edit: ['benefits.manage'] },
+  },
+  {
     key: 'benefits_settings',
     group: 'SampConnect',
     label: 'Rewards & benefits: settings',

@@ -64,7 +64,7 @@ export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; o
                 { key: 'offer', label: 'Kind' },
                 { key: 'delivery', label: 'Delivered as' },
                 { key: 'worth', label: 'Worth' },
-                { key: 'points', label: 'Points', type: 'number' },
+                { key: 'points', label: 'SampCoins', type: 'number' },
                 { key: 'left', label: 'Left', type: 'number' },
                 { key: 'given', label: 'Issued', type: 'number' },
                 { key: 'viewed', label: 'Viewed', type: 'number' },
@@ -123,7 +123,7 @@ export function Rewards({ desk, can, openNew }: { desk: BenefitDesk; can: Can; o
         />
       </div>
       {rows.length ? (
-        <Table head={['Reward', 'Points', 'Stock', 'For', 'State', 'On', '']}>
+        <Table head={['Reward', 'SampCoins', 'Stock', 'For', 'State', 'On', '']}>
           {rows.map((r) => {
             const place = all.indexOf(r);
             return (

@@ -1,25 +1,17 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Plus, Trash2 } from 'lucide-react';
-import {
-  CONNECT_COUNTRIES,
-  type BenefitDesk,
-  type BenefitEarning,
-  type BenefitSettings,
-} from '@madp/contracts';
-import {
-  benefitConversionsAction,
-  saveBenefitEarningAction,
-  saveBenefitSettingsAction,
-} from '@/app/benefit-actions';
+import { CONNECT_COUNTRIES, type BenefitDesk, type BenefitSettings } from '@madp/contracts';
+import { benefitConversionsAction, saveBenefitSettingsAction } from '@/app/benefit-actions';
 import { Badge, Card, CardHeader, btn, fmtDate, input } from '@/components/ui';
 import { CountryOptions, CountryPick, Field, Num, Switch, useDo } from '../lib';
 
 const TEXTS: Record<keyof BenefitSettings['texts'], string> = {
   ready: 'A reward is ready',
   waiting: 'A request is being checked',
-  failed: 'Could not be delivered, points are back',
+  failed: 'Could not be delivered, SampCoins are back',
   won: 'Won with a card or a wheel',
   expiring: 'Runs out soon',
   fresh: 'New reward, sent only when you press “Tell members”',
@@ -127,7 +119,7 @@ export function SettingsForm({
               on={v.redeem}
               disabled={!canEdit}
               onChange={(redeem) => set({ redeem })}
-              label="Points can be used"
+              label="SampCoins can be used"
               hint="Off: members see the rewards and their wallet, but can’t take anything yet"
             />
           </>
@@ -247,13 +239,13 @@ export function SettingsForm({
       >
         {(v, set) => (
           <div className={grid}>
-            <Field label="Fewest points before anything can be taken">
+            <Field label="Fewest SampCoins before anything can be taken">
               <Num value={v.minBalance} onChange={(n) => set({ minBalance: n ?? 0 })} />
             </Field>
-            <Field label="Most points used in a day">
+            <Field label="Most SampCoins used in a day">
               <Num value={v.maxPointsDay} onChange={(n) => set({ maxPointsDay: n ?? 0 })} />
             </Field>
-            <Field label="Most points used in a month">
+            <Field label="Most SampCoins used in a month">
               <Num value={v.maxPointsMonth} onChange={(n) => set({ maxPointsMonth: n ?? 0 })} />
             </Field>
             <Field label="Most rewards in a day">
@@ -269,20 +261,20 @@ export function SettingsForm({
       <Part
         {...p}
         id="points"
-        title="Points"
-        hint="SampConnect points only. The panels’ survey points are never touched."
+        title="SampCoins"
+        hint="SampCoins only. The panels’ survey points are never touched."
         keys={['oldPoints', 'expireAfterDays']}
         ready={(v) => v.expireAfterDays === null || v.expireAfterDays >= 30}
       >
         {(v, set) => (
           <div className={grid}>
             <Field
-              label="Points from before the opening that count"
+              label="SampCoins from before the opening that count"
               hint="At most so many for each person; the rest stays in the history"
             >
               <Num value={v.oldPoints} onChange={(n) => set({ oldPoints: n ?? 0 })} />
             </Field>
-            <Field label="Unused points run out after so many days" hint="Empty: never. At least 30.">
+            <Field label="Unused SampCoins run out after so many days" hint="Empty: never. At least 30.">
               <Num
                 value={v.expireAfterDays}
                 none={null}
@@ -296,7 +288,17 @@ export function SettingsForm({
         )}
       </Part>
 
-      <Earning earning={desk.earning} canEdit={canEdit} />
+      <Card id="earning" className="scroll-mt-24">
+        <CardHeader
+          title="How SampCoins are earned"
+          hint="Levels, limits, streaks and a simulator have a page of their own"
+        />
+        <div className="px-5 py-4">
+          <Link href="/benefits/rules" className={btn.secondary}>
+            Open SampCoin rules
+          </Link>
+        </div>
+      </Card>
 
       <Part
         {...p}
@@ -308,7 +310,7 @@ export function SettingsForm({
         {(v, set) => (
           <>
             <div className={grid}>
-              <Field label="Rewards that cost at least so many points">
+              <Field label="Rewards that cost at least so many SampCoins">
                 <Num value={v.reviewFrom} onChange={(n) => set({ reviewFrom: n ?? 0 })} />
               </Field>
               <Field label="More than so many people from one address in a day">
@@ -388,47 +390,6 @@ export function SettingsForm({
   );
 }
 
-const EARN: [keyof BenefitEarning, string, string?][] = [
-  ['activitiesDay', 'Most points a day from activities', 'Between 10 and 10,000'],
-  ['gamesDay', 'Most points a day from games', 'Between 10 and 100,000'],
-  ['streakDay', 'Points for a day of a streak'],
-  ['weeklyBonus', 'Extra after 7 days in a row'],
-  ['monthlyBonus', 'Extra after 30 days in a row'],
-];
-function Earning({ earning, canEdit }: { earning: BenefitEarning; canEdit: boolean }) {
-  const [v, setV] = useState(earning);
-  const { pending, run } = useDo();
-  const changed = JSON.stringify(v) !== JSON.stringify(earning);
-  return (
-    <Card id="earning" className="scroll-mt-24">
-      <CardHeader
-        title="How points are earned"
-        hint="Works from the moment you save; points earned before stay"
-      />
-      <fieldset disabled={!canEdit} className={`${grid} px-5 py-4`}>
-        <legend className="sr-only">How points are earned</legend>
-        {EARN.map(([k, label, hint]) => (
-          <Field key={k} label={label} hint={hint}>
-            <Num value={v[k]} onChange={(n) => setV({ ...v, [k]: n ?? 0 })} />
-          </Field>
-        ))}
-      </fieldset>
-      {canEdit ? (
-        <div className="flex justify-end border-t border-border px-5 py-3">
-          <button
-            type="button"
-            className={btn.primary}
-            disabled={!changed || pending}
-            onClick={() => run(() => saveBenefitEarningAction(v), 'How points are earned: saved')}
-          >
-            Save
-          </button>
-        </div>
-      ) : null}
-    </Card>
-  );
-}
-
 /** What a partner needs to report purchases, and the way to add them by hand. */
 function Partner({ url, canCount }: { url: string | null; canCount: boolean }) {
   const [text, setText] = useState('');
@@ -438,7 +399,7 @@ function Partner({ url, canCount }: { url: string | null; canCount: boolean }) {
     <Card id="partners" className="scroll-mt-24">
       <CardHeader
         title="Partner offers"
-        hint="How a purchase after a click is counted. Members get no points for it and we show it as an affiliate link."
+        hint="How a purchase after a click is counted. Members get no SampCoins for it and we show it as an affiliate link."
       />
       <div className="grid gap-4 px-5 py-4 text-[13px]">
         <div>

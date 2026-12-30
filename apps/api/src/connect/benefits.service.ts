@@ -15,11 +15,17 @@ import type {
   BenefitSettings,
   BenefitStats,
   BenefitStatsQuery,
+  CoinRules,
+  CoinRulesView,
+  CoinSimPair,
+  RankSettingsView,
+  SaveCoinRules,
+  SaveRankSettings,
 } from '@madp/contracts';
 import type { z } from 'zod';
 import { PanelDirectory } from '../panels/panel-directory.js';
 import { connectPanelId } from './connect-people.js';
-import { Connect } from './connect.service.js';
+import { Connect, idOf } from './connect.service.js';
 
 /** An audience as SampConnect keeps it: neutral codes in place of MADP's member types. */
 type Sent = { groups: string[]; others: boolean; people: { panel: string; externalUserId: string }[] };
@@ -108,6 +114,22 @@ export class Benefits {
   desk = (by: string) => this.change(by, 'GET', '');
   settings = (by: string, v: Partial<BenefitSettings>) => this.change(by, 'PATCH', '/settings', v);
   earning = (by: string, v: BenefitEarning) => this.change(by, 'PUT', '/earning', v);
+
+  rules = async (by: string) => this.named(await this.call<CoinRulesView>(by, 'GET', '/rules'));
+  saveRules = async (by: string, v: SaveCoinRules) =>
+    this.named(await this.call<CoinRulesView>(by, 'PUT', '/rules', v));
+  simulate = (by: string, v: { rules: CoinRules; members: number }) =>
+    this.call<CoinSimPair>(by, 'POST', '/rules/simulate', v);
+  ranks = (by: string) => this.call<RankSettingsView>(by, 'GET', '/ranks');
+  saveRanks = (by: string, v: SaveRankSettings) => this.call<RankSettingsView>(by, 'PUT', '/ranks', v);
+  /** Who changed the rules, by name. Somebody of SampConnect's own console has none here. */
+  private async named(v: CoinRulesView): Promise<CoinRulesView> {
+    const names = await this.connect.adminNames(v.history.map((h) => h.by));
+    return {
+      ...v,
+      history: v.history.map((h) => ({ ...h, by: (h.by && names.get(idOf(h.by))) || 'SampConnect console' })),
+    };
+  }
 
   save = async (by: string, kind: BenefitThing, key: string | null, v: object) =>
     this.change(by, key ? 'PUT' : 'POST', `/${kind}${key ? `/${id(key)}` : ''}`, await this.sent(v));

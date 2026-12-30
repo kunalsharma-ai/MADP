@@ -65,7 +65,7 @@ export default async function BenefitsPage({
     [d.brands.length > 0, 'Add a brand you have an agreement with', '/benefits/rewards?tab=brands'],
     [live > 0, 'Add a voucher, upload its codes and switch it on', '/benefits/rewards'],
     [d.settings.enabled, 'Open the section', '/benefits/settings#open'],
-    [d.settings.redeem, 'Let members use their points', '/benefits/settings#open'],
+    [d.settings.redeem, 'Let members use their SampCoins', '/benefits/settings#open'],
   ];
   const needs: [string, string][] = [
     ...(d.waiting
@@ -100,7 +100,7 @@ export default async function BenefitsPage({
       <PageHeader
         eyebrow="Rewards & Benefits"
         title="Rewards dashboard"
-        description="What members do with their SampConnect points: rewards taken, cards and wheels played, offers opened. Separate from the panels’ survey rewards."
+        description="What members do with their SampCoins: rewards taken, cards and wheels played, offers opened. Separate from the panels’ survey rewards."
         actions={
           <DownloadMenu
             screen="benefit_stats"
@@ -109,7 +109,7 @@ export default async function BenefitsPage({
             columns={[
               { key: 'day', label: 'Day' },
               { key: 'orders', label: 'Rewards taken', type: 'number' },
-              { key: 'points', label: 'Points used', type: 'number' },
+              { key: 'points', label: 'SampCoins used', type: 'number' },
               { key: 'plays', label: 'Turns', type: 'number' },
             ]}
             rows={s.days}
@@ -219,12 +219,12 @@ export default async function BenefitsPage({
 
       <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
-          label="Points earned"
+          label="SampCoins earned"
           value={fmt(s.points.earned)}
           hint={s.won ? `${fmt(s.won)} of them won on wheels and cards` : 'By everybody, in this time'}
         />
         <Stat
-          label="Points used"
+          label="SampCoins used"
           value={fmt(s.points.used)}
           hint={s.points.back ? `${fmt(s.points.back)} given back` : 'Nothing given back'}
           tone="accent"
@@ -299,8 +299,8 @@ export default async function BenefitsPage({
 
       <Card className="mb-5">
         <CardHeader
-          title="Points held, and what there is to give"
-          hint={`Now, for everybody. ${fmt(l.people)} people hold points.`}
+          title="SampCoins held, and what there is to give"
+          hint={`Now, for everybody. ${fmt(l.people)} people hold SampCoins.`}
           action={
             <Badge tone={l.covered >= 100 ? 'teal' : l.covered >= 50 ? 'warn' : 'danger'}>
               {fmt(l.covered)}% covered by stock
@@ -310,14 +310,14 @@ export default async function BenefitsPage({
         <div className="grid gap-4 px-5 py-4 text-[13px] sm:grid-cols-2 xl:grid-cols-4">
           {(
             [
-              ['Points people hold', fmt(l.held), 'All of them'],
-              ['Can be used here', fmt(l.usable), 'After the limit for old points'],
+              ['SampCoins people hold', fmt(l.held), 'All of them'],
+              ['Can be used here', fmt(l.usable), 'After the limit for old SampCoins'],
               [
-                'Stock, at its price in points',
+                'Stock, at its price in SampCoins',
                 fmt(l.stockPoints),
                 l.unlimited ? `${fmt(l.unlimited)} more without a limit` : 'Codes and pieces you put in',
               ],
-              ['Waiting for a yes', fmt(l.waiting.points), `Points in ${fmt(l.waiting.orders)} requests`],
+              ['Waiting for a yes', fmt(l.waiting.points), `SampCoins in ${fmt(l.waiting.orders)} requests`],
             ] as const
           ).map(([label, n, hint]) => (
             <div key={label}>
@@ -328,7 +328,7 @@ export default async function BenefitsPage({
           ))}
         </div>
         {l.money.length ? (
-          <Table head={['Currency', 'Stock is worth', 'If all points were used']}>
+          <Table head={['Currency', 'Stock is worth', 'If all SampCoins were used']}>
             {l.money.map((m) => (
               <tr key={m.currency}>
                 <td className="px-5 py-2.5 font-medium">{m.currency}</td>

@@ -507,6 +507,30 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Codes of members are never shown here.',
     ],
   },
+  '/benefits/rules': {
+    why: 'What brings SampCoins: how much each level of a game pays, what the way somebody plays changes, streaks, and the most one person can earn in a day, a week and a month.',
+    where:
+      'SampConnect keeps these rules and pays by them; a game is always checked on its server. SampCoins earned before a change stay as they are. Every change is in the history below and in the audit log.',
+    how: [
+      'Change a number, then press “Try it out”: made-up members play for 30 days under today’s rules and under yours. Nothing is saved by that.',
+      'Write why, then press Save. The new rules work from that moment.',
+      'A harder level can’t pay less than an easier one.',
+      'Losing, leaving and skipping never pay, whatever is set here.',
+      'Who may change it: Users → the role → “Rewards & benefits: how SampCoins are earned”.',
+    ],
+  },
+  '/benefits/ranks': {
+    why: 'The ten Games ranks, the ten Brain Arena ranks, the streak titles and the achievements: their names, what is needed for each, their emblems and the SampCoins they bring.',
+    where:
+      'SampConnect keeps them and shows them to members right after you save. A rank comes only from checked results: SampCoins never buy one and a rank pays none. What a member earned before stays.',
+    how: [
+      'Change a name, the rating a rank starts at, or its emblem.',
+      'A streak title pays its SampCoins once, on the day it is reached.',
+      'Switch an achievement off and nobody new gets it; those who have it keep it.',
+      'Write why, then press Save. It is kept in the audit log.',
+      'Who may change it: Users → the role → “Rewards & benefits: ranks & achievements”.',
+    ],
+  },
   '/benefits/settings': {
     why: 'The switches, limits, safety checks, notices and terms of the whole section.',
     where:

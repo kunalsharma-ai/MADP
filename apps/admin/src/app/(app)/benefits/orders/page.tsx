@@ -35,7 +35,7 @@ import { Decide, DownloadOrders } from './decide';
 
 export const metadata: Metadata = { title: 'Requests & history' };
 
-const SOURCE = { points: 'Points', free: 'Free', scratch: 'Scratch card', wheel: 'Wheel' } as const;
+const SOURCE = { points: 'SampCoins', free: 'Free', scratch: 'Scratch card', wheel: 'Wheel' } as const;
 
 export default async function BenefitOrdersPage({
   searchParams,
@@ -83,7 +83,7 @@ export default async function BenefitOrdersPage({
       <PageHeader
         eyebrow="Rewards & Benefits"
         title="Requests & history"
-        description="Everything members took or won, and what waits for your yes. A no gives the points back at once."
+        description="Everything members took or won, and what waits for your yes. A no gives the SampCoins back at once."
         actions={
           <>
             {can.manage ? <ConfirmUsed /> : null}
@@ -201,7 +201,7 @@ export default async function BenefitOrdersPage({
                   </span>
                 </td>
                 <td className="px-5 py-2.5">
-                  {o.points ? <span className="num">{fmt(o.points)} points</span> : SOURCE[o.source]}
+                  {o.points ? <span className="num">{fmt(o.points)} SC</span> : SOURCE[o.source]}
                 </td>
                 <td className="px-5 py-2.5" title={countryName(o.country)}>
                   <Country code={o.country} compact />

@@ -1,5 +1,8 @@
 # Rewards & Benefits
 
+> Since 30 December 2026 the points of SampConnect are called **SampCoin (SC)**. Only the name changed: 1 point = 1 SC,
+> and the fields in the code and the API are still called `points`. The survey points of the panels keep their name.
+
 What members can use their **SampConnect** points for: vouchers, coupons, partner offers, scratch cards and wheels. It is
 not the panels' reward catalogue: survey points of T2O, MFR and MHO are never read, moved or mixed in.
 
@@ -17,10 +20,12 @@ In the menu it is one entry, **SampConnect → Rewards & benefits**, with these 
 | Vouchers & offers (also brands, categories) | `/benefits/rewards` | `benefits_rewards` |
 | Scratch cards & wheels | `/benefits/games` | `benefits_games` |
 | Requests & history | `/benefits/orders` | `benefits_orders` |
+| SampCoin rules (what brings SampCoins, limits, simulator) | `/benefits/rules` | `benefits_rules` |
+| Ranks & achievements (Games and Brain Arena ranks, streak titles, rules of gaming names) | `/benefits/ranks` | `benefits_ranks` |
 | Reward settings | `/benefits/settings` | `benefits_settings` |
 
 `apps/api/src/connect/benefits.{service,controller}.ts` checks the right, validates with
-`packages/contracts/src/benefits.ts` and writes the audit log. That file mirrors SampConnect's: change both.
+`packages/contracts/src/benefits.ts` `coin-rules.ts` and `rank-settings.ts` and writes the audit log. These files mirror SampConnect's: change both.
 
 ## Opening it
 

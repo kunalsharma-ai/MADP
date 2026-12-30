@@ -17,9 +17,47 @@ const KEY = 'scmadp_demo-madp-benefits-key-0123456789abcdef';
 const ID = 'a'.repeat(24);
 type Call = { method: string; path: string; actor: string; key: string; body: unknown; bytes: number };
 
+const each = (n: number) => ({ beginner: n, easy: n, medium: n, hard: n, expert: n, impossible: n });
+const RULES = {
+  game: {
+    base: { beginner: 3, easy: 5, medium: 12, hard: 25, expert: 45, impossible: 80 },
+    minPct: 50,
+    maxPct: each(120),
+    timeSharePct: 40,
+    minAccuracyPct: 40,
+    partialPct: 20,
+    winBonusPct: 25,
+  },
+  gamesOff: [],
+  fullWins: 3,
+  halfWins: 3,
+  groupMatches: 3,
+  gamesDay: 250,
+  gamesWeek: 1200,
+  activitiesDay: 300,
+  allWeek: 2000,
+  allMonth: 6000,
+  streakDay: 5,
+  otherStreakDay: 0,
+  milestones: [{ days: 3, points: 5 }],
+  weeklyBonus: 50,
+  monthlyBonus: 200,
+};
+const ladder = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'].map((x, i) => ({
+  title: `Demo ${x}`,
+  from: i * 100,
+  art: i + 1,
+}));
+const RANKS = {
+  ranks: { games: ladder, brain: ladder, placement: 3 },
+  streak: [{ days: 3, title: 'Demo flame', points: 15 }],
+  achievements: { 'first-win': { on: true, title: 'Demo win', target: 1, coins: 10 } },
+};
 function fake() {
   const calls: Call[] = [];
   const ctl = { old: false };
+  const rules = { current: RULES };
+  const ranks = { current: RANKS };
   const desk = {
     settings: { ...DEFAULT_BENEFIT_SETTINGS },
     earning: { activitiesDay: 300, gamesDay: 600, streakDay: 10, weeklyBonus: 50, monthlyBonus: 100 },
@@ -76,6 +114,17 @@ function fake() {
       });
       if (path === '/settings') Object.assign(desk.settings, body);
       if (path === '/pictures') return send(200, { pictureId: ID });
+      if (path === '/rules/simulate') return send(200, { now: {}, next: {} });
+      if (path === '/rules') {
+        if (body) rules.current = body.rules;
+        const by = `madp:${String(req.headers['x-madp-actor']).replace('madp:', '')}`;
+        const history = body ? [{ id: ID, at: '2026-12-30T00:00:00.000Z', by, note: body.note }] : [];
+        return send(200, { rules: rules.current, builtIn: RULES, games: [], history });
+      }
+      if (path === '/ranks') {
+        if (body) ranks.current = body.settings;
+        return send(200, { settings: ranks.current, builtIn: RANKS, achievements: [] });
+      }
       if (path === '/partner') return send(200, { path: '/api/v1/benefits/partner/k?click={click}' });
       if (path.startsWith('/orders?'))
         return send(200, {
@@ -187,9 +236,10 @@ describe('Rewards & Benefits', () => {
     const view = await member({ benefits: ['view'] });
     const shop = await member({ benefits_rewards: ['view', 'create', 'edit'] });
     const teller = await member({ benefits_rewards: ['view', 'manage'] });
-    const wheels = await member({ benefits_games: ['view', 'create'] });
+    const wheels = await member({ benefits_games: ['view', 'create'], benefits_ranks: ['view', 'edit'] });
     const desk = await member({ benefits_orders: ['view', 'manage'] });
     const boss = await member({ benefits_settings: ['view', 'edit'] });
+    const mint = await member({ benefits_rules: ['view', 'edit'] });
     const nobody = await member({ dashboard: ['view'] });
     const steps: [string, Method, string, object?][] = [
       ['stats', 'get', '/stats'],
@@ -201,6 +251,9 @@ describe('Rewards & Benefits', () => {
       ['orders', 'get', '/orders'],
       ['decide', 'post', `/orders/${ID}/decide`, { decision: 'deliver' }],
       ['settings', 'patch', '/settings', { enabled: true }],
+      ['rules', 'put', '/rules', { rules: RULES, note: 'Demo reason' }],
+      ['try', 'post', '/rules/simulate', { rules: RULES, members: 100 }],
+      ['ranks', 'put', '/ranks', { settings: RANKS, note: 'Demo reason' }],
     ];
     const allowed = async (token: string) => {
       const out: string[] = [];
@@ -214,9 +267,10 @@ describe('Rewards & Benefits', () => {
     expect(await allowed(view)).toEqual(['stats']);
     expect(await allowed(shop)).toEqual(['reward', 'codes']);
     expect(await allowed(teller)).toEqual(['tell']);
-    expect(await allowed(wheels)).toEqual(['game']);
+    expect(await allowed(wheels)).toEqual(['game', 'ranks']);
     expect(await allowed(desk)).toEqual(['orders', 'decide']);
     expect(await allowed(boss)).toEqual(['settings']);
+    expect(await allowed(mint)).toEqual(['rules', 'try']);
     expect(await allowed(nobody)).toEqual([]);
     await call(nobody, 'get', '').expect(403);
   });
@@ -266,6 +320,54 @@ describe('Rewards & Benefits', () => {
       .get(Database)
       .db.execute(sql`select * from audit_event where action like 'benefits.%'`);
     expect(JSON.stringify(all.rows)).not.toMatch(/SECRET|9911/);
+  });
+
+  it('saves SampCoin rules with a reason, who did it, and both sets of numbers', async () => {
+    const next = { ...RULES, gamesDay: 200 };
+    await call(owner, 'put', '/rules', { rules: next }).expect(400);
+    await call(owner, 'put', '/rules', { rules: { ...next, extra: 1 }, note: 'Demo reason' }).expect(400);
+    const r = await call(owner, 'put', '/rules', { rules: next, note: 'Demo reason' }).expect(200);
+    expect(r.body.rules.gamesDay).toBe(200);
+    expect(r.body.history[0].by).not.toMatch(/madp|console/);
+    expect((await audits('benefits.rules'))[0]).toMatchObject({
+      before: { gamesDay: 250 },
+      after: { gamesDay: 200 },
+      metadata: { reason: 'Demo reason' },
+    });
+    const count = (await audits('benefits.rules')).length;
+    await call(owner, 'post', '/rules/simulate', { rules: next, members: 1000 }).expect(200);
+    expect(await audits('benefits.rules')).toHaveLength(count);
+  });
+
+  it('saves ranks with a reason and both versions, and refuses a ladder out of order', async () => {
+    const at = (i: number, x: object) => ladder.map((r, j) => (i === j ? { ...r, ...x } : r));
+    const next = { ...RANKS, ranks: { ...RANKS.ranks, games: at(4, { title: 'Demo star' }) } };
+    const put = (settings: object, note?: string) => call(owner, 'put', '/ranks', { settings, note });
+    await put(next).expect(400);
+    await put({ ...RANKS, ranks: { ...RANKS.ranks, games: at(4, { from: 200 }) } }, 'Demo reason').expect(
+      400,
+    );
+    await put({ ...RANKS, ranks: { ...RANKS.ranks, brain: at(9, { from: 1200 }) } }, 'Demo reason').expect(
+      400,
+    );
+    const r = await put(next, 'Demo reason').expect(200);
+    expect(r.body.settings.ranks.games[4].title).toBe('Demo star');
+    const log = (await audits('benefits.ranks'))[0]!;
+    expect(log).toMatchObject({ metadata: { reason: 'Demo reason' } });
+    expect(JSON.stringify(log.before)).not.toContain('Demo star');
+    expect(JSON.stringify(log.after)).toContain('Demo star');
+  });
+
+  it('saves the rules of gaming names, and works with a SampConnect that has none', async () => {
+    const names = { changes: 1, days: 60, holdDays: 90, blocked: ['demo word'] };
+    const put = (x: object) =>
+      call(owner, 'put', '/ranks', { settings: { ...RANKS, names: x }, note: 'Demo names' });
+    await put({ ...names, changes: 51 }).expect(400);
+    await put({ ...names, blocked: ['ab'] }).expect(400);
+    expect((await put(names).expect(200)).body.settings.names).toEqual(names);
+    expect(JSON.stringify((await audits('benefits.ranks'))[0]!.after)).toContain('demo word');
+    const old = await call(owner, 'put', '/ranks', { settings: RANKS, note: 'Demo old' }).expect(200);
+    expect(old.body.settings.names).toBeUndefined();
   });
 
   it('gives MADP’s own name of a panel, and audits who looked at people', async () => {

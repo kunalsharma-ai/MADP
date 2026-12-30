@@ -228,7 +228,7 @@ export function RewardForm({
                   onChange={(e) => set({ title: e.target.value })}
                 />
               </Field>
-              <Field label="Price in points" must hint="Only this much is taken. 0 makes it free.">
+              <Field label="Price in SampCoins" must hint="Only this much is taken. 0 makes it free.">
                 <Num value={v.points} onChange={(n) => set({ points: n ?? 0 })} />
               </Field>
               {offer === 'percent' ? (
@@ -526,7 +526,7 @@ export function RewardForm({
                 on={!!v.prizeOnly}
                 onChange={(prizeOnly) => set({ prizeOnly })}
                 label="Prize only"
-                hint="Can only be won, not taken for points"
+                hint="Can only be won, not taken for SampCoins"
               />
               <Switch
                 on={!!v.affiliate}

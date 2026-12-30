@@ -210,15 +210,15 @@ export const DEFAULT_BENEFIT_SETTINGS: BenefitSettings = {
   remindDays: 7,
   lowStock: 10,
   terms:
-    'Points are earned in SampConnect and have no cash value. They can’t be withdrawn, sold or sent to somebody else.\n' +
-    'A reward is yours once it says “Ready”. If we can’t deliver it, your points come back.\n' +
+    'SampCoins are earned in SampConnect and have no cash value. They can’t be withdrawn, sold or sent to somebody else.\n' +
+    'A reward is yours once it says “Ready”. If we can’t deliver it, your SampCoins come back.\n' +
     'Vouchers follow the terms of the brand that issues them: where they can be used, until when, and on what.\n' +
-    'One person, one account. Rewards taken with more than one account, or with points that were not earned fairly, can be stopped.\n' +
+    'One person, one account. Rewards taken with more than one account, or with SampCoins that were not earned fairly, can be stopped.\n' +
     'For adults only. Rewards for surveys are separate and follow the rules of your panel.',
   texts: {
     ready: '{reward} is ready. Open My Rewards to see it.',
     waiting: 'We are checking your request for {reward}. We tell you as soon as it is ready.',
-    failed: '{reward} could not be delivered. {points} points are back in your wallet.',
+    failed: '{reward} could not be delivered. {points} SC are back in your wallet.',
     won: 'You got {reward}. Open My Rewards to see it.',
     expiring: '{reward} runs out in {days} days.',
     fresh: 'New in Rewards & Benefits: {reward}',
@@ -574,7 +574,7 @@ export const BenefitPartSchema = z
   .strict()
   .refine((v) => !v.rewardId || !v.points, {
     path: ['points'],
-    message: 'Choose points or a reward, not both',
+    message: 'Choose SampCoins or a reward, not both',
   })
   .refine(dates, DATES);
 /** Something is won when it comes up. */
@@ -825,7 +825,7 @@ export const BENEFIT_CHECKS = ['manual', 'cost', 'address', 'country'] as const;
 export type BenefitCheck = (typeof BENEFIT_CHECKS)[number];
 export const BENEFIT_CHECK_LABELS: Record<BenefitCheck, string> = {
   manual: 'To be delivered by you',
-  cost: 'Costs many points',
+  cost: 'Costs many SampCoins',
   address: 'Several people from one address',
   country: 'Came in from another country',
 };

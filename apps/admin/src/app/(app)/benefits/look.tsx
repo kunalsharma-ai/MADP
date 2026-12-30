@@ -131,7 +131,7 @@ export function OfferPreview({ look, points }: { look: CardLook; points: number 
         <span className="min-w-0">
           <b className="block truncate text-[14px]">{look.title || 'Title'}</b>
           <span className="block text-[#dccff7]">{more || BENEFIT_OFFER_LABELS[look.offer]}</span>
-          <b>{points ? `${points.toLocaleString('en-IN')} points` : 'Free'}</b>
+          <b>{points ? `${points.toLocaleString('en-IN')} SC` : 'Free'}</b>
         </span>
         <span aria-hidden className="shrink-0 rounded-full bg-[#e5195f] px-3.5 py-2 text-[13px] font-bold">
           {look.offer === 'deal' ? 'View offer' : 'Redeem now'}
