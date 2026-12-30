@@ -61,7 +61,7 @@ export default async function BenefitsPage({
   const out = open.filter((r) => r.state === 'out');
   const steps: [boolean, string, string][] = [
     [d.brands.length > 0, 'Add a brand you have an agreement with', '/benefits/rewards?tab=brands'],
-    [open.length > 0, 'Add a voucher and upload its codes', '/benefits/rewards'],
+    [live > 0, 'Add a voucher, upload its codes and switch it on', '/benefits/rewards'],
     [d.settings.enabled, 'Open the section', '/benefits/settings#open'],
     [d.settings.redeem, 'Let members use their points', '/benefits/settings#open'],
   ];

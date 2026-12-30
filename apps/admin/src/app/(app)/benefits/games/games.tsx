@@ -15,6 +15,11 @@ export function Games({ desk, can }: { desk: BenefitDesk; can: Can }) {
   const [old, setOld] = useState(false);
   const { pending, run } = useDo();
   const rows = desk.games.filter((g) => !!g.archivedAt === old);
+  /** Why a prize can't come up now. */
+  const why = (rewardId: string) => {
+    const r = desk.rewards.find((x) => x.rewardId === rewardId);
+    return !r || r.state === 'live' ? null : `prize: ${STATE_LABEL[r.state].toLowerCase()}`;
+  };
   const gone = desk.games.filter((g) => g.archivedAt).length;
   return (
     <>
@@ -119,8 +124,8 @@ export function Games({ desk, can }: { desk: BenefitDesk; can: Can }) {
                       />
                       <span className={`min-w-0 flex-1 truncate ${p.on ? '' : 'text-fg-3 line-through'}`}>
                         {p.label}
-                        {p.rewardId && p.stock === 0 ? (
-                          <span className="ml-1.5 text-danger">out of stock</span>
+                        {p.rewardId && why(p.rewardId) ? (
+                          <span className="ml-1.5 text-danger">{why(p.rewardId)}</span>
                         ) : null}
                       </span>
                       <span className="num text-fg-3">

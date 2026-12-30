@@ -24,6 +24,7 @@ import {
   FormEnd,
   Num,
   PictureField,
+  STATE_LABEL,
   Switch,
   fromBox,
   toBox,
@@ -279,7 +280,11 @@ export function GameForm({
                     {rewards.map((r) => (
                       <option key={r.rewardId} value={r.rewardId}>
                         {r.title}
-                        {r.stockNow.left === null ? '' : ` (${r.stockNow.left} left)`}
+                        {r.state === 'live' || r.state === 'out'
+                          ? r.stockNow.left === null
+                            ? ''
+                            : ` (${r.stockNow.left} left)`
+                          : ` (${STATE_LABEL[r.state].toLowerCase()})`}
                       </option>
                     ))}
                   </Choose>
