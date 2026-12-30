@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { CONNECT_COUNTRIES, type BenefitOrderState, type BenefitRewardState } from '@madp/contracts';
@@ -102,6 +102,21 @@ export function Switch({
 const NAMES = [...CONNECT_COUNTRIES]
   .map((c) => [c, countryName(c)] as const)
   .sort((a, b) => a[1].localeCompare(b[1]));
+const never = () => () => {};
+/** Every country by name. Filled in by the browser: its names differ here and there from the server's. */
+export function CountryOptions({ without = [] }: { without?: string[] }) {
+  const here = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+  if (!here) return null;
+  return NAMES.filter(([c]) => !without.includes(c)).map(([c, n]) => (
+    <option key={c} value={c}>
+      {n}
+    </option>
+  ));
+}
 /** The countries something is for. Empty means `none`. */
 export function CountryPick({
   value,
@@ -146,11 +161,7 @@ export function CountryPick({
         onChange={(e) => e.target.value && onChange([...value, e.target.value])}
       >
         <option value="">Add a country…</option>
-        {NAMES.filter(([c]) => !value.includes(c)).map(([c, n]) => (
-          <option key={c} value={c}>
-            {n}
-          </option>
-        ))}
+        <CountryOptions without={value} />
       </select>
     </div>
   );

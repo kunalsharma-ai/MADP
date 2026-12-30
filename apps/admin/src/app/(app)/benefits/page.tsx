@@ -220,7 +220,10 @@ export default async function BenefitsPage({
 
       <div className="mb-5 grid items-start gap-5 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <CardHeader title="Rewards taken each day" hint={`${fmtDate(s.from)} to ${fmtDate(s.to)}`} />
+          <CardHeader
+            title="Rewards taken each day"
+            hint={`${fmtDate(s.from).split(',')[0]} to ${fmtDate(s.to).split(',')[0]}`}
+          />
           <div className="px-3 py-3">
             <Wave
               rows={s.days.map((x) => ({ label: x.day.slice(5), value: x.orders }))}

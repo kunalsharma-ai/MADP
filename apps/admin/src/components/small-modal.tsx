@@ -19,7 +19,10 @@ export function SmallModal({
   wide?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  // Escape only reaches the dialog when the focus is inside it.
+  // Escape only reaches the dialog when the focus is inside it: at the start, and after a button in it went away.
+  useEffect(() => {
+    if (document.activeElement === document.body) box.current?.focus();
+  });
   useEffect(() => {
     if (!box.current?.contains(document.activeElement)) box.current?.focus();
   }, []);

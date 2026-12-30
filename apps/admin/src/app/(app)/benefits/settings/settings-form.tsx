@@ -13,9 +13,8 @@ import {
   saveBenefitEarningAction,
   saveBenefitSettingsAction,
 } from '@/app/benefit-actions';
-import { countryName } from '@/components/country';
 import { Badge, Card, CardHeader, btn, fmtDate, input } from '@/components/ui';
-import { CountryPick, Field, Num, Switch, useDo } from '../lib';
+import { CountryOptions, CountryPick, Field, Num, Switch, useDo } from '../lib';
 
 const TEXTS: Record<keyof BenefitSettings['texts'], string> = {
   ready: 'A reward is ready',
@@ -191,11 +190,7 @@ export function SettingsForm({
                       value={c.country}
                       onChange={(e) => put({ country: e.target.value })}
                     >
-                      {[...CONNECT_COUNTRIES].map((x) => (
-                        <option key={x} value={x}>
-                          {countryName(x)}
-                        </option>
-                      ))}
+                      <CountryOptions />
                     </select>
                     <input
                       className={input}
