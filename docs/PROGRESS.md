@@ -36,7 +36,7 @@ SampConnect build with the same change (Sampledge-Connect#489). Not deployed.
 
 Asked for and approved by Kunal on 30 Dec 2026. Only MADP changes; the panels and SampConnect stay as they are. Not deployed.
 
-- **SampConnect** in the menu holds everything about it: Overview, Members & access, Messages & support, Community Posts,
+- **SampConnect** in the menu holds everything about it: Overview, Members & access, Messages & support, Community Posts, Daily News,
   Profiles & jobs, Rankings & games, Digital library, Safety, Settings & log, and Open SampConnect. It has the logo and
   colours of SampConnect and folds. Screens that belong together are tabs under the page title.
 - `/connect` is a start page with a card for each part. The ten `?tab=` screens have addresses of their own
@@ -1865,6 +1865,21 @@ Professional, Caregiver, Patient, and any new one), as text, pictures, video, re
   MADP sees numbers, and comments with names only on asking, which is audited. It never sees who follows what.
 - **Tested with DEMO data**: `apps/api/test/connect.test.ts` and a browser against a real local SampConnect and local copies of the
   panels. **Not done**: not merged into live sites, not deployed, no post to a real member.
+
+## SampConnect: Daily News (2026-12-30)
+
+Asked for and approved by Kunal on 30 Dec 2026: write our own news from MADP and run the free sources from here. Not deployed.
+
+- **Where**: SampConnect → Daily News, with the tabs Our news, Sources and Stories. API `/connect/news`
+  (`connect-news.controller.ts`), `connect.read` to look, `connect.manage` to change. A section of its own in Users,
+  "SampConnect Daily News": only a Super Admin has it until it is ticked for others.
+- **Our news**: headline, text, picture, link, category, language and countries; draft, now or later; hide, pin, delete, send
+  again. Members see it as "From our team" for 7 days, in the app and in every panel. Nobody gets a notification.
+- **Sources**: on or off, read now, add one after trying its feed and confirming its terms, remove one we added.
+- **Stories**: hide or pin a publisher's story. These are never saved, in MADP or in SampConnect; the log keeps only their id.
+- The picture is made small in the browser (JPEG, 900 KB at most), which also drops the place a camera wrote into it.
+- Needs the SampConnect build with `v1/panel-network/admin/news`; an older one makes the screen say so.
+- Test: `apps/api/test/connect.test.ts`.
 
 ## Primary Super Admin (2026-12-29)
 

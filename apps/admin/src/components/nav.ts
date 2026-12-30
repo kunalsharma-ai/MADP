@@ -387,6 +387,18 @@ export const NAV: NavGroup[] = [
         hint: 'Write, schedule and look after posts',
       },
       {
+        href: '/connect/news',
+        label: 'Daily News',
+        icon: 'Megaphone',
+        permission: 'connect.read',
+        hint: 'Our own news, and the free sources',
+        tabs: [
+          { key: 'own', href: '/connect/news', label: 'Our news', permission: 'connect.read' },
+          { key: 'sources', href: '/connect/news/sources', label: 'Sources', permission: 'connect.read' },
+          { key: 'stories', href: '/connect/news/stories', label: 'Stories', permission: 'connect.read' },
+        ],
+      },
+      {
         href: '/connect/profiles',
         label: 'Profiles & jobs',
         icon: 'BriefcaseBusiness',

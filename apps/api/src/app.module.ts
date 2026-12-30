@@ -130,6 +130,8 @@ import { ConnectAccessControl } from './connect/connect-access.service.js';
 import { ConnectGrievanceController } from './connect/connect-grievance.controller.js';
 import { ConnectJobsController } from './connect/connect-jobs.controller.js';
 import { ConnectSecurityController } from './connect/connect-security.controller.js';
+import { ConnectNewsController } from './connect/connect-news.controller.js';
+import { ConnectNews } from './connect/connect-news.service.js';
 import { ConnectPostsController } from './connect/connect-posts.controller.js';
 import { ConnectPosts } from './connect/connect-posts.service.js';
 import { ConnectProfilesController } from './connect/connect-profiles.controller.js';
@@ -240,6 +242,7 @@ export class AppModule {
         ConnectJobsController,
         ConnectSecurityController,
         ConnectPostsController,
+        ConnectNewsController,
         ConnectSupportController,
         ConnectBroadcastController,
         ConnectController,
@@ -281,6 +284,7 @@ export class AppModule {
         SocialRewards,
         Connect,
         ConnectPosts,
+        ConnectNews,
         ConnectSupport,
         ConnectAccessControl,
         Library,
