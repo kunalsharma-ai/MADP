@@ -263,7 +263,7 @@ async function Teens({ state, page, open }: { state?: keyof typeof PARENT; page:
         title="Teens & parents"
         hint={`The teen presses “Ask my parent”, the panel sends the parent one e-mail, and the parent reads the SampConnect Terms and says yes. Then SampConnect opens for that teen. The link takes a yes for ${CONNECT_PARENT_DAYS} days, and a no at any time.${open ? '' : ' SampConnect is off for teens now, so nobody can ask.'}`}
       />
-      <nav className="flex flex-wrap gap-2 px-5 pb-4" aria-label="What the parent said">
+      <nav className="flex flex-wrap gap-2 px-5 py-4" aria-label="What the parent said">
         <Link href="/connect-access?tab=teens" className={pill(!state)} aria-current={!state || undefined}>
           All {fmt(all)}
         </Link>
