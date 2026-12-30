@@ -417,6 +417,13 @@ export const NAV: NavGroup[] = [
         hint: 'Games, streaks and each ranking board',
       },
       {
+        href: '/connect/notifications',
+        label: 'Notifications',
+        icon: 'BellRing',
+        permission: 'connect.read',
+        hint: 'What members hear, and how often',
+      },
+      {
         href: '/benefits',
         label: 'Rewards & benefits',
         icon: 'Gift',

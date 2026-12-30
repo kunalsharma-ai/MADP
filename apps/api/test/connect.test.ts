@@ -878,6 +878,42 @@ describe('Connect, run from MADP', () => {
     await call('patch', '/rules', { sectionsOff: [], rankingsOff: [], reason: REASON }).expect(200);
   });
 
+  it('sets what members hear, and says so when SampConnect is older', async () => {
+    const seen = async () => (await call('get', '/notifications').expect(200)).body;
+    const { rules, supported } = await seen();
+    expect(supported).toBe(false);
+    expect(rules).toMatchObject({
+      softPerDay: 6,
+      kinds: {
+        games: { on: true, sound: true, perDay: null },
+        community_posts: { on: true, sound: true, perDay: 3 },
+        activity: { on: true, sound: false, perDay: null },
+      },
+    });
+    const save = (over: object, who?: string) =>
+      call('put', '/notifications', { ...rules, reason: REASON, ...over }, who as never);
+    expect((await save({ softPerDay: 4 }).expect(409)).body.code).toBe('connect_version');
+    expect(sc.settings.notifications).toBeUndefined();
+
+    sc.settings.notifications = { softPerDay: 6, kinds: {} };
+    const kinds = { ...rules.kinds, jobs: { on: false, sound: true, perDay: null } };
+    await save({ softPerDay: 4, kinds }).expect(200);
+    expect(sc.settings.notifications).toEqual({ softPerDay: 4, kinds });
+    expect(await seen()).toEqual({ supported: true, rules: { softPerDay: 4, kinds } });
+    expect(await audit('connect.notifications')).toMatchObject({
+      before: { softPerDay: 6 },
+      after: { softPerDay: 4, kinds: { jobs: { on: false } } },
+      reason: REASON,
+    });
+    // Support, safety and messages have no switch, a limit has an end, and a reason is needed.
+    const on = { on: false, sound: false, perDay: null };
+    await save({ kinds: { ...kinds, support: on } }).expect(400);
+    await save({ softPerDay: 21 }).expect(400);
+    await save({ reason: '' }).expect(400);
+    await save({}, 'manager').expect(403);
+    delete sc.settings.notifications;
+  });
+
   it('saves the game sections and boards without touching the other rules', async () => {
     await call('patch', '/rules', { sectionsOff: ['jobs', 'games'], reason: REASON }).expect(200);
     const save = (body: object) => call('put', '/games', { reason: REASON, ...body });
