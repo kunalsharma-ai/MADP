@@ -324,7 +324,12 @@ export const NAV: NavGroup[] = [
       },
       { href: '/connect', label: 'SampConnect control', icon: 'SampConnectLogo', permission: 'connect.read' },
       { href: '/connect-access', label: 'SAM Connect access', icon: 'Globe2', permission: 'connect.read' },
-      { href: '/connect-security', label: 'Link security', icon: 'ShieldCheck', permission: 'connect.moderate' },
+      {
+        href: '/connect-security',
+        label: 'Link security',
+        icon: 'ShieldCheck',
+        permission: 'connect.moderate',
+      },
     ],
   },
   {
