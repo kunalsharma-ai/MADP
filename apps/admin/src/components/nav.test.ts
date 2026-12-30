@@ -37,6 +37,7 @@ describe('the SampConnect section of the menu', () => {
     expect(at('/connect/active')).toEqual(['Overview', 'Active accounts']);
     expect(at('/connect/people')).toEqual(['Members & access', 'People']);
     expect(at('/connect-access')).toEqual(['Members & access', 'Access & eligibility']);
+    expect(at('/connect-duplicates')).toEqual(['Members & access', 'One account each']);
     expect(at('/connect-support/abc')).toEqual(['Messages & support', 'Support chats']);
     expect(at('/connect-grievances')).toEqual(['Safety', 'Complaints']);
     expect(at('/library/books/12')).toEqual(['Digital library', 'Books']);

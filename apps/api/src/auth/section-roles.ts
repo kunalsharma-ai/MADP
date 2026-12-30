@@ -30,6 +30,7 @@ const LATER_SECTIONS: SectionKey[] = [
   'connect_notifications',
   'connect_access',
   'connect_security',
+  'connect_duplicates',
   'connect_reports',
   'connect_log',
   'library',
