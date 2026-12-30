@@ -1038,7 +1038,7 @@ const ADMIN: Record<string, ResourceSpec> = {
     path: `${A}/connect/members`,
     capability: 'admin.connect',
     methods: {
-      GET: 'Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, guardianConsentAt, guardianDeclinedAt, changedAt}]}. since gives those changed at or after that moment. No names or contact details',
+      GET: 'Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, askedAt (since 1.23.0: when a teen last had their parent asked), guardianConsentAt, guardianDeclinedAt, changedAt}]}. since gives those changed at or after that moment. No names or contact details',
     },
     query: ['since', 'page', 'limit'],
     answer: 'adminList',
