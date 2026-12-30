@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import pg from 'pg';
@@ -8,6 +9,9 @@ import {
   type ConnectAccess,
   type ConnectAccessHistory,
   type ConnectAccessView,
+  type ConnectDoorPage,
+  type ConnectMergePage,
+  type ConnectTwinPage,
   type ConnectOverview,
 } from '@madp/contracts';
 import { CORE_CAPABILITIES, PANEL_CONTRACT_VERSION, SHARED_BACKEND_CAPABILITIES } from '@madp/panel-contract';
@@ -16,6 +20,7 @@ import { Connect } from '../src/connect/connect.service.js';
 import { ConnectAccessControl } from '../src/connect/connect-access.service.js';
 import { ConnectorRegistry } from '../src/connectors/connector-registry.js';
 import { FieldCrypto } from '../src/crypto/field-crypto.js';
+import { IdentityService } from '../src/identity/identity.service.js';
 import { IngestionService } from '../src/ingestion/ingestion.service.js';
 import { Mongo } from '../src/mongo/mongo.js';
 import { startTestApp } from './helpers.js';
@@ -50,6 +55,7 @@ interface Person {
   groups: string[];
   host: boolean;
   mergedFrom: string[];
+  emailKeys?: string[];
 }
 interface SentAccess {
   types: string[];
@@ -98,6 +104,9 @@ function fakeConnect() {
     wanted: [] as string[],
     /** Those who are not in SampConnect after all. */
     notJoined: new Set<string>(),
+    /** Two accounts with one e-mail, with MADP's persons behind them. */
+    twin: null as { ids: [string, string]; persons: [string | null, string | null]; blocks: string[] } | null,
+    merged: [] as { id: string; a: string; b: string; reason: string; state: string }[],
   };
   const options = {
     attributes: [
@@ -241,6 +250,51 @@ function fakeConnect() {
     if (p === 'knocks' && !ctl.old) return send(200, { knocks: ctl.door });
     if (p.startsWith('country-checks') && ctl.checks)
       return send(200, { total: ctl.checks.length, page: 1, pageSize: 50, items: ctl.checks });
+    if (p === 'email-salt' && !ctl.old) return send(200, { salt: 'demo-salt' });
+    if (/^(twins|merges)/.test(p) && !ctl.old) {
+      const counts = { chats: 1, messages: 2, connections: 3, posts: 0, follows: 0, games: 0, points: 40 };
+      const record = (x: (typeof ctl.merged)[number]) => ({
+        ...{ id: x.id, keepUserId: x.a, fromUserId: x.b, displayName: 'Demo Member', by: 'admin' },
+        ...{ byId: `madp:${String(req.headers['x-madp-actor'])}`, reason: x.reason, state: x.state, at: AT },
+        ...{ undoUntil: AT, undoneAt: null, counts, leftAsIs: 0 },
+      });
+      const { twin } = ctl;
+      if (p.startsWith('twins?'))
+        return send(200, {
+          ...{ total: twin ? 1 : 0, page: 1, pageSize: 25 },
+          twins: twin
+            ? [
+                {
+                  ...{ id: 'demo-pair', userIds: twin.ids, names: ['Demo A', 'Demo B'], at: AT },
+                  ...{ kinds: ['panel', 'panel'], personIds: twin.persons, email: 'd•••@example.invalid' },
+                },
+              ]
+            : [],
+        });
+      if (p.startsWith('merges?'))
+        return send(200, { total: 1, page: 1, pageSize: 25, merges: ctl.merged.map(record) });
+      if (p.startsWith('twins/preview')) {
+        if (!twin) return no(409, 'These two accounts don’t have the same email');
+        const side = (i: 0 | 1) => ({
+          ...{ userId: twin.ids[i], displayName: 'Demo Member', kind: 'panel', createdAt: AT, counts },
+        });
+        return send(200, {
+          ...{ keep: side(0), from: side(1), blocks: twin.blocks, undoDays: 30 },
+          keepPersonIds: [twin.persons[0]].filter(Boolean),
+          fromPersonIds: [twin.persons[1]].filter(Boolean),
+        });
+      }
+      if (p === 'merges') {
+        ctl.merged.push({ id: 'demo-merge', state: 'done', ...json });
+        ctl.twin = null;
+        return send(200, record(ctl.merged.at(-1)!));
+      }
+      if (p === 'merges/demo-merge/undo') {
+        ctl.merged[0]!.state = 'undone';
+        return send(200, record(ctl.merged[0]!));
+      }
+      return no(404, 'Merge');
+    }
     if (p === 'basics/wanted' && !ctl.old) return send(200, { personIds: ctl.wanted });
     if (p === 'basics')
       return send(200, {
@@ -522,6 +576,7 @@ function fakePanels() {
   const saved: Record<string, Record<string, unknown> & { access?: SentAccess }> = {};
   const answers: Record<string, Record<string, string | null>[]> = { t2o: [], mfr: [], mho: [] };
   const ctl = { contract: false };
+  let puts = 0;
   const server = createServer(async (req, res) => {
     const raw = await readBody(req);
     const send = (status: number, body: unknown) => {
@@ -534,7 +589,10 @@ function fakePanels() {
     const brand = /healthopinions/.test(origin) ? 'mho' : /frequent/.test(origin) ? 'mfr' : 't2o';
     const url = new URL(req.url!, 'http://x');
     if (url.pathname.endsWith('/connect/settings')) {
-      if (req.method === 'PUT') saved[brand] = JSON.parse(raw.toString());
+      if (req.method === 'PUT') {
+        saved[brand] = JSON.parse(raw.toString());
+        puts++;
+      }
       return send(200, { status: 'success', data: saved[brand] ?? {} });
     }
     if (url.pathname === '/api/v1/contract') {
@@ -555,7 +613,7 @@ function fakePanels() {
     const items = answers[brand]!.filter((x) => !since || x.changedAt! >= since);
     return send(200, { status: 'success', data: { total: items.length, page: 1, pageSize: 500, items } });
   });
-  return { server, saved, answers, ctl };
+  return { server, saved, answers, ctl, puts: () => puts };
 }
 
 describe('names and ages', () => {
@@ -920,11 +978,8 @@ describe('Connect, run from MADP', () => {
       counts: { created: 2, failed: 0, held: 1 },
     });
     expect([...sc.people.keys()].sort()).toEqual([multi, patient].sort());
-    expect(sc.people.get(multi)!.accounts).toEqual([
-      { panel: 'mfr', externalUserId: 'u2' },
-      { panel: 'mho', externalUserId: 'u3' },
-      { panel: 't2o', externalUserId: 'u1' },
-    ]);
+    // only the panel account that was made first opens it
+    expect(sc.people.get(multi)!.accounts).toEqual([{ panel: 't2o', externalUserId: 'u1' }]);
     expect(await account(closed)).toBeUndefined();
     expect((await account(untyped)).problem).toMatch(/whether they are an adult/);
     // teens are off at the start: nothing is sent and nothing is noted
@@ -934,7 +989,7 @@ describe('Connect, run from MADP', () => {
     expect(await run('provision')).toMatchObject({ counts: { created: 0, updated: 0, unchanged: 2 } });
     const o = (await call('get', '').expect(200)).body;
     expect(o).toMatchObject({ provisioned: 2, matched: 1, held: 1, failed: 0, dataMode: 'live' });
-    expect(o.panels.map((p: { people: number }) => p.people)).toEqual([1, 1, 2]);
+    expect(o.panels.map((p: { people: number }) => p.people)).toEqual([1, 0, 1]);
   });
 
   it('sends the name, photo, city and country of the panel profile, and no more', () => {
@@ -1087,7 +1142,7 @@ describe('Connect, run from MADP', () => {
     );
     await connect.tick();
     expect(sc.people.get(a)).toMatchObject({ mergedFrom: [b], active: true });
-    expect(sc.people.get(a)!.accounts).toHaveLength(2);
+    expect(sc.people.get(a)!.accounts).toEqual([{ panel: 't2o', externalUserId: 'u50' }]);
     expect(await account(b)).toMatchObject({ active: false, state: 'off' });
 
     await sql.query(`update source_identity set source_active = false where master_person_id = $1`, [a]);
@@ -1110,11 +1165,11 @@ describe('Connect, run from MADP', () => {
     await call('put', '/panels/mfr', panelBody({ enabled: false })).expect(200);
     expect(panels.saved.mfr).toMatchObject({ live: false });
     await connect.tick();
-    expect(sc.people.get(multi)!.accounts.map((a) => a.panel)).toEqual(['mho', 't2o']);
+    expect(sc.people.get(multi)!.accounts.map((a) => a.panel)).toEqual(['t2o']);
     await call('put', '/panels/mfr', panelBody()).expect(200);
     await setAccess({});
     expect(sc.people.get(patient)!.active).toBe(true);
-    expect(sc.people.get(multi)!.accounts).toHaveLength(3);
+    expect(sc.people.get(multi)!.accounts).toHaveLength(1);
   });
 
   it('closes the account of a teen from before, and starts afresh with 18', async () => {
@@ -1388,6 +1443,210 @@ describe('Connect, run from MADP', () => {
         403,
       );
     });
+  });
+
+  it('opens SampConnect from the panel account made first, and the next one when that closes', async () => {
+    const off = (b: Brand) => panels.saved[b]!.access!.members.off;
+    const doorOf = (id: string) => sc.people.get(id)!.accounts.map((a) => `${a.panel}:${a.externalUserId}`);
+    const p = await person({ t2o: 'd1', mfr: 'd2', mho: 'd3' });
+    const made = (member: string, at: string | null) =>
+      sql.query('update source_identity set source_created_at = $2 where source_member_id = $1', [
+        member,
+        at,
+      ]);
+    await made('d1', '2026-05-01');
+    await made('d2', '2026-01-01');
+    await made('d3', '2026-03-01');
+    await connect.tick();
+    expect(doorOf(p)).toEqual(['mfr:d2']);
+    expect(off('t2o')).toContain('d1');
+    expect(off('mho')).toContain('d3');
+    expect(off('mfr')).not.toContain('d2');
+
+    // nothing changed: the panels are not told again
+    const told = panels.puts();
+    await connect.tick();
+    expect(panels.puts()).toBe(told);
+
+    await sql.query(`update source_identity set source_active = false where source_member_id = 'd2'`);
+    await connect.tick();
+    expect(doorOf(p)).toEqual(['mho:d3']);
+    expect(off('mho')).not.toContain('d3');
+    await sql.query(`update source_identity set source_active = true where source_member_id = 'd2'`);
+    await connect.tick();
+    expect(doorOf(p)).toEqual(['mfr:d2']);
+
+    // the same rule for somebody who may always use it, and in the numbers
+    await call('post', '/access/members', { ids: [p], allow: true, reason: REASON }).expect(200);
+    await connect.enforcing;
+    expect(panels.saved.t2o!.access!.members.on).not.toContain('d1');
+    expect(panels.saved.mfr!.access!.members.on).toContain('d2');
+    await call('post', '/access/members/reset', { personIds: [p], reason: REASON }).expect(200);
+    await connect.enforcing;
+  });
+
+  it('lets an admin pick the panel, on the record, and go back', async () => {
+    const list = async (q: string) =>
+      (await call('get', `/duplicates/panels?${new URLSearchParams({ q })}`).expect(200))
+        .body as ConnectDoorPage;
+    const row = (await list('d1')).items[0]!;
+    expect(row.accounts.map((a) => [a.panel, a.opens, a.exact])).toEqual([
+      ['mfr', true, true],
+      ['mho', false, true],
+      ['t2o', false, true],
+    ]);
+    expect(row.chosen).toBeNull();
+    const pick = (accountId: string | null, who = 'super') =>
+      call('post', '/duplicates/panels', { personId: row.personId, accountId, reason: REASON }, who);
+    await pick(row.accounts[2]!.id, 'manager').expect(403);
+    await pick('00000000-0000-4000-8000-000000000009').expect(404);
+    await pick(row.accounts[2]!.id).expect(200);
+    await connect.enforcing;
+    expect(sc.people.get(row.personId)!.accounts).toEqual([{ panel: 't2o', externalUserId: 'd1' }]);
+    expect(panels.saved.mfr!.access!.members.off).toContain('d2');
+    expect(panels.saved.t2o!.access!.members.off).not.toContain('d1');
+    expect((await list('')).chosen).toBe(1);
+    expect((await list('d2')).items[0]!.chosen).toMatchObject({ id: row.accounts[2]!.id, reason: REASON });
+    expect(await audit('connect.duplicates.panel')).toMatchObject({
+      target_id: row.personId,
+      reason: REASON,
+      before: { opensFrom: 'first_account' },
+      after: { opensFrom: 't2o' },
+    });
+    // it stays, also when the panel it was picked for is closed for a while
+    await sql.query(`update source_identity set source_active = false where source_member_id = 'd1'`);
+    await connect.tick();
+    expect(sc.people.get(row.personId)!.accounts[0]!.panel).toBe('mfr');
+    await sql.query(`update source_identity set source_active = true where source_member_id = 'd1'`);
+    await connect.tick();
+    expect(sc.people.get(row.personId)!.accounts[0]!.panel).toBe('t2o');
+    await pick(null).expect(200);
+    await connect.enforcing;
+    expect(sc.people.get(row.personId)!.accounts[0]!.panel).toBe('mfr');
+  });
+
+  it('sends keys of checked e-mails only, never the e-mail and nothing of a teen', async () => {
+    const enc = (v: string) => t.app.get(FieldCrypto).encrypt(v);
+    const id = await person({ t2o: 'k1' });
+    const set = (state: string) =>
+      sql.query(
+        `update source_identity set email_enc = $1, email_verification = $2 where source_member_id = 'k1'`,
+        [enc('Demo.Member+panel@Gmail.com'), state],
+      );
+    await set('unverified');
+    await connect.tick();
+    expect(sc.people.get(id)!.emailKeys).toEqual([]);
+    await set('verified');
+    await connect.tick();
+    expect(sc.people.get(id)!.emailKeys).toEqual([
+      createHmac('sha256', 'demo-salt').update('demomember@gmail.com').digest('hex'),
+    ]);
+    expect(JSON.stringify(sc.people.get(id))).not.toMatch(/gmail|@/i);
+  });
+
+  it('shows accounts with one e-mail, makes them one and takes it back', async () => {
+    const ids: [string, string] = ['a'.repeat(24), 'b'.repeat(24)];
+    const [a, b] = [await person({ t2o: 'w1' }), await person({ mfr: 'w2' })];
+    await connect.tick();
+    sc.ctl.twin = { ids, persons: [a, b], blocks: ['teen'] };
+    const page = (await call('get', '/duplicates').expect(200)).body as ConnectTwinPage;
+    expect(page).toMatchObject({ supported: true, total: 1 });
+    expect(page.items[0]!.accounts.map((x) => x.panels)).toEqual([['t2o'], ['mfr']]);
+    const pair = { a: ids[0], b: ids[1] };
+    const look = (await call('get', `/duplicates/preview?${new URLSearchParams(pair)}`).expect(200)).body;
+    expect(look).toMatchObject({ blocks: ['teen'], undoDays: 30 });
+    expect(look.keepPersonIds).toBeUndefined();
+
+    const join = (who?: string) => call('post', '/duplicates/merges', { ...pair, reason: REASON }, who);
+    await join('support').expect(403);
+    await join().expect(409);
+    expect(sc.ctl.merged).toEqual([]);
+    sc.ctl.twin.blocks = [];
+    await join().expect(200, { separate: false });
+    await connect.enforcing;
+    // one person in MADP too, so one panel opens the one account
+    const owners = await sql.query(
+      `select distinct master_person_id as id from source_identity where source_member_id in ('w1', 'w2')`,
+    );
+    expect(owners.rows).toEqual([{ id: a }]);
+    expect(sc.people.get(a)).toMatchObject({
+      accounts: [{ panel: 't2o', externalUserId: 'w1' }],
+      mergedFrom: [b],
+    });
+    expect(panels.saved.mfr!.access!.members.off).toContain('w2');
+    expect(await audit('connect.duplicates.merge')).toMatchObject({ reason: REASON });
+    expect((await audit('identity.merged')).metadata).toMatchObject({ fromPersonId: b });
+
+    const done = (await call('get', '/duplicates/merges').expect(200)).body as ConnectMergePage;
+    expect(done.items[0]).toMatchObject({ id: 'demo-merge', state: 'done', by: 'admin' });
+    expect(JSON.stringify(done)).not.toContain(ids[0]);
+    await call('post', '/duplicates/merges/demo-merge/undo', { reason: REASON }).expect(200);
+    expect(sc.ctl.merged[0]!.state).toBe('undone');
+    expect(await audit('connect.duplicates.undo')).toMatchObject({ target_id: 'demo-merge', reason: REASON });
+  });
+
+  it('keeps two accounts of one panel two people, and says what an older SampConnect can’t do', async () => {
+    const [a, b] = [await person({ t2o: 'w3' }), await person({ t2o: 'w4' })];
+    await connect.tick();
+    sc.ctl.twin = { ids: ['c'.repeat(24), 'd'.repeat(24)], persons: [a, b], blocks: [] };
+    const body = { a: 'c'.repeat(24), b: 'd'.repeat(24), reason: REASON };
+    await call('post', '/duplicates/merges', body).expect(200, { separate: true });
+    await connect.enforcing;
+    sc.ctl.old = true;
+    expect((await call('get', '/duplicates').expect(200)).body).toMatchObject({ supported: false, total: 0 });
+    await call('post', '/duplicates/merges', body).expect(409);
+    sc.ctl.old = false;
+  });
+
+  it('looks again for the same e-mail on two panels', async () => {
+    const identity = t.app.get(IdentityService);
+    const two = async (n: string, o: Parameters<typeof person>[1] = {}) => {
+      const x = await person({ t2o: `${n}a` }, o);
+      const y = await person({ mfr: `${n}b` }, o);
+      await sql.query(
+        `update source_identity set email_hash = $1, email_verification = 'verified' where source_member_id in ($2, $3)`,
+        [`demo-hash-${n}`, `${n}a`, `${n}b`],
+      );
+      return [x, y] as const;
+    };
+    const ownerOf = async (m: string) =>
+      (await sql.query('select master_person_id as id from source_identity where source_member_id = $1', [m]))
+        .rows[0].id as string;
+    const matches = async (m: string) =>
+      (
+        await sql.query(
+          `select c.status::text from identity_match_candidate c join source_identity s on s.id = c.source_identity_id
+           where s.source_member_id = $1 order by c.created_at`,
+          [m],
+        )
+      ).rows.map((r) => r.status);
+
+    const [free] = await two('r1');
+    // both have an account in SampConnect already: a person decides
+    const [had] = await two('r2');
+    await connect.tick();
+    const [, freeNew] = await two('r3');
+    const [, teenB] = await two('r4', { category: 'teen', minor: true, dob: '2011-05-05' });
+    await sql.query(
+      `update source_identity set email_verification = 'unverified' where source_member_id = 'r1b'`,
+    );
+    expect(await identity.recheck('live')).toEqual({ joined: 1, toReview: 3 });
+    expect(await ownerOf('r3b')).not.toBe(freeNew);
+    expect(await ownerOf('r3b')).toBe(await ownerOf('r3a'));
+    expect(await ownerOf('r4b')).toBe(teenB);
+    expect([await matches('r1b'), await matches('r2b')]).toEqual([['pending'], ['pending']]);
+    expect([await ownerOf('r1a'), await ownerOf('r2a')]).toEqual([free, had]);
+    // again: nothing twice
+    expect(await identity.recheck('live')).toEqual({ joined: 0, toReview: 0 });
+    // what was rejected stays apart, also when both are confirmed and new
+    const [x5, y5] = await two('r5');
+    await sql.query(
+      `insert into identity_match_candidate (data_mode, source_identity_id, candidate_person_id, rule, status)
+       select 'live', id, $1, 'exact_email_keyed_hash', 'rejected' from source_identity where source_member_id = 'r5b'`,
+      [x5],
+    );
+    expect(await identity.recheck('live')).toEqual({ joined: 0, toReview: 0 });
+    expect(await ownerOf('r5b')).toBe(y5);
   });
 
   it('waits for a panel whose build does not know Connect yet', async () => {

@@ -40,6 +40,7 @@ export * from './connect-posts.js';
 export * from './connect-news.js';
 export * from './connect-access.js';
 export * from './connect-security.js';
+export * from './connect-duplicates.js';
 export * from './library.js';
 export * from './benefit-art.js';
 export * from './benefits.js';

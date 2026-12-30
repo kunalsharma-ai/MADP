@@ -411,6 +411,18 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Written by SampConnect itself. MADP’s own Security audit has the same changes with their reasons.',
     how: ['The newest is at the top; press Older for more.', '“A member” means a member did it themselves.'],
   },
+  '/connect-duplicates': {
+    why: 'One person has one SampConnect account, and it opens from one panel. Here you see members with accounts on several panels, find two SampConnect accounts with the same e-mail, and make them one.',
+    where:
+      'MADP decides the panel and tells the panels and SampConnect. SampConnect compares e-mails with a secret key, so no e-mail address leaves MADP. The member never sees the name of another panel. Every change is in the audit log with its reason.',
+    how: [
+      'Which panel opens it: the panel account that was made first, by itself. If that one is closed, or SampConnect is off on that panel, the next one opens it.',
+      'Pick another panel in the list, write a reason and press Save. It stays until you change it. Chats, connections and points stay the same.',
+      'Same e-mail twice: press “Look and compare” first, then “Make them one account”. Nothing is deleted, and for 30 days you can undo it under “Made one”.',
+      'Accounts of teens are never made one. A company login can only be joined by the person, signed in to both.',
+      'Two different people can share one e-mail address, for example in a family. When you are not sure, leave them.',
+    ],
+  },
   '/connect-access': {
     why: 'Here you decide who may use SampConnect: by country, by panel, by member type, by any mix of these, and for single members. Their panel account, surveys and points are never touched.',
     where:

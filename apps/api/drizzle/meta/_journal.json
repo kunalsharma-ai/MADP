@@ -484,6 +484,13 @@
       "when": 1798626722859,
       "tag": "0068_connect_panel_news",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798649836689,
+      "tag": "0069_connect_door",
+      "breakpoints": true
     }
   ]
 }

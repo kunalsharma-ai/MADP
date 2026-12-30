@@ -353,6 +353,12 @@ export const NAV: NavGroup[] = [
             label: 'Access & eligibility',
             permission: 'connect.read',
           },
+          {
+            key: 'duplicates',
+            href: '/connect-duplicates',
+            label: 'One account each',
+            permission: 'connect.read',
+          },
         ],
       },
       {

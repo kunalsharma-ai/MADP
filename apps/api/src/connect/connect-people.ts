@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import {
   connectAccessOf,
@@ -25,6 +26,10 @@ export interface ConnectScope {
   /** Those of them that are for teens. */
   minors: Set<string>;
   nameStyle: 'initial' | 'full';
+  /** The panel accounts an admin picked to open SampConnect, by identity, and when. */
+  doors: Map<string, number>;
+  /** SampConnect's own key for comparing e-mails. Null from a build that doesn't compare them. */
+  emailSalt: string | null;
 }
 
 /** A person as MADP wants them in SampConnect. `held`: MADP can't tell yet, so nothing is sent. */
@@ -33,7 +38,10 @@ export interface ConnectPerson {
   audience: 'adult' | 'teen';
   active: boolean;
   held: string | null;
+  /** The one panel account that opens SampConnect. */
   accounts: { panel: string; memberId: string }[];
+  /** Those that could open it as well, and don't: one person, one door. */
+  shut: { panel: string; memberId: string }[];
   segments: string[];
   /**
    * What goes to SampConnect: name, photo, city and country, as on the panel. No e-mail, phone, date of birth, panel
@@ -56,7 +64,27 @@ export interface ConnectPerson {
     groups: string[];
     host: boolean;
     mergedFrom: string[];
+    /** Keyed hashes of the e-mails their panels checked, so nobody gets a second account. Never the e-mail. */
+    emailKeys?: string[];
   };
+}
+
+const GMAIL = new Set(['gmail.com', 'googlemail.com']);
+/** One mailbox, one spelling, exactly as SampConnect does it (its packages/contracts/src/email-key.ts). */
+export function mailboxOf(email: string): string | null {
+  const s = email.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+  const at = s.lastIndexOf('@');
+  if (at < 1 || at === s.length - 1) return null;
+  let local = s.slice(0, at);
+  let domain = s.slice(at + 1).replace(/\.$/, '');
+  if (!domain || domain.endsWith('.invalid')) return null;
+  const plus = local.indexOf('+');
+  if (plus > 0) local = local.slice(0, plus);
+  if (GMAIL.has(domain)) {
+    domain = 'gmail.com';
+    local = local.replaceAll('.', '');
+  }
+  return local ? `${local}@${domain}` : null;
 }
 
 /** SampConnect's panel ids know no underscore. */
@@ -97,7 +125,13 @@ function placeOf(r: { country: string | null; city: string | null }) {
 }
 
 interface Row extends Record<string, unknown> {
+  id: string;
   personId: string;
+  /** When the panel account was made; without that date, when it came into MADP. */
+  since: Date | string;
+  addedAt: Date | string;
+  email: string | null;
+  emailVerified: boolean;
   panel: string;
   memberId: string;
   active: boolean;
@@ -118,8 +152,23 @@ const ms = (v: Date | string | null) => (v ? new Date(v).getTime() : 0);
 const iso = (n: number) => (n ? new Date(n).toISOString() : null);
 
 /**
+ * The account that opens SampConnect comes first: the one an admin picked, otherwise the panel account that was made
+ * first (Kunal, 30 Dec 2026). Whoever is first and may not use it is passed over.
+ */
+function byDoor<T extends Pick<Row, 'id' | 'since' | 'addedAt'>>(rows: T[], doors: Map<string, number>): T[] {
+  return [...rows].sort(
+    (a, b) =>
+      (doors.get(b.id) ?? 0) - (doors.get(a.id) ?? 0) ||
+      ms(a.since) - ms(b.since) ||
+      ms(a.addedAt) - ms(b.addedAt) ||
+      (a.id < b.id ? -1 : 1),
+  );
+}
+const WHEN = sql`s.id, coalesce(s.source_created_at, s.created_at) as since, s.created_at as "addedAt"`;
+
+/**
  * The next people in id order (or just `after.ids`), as SampConnect should have them. A person is in while at least one of their accounts is
- * active on a panel and in a segment that are switched on; only those accounts are sent.
+ * active on a panel and in a segment that are switched on; only the first of those accounts is sent (byDoor).
  */
 export async function readPeople(
   database: Database,
@@ -138,8 +187,8 @@ export async function readPeople(
         and exists (select 1 from source_identity s where s.master_person_id = m.id)
       order by m.id limit ${limit}
     )
-    select s.master_person_id as "personId", s.panel, s.source_member_id as "memberId", s.source_active as active,
-      s.first_name_enc as first, s.last_name_enc as last, s.date_of_birth_enc as dob, s.birth_year as "birthYear",
+    select ${WHEN}, s.master_person_id as "personId", s.panel, s.source_member_id as "memberId", s.source_active as active,
+      s.email_enc as email, s.email_verification = 'verified' as "emailVerified", s.first_name_enc as first, s.last_name_enc as last, s.date_of_birth_enc as dob, s.birth_year as "birthYear",
       s.country, s.city, s.photo_path_enc as photo,
       a.notice_at as "noticeAt", a.opted_out_at as "optedOutAt",
       a.guardian_consent_at as "consentAt", a.guardian_declined_at as "declinedAt",
@@ -151,7 +200,9 @@ export async function readPeople(
   const by = new Map<string, Row[]>();
   for (const r of rows) by.set(r.personId, [...(by.get(r.personId) ?? []), r]);
   const merged = await mergedInto(database, [...by.keys()]);
-  const people = [...by].map(([id, rs]) => personOf(id, rs, scope, crypto, merged.get(id) ?? [], now));
+  const people = [...by].map(([id, rs]) =>
+    personOf(id, byDoor(rs, scope.doors), scope, crypto, merged.get(id) ?? [], now),
+  );
   return { people, last: [...by.keys()].at(-1) ?? null };
 }
 
@@ -194,17 +245,30 @@ export async function readPopulation(
   dataMode: DataMode,
   known: Types,
   exceptions: Map<string, boolean>,
+  doors: Map<string, number>,
   now = new Date(),
 ): Promise<PopulationGroup[]> {
   const out = new Map<string, PopulationGroup>();
   for (let after = '00000000-0000-0000-0000-000000000000'; ;) {
-    type Lean = Pick<Row, 'personId' | 'panel' | 'active' | 'dob' | 'birthYear' | 'country' | 'categories'>;
+    type Lean = Pick<
+      Row,
+      | 'id'
+      | 'since'
+      | 'addedAt'
+      | 'personId'
+      | 'panel'
+      | 'active'
+      | 'dob'
+      | 'birthYear'
+      | 'country'
+      | 'categories'
+    >;
     const { rows } = await database.db.execute<Lean & Record<string, unknown>>(sql`
       with p as (
         select m.id from master_person m where m.data_mode = ${dataMode} and m.id > ${after}::uuid
           and exists (select 1 from source_identity s where s.master_person_id = m.id)
         order by m.id limit 2000)
-      select s.master_person_id as "personId", s.panel, s.source_active as active, s.date_of_birth_enc as dob,
+      select ${WHEN}, s.master_person_id as "personId", s.panel, s.source_active as active, s.date_of_birth_enc as dob,
         s.birth_year as "birthYear", s.country,
         (select json_agg(json_build_object('category', c.category, 'isMinor', c.is_minor))
            from category_membership c where c.master_person_id = s.master_person_id and c.panel = s.panel) as categories
@@ -214,7 +278,9 @@ export async function readPopulation(
     for (const r of rows) by.set(r.personId, [...(by.get(r.personId) ?? []), r]);
     for (const [id, rs] of by) {
       const { teen, child, unknown } = ageCheck(rs, crypto, now);
-      const accounts = rs.filter((r) => r.active).map((r) => asAccount(r, typesOf(r, known, teen), teen));
+      const accounts = byDoor(rs, doors)
+        .filter((r) => r.active)
+        .map((r) => asAccount(r, typesOf(r, known, teen), teen));
       if (!accounts.length) continue;
       const kind = unknown ? 'unknown' : teen ? 'teen' : 'adult';
       const always = child ? false : (exceptions.get(id) ?? null);
@@ -254,7 +320,8 @@ export function countAccess(groups: PopulationGroup[], access: ConnectAccess, at
         a.segments.length > 0 &&
         (g.always && !a.teen ? !access.panelsOff.includes(a.panel) : connectAccessOf(access, a).open),
     );
-    const any = opens.includes(true);
+    const door = opens.indexOf(true);
+    const any = door >= 0;
     out.total.people += g.people;
     if (any) out.total.open += g.people;
     if (g.kind === 'teen') {
@@ -267,7 +334,8 @@ export function countAccess(groups: PopulationGroup[], access: ConnectAccess, at
         out.panels,
         panel,
         g.people,
-        g.accounts.some((a, i) => a.panel === panel && opens[i]),
+        // one person, one door
+        any && g.accounts[door]!.panel === panel,
       );
     for (const s of new Set(g.accounts.flatMap((a) => a.segments)))
       add(
@@ -310,7 +378,10 @@ function personOf(
       : unknown && always !== false && onPanel.some((r) => r.active)
         ? 'No member type yet, so MADP can’t tell whether they are an adult'
         : null;
-  const accounts = used.map((r) => ({ panel: r.panel, memberId: r.memberId }));
+  const asPanel = (r: Row) => ({ panel: r.panel, memberId: r.memberId });
+  const accounts = used.slice(0, 1).map(asPanel);
+  const emails = rows.flatMap((r) => (r.active && r.emailVerified ? [crypto.decrypt(r.email)] : []));
+  const mailboxes = emails.flatMap((e) => mailboxOf(e ?? '') ?? []);
   const segments = [...new Set(used.flatMap(types))].sort();
   const named = used.find((r) => r.first || r.last);
   const placed = used.find((r) => placeOf(r));
@@ -330,6 +401,7 @@ function personOf(
     active,
     held,
     accounts,
+    shut: open.slice(1).map(asPanel),
     segments,
     payload: {
       personId,
@@ -352,6 +424,18 @@ function personOf(
       // members never hold official live sessions; MADP's own team does (Connect.openForStaff)
       host: false,
       mergedFrom,
+      // a teen's account is never joined with another one, so nothing is compared
+      ...(scope.emailSalt && !teen
+        ? {
+            emailKeys: [
+              ...new Set(
+                mailboxes.map((m) => createHmac('sha256', scope.emailSalt!).update(m).digest('hex')),
+              ),
+            ]
+              .sort()
+              .slice(0, 20),
+          }
+        : {}),
     },
   };
 }
