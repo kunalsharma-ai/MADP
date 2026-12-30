@@ -122,7 +122,7 @@ async function Jobs({
             <Table head={['Job', 'Posted by', 'Posted', 'Last date', 'Applied', 'Comments', 'Reports', '']}>
               {r.items.map((j) => (
                 <tr key={j.jobId}>
-                  <td className="px-5 py-2.5">
+                  <td className="min-w-52 px-5 py-2.5">
                     <p className="text-[13.5px] font-medium">
                       {j.title} {j.featured ? <Badge tone="teal">Featured</Badge> : null}
                     </p>
@@ -169,7 +169,7 @@ async function Jobs({
             title="Companies"
             hint="Members write these themselves. Give the tick only after you checked the company: its website, its address, and that this person works there."
           />
-          <form className="flex justify-end gap-2 px-5 py-4">
+          <form className="ml-auto flex w-fit max-w-full gap-2 px-5 py-4">
             <input type="hidden" name="status" value={status} />
             <input
               name="cq"
@@ -184,11 +184,11 @@ async function Jobs({
             <Table head={['Company', 'Added by', 'Added', 'Open jobs', '']}>
               {companies.items.map((c) => (
                 <tr key={c.companyId}>
-                  <td className="px-5 py-2.5">
+                  <td className="min-w-52 px-5 py-2.5">
                     <p className="text-[13.5px] font-medium">
                       {c.name} {c.verified ? <Badge tone="teal">Verified</Badge> : null}
                     </p>
-                    <p className="break-all text-xs text-fg-3">{c.website || 'No website'}</p>
+                    <p className="break-words text-xs text-fg-3">{c.website || 'No website'}</p>
                   </td>
                   <td className="px-5 py-2.5">{c.addedBy}</td>
                   <td className="whitespace-nowrap px-5 py-2.5">{fmtDate(c.createdAt)}</td>

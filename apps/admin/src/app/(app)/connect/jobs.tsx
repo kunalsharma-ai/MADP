@@ -82,10 +82,10 @@ export function JobSettings({ s, ro }: { s: ConnectJobSettings; ro: boolean }) {
           </li>
         ))}
       </ul>
-      <fieldset className="border-t border-border px-5 py-4">
-        <legend className="float-left mb-2 w-full text-[13.5px] font-medium">
+      <div role="group" aria-labelledby="job-review" className="border-t border-border px-5 py-4">
+        <p id="job-review" className="mb-2 text-[13.5px] font-medium">
           Which new jobs do you want to check first?
-        </legend>
+        </p>
         <div className="flex flex-wrap gap-2">
           {Object.entries(CONNECT_JOB_REVIEW).map(([k, name]) => (
             <button
@@ -104,7 +104,7 @@ export function JobSettings({ s, ro }: { s: ConnectJobSettings; ro: boolean }) {
           A rule marks a job that asks for money, bank details or papers, that is online already, or whose pay
           is far above what is usual. It waits under “To check”.
         </p>
-      </fieldset>
+      </div>
       <div className="grid gap-4 border-t border-border px-5 py-4 sm:grid-cols-2 lg:grid-cols-3">
         {LIMITS.map(([k, name, min, max]) => (
           <label key={k} className="flex flex-col justify-end">
