@@ -594,6 +594,8 @@ export const PanelConnectMembers = z.object({
       id: z.string().min(1).max(128),
       noticeAt: z.iso.datetime().nullable(),
       optedOutAt: z.iso.datetime().nullable(),
+      /** When a teen last had their parent asked. A panel before 1.23.0 does not send it. */
+      askedAt: z.iso.datetime().nullish(),
       guardianConsentAt: z.iso.datetime().nullable(),
       guardianDeclinedAt: z.iso.datetime().nullable(),
       changedAt: z.iso.datetime(),

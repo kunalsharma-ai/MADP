@@ -469,6 +469,7 @@ export const SECTION_ROUTES: Record<string, RouteRule> = {
   'GET /connect/access/members': 'connect_access:view',
   'POST /connect/access/members': 'connect_access:manage',
   'POST /connect/access/members/reset': 'connect_access:manage',
+  'GET /connect/access/parents': 'connect_access:view',
   'GET /connect/analytics': 'connect:view',
   'GET /connect/audit': 'connect_log:view',
   'PUT /connect/auto': 'connect:manage',

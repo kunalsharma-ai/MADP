@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.22.0",
+    "version": "1.23.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -19979,7 +19979,7 @@
     "/api/v1/admin/connect/members": {
       "get": {
         "operationId": "admin.connectMembers.get",
-        "summary": "Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, guardianConsentAt, guardianDeclinedAt, changedAt}]}. since gives those changed at or after that moment. No names or contact details",
+        "summary": "Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, askedAt (since 1.23.0: when a teen last had their parent asked), guardianConsentAt, guardianDeclinedAt, changedAt}]}. since gives those changed at or after that moment. No names or contact details",
         "tags": [
           "admin.connect"
         ],

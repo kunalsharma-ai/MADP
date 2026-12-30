@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CONNECT_COUNTRIES } from '@madp/contracts';
+import { CONNECT_COUNTRIES, CONNECT_PARENT_DAYS, CONNECT_PARENT_STATES } from '@madp/contracts';
 import type {
   ConnectAccessHistory,
   ConnectAccessView,
   ConnectCountryChecks,
   ConnectExceptionPage,
+  ConnectParentPage,
   PanelCode,
   SessionUser,
 } from '@madp/contracts';
@@ -36,6 +37,7 @@ export const metadata: Metadata = { title: 'SampConnect Access & Eligibility Man
 const TABS = [
   ['settings', 'Access settings'],
   ['members', 'Single members'],
+  ['teens', 'Teens & parents'],
   ['checks', 'Country check'],
   ['history', 'History'],
 ] as const;
@@ -43,7 +45,7 @@ const TABS = [
 export default async function AccessPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; q?: string; page?: string; before?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; page?: string; before?: string; state?: string }>;
 }) {
   const sp = await searchParams;
   const tab = TABS.find(([k]) => k === sp.tab)?.[0] ?? 'settings';
@@ -131,6 +133,8 @@ export default async function AccessPage({
           <AccessEditor key={v.version} v={v} names={names} ro={!manage} />
         ) : tab === 'members' ? (
           <Members q={(sp.q ?? '').trim().slice(0, 128)} page={page} manage={manage} />
+        ) : tab === 'teens' ? (
+          <Teens state={CONNECT_PARENT_STATES.find((s) => s === sp.state)} page={page} open={teens.open} />
         ) : tab === 'checks' ? (
           <Checks page={page} />
         ) : (
@@ -238,6 +242,71 @@ async function Members({ q, page, manage }: { q: string; page: number; manage: b
         />
       </Card>
     </>
+  );
+}
+
+const PARENT = {
+  waiting: { name: 'Waiting for the parent', tone: 'accent' },
+  yes: { name: 'Parent said yes', tone: 'teal' },
+  no: { name: 'Parent said no', tone: 'danger' },
+  expired: { name: 'No answer, link ran out', tone: 'neutral' },
+} as const;
+
+async function Teens({ state, page, open }: { state?: keyof typeof PARENT; page: number; open: number }) {
+  const r = await api<ConnectParentPage>(
+    `/connect/access/parents?${new URLSearchParams({ page: String(page), ...(state ? { state } : {}) })}`,
+  );
+  const all = CONNECT_PARENT_STATES.reduce((n, s) => n + r.counts[s], 0);
+  return (
+    <Card>
+      <CardHeader
+        title="Teens & parents"
+        hint={`The teen presses “Ask my parent”, the panel sends the parent one e-mail, and the parent reads the SampConnect Terms and says yes. Then SampConnect opens for that teen. The link takes a yes for ${CONNECT_PARENT_DAYS} days, and a no at any time.${open ? '' : ' SampConnect is off for teens now, so nobody can ask.'}`}
+      />
+      <nav className="flex flex-wrap gap-2 px-5 py-4" aria-label="What the parent said">
+        <Link href="/connect-access?tab=teens" className={pill(!state)} aria-current={!state || undefined}>
+          All {fmt(all)}
+        </Link>
+        {CONNECT_PARENT_STATES.map((s) => (
+          <Link
+            key={s}
+            href={`/connect-access?tab=teens&state=${s}`}
+            className={pill(s === state)}
+            aria-current={s === state || undefined}
+          >
+            {PARENT[s].name} {fmt(r.counts[s])}
+          </Link>
+        ))}
+      </nav>
+      {r.items.length ? (
+        <Table head={['Teen', 'Panel account', 'Status', 'E-mail sent', 'Answered']}>
+          {r.items.map((x) => (
+            <tr key={`${x.panel}:${x.memberId}`}>
+              <td className="px-5 py-2.5">{x.personId ? <Person id={x.personId} /> : '—'}</td>
+              <td className="px-5 py-2.5 text-[12.5px]">
+                <Accounts list={[x]} />
+              </td>
+              <td className="whitespace-nowrap px-5 py-2.5">
+                <Badge tone={PARENT[x.state].tone}>{PARENT[x.state].name}</Badge>
+              </td>
+              <td className="px-5 py-2.5 text-[12.5px]">{x.askedAt ? fmtDate(x.askedAt) : '—'}</td>
+              <td className="px-5 py-2.5 text-[12.5px]">{x.answeredAt ? fmtDate(x.answeredAt) : '—'}</td>
+            </tr>
+          ))}
+        </Table>
+      ) : (
+        <p className="px-5 py-8 text-center text-sm text-fg-3">
+          {state ? 'Nobody here.' : 'No teen has asked a parent yet.'}
+        </p>
+      )}
+      <Pager
+        path="/connect-access"
+        params={{ tab: 'teens', ...(state ? { state } : {}) }}
+        page={r.page}
+        size={r.pageSize}
+        total={r.total}
+      />
+    </Card>
   );
 }
 

@@ -1,0 +1,1 @@
+ALTER TABLE "connect_answer" ADD COLUMN "asked_at" timestamp with time zone;

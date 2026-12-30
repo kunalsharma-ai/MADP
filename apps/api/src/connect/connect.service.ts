@@ -1450,6 +1450,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
                   memberId: x.id,
                   noticeAt: date(x.noticeAt),
                   optedOutAt: date(x.optedOutAt),
+                  askedAt: date(x.askedAt ?? null),
                   guardianConsentAt: date(x.guardianConsentAt),
                   guardianDeclinedAt: date(x.guardianDeclinedAt),
                   changedAt: new Date(x.changedAt),
@@ -1460,6 +1461,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
                 set: {
                   noticeAt: sql`excluded.notice_at`,
                   optedOutAt: sql`excluded.opted_out_at`,
+                  askedAt: sql`excluded.asked_at`,
                   guardianConsentAt: sql`excluded.guardian_consent_at`,
                   guardianDeclinedAt: sql`excluded.guardian_declined_at`,
                   changedAt: sql`excluded.changed_at`,

@@ -209,6 +209,10 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.23.0** (2026-12-30): additive, in `admin.connect`. `GET /connect/members` also answers `askedAt`: when the panel last
+  sent a teen's parent the e-mail, so MADP can show who still waits for an answer. The page behind that e-mail shows the
+  SampConnect Terms and takes a yes only with the box ticked; the panel hands the parent's agreement to SampConnect with
+  the next launch, so the teen is not asked. A new version of the Terms asks the parent again.
 - **1.22.0** (2026-12-30): additive, in `admin.connect`. `PUT /connect/settings` may carry `news` (`{adults, teens}`, both
   off at first; left out, it stays as it is), and `GET` answers it. While on, the panel tells its own members that a new
   survey or profile came, in the bell of its dashboard and in the SampConnect frame inside it. The member side

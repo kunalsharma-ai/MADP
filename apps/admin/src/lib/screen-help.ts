@@ -418,7 +418,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/connect/settings': {
     why: 'The connection to SampConnect, its main switch and the rules for everybody.',
     where:
-      'MADP passes every setting to SampConnect and the panels (Panel API Contract 1.22.0). Every change is in the audit log with its reason.',
+      'MADP passes every setting to SampConnect and the panels (Panel API Contract 1.23.0). Every change is in the audit log with its reason.',
     how: [
       'First time: paste the code of SampConnect’s Console and save.',
       'Choose what members can do. The main switch opens SampConnect for everyone.',
@@ -453,7 +453,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Combined rules are for a mix, such as “off for HCP in Germany”. The most exact rule decides.',
       'Single members: always on or always off for people you name, alone or as a group. It works at once.',
       'Country check shows who opened SampConnect from another country than their profile says. It closes nobody.',
-      'Teens are off and see nothing of SampConnect. To open it for them, switch Teens on under “Panels & member types”, or add a rule that names Teens and a country. Before it goes live you confirm a warning, and each teen needs a parent’s yes.',
+      'Teens are off and see nothing of SampConnect. To open it for them, switch Teens on under “Panels & member types”, or add a rule that names Teens and a country. Before it goes live you confirm a warning, and each teen needs a parent’s yes. “Teens & parents” shows who still waits, who said yes and who said no.',
     ],
   },
   '/benefits': {

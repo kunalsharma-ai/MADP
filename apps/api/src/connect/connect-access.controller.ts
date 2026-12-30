@@ -6,6 +6,7 @@ import {
   ConnectExceptionEnd,
   ConnectExceptionQuery,
   ConnectExceptionSave,
+  ConnectParentQuery,
 } from '@madp/contracts';
 import type { Request } from 'express';
 import { AuditService } from '../audit/audit.service.js';
@@ -132,6 +133,14 @@ export class ConnectAccessController {
   @Get('history')
   history(@Query(new ZodPipe(Before)) q: z.infer<typeof Before>) {
     return this.control.history(q.before);
+  }
+
+  @RequirePermissions('connect.read')
+  @Get('parents')
+  async parents(@Query(new ZodPipe(ConnectParentQuery)) q: ConnectParentQuery, @Req() req: Request) {
+    const r = await this.control.parents(q);
+    await this.log(req, 'parents', { metadata: { state: q.state ?? null, page: q.page } });
+    return r;
   }
 
   @RequirePermissions('connect.read')

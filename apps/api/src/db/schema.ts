@@ -2250,6 +2250,8 @@ export const connectAnswers = pgTable(
     memberId: text('member_id').notNull(),
     noticeAt: timestamp('notice_at', { withTimezone: true }),
     optedOutAt: timestamp('opted_out_at', { withTimezone: true }),
+    /** When the panel last sent a teen's parent the e-mail. */
+    askedAt: timestamp('asked_at', { withTimezone: true }),
     guardianConsentAt: timestamp('guardian_consent_at', { withTimezone: true }),
     guardianDeclinedAt: timestamp('guardian_declined_at', { withTimezone: true }),
     changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),

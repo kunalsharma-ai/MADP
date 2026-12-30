@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { and, count, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import {
   CONNECT_COUNTRIES,
+  CONNECT_PARENT_DAYS,
   teensOpenedBy,
   type ConnectAccess,
   type ConnectAccessCounts,
@@ -12,6 +13,9 @@ import {
   type ConnectExceptionPage,
   type ConnectExceptionQuery,
   type ConnectExceptionSave,
+  type ConnectParentPage,
+  type ConnectParentQuery,
+  type ConnectParentState,
 } from '@madp/contracts';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { Database } from '../db/database.js';
@@ -19,6 +23,7 @@ import {
   adminUsers,
   audienceSegments,
   auditEvents,
+  connectAnswers,
   connectExceptions,
   connectSettings,
   masterPersons,
@@ -267,6 +272,31 @@ export class ConnectAccessControl {
   }
 
   /** Panel and member id of these people; no names, as on the People screen of SampConnect. */
+  /** The person behind each panel account, by "panel:member id". */
+  private async personOfAccounts(rows: { panel: string; memberId: string }[]) {
+    const out = new Map<string, string>();
+    if (!rows.length) return out;
+    const mode = await this.connect.dataMode();
+    for (const r of await this.db
+      .select({
+        id: sourceIdentities.masterPersonId,
+        panel: sourceIdentities.panel,
+        memberId: sourceIdentities.sourceMemberId,
+      })
+      .from(sourceIdentities)
+      .where(
+        and(
+          eq(sourceIdentities.dataMode, mode),
+          inArray(
+            sourceIdentities.sourceMemberId,
+            rows.map((x) => x.memberId),
+          ),
+        ),
+      ))
+      out.set(`${r.panel}:${r.memberId}`, r.id);
+    return out;
+  }
+
   private async accountsOf(ids: string[]) {
     const out = new Map<string, { panel: string; memberId: string }[]>();
     if (!ids.length) return out;
@@ -327,6 +357,60 @@ export class ConnectAccessControl {
         by: (r.createdBy && names.get(r.createdBy)) || null,
         at: r.createdAt.toISOString(),
         accounts: accounts.get(r.personId) ?? [],
+      })),
+    };
+  }
+
+  /** Teens whose parent was asked, and what the parent said. Only ids: no name, and never the parent's address. */
+  async parents(q: ConnectParentQuery): Promise<ConnectParentPage> {
+    const mode = await this.connect.dataMode();
+    const a = connectAnswers;
+    const state = sql<ConnectParentState>`case
+      when ${a.guardianDeclinedAt} is not null and ${a.guardianDeclinedAt} >= coalesce(${a.guardianConsentAt}, '-infinity') then 'no'
+      when ${a.guardianConsentAt} is not null and ${a.guardianConsentAt} >= coalesce(${a.askedAt}, '-infinity') then 'yes'
+      when ${a.askedAt} < now() - make_interval(days => ${CONNECT_PARENT_DAYS}) then 'expired'
+      else 'waiting' end`;
+    const asked = and(
+      eq(a.dataMode, mode),
+      sql`coalesce(${a.askedAt}, ${a.guardianConsentAt}, ${a.guardianDeclinedAt}) is not null`,
+    );
+    const latest = sql`greatest(${a.askedAt}, ${a.guardianConsentAt}, ${a.guardianDeclinedAt})`;
+    const [groups, rows] = await Promise.all([
+      this.db
+        .select({ state, n: count() })
+        .from(a)
+        .where(asked)
+        .groupBy(sql`1`),
+      this.db
+        .select({
+          panel: a.panel,
+          memberId: a.memberId,
+          state,
+          askedAt: a.askedAt,
+          yes: a.guardianConsentAt,
+          no: a.guardianDeclinedAt,
+        })
+        .from(a)
+        .where(and(asked, q.state ? sql`${state} = ${q.state}` : undefined))
+        .orderBy(sql`${latest} desc`, a.panel, a.memberId)
+        .limit(PAGE)
+        .offset((q.page - 1) * PAGE),
+    ]);
+    const counts = { waiting: 0, expired: 0, yes: 0, no: 0 };
+    for (const g of groups) counts[g.state] = g.n;
+    const persons = await this.personOfAccounts(rows);
+    return {
+      counts,
+      total: q.state ? counts[q.state] : counts.waiting + counts.expired + counts.yes + counts.no,
+      page: q.page,
+      pageSize: PAGE,
+      items: rows.map((r) => ({
+        panel: r.panel,
+        memberId: r.memberId,
+        personId: persons.get(`${r.panel}:${r.memberId}`) ?? null,
+        state: r.state,
+        askedAt: r.askedAt?.toISOString() ?? null,
+        answeredAt: (r.state === 'no' ? r.no : r.state === 'yes' ? r.yes : null)?.toISOString() ?? null,
       })),
     };
   }

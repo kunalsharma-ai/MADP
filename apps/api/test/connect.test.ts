@@ -1420,6 +1420,31 @@ describe('Connect, run from MADP', () => {
       await connect.tick();
       expect(sc.people.get(tina)!.guardianConsentAt).toBe(at);
 
+      // who asked, and what the parent said: ids only
+      const now = new Date().toISOString();
+      const ask = { noticeAt: null, optedOutAt: null, guardianConsentAt: null, guardianDeclinedAt: null };
+      panels.answers.mfr = [
+        { id: 'demo-w', ...ask, askedAt: now, changedAt: now },
+        { id: 'demo-e', ...ask, askedAt: '2026-01-01T00:00:00.000Z', changedAt: now },
+        { id: 'demo-n', ...ask, askedAt: at, guardianDeclinedAt: now, changedAt: now },
+      ];
+      await connect.tick();
+      const all = (await call('get', '/access/parents').expect(200)).body;
+      expect(all).toMatchObject({ total: 5, counts: { waiting: 1, expired: 1, yes: 2, no: 1 } });
+      expect(all.items.find((x: { memberId: string }) => x.memberId === 'tn1')).toEqual({
+        panel: 'mfr',
+        memberId: 'tn1',
+        personId: tina,
+        state: 'yes',
+        askedAt: null,
+        answeredAt: at,
+      });
+      const only = (await call('get', '/access/parents?state=waiting').expect(200)).body;
+      expect(only.items.map((x: { memberId: string }) => x.memberId)).toEqual(['demo-w']);
+      expect(only.total).toBe(1);
+      await call('get', '/access/parents?state=maybe').expect(400);
+      expect(await audit('connect.access.parents')).toBeTruthy();
+
       await setAccess({ teensOn: ['teen'], countriesOff: ['ES'] });
       expect(here()).toEqual([true, null, null]);
       expect(panels.saved.mfr!.categories).toContain('b2c-minor');

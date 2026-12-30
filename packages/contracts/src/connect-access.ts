@@ -250,3 +250,29 @@ export interface ConnectCountryChecks {
     accounts: { panel: PanelCode; memberId: string }[];
   }[];
 }
+
+/** Where a teen's parent or guardian stands: one e-mail, one page with the SampConnect Terms, a yes or a no. */
+export const CONNECT_PARENT_STATES = ['waiting', 'expired', 'yes', 'no'] as const;
+export type ConnectParentState = (typeof CONNECT_PARENT_STATES)[number];
+/** The link in the e-mail takes a yes for this long; then the teen asks again. */
+export const CONNECT_PARENT_DAYS = 14;
+export const ConnectParentQuery = z.object({
+  state: z.enum(CONNECT_PARENT_STATES).optional(),
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+});
+export type ConnectParentQuery = z.infer<typeof ConnectParentQuery>;
+export interface ConnectParentPage {
+  counts: Record<ConnectParentState, number>;
+  total: number;
+  page: number;
+  pageSize: number;
+  items: {
+    panel: PanelCode;
+    memberId: string;
+    personId: string | null;
+    state: ConnectParentState;
+    /** Null when the panel does not say yet when it asked. */
+    askedAt: string | null;
+    answeredAt: string | null;
+  }[];
+}
