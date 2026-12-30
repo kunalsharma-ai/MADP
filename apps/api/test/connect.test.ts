@@ -158,6 +158,9 @@ function fakeConnect() {
   const stateOf = (p: Person) =>
     !p.active ? 'off' : p.audience === 'teen' ? (p.guardianConsentAt ? 'teen' : 'guardian') : 'waiting';
   const jobSettings: Record<string, unknown> = { enabled: true, cv: true, maxFileMb: 3, postsPerDay: 5 };
+  const HEX = 'c'.repeat(24);
+  const postSettings: Record<string, unknown> = { enabled: true, comments: true, videoMaxMb: 100 };
+  const community: Record<string, unknown> = { communityId: HEX, name: 'Consumer', groups: ['g1'], posts: 0 };
   const job = {
     jobId: 'demo-job-1',
     title: 'Demo sales executive',
@@ -220,6 +223,41 @@ function fakeConnect() {
     if (p === 'profile-options' && !ctl.old) {
       if (req.method === 'PATCH') Object.assign(options, json);
       return send(200, options);
+    }
+    if (p.startsWith('community-posts') && !ctl.old) {
+      const at = p.replace(/^community-posts\/?/, '').split('?')[0]!;
+      if (at === 'settings') {
+        if (req.method === 'PATCH') Object.assign(postSettings, json);
+        return send(200, postSettings);
+      }
+      if (at === 'communities' && req.method === 'GET') return send(200, [community]);
+      if (at.startsWith('communities')) {
+        if (req.method !== 'DELETE' && !at.endsWith('order')) Object.assign(community, json);
+        return send(200, community);
+      }
+      if (at === 'reach') return send(200, { members: 7 });
+      if (at === 'delete') return send(200, { deleted: json.ids.length });
+      if (at === 'media') return send(200, { mediaId: HEX, pieces: 2 });
+      if (/^media\/\w+\/pieces\/\d+$/.test(at)) return send(204, undefined);
+      if (at === `media/${HEX}/finish`) return send(200, { mediaId: HEX });
+      if (at === `media/${HEX}`) {
+        const range = req.headers.range;
+        res.writeHead(range ? 206 : 200, {
+          'content-type': 'video/mp4',
+          'accept-ranges': 'bytes',
+          ...(range ? { 'content-range': 'bytes 0-4/9' } : {}),
+        });
+        return res.end(range ? 'video' : 'video-all');
+      }
+      if (at.endsWith('/comments'))
+        return send(200, {
+          items: [{ commentId: HEX, userId: 'demo-secret-id', name: 'Demo Member', text: 'Nice', at: AT }],
+          next: null,
+        });
+      if (at.startsWith('comments/')) return send(204, undefined);
+      if (!at && req.method === 'GET')
+        return send(200, { items: [], total: 0, pages: 1, counts: { all: 0 } });
+      return send(200, { postId: HEX, state: json.when === 'draft' ? 'draft' : 'published' });
     }
     if (p === 'jobs/settings' && !ctl.old) {
       if (req.method === 'PATCH') Object.assign(jobSettings, json);
@@ -448,7 +486,12 @@ describe('Connect, run from MADP', () => {
   let sql: pg.Client;
   let connect: Connect;
   const tok: Record<string, string> = {};
-  const call = (method: 'get' | 'post' | 'put' | 'patch', path: string, body?: object, who = 'super') => {
+  const call = (
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
+    path: string,
+    body?: object,
+    who = 'super',
+  ) => {
     const r = request(t.server)[method](`/api/v1/connect${path}`).set('authorization', `Bearer ${tok[who]}`);
     return body ? r.send(body) : r;
   };
@@ -1584,6 +1627,115 @@ describe('Connect, run from MADP', () => {
       await call('post', '/jobs/demo-job-1/restore', { reason: REASON }).expect(200);
       expect(await audit('connect.jobs.restored')).toMatchObject({ reason: REASON });
       await call('post', '/jobs/demo-none/remove', { reason: REASON }).expect(404);
+    });
+  });
+
+  describe('community posts', () => {
+    const at = (path = '') => `/community-posts${path}`;
+    const HEX = 'c'.repeat(24);
+    const post = {
+      format: 'post',
+      everyone: false,
+      communityIds: [HEX],
+      title: 'A new survey',
+      text: 'Secret launch words',
+      media: [],
+      links: [{ label: 'Open', url: 'https://example.invalid' }],
+      pinned: false,
+      comments: true,
+      alert: true,
+      when: 'now',
+    };
+
+    it('are written, changed and deleted by who may manage SampConnect, and logged without the text', async () => {
+      await call('get', at(), undefined, 'manager').expect(200);
+      await call('post', at(), post, 'manager').expect(403);
+      expect((await call('post', at(), post).expect(200)).body.postId).toBe(HEX);
+      expect(sc.calls.at(-1)).toMatchObject({ method: 'POST', body: { title: 'A new survey', alert: true } });
+      const log = await audit('connect.posts.created');
+      expect(log).toMatchObject({ target_id: HEX, after: { state: 'published', title: 'A new survey' } });
+      expect(JSON.stringify(log)).not.toContain('Secret launch');
+      await call('put', at(`/${HEX}`), { ...post, when: 'draft' }).expect(200);
+      await call('patch', at(`/${HEX}`), { hidden: true }).expect(200);
+      expect(await audit('connect.posts.changed')).toMatchObject({ after: { hidden: true } });
+      await call('patch', at(`/${HEX}`), { views: 5 }).expect(400);
+      await call('post', at('/delete'), { ids: [HEX] }, 'manager').expect(403);
+      expect((await call('post', at('/delete'), { ids: [HEX, 'd'.repeat(24)] }).expect(200)).body).toEqual({
+        deleted: 2,
+      });
+      expect(await audit('connect.posts.deleted')).toMatchObject({ metadata: { deleted: 2 } });
+      expect((await call('post', at('/reach'), { everyone: true, communityIds: [] })).body.members).toBe(7);
+    });
+
+    it('go to member types by a neutral code, and communities about health to followers only', async () => {
+      const [c] = (await call('get', at('/communities'), undefined, 'manager').expect(200)).body;
+      expect(c.segments).toHaveLength(1);
+      expect(c.groups).toBeUndefined();
+      const save = {
+        name: 'Demo community',
+        description: '',
+        icon: 'star',
+        color: 'teal',
+        careful: false,
+        segments: c.segments,
+        on: true,
+      };
+      await call('post', at('/communities'), save, 'manager').expect(403);
+      await call('post', at('/communities'), save).expect(200);
+      expect(sc.calls.at(-1)!.body).toMatchObject({ name: 'Demo community', groups: ['g1'] });
+      expect(JSON.stringify(sc.calls.at(-1)!.body)).not.toContain(c.segments[0]);
+      await call('post', at('/communities'), { ...save, careful: true }).expect(400);
+      await call('put', at(`/communities/${HEX}`), { ...save, segments: ['demo-none'] }).expect(404);
+      await call('put', at('/communities/order'), { ids: [HEX] }).expect(200);
+      await call('delete', at(`/communities/${HEX}`)).expect(200);
+      expect(await audit('connect.posts.community_deleted')).toMatchObject({ target_id: HEX });
+    });
+
+    it('take a file in parts and give it back whole or in part', async () => {
+      const file = { kind: 'video', mimeType: 'video/mp4', size: 1_000_000, width: 720, height: 1280 };
+      await call('post', at('/media'), { ...file, mimeType: 'text/html' }).expect(400);
+      expect((await call('post', at('/media'), file).expect(200)).body.pieces).toBe(2);
+      const piece = (who: string, bytes: Buffer) =>
+        call('post', at(`/media/${HEX}/pieces/0`), undefined, who)
+          .set('content-type', 'application/octet-stream')
+          .send(bytes);
+      await piece('manager', Buffer.from('x')).expect(403);
+      await piece('super', Buffer.alloc(900 * 1024 + 1)).expect(413);
+      await piece('super', Buffer.from([0, 255, 7])).expect(200);
+      expect(sc.calls.at(-1)).toMatchObject({ method: 'PUT', body: Buffer.from([0, 255, 7]) });
+      await call('post', at(`/media/${HEX}/finish`)).expect(200);
+      const part = await call('get', at(`/media/${HEX}`))
+        .set('range', 'bytes=0-4')
+        .expect(206);
+      expect(part.headers).toMatchObject({ 'content-type': 'video/mp4', 'content-range': 'bytes 0-4/9' });
+    });
+
+    it('show comments with names only to who may manage, and every look is logged', async () => {
+      await call('get', at(`/${HEX}/comments`), undefined, 'manager').expect(403);
+      const r = (await call('get', at(`/${HEX}/comments`)).expect(200)).body;
+      expect(r.items).toEqual([
+        { commentId: HEX, name: 'Demo Member', text: 'Nice', at: expect.any(String) },
+      ]);
+      expect(await audit('connect.posts.comments_read')).toMatchObject({ metadata: { shown: 1 } });
+      await call('delete', at(`/comments/${HEX}`)).expect(200);
+      expect(await audit('connect.posts.comment_removed')).toMatchObject({ target_id: HEX });
+    });
+
+    it('have settings that need a reason, and say so when SampConnect is older', async () => {
+      await call('patch', at('/settings'), { videoMaxMb: 200 }).expect(400);
+      await call('patch', at('/settings'), { videoMaxMb: 900, reason: REASON }).expect(400);
+      await call('patch', at('/settings'), { videoMaxMb: 200, reason: REASON }).expect(200);
+      expect(await audit('connect.posts.settings')).toMatchObject({
+        before: { videoMaxMb: 100 },
+        after: { videoMaxMb: 200 },
+        reason: REASON,
+      });
+      sc.ctl.old = true;
+      try {
+        expect((await call('get', at()).expect(409)).body.message).toMatch(/newest build/);
+      } finally {
+        sc.ctl.old = false;
+      }
     });
   });
 

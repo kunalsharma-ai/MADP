@@ -1831,6 +1831,18 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     await (await this.client()).admin(actor, 'POST', `verifications/${encodeURIComponent(id)}`, b);
   }
 
+  /** One call to SampConnect for a section with a service of its own (connect-posts.service.ts). */
+  async ask<T>(actor: string, method: string, path: string, body?: unknown, wait?: number): Promise<T> {
+    return this.newer((await this.client()).admin<T>(actor, method, path, body, wait));
+  }
+  /** Member type -> its neutral code in SampConnect. Teens' types are left out: they have no such sections. */
+  async segmentCodes(): Promise<Map<string, string>> {
+    return new Map((await this.segments()).filter((x) => !x.minors).map((x) => [x.key, `g${x.no}`]));
+  }
+  async file(actor: string, path: string, range?: string): Promise<Response | null> {
+    return (await this.client()).file(actor, path, range);
+  }
+
   async jobSettings(actor: string): Promise<ConnectJobSettings> {
     return this.newer((await this.client()).admin(actor, 'GET', 'jobs/settings'));
   }
