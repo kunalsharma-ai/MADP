@@ -1,5 +1,14 @@
 # Progress
 
+## SampConnect: switches for the rankings (2026-12-30)
+
+Asked for and approved by Kunal on 30 Dec 2026. Needs the SampConnect build with the rankings (Sampledge-Connect#487). Not deployed.
+
+- SampConnect → Settings: **Rankings** is a section like the others (for everybody or one segment), and each board, the
+  country boards, the weekly leagues and the challenge of the day have a switch of their own. For every panel at once.
+- With an older SampConnect a change of these is refused with the reason, never shown as saved.
+- Every change is in the audit log with its reason. Test: `apps/api/test/connect.test.ts`.
+
 ## Digital Library Management: SampConnect's free e-books, run from MADP (2026-12-29)
 
 How it works: `docs/DIGITAL_LIBRARY.md`.

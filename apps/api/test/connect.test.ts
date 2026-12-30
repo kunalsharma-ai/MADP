@@ -720,6 +720,27 @@ describe('Connect, run from MADP', () => {
     for (const path of ['/posts?place=publish', '/communities']) await call('get', path).expect(404);
   });
 
+  it('switches single ranking boards, and says so when SampConnect has no rankings yet', async () => {
+    const save = (rankingsOff: string[]) => call('patch', '/rules', { rankingsOff, reason: REASON });
+    await save(['nothing']).expect(400);
+    // a SampConnect from before the rankings: nothing is off, and a switch is not "saved" for nothing
+    expect((await call('get', '').expect(200)).body.rules.rankingsOff).toEqual([]);
+    expect((await save(['brain']).expect(409)).body.code).toBe('connect_version');
+    expect(sc.settings.rankingsOff).toBeUndefined();
+    sc.settings.rankingsOff = [];
+    expect((await save(['brain', 'country']).expect(200)).body.rules.rankingsOff).toEqual([
+      'brain',
+      'country',
+    ]);
+    expect(sc.settings.rankingsOff).toEqual(['brain', 'country']);
+    expect(await audit('connect.rules')).toMatchObject({
+      before: { rankingsOff: [] },
+      after: { rankingsOff: ['brain', 'country'] },
+    });
+    await call('patch', '/rules', { sectionsOff: ['rankings'], reason: REASON }).expect(200);
+    await call('patch', '/rules', { sectionsOff: [], rankingsOff: [], reason: REASON }).expect(200);
+  });
+
   let multi: string;
   let teen: string;
   let patient: string;

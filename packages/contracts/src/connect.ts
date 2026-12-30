@@ -19,6 +19,7 @@ export const CONNECT_SECTIONS = {
   'my-calendar': 'My Calendar',
   'my-journey': 'My Journey',
   'streaks-rewards': 'Streaks & Rewards',
+  rankings: 'Rankings',
   'avatar-studio': 'Avatar Studio',
   celebration: 'Celebration',
   insights: 'Insights',
@@ -29,6 +30,19 @@ export const CONNECT_SECTIONS = {
 } as const;
 export type ConnectSection = keyof typeof CONNECT_SECTIONS;
 export const ConnectSection = z.enum(Object.keys(CONNECT_SECTIONS) as [ConnectSection, ...ConnectSection[]]);
+/** The boards of SampConnect's Rankings, and the parts of it that can be off by themselves. */
+export const CONNECT_RANKINGS = {
+  overall: 'Overall',
+  games: 'Games',
+  brain: 'Brain Arena',
+  streaks: 'Streaks',
+  learning: 'Learning',
+  country: 'Country boards',
+  leagues: 'Weekly leagues',
+  daily: 'Challenge of the day',
+} as const;
+export type ConnectRanking = keyof typeof CONNECT_RANKINGS;
+export const ConnectRanking = z.enum(Object.keys(CONNECT_RANKINGS) as [ConnectRanking, ...ConnectRanking[]]);
 /** No file over 1 MB (profile photo, calendar, the support chat). The limit can be lowered, never raised. */
 export const CONNECT_MAX_FILE_BYTES = 1024 * 1024;
 
@@ -92,6 +106,8 @@ export type ConnectConnectionSave = z.infer<typeof ConnectConnectionSave>;
 export const ConnectRules = z.object({
   enabled: z.boolean(),
   sectionsOff: z.array(ConnectSection).max(Object.keys(CONNECT_SECTIONS).length),
+  /** Boards nobody sees. The section `rankings` hides all of them. */
+  rankingsOff: z.array(ConnectRanking).max(Object.keys(CONNECT_RANKINGS).length),
   connectionRequests: z.boolean(),
   messaging: z.boolean(),
   maxFileBytes: z
