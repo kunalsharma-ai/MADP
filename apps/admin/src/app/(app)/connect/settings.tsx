@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 import {
+  CONNECT_RANKINGS,
   CONNECT_SECTIONS,
   readConnectCode,
   type ConnectOverview,
   type ConnectPanelView,
+  type ConnectRanking,
   type ConnectRules,
   type ConnectSection,
 } from '@madp/contracts';
@@ -23,6 +25,7 @@ import { Toggle, ToggleLabel } from '@/components/toggle';
 import { Badge, Card, CardHeader, btn, fmt, fmtDate, input } from '@/components/ui';
 import { AskReason, Chip, SaveBar, flip, useChange } from './parts';
 
+const RANKINGS = Object.entries(CONNECT_RANKINGS) as [ConnectRanking, string][];
 const SECTIONS = Object.entries(CONNECT_SECTIONS) as [ConnectSection, string][];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -259,6 +262,30 @@ export function RulesForm({ view, ro }: { view: ConnectRules; ro: boolean }) {
               </Chip>
             ))}
           </div>
+        </fieldset>
+        <fieldset
+          className="md:col-span-2"
+          disabled={ro || d.sectionsOff.includes('rankings')}
+          data-testid="connect-rankings"
+        >
+          <legend className="mb-2 text-[13px] font-medium">Rankings (the lit boards are on)</legend>
+          <div className="flex flex-wrap gap-2">
+            {RANKINGS.map(([k, name]) => (
+              <Chip
+                key={k}
+                on={!d.rankingsOff.includes(k)}
+                disabled={ro || d.sectionsOff.includes('rankings')}
+                onClick={() => set({ rankingsOff: flip(d.rankingsOff, k) })}
+              >
+                {name}
+              </Chip>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-fg-3">
+            {d.sectionsOff.includes('rankings')
+              ? 'The section Rankings is off, so no board shows.'
+              : 'People show by their game name, and each can leave the boards. Teens are never on them. Scores are kept while a board is off.'}
+          </p>
         </fieldset>
       </div>
       {ro ? null : (
