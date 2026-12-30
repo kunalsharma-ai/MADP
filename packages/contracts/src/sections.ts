@@ -456,16 +456,25 @@ const DEFS = [
   },
   {
     key: 'connect_support',
-    group: 'Support',
+    group: 'SampConnect',
     label: 'SampConnect support',
     paths: ['/connect-support'],
     scope: 'brand',
     actions: { view: ['support.read'], edit: ['support.reply'] },
   },
   {
+    // One message to all members of a panel: only for admins somebody gives this right.
+    key: 'connect_broadcast',
+    group: 'SampConnect',
+    label: 'SampConnect message to everybody',
+    paths: ['/connect-support/everybody'],
+    scope: 'brand',
+    actions: { view: ['connect.manage'], create: ['connect.manage'], delete: ['connect.manage'] },
+  },
+  {
     // What members write to the Grievance Officer: not for every support agent.
     key: 'connect_grievances',
-    group: 'Support',
+    group: 'SampConnect',
     label: 'SampConnect complaints',
     paths: ['/connect-grievances'],
     scope: 'brand',
@@ -533,15 +542,88 @@ const DEFS = [
     actions: { view: [] },
   },
   {
+    // Its own page, the accounts and the numbers. The screens below it have rights of their own.
     key: 'connect',
     group: 'SampConnect',
-    label: 'SampConnect control',
+    label: 'SampConnect overview & accounts',
     paths: ['/connect'],
     scope: 'all',
-    actions: {
-      view: ['connect.read'],
-      manage: ['connect.manage', 'connect.moderate', 'audit.read'],
-    },
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
+    // Suspend and restore a person.
+    key: 'connect_people',
+    group: 'SampConnect',
+    label: 'SampConnect people',
+    paths: ['/connect/people'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.moderate'] },
+  },
+  {
+    key: 'connect_panels',
+    group: 'SampConnect',
+    label: 'SampConnect panels',
+    paths: ['/connect/panels'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
+    key: 'connect_posts',
+    group: 'SampConnect',
+    label: 'SampConnect Community Posts',
+    paths: ['/connect/community-posts'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
+    key: 'connect_profiles',
+    group: 'SampConnect',
+    label: 'SampConnect profiles',
+    paths: ['/connect/profiles'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
+    key: 'connect_jobs',
+    group: 'SampConnect',
+    label: 'SampConnect jobs',
+    paths: ['/connect/jobs'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage', 'connect.moderate'] },
+  },
+  {
+    key: 'connect_games',
+    group: 'SampConnect',
+    label: 'SampConnect rankings & games',
+    paths: ['/connect/games'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
+    // What members reported, with names, photos and videos.
+    key: 'connect_reports',
+    group: 'SampConnect',
+    label: 'SampConnect reports',
+    paths: ['/connect/reports'],
+    scope: 'all',
+    actions: { view: ['connect.read', 'connect.moderate'], manage: ['connect.moderate'] },
+  },
+  {
+    // The key, the main switch and the rules for everybody.
+    key: 'connect_settings',
+    group: 'SampConnect',
+    label: 'SampConnect settings',
+    paths: ['/connect/settings'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
+    key: 'connect_log',
+    group: 'SampConnect',
+    label: 'SampConnect log',
+    paths: ['/connect/log'],
+    scope: 'all',
+    actions: { view: ['connect.read', 'audit.read'] },
   },
   {
     // Who may use SampConnect: countries, panels, member types, single members.
@@ -554,8 +636,8 @@ const DEFS = [
   },
   {
     key: 'library',
-    group: 'Digital library',
-    label: 'Books',
+    group: 'SampConnect',
+    label: 'Digital library books',
     paths: ['/library'],
     scope: 'all',
     actions: {
@@ -569,8 +651,8 @@ const DEFS = [
   },
   {
     key: 'library_categories',
-    group: 'Digital library',
-    label: 'Genres & collections',
+    group: 'SampConnect',
+    label: 'Library genres & collections',
     paths: ['/library/categories'],
     scope: 'all',
     actions: {
@@ -582,8 +664,8 @@ const DEFS = [
   },
   {
     key: 'library_languages',
-    group: 'Digital library',
-    label: 'Languages',
+    group: 'SampConnect',
+    label: 'Library languages',
     paths: ['/library/languages'],
     scope: 'all',
     actions: {
@@ -595,23 +677,23 @@ const DEFS = [
   },
   {
     key: 'library_template',
-    group: 'Digital library',
-    label: 'Upload template',
+    group: 'SampConnect',
+    label: 'Library upload template',
     paths: ['/library/template'],
     scope: 'all',
     actions: { view: ['library.read'], edit: ['library.manage'] },
   },
   {
     key: 'library_reports',
-    group: 'Digital library',
-    label: 'Reported books',
+    group: 'SampConnect',
+    label: 'Library reported books',
     paths: ['/library/reports'],
     scope: 'all',
     actions: { view: ['library.read'], manage: ['library.manage'] },
   },
   {
     key: 'library_history',
-    group: 'Digital library',
+    group: 'SampConnect',
     label: 'Library history',
     paths: ['/library/history'],
     scope: 'all',

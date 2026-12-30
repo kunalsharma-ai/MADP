@@ -6,6 +6,8 @@ export interface NavItem {
   label: string;
   icon: string;
   permission: Permission;
+  /** One line about it, for the cards of the SampConnect overview. */
+  hint?: string;
   /** Works in the brand picked in the switcher; shown when the admin holds the permission on that brand. */
   brandScoped?: boolean;
   /** Pages shown as tabs of this entry: they light it up in the menu and are found in the command palette. */
@@ -23,6 +25,9 @@ export interface NavGroup {
   label: string;
   items: NavItem[];
 }
+
+/** The one menu section for all of SampConnect. */
+export const SAMPCONNECT = 'SampConnect';
 
 /** One Audience screen with tabs instead of three menu entries (Kunal, 28 Dec 2026). */
 export const AUDIENCE_TABS: NavTab[] = [
@@ -44,6 +49,23 @@ export const canOpen = (
   screenState(me, t.href, t.permission, null) === 'open' ||
   (!!t.anyBrand &&
     Object.keys(me.brandPermissions).some((b) => screenState(me, t.href, t.permission, b) === 'open'));
+
+/** The menu entry and the tab a console address belongs to: the longest matching link wins. */
+export function locate<T extends Pick<NavItem, 'href' | 'tabs'>>(
+  items: T[],
+  path: string,
+): { item: T; tab: NavTab | null } | null {
+  let best: { item: T; tab: NavTab | null; len: number } | null = null;
+  const fits = (h: string) => (h === '/' ? path === '/' : path === h || path.startsWith(`${h}/`));
+  for (const item of items)
+    for (const { href, tab } of [
+      { href: item.href, tab: null },
+      ...(item.tabs ?? []).map((tab) => ({ href: tab.href, tab })),
+    ])
+      if (fits(href) && (href.length > (best?.len ?? 0) || (tab && href.length === best?.len && !best.tab)))
+        best = { item, tab, len: href.length };
+  return best;
+}
 
 /** Built screens only. Planned screens are listed separately with their milestone, never as working links. */
 export const NAV: NavGroup[] = [
@@ -268,20 +290,6 @@ export const NAV: NavGroup[] = [
         brandScoped: true,
       },
       {
-        href: '/connect-support',
-        label: 'SampConnect support',
-        icon: 'SampConnectLogo',
-        permission: 'support.read',
-        brandScoped: true,
-      },
-      {
-        href: '/connect-grievances',
-        label: 'SampConnect complaints',
-        icon: 'Scale',
-        permission: 'connect.moderate',
-        brandScoped: true,
-      },
-      {
         href: '/messages',
         label: 'Portal messages',
         icon: 'MessageSquare',
@@ -311,46 +319,154 @@ export const NAV: NavGroup[] = [
       },
     ],
   },
+  /**
+   * Everything about SampConnect in one place, and nowhere else in the menu (Kunal, 30 Dec 2026). A new SampConnect
+   * screen becomes a tab of one of these entries, or an entry here.
+   */
   {
-    label: 'SampConnect',
+    label: SAMPCONNECT,
     items: [
+      {
+        href: '/connect',
+        label: 'Overview',
+        icon: 'LayoutDashboard',
+        permission: 'connect.read',
+        hint: 'Accounts, and who really uses it',
+        tabs: [
+          { key: 'home', href: '/connect', label: 'All of SampConnect', permission: 'connect.read' },
+          { key: 'accounts', href: '/connect/accounts', label: 'Accounts', permission: 'connect.read' },
+          { key: 'active', href: '/connect/active', label: 'Active accounts', permission: 'connect.read' },
+        ],
+      },
+      {
+        href: '/connect/people',
+        label: 'Members & access',
+        icon: 'Users',
+        permission: 'connect.read',
+        hint: 'Who is on SampConnect and who may use it',
+        tabs: [
+          { key: 'people', href: '/connect/people', label: 'People', permission: 'connect.read' },
+          { key: 'panels', href: '/connect/panels', label: 'Panels', permission: 'connect.read' },
+          {
+            key: 'access',
+            href: '/connect-access',
+            label: 'Access & eligibility',
+            permission: 'connect.read',
+          },
+        ],
+      },
+      {
+        href: '/connect-support',
+        label: 'Messages & support',
+        icon: 'MessagesSquare',
+        permission: 'support.read',
+        hint: 'Answer members, or write to everybody',
+        brandScoped: true,
+        tabs: [
+          {
+            key: 'chats',
+            href: '/connect-support',
+            label: 'Support chats',
+            permission: 'support.read',
+            anyBrand: true,
+          },
+          {
+            key: 'everybody',
+            href: '/connect-support/everybody',
+            label: 'Message to everybody',
+            permission: 'connect.manage',
+            anyBrand: true,
+          },
+        ],
+      },
+      {
+        href: '/connect/community-posts',
+        label: 'Community Posts',
+        icon: 'Newspaper',
+        permission: 'connect.read',
+        hint: 'Write, schedule and look after posts',
+      },
+      {
+        href: '/connect/profiles',
+        label: 'Profiles & jobs',
+        icon: 'BriefcaseBusiness',
+        permission: 'connect.read',
+        hint: 'Badges, the blue tick and jobs',
+        tabs: [
+          { key: 'profiles', href: '/connect/profiles', label: 'Profiles', permission: 'connect.read' },
+          { key: 'jobs', href: '/connect/jobs', label: 'Jobs', permission: 'connect.read' },
+        ],
+      },
+      {
+        href: '/connect/games',
+        label: 'Rankings & games',
+        icon: 'Trophy',
+        permission: 'connect.read',
+        hint: 'Games, streaks and each ranking board',
+      },
+      {
+        href: '/library',
+        label: 'Digital library',
+        icon: 'LibraryBig',
+        permission: 'library.read',
+        hint: 'E-books, comics and children’s stories',
+        tabs: [
+          { key: 'library', href: '/library', label: 'Library dashboard', permission: 'library.read' },
+          { key: 'books', href: '/library/books', label: 'Books', permission: 'library.read' },
+          { key: 'upload', href: '/library/upload', label: 'Upload books', permission: 'library.manage' },
+          {
+            key: 'categories',
+            href: '/library/categories',
+            label: 'Genres & collections',
+            permission: 'library.read',
+          },
+          { key: 'languages', href: '/library/languages', label: 'Languages', permission: 'library.read' },
+          {
+            key: 'template',
+            href: '/library/template',
+            label: 'Upload template',
+            permission: 'library.read',
+          },
+          { key: 'reported', href: '/library/reports', label: 'Reported books', permission: 'library.read' },
+          { key: 'history', href: '/library/history', label: 'Library history', permission: 'library.read' },
+        ],
+      },
+      {
+        href: '/connect/reports',
+        label: 'Safety',
+        icon: 'ShieldCheck',
+        permission: 'connect.moderate',
+        hint: 'Everything that needs a decision',
+        tabs: [
+          { key: 'reports', href: '/connect/reports', label: 'Reports', permission: 'connect.moderate' },
+          {
+            key: 'complaints',
+            href: '/connect-grievances',
+            label: 'Complaints',
+            permission: 'connect.moderate',
+            anyBrand: true,
+          },
+        ],
+      },
+      {
+        href: '/connect/settings',
+        label: 'Settings & log',
+        icon: 'Settings2',
+        permission: 'connect.read',
+        hint: 'Connection, main switch, rules and history',
+        tabs: [
+          { key: 'settings', href: '/connect/settings', label: 'Settings', permission: 'connect.read' },
+          { key: 'log', href: '/connect/log', label: 'Log', permission: 'audit.read' },
+        ],
+      },
       // Everyone on the team has it, whatever their role; the permission here is one every role holds.
       {
         href: '/connect/open',
-        label: 'SampConnect',
+        label: 'Open SampConnect',
         icon: 'SampConnectLogo',
         permission: 'dashboard.read',
+        hint: 'Use it yourself, as a member of the team',
         brandScoped: true,
-      },
-      { href: '/connect', label: 'SampConnect control', icon: 'SampConnectLogo', permission: 'connect.read' },
-      { href: '/connect-access', label: 'SAM Connect access', icon: 'Globe2', permission: 'connect.read' },
-    ],
-  },
-  {
-    label: 'Digital library',
-    items: [
-      { href: '/library', label: 'Library dashboard', icon: 'LibraryBig', permission: 'library.read' },
-      { href: '/library/books', label: 'Books', icon: 'BookOpen', permission: 'library.read' },
-      { href: '/library/upload', label: 'Upload books', icon: 'Upload', permission: 'library.manage' },
-      {
-        href: '/library/categories',
-        label: 'Genres & collections',
-        icon: 'Tags',
-        permission: 'library.read',
-      },
-      { href: '/library/languages', label: 'Languages', icon: 'Globe2', permission: 'library.read' },
-      {
-        href: '/library/template',
-        label: 'Upload template',
-        icon: 'SlidersHorizontal',
-        permission: 'library.read',
-      },
-      { href: '/library/reports', label: 'Reported books', icon: 'Megaphone', permission: 'library.read' },
-      {
-        href: '/library/history',
-        label: 'Library history',
-        icon: 'ClipboardList',
-        permission: 'library.read',
       },
     ],
   },

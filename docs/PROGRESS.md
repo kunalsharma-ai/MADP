@@ -1,5 +1,18 @@
 # Progress
 
+## One menu section for all of SampConnect (2026-12-30)
+
+Asked for and approved by Kunal on 30 Dec 2026. Only MADP changes; the panels and SampConnect stay as they are. Not deployed.
+
+- **SampConnect** in the menu holds everything about it: Overview, Members & access, Messages & support, Community Posts,
+  Profiles & jobs, Rankings & games, Digital library, Safety, Settings & log, and Open SampConnect. It has the logo and
+  colours of SampConnect and folds. Screens that belong together are tabs under the page title.
+- `/connect` is a start page with a card for each part. The ten `?tab=` screens have addresses of their own
+  (`/connect/people`, `/connect/jobs`, ...); old addresses lead to them with their filters. The other addresses did not change.
+- Rights: each screen can be given by itself in Users (migration 0066 keeps what every admin had). Games, streaks and
+  ranking boards have their own screen and route, `PUT /connect/games`, which can't change any other rule.
+- Tests: `nav.test.ts` (nothing about SampConnect elsewhere in the menu), `users-access.test.ts`, `connect.test.ts`.
+
 ## SampConnect: career details on My Profile (2026-12-30)
 
 Asked for and approved by Kunal on 30 Dec 2026. Needs the SampConnect build with the same change. Not deployed.
@@ -1771,9 +1784,18 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
 - **T2O and MFR** adults are listed after a notice with an opt-out; **MHO** members press Join. Teens need the parent's
   yes and get games and official posts only. Nobody sees which panel somebody comes from.
 - **Support chat** (owner, 2026-12-29): every member has "T2O / MFR / MHO Support Team" in SampConnect's Messages, files up
-  to 1 MB. MADP answers all three in one screen, Support → SampConnect support (`/connect-support`, API `/connect/support`,
+  to 1 MB. MADP answers all three in one screen, SampConnect → Messages & support (`/connect-support`, API `/connect/support`,
   permissions `support.read` and `support.reply`, limited to the admin's brands, audited without the words). The chats are
   stored in SampConnect, not in MADP.
+- **Support inbox and a message to everybody** (owner, 2026-12-30): a chat can be taken or given to an admin who may answer
+  on its panel; filters for my chats, nobody's and late (more than 24 hours); files up to 1 MB from the team too; reactions
+  and answers to a member's poll; "Resolved" in place of "Closed", also for the member; the number of waiting members in the
+  menu. **Message to everybody** (`/connect-support/everybody`, API `/connect/broadcasts`, section `connect_broadcast`,
+  permission `connect.manage`, so only Super Admins until somebody ticks it for others) sends one message with an optional
+  file and link to all members of the chosen panels, shows the number of members first, and can be taken back. Who works on
+  one panel can't take back a message that also went to another. Audited without the words. No calls. Needs the SampConnect
+  build with migration `198-support-broadcasts`. Tested with DEMO data against a local SampConnect. Not deployed; the first
+  real message needs the owner's yes.
 - **In the dashboards**: an announcement that closes by itself, an opening animation, the full screen, a round button beside
   WhatsApp, what is waiting in the dashboard's bell (numbers only), suggestions, a tour and an "i" on every section.
 - **Tested with DEMO data**: `apps/api/test/connect.test.ts`; against a real local SampConnect 1,479 DEMO accounts were made
@@ -1782,7 +1804,7 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
 - **Not done**: not deployed, no real account made, every switch is off. Before switching on: the web
   address, updated privacy pages on T2O, MFR and MHO, names of the people handling reports, and the owner's yes.
 - **Connected with one code** (owner, 2026-12-29: no server steps): SampConnect's Console, Connected apps, MADP gives a code
-  (`scc1_…`, address and key). Pasted in Panel → SampConnect → Settings, MADP saves both, sets up the three panels in
+  (`scc1_…`, address and key). Pasted in SampConnect → Settings & log, MADP saves both, sets up the three panels in
   SampConnect, gives each its key and tells its backend; all stay switched off. A panel whose build was updated is asked for
   its contract again by itself (`connectors/contract-check.ts`), so Check contract is not a separate step.
 - **Images are built by GitHub** (`.github/workflows/images.yml`): every merge stores `api`, `migrate`, `admin` and `gateway` in
@@ -1794,6 +1816,23 @@ Contract 1.20.0, capability `admin.connect`. Panel members are in SampConnect's 
   page (closed, not connected, wrong key, busy) instead of a bare line of text.
 - **Known limit**: erasing a person in MADP closes their Connect account but does not yet erase what SampConnect stores,
   support chats included.
+
+## SampConnect: Community Posts (2026-12-30)
+
+Owner: news and launches reach members from MADP only, in communities (Consumer, Business Professional, Healthcare
+Professional, Caregiver, Patient, and any new one), as text, pictures, video, reels and links; old posts can be deleted.
+
+- **Where**: SampConnect → Community Posts. API `/connect/community-posts` (`connect-posts.controller.ts`), `connect.read` to look,
+  `connect.manage` to change. Everything is kept in SampConnect; MADP has no table for it.
+- **Posts**: write with a preview, publish, save as a draft or schedule; change, hide, pin to the top, close comments, delete
+  one or a page of them. Before publishing, the number of members who would hear of it is shown.
+- **Files** go through MADP in parts of 900 KB, so the gateway's time and size limits don't matter. Limits are in the settings.
+- **Communities**: name, words, icon, colour, order, on or off. Member types can be told without following, sent as neutral
+  codes. A community about health or care never has member types: only members who follow it themselves are told.
+- **Members** like, react, comment in words, share inside SampConnect, save and pin. All adults read all posts, no teens.
+  MADP sees numbers, and comments with names only on asking, which is audited. It never sees who follows what.
+- **Tested with DEMO data**: `apps/api/test/connect.test.ts` and a browser against a real local SampConnect and local copies of the
+  panels. **Not done**: not merged into live sites, not deployed, no post to a real member.
 
 ## Primary Super Admin (2026-12-29)
 

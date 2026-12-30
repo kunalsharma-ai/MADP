@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Command } from 'cmdk';
-import { KeyRound, Lock, LogOut, Menu, Search } from 'lucide-react';
-import { ICONS, tintFor } from './nav-icons';
+import { ChevronDown, KeyRound, Lock, LogOut, Menu, Search } from 'lucide-react';
+import { ICONS, SampConnectLogo, tintFor } from './nav-icons';
 import { sectionForPath, type PanelInfo, type SessionUser } from '@madp/contracts';
-import { NAV, PLANNED, canOpen } from './nav';
+import { NAV, PLANNED, SAMPCONNECT, canOpen, locate } from './nav';
+import { ScreenTabs, ScreenTabsProvider } from './screen-tabs';
 import { isLimited, may, screenState } from '@/lib/access';
 import { NoAccess, YourScreens } from './no-access';
 import { cn } from '@/lib/cn';
@@ -15,6 +16,7 @@ import { setBrand } from '@/app/super-admin-actions';
 import { BrandLogo } from './brand-logo';
 import { PanelsProvider } from './panels-context';
 import { NewMembersBell, NewMembersNavBadge, NewMembersProvider } from './new-members';
+import { ConnectSupportCount } from './connect-support-count';
 import { DownloadAlert } from './download-alert';
 import { FraudAlert } from './fraud-alert';
 import { RuleAlert } from './rule-alert';
@@ -33,6 +35,9 @@ const BRAND_LABEL: Record<string, string> = {
   mfr: 'MyFrequentRewards',
   mho: 'MyHealthOpinions',
 };
+
+/** Where this browser keeps whether the SampConnect section of the menu is folded. */
+const FOLDED = 'madp-sampconnect-folded';
 
 export function Shell({
   user,
@@ -88,15 +93,34 @@ export function Shell({
     hereState === 'open' &&
     (['create', 'edit', 'delete', 'manage'] as const).some((a) => here.actions[a]) &&
     !(['create', 'edit', 'delete', 'manage'] as const).some((a) => may(user, here.key, a));
-  // The longest matching link wins, so /communications/automations does not also light up /communications.
-  const current = groups
-    .flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })))
-    .filter((i) =>
-      i.href === '/'
-        ? path === '/'
-        : [i.href, ...(i.tabs ?? []).map((t) => t.href)].some((h) => path === h || path.startsWith(`${h}/`)),
-    )
-    .sort((a, b) => b.href.length - a.href.length)[0];
+  const found = locate(
+    groups.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))),
+    path,
+  );
+  const current = found?.item;
+  const tabs =
+    current?.group === SAMPCONNECT && current.tabs ? (
+      <ScreenTabs
+        label={current.label}
+        tabs={current.tabs.filter((t) => canOpen(t, user))}
+        current={found?.tab?.href}
+        tint={tintFor(current.href)}
+      />
+    ) : null;
+  // The menu is long: on arrival it shows the entry of this screen.
+  const menu = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const on = menu.current?.querySelector<HTMLElement>('[aria-current=page]');
+    if (on && on.offsetTop > menu.current!.clientHeight - 80)
+      menu.current!.scrollTop = on.offsetTop - menu.current!.clientHeight / 2;
+  }, []);
+  // SampConnect is the longest section, so it folds. The choice is kept in this browser.
+  const [folded, setFolded] = useState(false);
+  useEffect(() => setFolded(localStorage.getItem(FOLDED) === '1'), []);
+  const fold = () => {
+    localStorage.setItem(FOLDED, folded ? '0' : '1');
+    setFolded(!folded);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -126,13 +150,38 @@ export function Shell({
                   <p className="text-[11px] text-fg-3">Master Audience Data Platform</p>
                 </div>
               </Link>
-              <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Main">
+              <nav
+                ref={menu}
+                className="relative flex-1 space-y-5 overflow-y-auto px-3 pb-4"
+                aria-label="Main"
+              >
                 {groups.map((g) => (
-                  <div key={g.label}>
-                    <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-fg-3/80">
-                      {g.label}
-                    </p>
-                    <ul className="space-y-0.5">
+                  <div key={g.label} className={g.label === SAMPCONNECT ? 'sc-group' : undefined}>
+                    {g.label === SAMPCONNECT ? (
+                      <button
+                        type="button"
+                        onClick={fold}
+                        aria-expanded={!folded}
+                        aria-controls="menu-sampconnect"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[14.5px] font-extrabold tracking-tight text-fg transition hover:bg-surface/60"
+                      >
+                        <SampConnectLogo className="size-8 shrink-0 rounded-[10px] shadow-soft" />
+                        {g.label}
+                        <ChevronDown
+                          className={cn('ml-auto size-4 text-fg-3 transition', folded && '-rotate-90')}
+                          aria-hidden
+                        />
+                      </button>
+                    ) : (
+                      <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-fg-3/80">
+                        {g.label}
+                      </p>
+                    )}
+                    <ul
+                      id={g.label === SAMPCONNECT ? 'menu-sampconnect' : undefined}
+                      hidden={g.label === SAMPCONNECT && folded}
+                      className={cn('space-y-0.5', g.label === SAMPCONNECT && 'mt-1.5')}
+                    >
                       {g.items.map((i) => {
                         const Icon = ICONS[i.icon as keyof typeof ICONS];
                         const active = current?.href === i.href;
@@ -170,7 +219,10 @@ export function Shell({
                                 <Lock className="ml-auto size-3.5 shrink-0 text-fg-3" aria-label="Locked" />
                               ) : null}
                               {i.href === '/members' ? <NewMembersNavBadge brand={brand} /> : null}
-                              {active && i.href !== '/members' ? (
+                              {i.href === '/connect-support' && !i.locked ? (
+                                <ConnectSupportCount brand={brand} />
+                              ) : null}
+                              {active && i.href !== '/members' && i.href !== '/connect-support' ? (
                                 <span
                                   className="ml-auto size-1.5 rounded-full"
                                   style={{ background: tint[1] }}
@@ -243,6 +295,12 @@ export function Shell({
                     <span>{current.group}</span>
                     <span className="mx-1.5">/</span>
                     <span className="text-fg">{current.label}</span>
+                    {current.group === SAMPCONNECT && found?.tab && found.tab.href !== '/connect' ? (
+                      <>
+                        <span className="mx-1.5">/</span>
+                        <span className="text-fg">{found.tab.label}</span>
+                      </>
+                    ) : null}
                   </>
                 ) : null}
               </nav>
@@ -315,7 +373,7 @@ export function Shell({
             <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-7 sm:px-8">
               {path === '/' ? <EventBanner /> : null}
               {hereState === 'open' ? (
-                children
+                <ScreenTabsProvider value={tabs}>{children}</ScreenTabsProvider>
               ) : path === '/' ? (
                 <YourScreens name={user.displayName.split(' ')[0]!} groups={groups} />
               ) : (

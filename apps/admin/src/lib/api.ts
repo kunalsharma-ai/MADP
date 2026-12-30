@@ -105,6 +105,22 @@ export async function apiPublic<T>(
   return { ok: res.ok, status: res.status, body: (await res.json().catch(() => ({}))) as T };
 }
 
+/** Sends the bytes of one part of a file on to the API, with the same session. No brand: SampConnect is one for all. */
+export async function apiPiece(path: string, bytes: ArrayBuffer): Promise<Response> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return fetch(`${API}${path}`, {
+    method: 'POST',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(API_WAIT_MS),
+    body: bytes,
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/octet-stream',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+  });
+}
+
 /** Raw server-side GET (CSV downloads), with the same session and brand headers. */
 /** A raw API response (files). With `json`, a POST with that body. */
 export async function apiRaw(
@@ -130,8 +146,13 @@ export async function apiRaw(
 }
 
 /** Sends the bytes of one request on to the API, with the same session (a page of a book, a piece of a file). No brand: the library is shared by all. */
-export async function apiSend(path: string, bytes: ArrayBuffer): Promise<Response> {
+export async function apiSend(
+  path: string,
+  bytes: ArrayBuffer,
+  opts: { brand?: boolean } = {},
+): Promise<Response> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const brand = opts.brand ? await currentBrand() : null;
   return fetch(`${API}${path}`, {
     method: 'POST',
     cache: 'no-store',
@@ -140,6 +161,7 @@ export async function apiSend(path: string, bytes: ArrayBuffer): Promise<Respons
     headers: {
       accept: 'application/json',
       'content-type': 'application/octet-stream',
+      ...(brand ? { 'x-madp-brand': brand } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     },
   });

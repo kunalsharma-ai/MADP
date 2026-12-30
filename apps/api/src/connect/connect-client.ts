@@ -19,9 +19,9 @@ export class ConnectClient {
   ) {}
 
   /** MADP's own calls. `by` is the admin's id, for the log on the other side. */
-  admin<T>(by: string, method: string, path: string, body?: unknown): Promise<T> {
+  admin<T>(by: string, method: string, path: string, body?: unknown, longer = 0): Promise<T> {
     const slow = /^(people|basics|library\/bulk|library\/books\/[^/]+\/file(\?.*)?)$/.test(path);
-    const wait = slow ? Math.max(this.timeoutMs, PEOPLE_TIMEOUT_MS) : this.timeoutMs;
+    const wait = Math.max(this.timeoutMs, longer, slow ? PEOPLE_TIMEOUT_MS : 0);
     return this.send<T>(`/admin/${path}`, method, { 'x-madp-actor': by }, body, wait);
   }
 
@@ -53,21 +53,30 @@ export class ConnectClient {
     }
   }
 
-  /** A file a member sent to the support team. */
-  async supportFile(
-    by: string,
-    chatId: string,
-    fileId: string,
-  ): Promise<{ type: string; name: string; bytes: Buffer } | null> {
+  /** A file of the admin side, passed on while it comes in; a video is asked for in parts. */
+  async file(by: string, path: string, range?: string): Promise<Response | null> {
+    const res = await fetch(`${this.baseUrl}/api/v1/panel-network/admin/${path}`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(10 * 60_000),
+      headers: {
+        authorization: `Bearer ${this.key}`,
+        'x-madp-actor': by,
+        ...(range ? { range } : {}),
+      },
+    }).catch(() => null);
+    if (res && (res.ok || res.status === 416)) return res;
+    await res?.body?.cancel();
+    return null;
+  }
+
+  /** A file from a support chat, or of a message to everybody. `path` starts after `admin/`. */
+  async supportFile(by: string, path: string): Promise<{ type: string; name: string; bytes: Buffer } | null> {
     try {
-      const res = await fetch(
-        `${this.baseUrl}/api/v1/panel-network/admin/support/${encodeURIComponent(chatId)}/files/${fileId}`,
-        {
-          redirect: 'error',
-          signal: AbortSignal.timeout(this.timeoutMs),
-          headers: { authorization: `Bearer ${this.key}`, 'x-madp-actor': by },
-        },
-      );
+      const res = await fetch(`${this.baseUrl}/api/v1/panel-network/admin/${path}`, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(this.timeoutMs),
+        headers: { authorization: `Bearer ${this.key}`, 'x-madp-actor': by },
+      });
       if (!res.ok) return null;
       const name = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '')?.[1];
       return {
@@ -133,7 +142,7 @@ export class ConnectClient {
     if (status === 401)
       throw new BadGatewayException({
         code: 'connect_key',
-        message: 'SampConnect refused the key. Save the right one in SampConnect → Settings.',
+        message: 'SampConnect refused the key. Save the right one in SampConnect → Settings & log.',
       });
     // without an error body it is not SampConnect that says "not found", but whatever runs at that address
     if (status === 404 && !message)

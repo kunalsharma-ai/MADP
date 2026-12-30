@@ -18,15 +18,11 @@ import {
   accessRulesInOrder,
   type ConnectAccess,
   type ConnectCountryChecks,
+  CONNECT_GAME_SECTIONS,
   CONNECT_SECTIONS,
   PanelConnectMembers,
   readConnectCode,
   type BrandSelection,
-  type ConnectSupportChat,
-  type ConnectSupportList,
-  type ConnectSupportPage,
-  type ConnectSupportReply,
-  type ConnectSupportThread,
   type ConnectAccountState,
   type ConnectAnalytics,
   type ConnectAuditPage,
@@ -50,6 +46,7 @@ import {
   type ConnectReportQueue,
   type ConnectRules,
   type ConnectRunView,
+  type ConnectGamesSave,
   type ConnectSection,
   type ConnectSegmentSave,
   type DataMode,
@@ -135,7 +132,6 @@ interface Outcome {
   state: ConnectAccountState | null;
   error: string | null;
 }
-type RemoteSupportChat = Omit<ConnectSupportChat, 'memberId'> & { externalUserId: string };
 type RemoteGrievance = Omit<ConnectGrievance, 'memberId'> & { externalUserId: string };
 type RemoteReport = Omit<ConnectReportQueue['reports'][number], 'media'> & {
   media?: { url: string; mimeType: string } | null;
@@ -235,7 +231,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (!c)
       throw new ServiceUnavailableException({
         code: 'connect_not_configured',
-        message: 'SampConnect is not connected yet. Paste its code in SampConnect → Settings.',
+        message: 'SampConnect is not connected yet. Paste its code in SampConnect → Settings & log.',
       });
     return c;
   }
@@ -419,8 +415,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   cantSwitchOn(p: { panel: PanelCode; privacyPageUpdated: boolean; origins: string[] }): string | null {
     if (!this.supported(p.panel)) return 'its build does not know SampConnect yet';
     if (!p.privacyPageUpdated)
-      return 'confirm in SampConnect control → Panels that its privacy page describes SampConnect';
-    return p.origins.length ? null : 'its addresses are missing in SampConnect control → Panels';
+      return 'confirm in SampConnect → Members & access → Panels that its privacy page describes SampConnect';
+    return p.origins.length ? null : 'its addresses are missing in SampConnect → Members & access → Panels';
   }
   /**
    * After a change of who may use it. The panels hide or show the menu at once; the accounts follow in the background.
@@ -551,6 +547,15 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     const keys = Object.keys(patch) as (keyof ConnectRules)[];
     const pick = (r: RemoteRules) => Object.fromEntries(keys.map((k) => [k, r[k]]));
     return { rules: rulesOf(after), before: pick(before), after: pick(after), panels: told };
+  }
+
+  /** The game sections and boards; what is off among the other sections stays off. */
+  async saveGames(body: Omit<ConnectGamesSave, 'reason'>, actor: string) {
+    const now = await (await this.client()).admin<RemoteRules>(actor, 'GET', 'settings');
+    const others = known(now.sectionsOff).filter(
+      (x) => !(CONNECT_GAME_SECTIONS as readonly string[]).includes(x),
+    );
+    return this.saveRules({ ...body, sectionsOff: [...others, ...body.sectionsOff] }, actor);
   }
 
   async saveSegment(key: string, body: ConnectSegmentSave, actor: string) {
@@ -1359,7 +1364,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     if (!(await c.admin<RemoteRules>(admin.id, 'GET', 'settings')).enabled)
       throw new ConflictException({
         code: 'connect_closed',
-        message: 'SampConnect is closed for everyone. Open it in SampConnect → Settings → Open or closed.',
+        message: 'SampConnect is closed for everyone. Open it in SampConnect → Settings & log.',
       });
     if (!s.staffKeyEnc) {
       await c.admin(admin.id, 'PUT', `panels/${STAFF_PANEL}`, {
@@ -1585,70 +1590,10 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     return r;
   }
 
-  // ---- the support chat (docs of SampConnect: panel-network.md → Support chat) ------------------------------------
   /** SampConnect's name of each panel the admin works in now, with MADP's own. */
   supportPanels(brand: BrandSelection): Map<string, PanelCode> {
     const all = this.directory.all().map((p) => p.code);
     return new Map(all.filter((c) => brand === 'all' || c === brand).map((c) => [connectPanelId(c), c]));
-  }
-
-  private supportChat({ externalUserId, ...c }: RemoteSupportChat): ConnectSupportChat {
-    const { chatId, displayName, state, waiting, unread, last } = c;
-    const panel = this.supportPanels('all').get(c.panel) ?? c.panel;
-    return { chatId, panel, memberId: externalUserId, displayName, state, waiting, unread, last };
-  }
-
-  async supportList(
-    actor: string,
-    brand: BrandSelection,
-    q: ConnectSupportList,
-  ): Promise<ConnectSupportPage> {
-    const query = new URLSearchParams({
-      state: q.state,
-      page: String(q.page),
-      panels: [...this.supportPanels(brand).keys()].join(','),
-      ...(q.q ? { q: q.q } : {}),
-    });
-    const r = await (
-      await this.client()
-    ).admin<Omit<ConnectSupportPage, 'items'> & { items: RemoteSupportChat[] }>(
-      actor,
-      'GET',
-      `support?${query}`,
-    );
-    return { ...r, items: r.items.map((c) => this.supportChat(c)) };
-  }
-
-  /** Opening a chat marks it read for the team. */
-  async supportThread(actor: string, id: string, before?: string): Promise<ConnectSupportThread> {
-    const r = await (
-      await this.client()
-    ).admin<RemoteSupportChat & Pick<ConnectSupportThread, 'messages' | 'before' | 'seenAt'>>(
-      actor,
-      'GET',
-      `support/${encodeURIComponent(id)}${before ? `?before=${encodeURIComponent(before)}` : ''}`,
-    );
-    const names = await this.adminNames(r.messages.map((m) => m.by));
-    return {
-      ...this.supportChat(r),
-      messages: r.messages.map((m) => ({ ...m, by: m.by ? (names.get(idOf(m.by)) ?? 'Team') : null })),
-      before: r.before,
-      seenAt: r.seenAt,
-    };
-  }
-
-  async supportReply(actor: string, id: string, body: ConnectSupportReply) {
-    await (await this.client()).admin(actor, 'POST', `support/${encodeURIComponent(id)}/messages`, body);
-  }
-
-  async supportState(actor: string, id: string, state: 'open' | 'closed') {
-    await (await this.client()).admin(actor, 'PATCH', `support/${encodeURIComponent(id)}`, { state });
-  }
-
-  async supportFile(actor: string, id: string, file: string) {
-    const f = await (await this.client()).supportFile(actor, id, file);
-    if (!f) throw new NotFoundException('This file is not available');
-    return f;
   }
 
   // ---- complaints to the Grievance Officer (docs of SampConnect: panel-network.md → Complaints) -------------------
@@ -1815,6 +1760,18 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async decideTitle(actor: string, id: string, b: { verified: boolean; note?: string }): Promise<void> {
     await (await this.client()).admin(actor, 'POST', `verifications/${encodeURIComponent(id)}`, b);
+  }
+
+  /** One call to SampConnect for a section with a service of its own (connect-posts.service.ts). */
+  async ask<T>(actor: string, method: string, path: string, body?: unknown, wait?: number): Promise<T> {
+    return this.newer((await this.client()).admin<T>(actor, method, path, body, wait));
+  }
+  /** Member type -> its neutral code in SampConnect. Teens' types are left out: they have no such sections. */
+  async segmentCodes(): Promise<Map<string, string>> {
+    return new Map((await this.segments()).filter((x) => !x.minors).map((x) => [x.key, `g${x.no}`]));
+  }
+  async file(actor: string, path: string, range?: string): Promise<Response | null> {
+    return (await this.client()).file(actor, path, range);
   }
 
   async jobSettings(actor: string): Promise<ConnectJobSettings> {

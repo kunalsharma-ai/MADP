@@ -154,10 +154,17 @@ function fakeConnect() {
     waiting: true,
     unread: 1,
     last: { from: 'member', text: 'Where are my points?', at: AT },
+    waitingSince: AT,
+    late: panel === 'mfr',
+    assignedTo: null as string | null,
   }));
+  const broadcasts: Record<string, unknown>[] = [];
   const stateOf = (p: Person) =>
     !p.active ? 'off' : p.audience === 'teen' ? (p.guardianConsentAt ? 'teen' : 'guardian') : 'waiting';
   const jobSettings: Record<string, unknown> = { enabled: true, cv: true, maxFileMb: 3, postsPerDay: 5 };
+  const HEX = 'c'.repeat(24);
+  const postSettings: Record<string, unknown> = { enabled: true, comments: true, videoMaxMb: 100 };
+  const community: Record<string, unknown> = { communityId: HEX, name: 'Consumer', groups: ['g1'], posts: 0 };
   const job = {
     jobId: 'demo-job-1',
     title: 'Demo sales executive',
@@ -220,6 +227,41 @@ function fakeConnect() {
     if (p === 'profile-options' && !ctl.old) {
       if (req.method === 'PATCH') Object.assign(options, json);
       return send(200, options);
+    }
+    if (p.startsWith('community-posts') && !ctl.old) {
+      const at = p.replace(/^community-posts\/?/, '').split('?')[0]!;
+      if (at === 'settings') {
+        if (req.method === 'PATCH') Object.assign(postSettings, json);
+        return send(200, postSettings);
+      }
+      if (at === 'communities' && req.method === 'GET') return send(200, [community]);
+      if (at.startsWith('communities')) {
+        if (req.method !== 'DELETE' && !at.endsWith('order')) Object.assign(community, json);
+        return send(200, community);
+      }
+      if (at === 'reach') return send(200, { members: 7 });
+      if (at === 'delete') return send(200, { deleted: json.ids.length });
+      if (at === 'media') return send(200, { mediaId: HEX, pieces: 2 });
+      if (/^media\/\w+\/pieces\/\d+$/.test(at)) return send(204, undefined);
+      if (at === `media/${HEX}/finish`) return send(200, { mediaId: HEX });
+      if (at === `media/${HEX}`) {
+        const range = req.headers.range;
+        res.writeHead(range ? 206 : 200, {
+          'content-type': 'video/mp4',
+          'accept-ranges': 'bytes',
+          ...(range ? { 'content-range': 'bytes 0-4/9' } : {}),
+        });
+        return res.end(range ? 'video' : 'video-all');
+      }
+      if (at.endsWith('/comments'))
+        return send(200, {
+          items: [{ commentId: HEX, userId: 'demo-secret-id', name: 'Demo Member', text: 'Nice', at: AT }],
+          next: null,
+        });
+      if (at.startsWith('comments/')) return send(204, undefined);
+      if (!at && req.method === 'GET')
+        return send(200, { items: [], total: 0, pages: 1, counts: { all: 0 } });
+      return send(200, { postId: HEX, state: json.when === 'draft' ? 'draft' : 'published' });
     }
     if (p === 'jobs/settings' && !ctl.old) {
       if (req.method === 'PATCH') Object.assign(jobSettings, json);
@@ -345,12 +387,18 @@ function fakeConnect() {
         total: items.length,
         page: 1,
         limit: 30,
-        counts: { waiting: 1, open: 1, closed: 0 },
+        counts: { waiting: 1, late: 1, open: 1, closed: 0 },
       });
     }
-    if ((m = /^support\/([^/?]+)(\/messages|\/files\/[\w-]+)?$/.exec(p))) {
+    if (
+      (m = /^support\/([^/?]+)(\/messages(?:\/\w+\/(?:reaction|vote))?|\/files(?:\/[\w-]+|\?name=.*))?$/.exec(
+        p,
+      ))
+    ) {
       const chat = support.find((c) => c.chatId === decodeURIComponent(m![1]!));
       if (!chat) return no(404, 'Chat not found');
+      if (m[2]?.startsWith('/files?'))
+        return send(200, { fileId: '0123456789', name: 'demo.txt', size: 4, mimeType: 'text/plain' });
       if (m[2]?.startsWith('/files')) {
         res.writeHead(200, {
           'content-type': 'image/png',
@@ -358,7 +406,11 @@ function fakeConnect() {
         });
         return res.end('png');
       }
-      if (req.method === 'PATCH') return send(200, json);
+      if (req.method === 'PATCH') {
+        // as SampConnect keeps it
+        if (json.assignedTo !== undefined) chat.assignedTo = json.assignedTo && `madp:${json.assignedTo}`;
+        return send(200, json);
+      }
       if (m[2]) return send(200, { messageId: 'x' });
       return send(200, {
         ...chat,
@@ -369,6 +421,39 @@ function fakeConnect() {
           { messageId: '2', from: 'team', by: ctl.answeredBy, text: 'Today.', file: null, at: AT },
         ],
       });
+    }
+    if (p === 'support-broadcasts/audience')
+      return send(200, {
+        total: 2 * json.panels.length,
+        panels: Object.fromEntries(json.panels.map((x: string) => [x, 2])),
+      });
+    if (p.startsWith('support-broadcasts/files?'))
+      return send(200, { fileId: 'demo-file-1', name: 'demo.png', size: 4, mimeType: 'image/png' });
+    if (p === 'support-broadcasts') {
+      const b = {
+        broadcastId: `demo-broadcast-${broadcasts.length + 1}`,
+        panels: json.panels,
+        text: json.text,
+        file: null,
+        link: json.link ?? null,
+        status: 'sending',
+        total: 2 * json.panels.length,
+        reached: 0,
+        by: `madp:${req.headers['x-madp-actor']}`,
+        at: AT,
+        finishedAt: null,
+        withdrawnAt: null,
+      };
+      broadcasts.push(b);
+      return send(200, b);
+    }
+    if (p.startsWith('support-broadcasts?'))
+      return send(200, { items: broadcasts, total: broadcasts.length, page: 1, limit: 20 });
+    if ((m = /^support-broadcasts\/([\w-]+)(\/take-back)?$/.exec(p))) {
+      const b = broadcasts.find((x) => x.broadcastId === m![1]);
+      if (!b) return no(404, 'Not found');
+      if (m[2]) b.status = 'withdrawing';
+      return send(200, b);
     }
     return no(404, 'Not found');
   });
@@ -441,7 +526,12 @@ describe('Connect, run from MADP', () => {
   let sql: pg.Client;
   let connect: Connect;
   const tok: Record<string, string> = {};
-  const call = (method: 'get' | 'post' | 'put' | 'patch', path: string, body?: object, who = 'super') => {
+  const call = (
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
+    path: string,
+    body?: object,
+    who = 'super',
+  ) => {
     const r = request(t.server)[method](`/api/v1/connect${path}`).set('authorization', `Bearer ${tok[who]}`);
     return body ? r.send(body) : r;
   };
@@ -695,6 +785,25 @@ describe('Connect, run from MADP', () => {
       after: { rankingsOff: ['brain', 'country'] },
     });
     await call('patch', '/rules', { sectionsOff: ['rankings'], reason: REASON }).expect(200);
+    await call('patch', '/rules', { sectionsOff: [], rankingsOff: [], reason: REASON }).expect(200);
+  });
+
+  it('saves the game sections and boards without touching the other rules', async () => {
+    await call('patch', '/rules', { sectionsOff: ['jobs', 'games'], reason: REASON }).expect(200);
+    const save = (body: object) => call('put', '/games', { reason: REASON, ...body });
+    await save({ sectionsOff: ['jobs'] }).expect(400);
+    await save({ sectionsOff: [], enabled: false }).expect(400);
+    await save({ sectionsOff: ['brain-arena'], rankingsOff: ['daily'] }).expect(200);
+    expect((await call('get', '').expect(200)).body.rules).toMatchObject({
+      enabled: true,
+      sectionsOff: ['jobs', 'brain-arena'],
+      rankingsOff: ['daily'],
+    });
+    expect(await audit('connect.rules')).toMatchObject({
+      before: { sectionsOff: ['jobs', 'games'] },
+      after: { sectionsOff: ['jobs', 'brain-arena'] },
+      reason: REASON,
+    });
     await call('patch', '/rules', { sectionsOff: [], rankingsOff: [], reason: REASON }).expect(200);
   });
 
@@ -1616,6 +1725,115 @@ describe('Connect, run from MADP', () => {
     });
   });
 
+  describe('community posts', () => {
+    const at = (path = '') => `/community-posts${path}`;
+    const HEX = 'c'.repeat(24);
+    const post = {
+      format: 'post',
+      everyone: false,
+      communityIds: [HEX],
+      title: 'A new survey',
+      text: 'Secret launch words',
+      media: [],
+      links: [{ label: 'Open', url: 'https://example.invalid' }],
+      pinned: false,
+      comments: true,
+      alert: true,
+      when: 'now',
+    };
+
+    it('are written, changed and deleted by who may manage SampConnect, and logged without the text', async () => {
+      await call('get', at(), undefined, 'manager').expect(200);
+      await call('post', at(), post, 'manager').expect(403);
+      expect((await call('post', at(), post).expect(200)).body.postId).toBe(HEX);
+      expect(sc.calls.at(-1)).toMatchObject({ method: 'POST', body: { title: 'A new survey', alert: true } });
+      const log = await audit('connect.posts.created');
+      expect(log).toMatchObject({ target_id: HEX, after: { state: 'published', title: 'A new survey' } });
+      expect(JSON.stringify(log)).not.toContain('Secret launch');
+      await call('put', at(`/${HEX}`), { ...post, when: 'draft' }).expect(200);
+      await call('patch', at(`/${HEX}`), { hidden: true }).expect(200);
+      expect(await audit('connect.posts.changed')).toMatchObject({ after: { hidden: true } });
+      await call('patch', at(`/${HEX}`), { views: 5 }).expect(400);
+      await call('post', at('/delete'), { ids: [HEX] }, 'manager').expect(403);
+      expect((await call('post', at('/delete'), { ids: [HEX, 'd'.repeat(24)] }).expect(200)).body).toEqual({
+        deleted: 2,
+      });
+      expect(await audit('connect.posts.deleted')).toMatchObject({ metadata: { deleted: 2 } });
+      expect((await call('post', at('/reach'), { everyone: true, communityIds: [] })).body.members).toBe(7);
+    });
+
+    it('go to member types by a neutral code, and communities about health to followers only', async () => {
+      const [c] = (await call('get', at('/communities'), undefined, 'manager').expect(200)).body;
+      expect(c.segments).toHaveLength(1);
+      expect(c.groups).toBeUndefined();
+      const save = {
+        name: 'Demo community',
+        description: '',
+        icon: 'star',
+        color: 'teal',
+        careful: false,
+        segments: c.segments,
+        on: true,
+      };
+      await call('post', at('/communities'), save, 'manager').expect(403);
+      await call('post', at('/communities'), save).expect(200);
+      expect(sc.calls.at(-1)!.body).toMatchObject({ name: 'Demo community', groups: ['g1'] });
+      expect(JSON.stringify(sc.calls.at(-1)!.body)).not.toContain(c.segments[0]);
+      await call('post', at('/communities'), { ...save, careful: true }).expect(400);
+      await call('put', at(`/communities/${HEX}`), { ...save, segments: ['demo-none'] }).expect(404);
+      await call('put', at('/communities/order'), { ids: [HEX] }).expect(200);
+      await call('delete', at(`/communities/${HEX}`)).expect(200);
+      expect(await audit('connect.posts.community_deleted')).toMatchObject({ target_id: HEX });
+    });
+
+    it('take a file in parts and give it back whole or in part', async () => {
+      const file = { kind: 'video', mimeType: 'video/mp4', size: 1_000_000, width: 720, height: 1280 };
+      await call('post', at('/media'), { ...file, mimeType: 'text/html' }).expect(400);
+      expect((await call('post', at('/media'), file).expect(200)).body.pieces).toBe(2);
+      const piece = (who: string, bytes: Buffer) =>
+        call('post', at(`/media/${HEX}/pieces/0`), undefined, who)
+          .set('content-type', 'application/octet-stream')
+          .send(bytes);
+      await piece('manager', Buffer.from('x')).expect(403);
+      await piece('super', Buffer.alloc(900 * 1024 + 1)).expect(413);
+      await piece('super', Buffer.from([0, 255, 7])).expect(200);
+      expect(sc.calls.at(-1)).toMatchObject({ method: 'PUT', body: Buffer.from([0, 255, 7]) });
+      await call('post', at(`/media/${HEX}/finish`)).expect(200);
+      const part = await call('get', at(`/media/${HEX}`))
+        .set('range', 'bytes=0-4')
+        .expect(206);
+      expect(part.headers).toMatchObject({ 'content-type': 'video/mp4', 'content-range': 'bytes 0-4/9' });
+    });
+
+    it('show comments with names only to who may manage, and every look is logged', async () => {
+      await call('get', at(`/${HEX}/comments`), undefined, 'manager').expect(403);
+      const r = (await call('get', at(`/${HEX}/comments`)).expect(200)).body;
+      expect(r.items).toEqual([
+        { commentId: HEX, name: 'Demo Member', text: 'Nice', at: expect.any(String) },
+      ]);
+      expect(await audit('connect.posts.comments_read')).toMatchObject({ metadata: { shown: 1 } });
+      await call('delete', at(`/comments/${HEX}`)).expect(200);
+      expect(await audit('connect.posts.comment_removed')).toMatchObject({ target_id: HEX });
+    });
+
+    it('have settings that need a reason, and say so when SampConnect is older', async () => {
+      await call('patch', at('/settings'), { videoMaxMb: 200 }).expect(400);
+      await call('patch', at('/settings'), { videoMaxMb: 900, reason: REASON }).expect(400);
+      await call('patch', at('/settings'), { videoMaxMb: 200, reason: REASON }).expect(200);
+      expect(await audit('connect.posts.settings')).toMatchObject({
+        before: { videoMaxMb: 100 },
+        after: { videoMaxMb: 200 },
+        reason: REASON,
+      });
+      sc.ctl.old = true;
+      try {
+        expect((await call('get', at()).expect(409)).body.message).toMatch(/newest build/);
+      } finally {
+        sc.ctl.old = false;
+      }
+    });
+  });
+
   describe('complaints to the Grievance Officer', () => {
     beforeAll(async () => {
       tok.lead = (await t.adminToken('support_lead', 'c.lead@example.invalid')).token;
@@ -1708,6 +1926,86 @@ describe('Connect, run from MADP', () => {
       expect(f.headers['content-type']).toBe('image/png');
       expect(f.headers['content-disposition']).toContain('my%20screen.png');
       expect((await audit('connect.support.file')).target_id).toBe('mfr:demo-mfr');
+    });
+
+    it('is given to an admin who may answer, and to nobody else', async () => {
+      const chat = await ask('get', MINE, 'support', 'all');
+      const me = chat.body.me as string;
+      expect(chat.body.team.map((x: { id: string }) => x.id)).toContain(me);
+      expect(chat.body.late).toBe(true);
+      expect((await ask('patch', MINE, 'support', 'mfr', { assignedTo: me })).status).toBe(200);
+      expect((await audit('connect.support.assign')).target_id).toBe('mfr:demo-mfr');
+      expect((await ask('get', MINE, 'support', 'mfr')).body.assignedTo.id).toBe(me);
+      const other = (await sql.query(`select id from admin_user where email = 'c.manager@example.invalid'`))
+        .rows[0].id;
+      expect((await ask('patch', MINE, 'support', 'mfr', { assignedTo: other })).status).toBe(403);
+      expect((await ask('patch', MINE, 'support', 'mfr', {})).status).toBe(400);
+      await ask('get', '?who=me&state=late', 'support', 'mfr');
+      expect(sc.calls.at(-1)!.path).toContain(`assignedTo=${me}`);
+      expect((await ask('get', '/count', 'support', 'mfr')).body).toEqual({ waiting: 1, late: 1 });
+    });
+
+    it('takes a file of up to 1 MB, a reaction and an answer to a poll', async () => {
+      const file = (bytes: Buffer, name = 'demo.txt') =>
+        request(t.server)
+          .post(`/api/v1/connect/support${MINE}/files?name=${name}`)
+          .set('authorization', `Bearer ${tok.support}`)
+          .set('x-madp-brand', 'mfr')
+          .set('content-type', 'application/octet-stream')
+          .send(bytes);
+      const f = await file(Buffer.from('demo'));
+      expect(f.status, JSON.stringify(f.body)).toBe(200);
+      expect((await file(Buffer.alloc(1_048_577))).status).toBe(413);
+      const reply = { clientId: 'demo-client-2', fileId: f.body.fileId };
+      expect((await ask('post', `${MINE}/reply`, 'support', 'mfr', reply)).status).toBe(200);
+      expect(sc.calls.at(-1)!.body).toMatchObject({ fileId: '0123456789', text: '' });
+      const put = (path: string, body: object) =>
+        call('put', `/support${MINE}/messages/01234567/${path}`, body, 'support').set('x-madp-brand', 'mfr');
+      expect((await put('reaction', { emoji: '👍' })).status).toBe(200);
+      expect((await put('reaction', { emoji: 'words' })).status).toBe(400);
+      expect((await put('vote', { options: [0] })).status).toBe(200);
+    });
+  });
+
+  describe('a message to everybody', () => {
+    const ask = (method: 'get' | 'post', path: string, who: string, brand: string, body?: object) =>
+      call(method, `/broadcasts${path}`, body, who).set('x-madp-brand', brand);
+    const text = 'Demo: the new games are here.';
+
+    it('is only for admins with that right', async () => {
+      for (const [m, path] of [
+        ['get', ''],
+        ['post', ''],
+        ['post', '/audience'],
+      ] as const)
+        expect((await ask(m, path, 'support', 'mfr', { panels: ['mfr'], text })).status).toBe(403);
+    });
+
+    it('is counted first, sent once to the panels chosen, and audited without the words', async () => {
+      const n = await ask('post', '/audience', 'super', 'all', { panels: ['t2o', 'mfr'] });
+      expect(n.body, JSON.stringify(n.body)).toEqual({ total: 4, panels: { t2o: 2, mfr: 2 } });
+      expect((await ask('post', '/audience', 'super', 'mfr', { panels: ['t2o'] })).status).toBe(403);
+      const body = { clientId: 'demo-client-3', panels: ['t2o', 'mfr'], text };
+      const bad = { ...body, link: { url: 'http://example.com' } };
+      expect((await ask('post', '', 'super', 'all', bad)).status).toBe(400);
+      expect((await ask('post', '', 'super', 'all', { ...body, text: 'Hi {name}' })).status).toBe(422);
+      const r = await ask('post', '', 'super', 'all', { ...body, link: { url: 'https://example.com/' } });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      expect(sc.calls.at(-1)!.body).toMatchObject({ link: { url: 'https://example.com/', label: 'Open' } });
+      const row = await audit('connect.broadcast.send');
+      expect(row.target_id).toBe(r.body.broadcastId);
+      expect(JSON.stringify(row)).not.toContain('new games');
+    });
+
+    it('is taken back only by who works on all its panels', async () => {
+      const list = await ask('get', '', 'super', 'mfr');
+      expect(list.body.items[0]).toMatchObject({ panels: ['t2o', 'mfr'], mine: false });
+      const id = list.body.items[0].broadcastId;
+      expect((await ask('post', `/${id}/take-back`, 'super', 'mfr')).status).toBe(403);
+      expect((await ask('get', `/${id}`, 'super', 'mho')).status).toBe(403);
+      const r = await ask('post', `/${id}/take-back`, 'super', 'all');
+      expect(r.body.status).toBe('withdrawing');
+      expect((await audit('connect.broadcast.take_back')).target_id).toBe(id);
     });
   });
 });

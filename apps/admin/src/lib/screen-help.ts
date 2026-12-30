@@ -270,16 +270,120 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     ],
   },
   '/connect': {
-    why: 'SampConnect sits in every member dashboard: people, messages, games and learning. This is its only control room, so nobody needs a second admin account.',
+    why: 'SampConnect sits in every member dashboard: people, messages, games and learning. Everything about it is run from this one section, so nobody needs a second admin account.',
     where:
-      'MADP makes one account per person from its own people, however many panels they are on, and passes every setting to SampConnect and the panels (Panel API Contract 1.21.0). SampConnect never learns an e-mail, a phone number, an answer or the name of a member type. Messages can’t be read here. Every change is in the audit log.',
+      'Each card opens one part of it; the same parts are in the menu on the left. You see the parts you have a right to. Messages between members can’t be read here.',
     how: [
-      'Settings: save the address and key, then choose what members can do. The main switch opens SampConnect for everyone.',
-      'Panels: update the privacy page of a panel, confirm it, then switch the panel on. Health panels are always Join only.',
-      'Accounts: do a dry run first. It only counts. Then make the accounts, and switch on “by themselves” for new members.',
-      'Active accounts: how many used SampConnect in the last 24 hours, 7 days and 30 days, by panel.',
-      'Reports: SampConnect checks every status by itself and hides what looks wrong until you decide. Look at the photo or video, then press “It’s fine”, remove it, or suspend the person.',
+      'Press a card to open it, or one of its small buttons to go straight to that screen.',
+      'Settings & log has the main switch. Off: nobody can open SampConnect, and nothing is deleted.',
+      '“Open SampConnect” opens it for yourself, as a member of the team.',
+      'A Super Admin gives each part to other admins in Users.',
     ],
+  },
+  '/connect/accounts': {
+    why: 'Every member needs one SampConnect account, however many panels they are on. MADP makes them, so nobody signs up or has another password.',
+    where:
+      'Made from MADP’s own people. SampConnect never learns an e-mail, a phone number, an answer or the name of a member type.',
+    how: [
+      'Do a dry run first. It only counts.',
+      'Then make the accounts, and switch on “by themselves” for new members.',
+      'Press a state, such as “Said no”, to see who is in it.',
+      'Failed ones are tried again by themselves; the button tries them now.',
+    ],
+  },
+  '/connect/active': {
+    why: 'Shows how many members really use SampConnect, not only how many have an account.',
+    where: 'Counted by SampConnect. Someone on two panels counts in both, and once in the total.',
+    how: [
+      'Read the last 24 hours, 7 days and 30 days at the top.',
+      'Compare the panels in the table.',
+      'The list of days shows visits, new connections and messages. Only counts: nobody can read messages.',
+    ],
+  },
+  '/connect/people': {
+    why: 'Find where the account of one person stands, and close SampConnect for somebody who breaks the rules.',
+    where:
+      'MADP’s list with the last answer of SampConnect. Names are not shown; every look is in the audit log.',
+    how: [
+      'Pick a state, or search a member id or MADP person id.',
+      'Open the person to see who it is.',
+      'Suspend closes SampConnect for them at once and asks for a reason. Their panel account stays.',
+    ],
+  },
+  '/connect/panels': {
+    why: 'Each panel gets SampConnect by its own switch, when it is ready.',
+    where:
+      'Passed on to SampConnect and the panels at once. Every change is in the audit log with its reason.',
+    how: [
+      'Update the privacy page of the panel and confirm it here.',
+      'Then switch the panel on. Health panels are always Join only.',
+      '“New launch key” is for when a key may have leaked.',
+    ],
+  },
+  '/connect/community-posts': {
+    why: 'Community Posts are the news and stories members read in SampConnect. Only MADP writes them.',
+    where:
+      'The posts are kept by SampConnect. Passed on to SampConnect and the panels at once. Every change is in the audit log with its reason.',
+    how: [
+      'Write a post, choose who sees it, and publish it now or on a date.',
+      'Communities sort the posts; change their names and order here.',
+      'Open the comments of a post to remove what does not belong there.',
+    ],
+  },
+  '/connect/profiles': {
+    why: 'Decides what members can show about themselves, and who gets the blue tick.',
+    where:
+      'Passed on to SampConnect and the panels at once. Every change is in the audit log with its reason.',
+    how: [
+      'Titles that wait for a check are at the top. Accept or refuse each one.',
+      'Switch badges, own badges and the blue tick on or off.',
+      'Choose the tabs and filters of the People Network, and the lists of details and badges.',
+    ],
+  },
+  '/connect/jobs': {
+    why: 'Members post jobs for each other. Here you set the rules and take down what is not right.',
+    where:
+      'Read live from SampConnect. Who applied and their CVs are only for the person who posted the job; MADP never gets them.',
+    how: [
+      'Set the rules at the top.',
+      'Look through the open jobs, or search a title or company.',
+      'Remove a job with a reason. It can be restored.',
+    ],
+  },
+  '/connect/games': {
+    why: 'Games, Brain Arena, streaks and rankings bring members back. Here each of them, and each ranking board, has its own switch.',
+    where:
+      'Passed on to SampConnect and the panels at once. Every change is in the audit log with its reason. Scores are kept while something is off.',
+    how: [
+      'Switch a section or a board on or off.',
+      'Write a reason and save. It counts for every panel.',
+      'To hide a section for one member type only, use Settings & log.',
+    ],
+  },
+  '/connect/reports': {
+    why: 'Members report what is wrong, and SampConnect hides what looks wrong until you decide.',
+    where: 'Read live from SampConnect. Every look at a report, photo or video is in the audit log.',
+    how: [
+      'Start with Open. Look at the words, photo or video.',
+      'Press “It’s fine”, remove it, or suspend the person, with a note.',
+      '“Acted on” and “Nothing wrong” show what was decided before.',
+    ],
+  },
+  '/connect/settings': {
+    why: 'The connection to SampConnect, its main switch and the rules for everybody.',
+    where:
+      'MADP passes every setting to SampConnect and the panels (Panel API Contract 1.21.0). Every change is in the audit log with its reason.',
+    how: [
+      'First time: paste the code of SampConnect’s Console and save.',
+      'Choose what members can do. The main switch opens SampConnect for everyone.',
+      'Under “Sections by member type” hide sections for one type.',
+    ],
+  },
+  '/connect/log': {
+    why: 'Shows what was done in SampConnect, by whom and when.',
+    where:
+      'Written by SampConnect itself. MADP’s own Security audit has the same changes with their reasons.',
+    how: ['The newest is at the top; press Older for more.', '“A member” means a member did it themselves.'],
   },
   '/connect-access': {
     why: 'Here you decide who may use SampConnect: by country, by panel, by member type, by any mix of these, and for single members. Their panel account, surveys and points are never touched.',
@@ -368,12 +472,26 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/connect-support': {
     why: 'Every member has a chat with their panel’s support team in SampConnect: “T2O Support Team”, “MFR Support Team” or “MHO Support Team”. All questions arrive here, in one place.',
     where:
-      'Read live from SampConnect; MADP keeps no copy. The member sees the team’s name, never yours. Files are up to 1 MB. Every look, answer and close is in the audit log, without the words.',
+      'Read live from SampConnect; MADP keeps no copy. The member sees the team’s name, never yours. Files are up to 1 MB, in both directions. Every look, answer and change is in the audit log, without the words.',
     how: [
       'Pick a panel at the top, or all of them together. “Needs an answer” shows who waits longest first.',
-      'Open a chat, read the question and its file, write the answer and press Send, or Send and close.',
+      '“Late” shows questions older than 24 hours. The number next to this screen in the menu is how many members wait.',
+      'Open a chat, press Take it or give it to somebody under Assigned to. “My chats” shows yours.',
+      'Write the answer, add a file if it helps, and press Send, or Send and resolve.',
       'The member sees it in SampConnect, and the bell of their dashboard says there is an answer.',
-      'A closed chat opens again by itself when the member writes.',
+      'The member sees “Resolved” too. A resolved chat opens again by itself when the member writes.',
+    ],
+  },
+  '/connect-support/everybody': {
+    why: 'News that every member of a panel should have: one message, and it stands in each member’s chat with their support team.',
+    where:
+      'SampConnect sends it and keeps it; MADP counts, sends and takes back. Members see “T2O Support Team” (or MFR, MHO), never your name. Only admins with this right see the screen, and the audit log says who sent what where, without the words.',
+    how: [
+      'Pick one or more panels. The number of members who would get it is shown at once.',
+      'Write the message. A file of up to 1 MB and a button with a link are optional.',
+      'Press Check and send, look at the preview and the number, then press Send.',
+      '“Take back” removes it from every chat. Members who join later don’t get old messages.',
+      'When a member answers, only that member’s chat shows up in SampConnect support.',
     ],
   },
   '/connect-grievances': {

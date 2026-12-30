@@ -31,7 +31,7 @@ export default async function OpenConnectPage({
               <p className="mt-1">{p.text}</p>
               {p.settings ? (
                 <p className="mt-2">
-                  <Link className="font-medium text-accent underline" href="/connect?tab=settings">
+                  <Link className="font-medium text-accent underline" href="/connect/settings">
                     Go to SampConnect settings
                   </Link>
                 </p>

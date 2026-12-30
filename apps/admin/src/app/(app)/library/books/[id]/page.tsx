@@ -63,7 +63,7 @@ export default async function BookPage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <PageHeader
-        eyebrow="Digital library"
+        eyebrow="SampConnect · Digital library"
         title={b.title}
         description={b.authors.join(', ') || 'No author given'}
         actions={
