@@ -41,7 +41,15 @@ import { AuditService } from '../audit/audit.service.js';
 import { LoyaltyService, type LoyaltySyncCounts } from '../loyalty/loyalty.service.js';
 import { recomputePerson } from '../identity/precedence.js';
 import { REFERENCE_LISTS } from './reference-lists.js';
-import { DIRECT_IDENTIFIER_QUESTIONS, NAME_SUGGESTIONS, categoriesFor, sensitivityFor } from './canonical.js';
+import {
+  DIRECT_IDENTIFIER_QUESTIONS,
+  EXTRA_CONTACT_QUESTIONS,
+  NAME_SUGGESTIONS,
+  categoriesFor,
+  isAskedAsAnswer,
+  sensitivityFor,
+} from './canonical.js';
+import { extraOf, type ExtraContact } from '../connect/connect-basics.js';
 
 const PAGE_SIZE = 200;
 
@@ -265,10 +273,8 @@ export class IngestionService {
       });
       let cursor: string | null = opts.dryRun ? null : (checkpoint?.cursor ?? null);
       counts.resumedFromCursor = cursor;
-      // Direct identifiers are never requested as answers (see DIRECT_IDENTIFIER_QUESTIONS).
-      const questionIds = questions
-        .map((q) => q.sourceQuestionId)
-        .filter((id) => !DIRECT_IDENTIFIER_QUESTIONS.has(id));
+      // Direct identifiers are never kept as answers (see DIRECT_IDENTIFIER_QUESTIONS).
+      const questionIds = questions.map((q) => q.sourceQuestionId).filter(isAskedAsAnswer);
       do {
         const raw = await connector.listRespondents(cursor, PAGE_SIZE);
         const page = { ...raw, items: raw.items.filter((r) => !r.isStaff) };
@@ -683,7 +689,7 @@ export class IngestionService {
         eq(deadLetters.errorKind, MEMBER_NOT_SYNCED),
       ),
     });
-    const questionIds = [...versions.keys()].filter((id) => !DIRECT_IDENTIFIER_QUESTIONS.has(id));
+    const questionIds = [...versions.keys()].filter(isAskedAsAnswer);
     let resolved = 0;
     for (const entry of open) {
       const persons = await this.personsFor(panel, dataMode, entry.sourceMemberIds);
@@ -745,6 +751,7 @@ export class IngestionService {
           lastNameEnc: null,
           dateOfBirthEnc: null,
           photoPathEnc: null,
+          extraContactEnc: null,
           country: null,
           state: null,
           city: null,
@@ -898,7 +905,7 @@ export class IngestionService {
       ])
       .toArray();
     const versions = new Map(latest.map((v) => [v._id, v.version]));
-    const questionIds = [...versions.keys()].filter((id) => !DIRECT_IDENTIFIER_QUESTIONS.has(id));
+    const questionIds = [...versions.keys()].filter(isAskedAsAnswer);
     let resolved = 0;
     let stillOpen = 0;
     let answersChanged = 0;
@@ -1273,6 +1280,55 @@ export class IngestionService {
     return personId;
   }
 
+  /** Alternate e-mail, alternate phone and postcode: encrypted next to the other contact details. */
+  private async keepExtraContact(
+    panel: PanelCode,
+    dataMode: DataMode,
+    answers: { sourceMemberId: string; sourceQuestionId: string; values: string[] }[],
+    personByMember: Map<string, string>,
+  ): Promise<number> {
+    const said = new Map<string, ExtraContact>();
+    for (const a of answers) {
+      if (
+        !Object.hasOwn(EXTRA_CONTACT_QUESTIONS, a.sourceQuestionId) ||
+        !personByMember.has(a.sourceMemberId)
+      )
+        continue;
+      const field = EXTRA_CONTACT_QUESTIONS[a.sourceQuestionId as keyof typeof EXTRA_CONTACT_QUESTIONS];
+      const value = a.values[0]?.trim().slice(0, 254) || undefined;
+      said.set(a.sourceMemberId, { ...said.get(a.sourceMemberId), [field]: value });
+    }
+    if (!said.size) return 0;
+    const db = this.database.db;
+    const rows = await db
+      .select({
+        id: sourceIdentities.id,
+        member: sourceIdentities.sourceMemberId,
+        enc: sourceIdentities.extraContactEnc,
+      })
+      .from(sourceIdentities)
+      .where(
+        and(
+          eq(sourceIdentities.dataMode, dataMode),
+          eq(sourceIdentities.panel, panel),
+          inArray(sourceIdentities.sourceMemberId, [...said.keys()]),
+        ),
+      );
+    let changed = 0;
+    for (const r of rows) {
+      const had = extraOf(this.crypto, r.enc);
+      const now = { ...had, ...said.get(r.member) };
+      if (had.altEmail === now.altEmail && had.altPhone === now.altPhone && had.zip === now.zip) continue;
+      const kept = JSON.stringify(now);
+      await db
+        .update(sourceIdentities)
+        .set({ extraContactEnc: kept === '{}' ? null : this.crypto.encrypt(kept), updatedAt: new Date() })
+        .where(eq(sourceIdentities.id, r.id));
+      changed++;
+    }
+    return changed;
+  }
+
   private async ingestAnswers(
     panel: PanelCode,
     dataMode: DataMode,
@@ -1286,7 +1342,7 @@ export class IngestionService {
     personByMember: Map<string, string>,
     versions: Map<string, number>,
   ): Promise<number> {
-    let changed = 0;
+    let changed = await this.keepExtraContact(panel, dataMode, answers, personByMember);
     const versionDocs = await this.mongo.questionVersions
       .find({ panel, dataMode })
       .project<{ sourceQuestionId: string; version: number; sensitivity: 'standard' | 'special_category' }>({

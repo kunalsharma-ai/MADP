@@ -31,7 +31,9 @@ export function categoriesFor(
   sourceCategory: string,
 ): { category: AudienceCategory; minor: boolean }[] {
   const v = sourceCategory.trim().toLowerCase();
-  return rules.filter((x) => x.panel === panel && x.sourceValue === v).map((x) => ({ category: x.segment, minor: x.minor }));
+  return rules
+    .filter((x) => x.panel === panel && x.sourceValue === v)
+    .map((x) => ({ category: x.segment, minor: x.minor }));
 }
 
 /** Canonical attributes seeded in M1. Mapping source questions to them always goes through review. */
@@ -379,8 +381,8 @@ export const NAME_SUGGESTIONS: Record<string, string> = {
 
 /**
  * Questions whose answers are direct identifiers. The panels store contact details as profile questions too,
- * so their answers would otherwise land unencrypted in MongoDB. MADP never requests or stores them as answers;
- * the encrypted copies on source_identity (from the member record) are the only ones kept.
+ * so their answers would otherwise land unencrypted in MongoDB. MADP never stores them as answers; the encrypted
+ * copies on source_identity are the only ones kept.
  */
 export const DIRECT_IDENTIFIER_QUESTIONS = new Set([
   'firstname',
@@ -394,6 +396,17 @@ export const DIRECT_IDENTIFIER_QUESTIONS = new Set([
   'dob',
   'zipcode',
 ]);
+/**
+ * Of those, the ones the member record does not have. They are asked for as answers and go straight to
+ * source_identity.extra_contact_enc, for the member's own profile in SampConnect.
+ */
+export const EXTRA_CONTACT_QUESTIONS = {
+  'alternate-email': 'altEmail',
+  'alternate-phone': 'altPhone',
+  zipcode: 'zip',
+} as const;
+export const isAskedAsAnswer = (id: string) =>
+  !DIRECT_IDENTIFIER_QUESTIONS.has(id) || Object.hasOwn(EXTRA_CONTACT_QUESTIONS, id);
 
 /** MHO answers default to special-category (health) unless the question is in this demographic allow-list. */
 const MHO_STANDARD = new Set([

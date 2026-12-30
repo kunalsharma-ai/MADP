@@ -36,6 +36,12 @@ import {
   type ConnectGrievanceList,
   type ConnectGrievancePage,
   type ConnectOverview,
+  type ConnectJob,
+  type ConnectJobSettings,
+  type ConnectJobsPage,
+  type ConnectJobsQuery,
+  type ConnectProfileOptions,
+  type ConnectTitleCheck,
   type ConnectPanelSave,
   type ConnectPanelView,
   type ConnectPeoplePage,
@@ -56,6 +62,7 @@ import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { ContractCheck } from '../connectors/contract-check.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { Database } from '../db/database.js';
+import { Mongo } from '../mongo/mongo.js';
 import { SyncScheduler } from '../ingestion/sync-scheduler.js';
 import {
   adminUsers,
@@ -63,6 +70,7 @@ import {
   brandSettings,
   connectAccounts,
   connectAnswers,
+  connectBasics,
   connectPanels,
   connectRuns,
   connectSegments,
@@ -72,6 +80,7 @@ import {
 } from '../db/schema.js';
 import { PanelAdminService } from '../panel-admin/panel-admin.service.js';
 import { PanelDirectory } from '../panels/panel-directory.js';
+import { readBasics } from './connect-basics.js';
 import { ConnectClient } from './connect-client.js';
 import { connectPanelId, readPeople, type ConnectPerson, type ConnectScope } from './connect-people.js';
 
@@ -88,6 +97,8 @@ const LOCK_KEY = 4_206_742_321;
 const DOOR_LOCK_KEY = 4_206_742_322;
 /** People per call; SampConnect takes up to 200. */
 const BATCH = 100;
+/** Members whose basic information is compared with the panels' in one round. */
+const BASICS_ROUND = 500;
 /** After so many calls in a row without an answer the round stops: SampConnect is down. */
 const MAX_MISSES = 3;
 const PEOPLE_PAGE = 50;
@@ -101,7 +112,7 @@ export const CONNECT_ACTOR = '00000000-0000-0000-0000-000000000005';
 const DEFAULT_NOTICE = {
   title: 'New: SampConnect, your own network',
   message:
-    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and learn something new. Everyone on SampConnect, also people from outside this site, can see your name, photo and city. Your e-mail, phone, answers and rewards are never shown. You can say no now, or leave at any time.',
+    'SampConnect is a new place in your dashboard to meet people, chat with those you accept, play games and learn something new. Everyone on SampConnect, also people from outside this site, can see your name, photo and city. Your e-mail, phone and answers stay with you unless you open them yourself, and your rewards are never shown. You can say no now, or leave at any time.',
 };
 const JOIN_NOTICE = {
   title: 'New: SampConnect, if you like',
@@ -159,6 +170,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   private doorTimer: NodeJS.Timeout | null = null;
   private doorBusy = false;
   private doorUnknownUntil = 0;
+  private basicsUnknownUntil = 0;
   private readonly doorSyncs = new Map<PanelCode, number>();
 
   constructor(
@@ -170,6 +182,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly panel: PanelAdminService,
     private readonly contract: ContractCheck,
     private readonly scheduler: SyncScheduler,
+    private readonly mongo: Mongo,
   ) {}
 
   onApplicationBootstrap() {
@@ -181,7 +194,10 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     this.doorTimer = setInterval(() => {
       if (this.doorBusy) return;
       this.doorBusy = true;
-      this.locked(() => this.answerDoor(), DOOR_LOCK_KEY)
+      this.locked(async () => {
+        await this.answerDoor();
+        await this.sendWantedBasics();
+      }, DOOR_LOCK_KEY)
         .catch((e) => this.log.warn(`door: ${messageOf(e)}`))
         .finally(() => (this.doorBusy = false));
     }, DOOR_MS);
@@ -779,7 +795,118 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     )
       await this.pushAll(CONNECT_ACTOR, await c.admin<RemoteRules>(CONNECT_ACTOR, 'GET', 'settings'));
     await this.readAnswers();
-    return s.auto ? this.provision('provision', null) : null;
+    if (!s.auto) return null;
+    const counts = await this.provision('provision', null);
+    await this.refreshBasics();
+    return counts;
+  }
+
+  // ---- basic information ------------------------------------------------------------------------------------------
+  /**
+   * Members who just agreed to SampConnect's terms find their basic profile filled in. SampConnect asks for them by
+   * name and nobody else's is sent; there each line is seen by the member only, until they open it themselves.
+   */
+  async sendWantedBasics(now = Date.now()): Promise<number | null> {
+    const s = await this.setting();
+    const c = this.clientOf(s);
+    if (!c || !s.auto || now < this.basicsUnknownUntil) return null;
+    try {
+      const { personIds } = await c.admin<{ personIds: string[] }>(CONNECT_ACTOR, 'GET', 'basics/wanted');
+      return personIds.length ? await this.sendBasics(c, s, personIds, true) : 0;
+    } catch (e) {
+      this.basicsUnknownUntil = now + (isUnknownRoute(e) ? DOOR_UNKNOWN_MS : 60_000);
+      if (isUnknownRoute(e)) return null;
+      throw e;
+    }
+  }
+
+  /** What changed on a panel since: those looked at longest ago first, some of them every round. */
+  async refreshBasics(limit = BASICS_ROUND): Promise<number> {
+    const s = await this.setting();
+    const c = this.clientOf(s);
+    if (!c) return 0;
+    const { dataMode } = await this.scope(s);
+    const due = await this.db
+      .select({ id: connectBasics.personId })
+      .from(connectBasics)
+      .where(eq(connectBasics.dataMode, dataMode))
+      .orderBy(connectBasics.checkedAt)
+      .limit(limit);
+    return due.length
+      ? this.sendBasics(
+          c,
+          s,
+          due.map((d) => d.id),
+          false,
+        )
+      : 0;
+  }
+
+  private async sendBasics(c: ConnectClient, s: Setting, ids: string[], everybody: boolean): Promise<number> {
+    const { dataMode } = await this.scope(s);
+    if (await this.foreignAccounts(dataMode)) return 0;
+    const uuids = ids.filter((i) => /^[0-9a-f-]{36}$/i.test(i));
+    let saved = 0;
+    for (let i = 0; i < uuids.length; i += BATCH) {
+      const batch = uuids.slice(i, i + BATCH);
+      const open = await this.db
+        .select({ personId: connectAccounts.personId, accounts: connectAccounts.accounts })
+        .from(connectAccounts)
+        .where(
+          and(
+            inArray(connectAccounts.personId, batch),
+            eq(connectAccounts.dataMode, dataMode),
+            eq(connectAccounts.active, true),
+            eq(connectAccounts.audience, 'adult'),
+          ),
+        );
+      const basics = await readBasics(this.database, this.mongo, this.crypto, dataMode, open);
+      const had = new Map(
+        (await this.db.select().from(connectBasics).where(inArray(connectBasics.personId, batch))).map(
+          (r) => [r.personId, r.sentHash],
+        ),
+      );
+      const at = new Date();
+      const hashes = new Map(
+        [...basics].map(([id, f]) => [id, this.crypto.valueHash('connect-basics', JSON.stringify(f))!]),
+      );
+      const send = [...basics].filter(([id]) => everybody || hashes.get(id) !== had.get(id));
+      const gone = new Set(batch.filter((id) => !basics.has(id)));
+      if (send.length) {
+        const { outcomes } = await c.admin<{ outcomes: { personId: string; result: string }[] }>(
+          CONNECT_ACTOR,
+          'POST',
+          'basics',
+          { people: send.map(([personId, fields]) => ({ personId, fields })) },
+        );
+        const done = outcomes.filter((o) => o.result !== 'not_joined' && hashes.has(o.personId));
+        for (const o of outcomes) if (o.result === 'not_joined') gone.add(o.personId);
+        saved += outcomes.filter((o) => o.result === 'saved').length;
+        if (done.length)
+          await this.db
+            .insert(connectBasics)
+            .values(
+              done.map((o) => ({
+                personId: o.personId,
+                dataMode,
+                sentHash: hashes.get(o.personId)!,
+                sentAt: at,
+                checkedAt: at,
+              })),
+            )
+            .onConflictDoUpdate({
+              target: connectBasics.personId,
+              set: { sentHash: sql`excluded.sent_hash`, sentAt: at, checkedAt: at },
+            });
+      }
+      // left, closed or a teen: nothing more goes there
+      if (gone.size) await this.db.delete(connectBasics).where(inArray(connectBasics.personId, [...gone]));
+      await this.db
+        .update(connectBasics)
+        .set({ checkedAt: at })
+        .where(inArray(connectBasics.personId, batch));
+    }
+    return saved;
   }
 
   /**
@@ -1634,6 +1761,87 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async analytics(actor: string) {
     return (await this.client()).admin<ConnectAnalytics>(actor, 'GET', 'analytics');
+  }
+
+  // ---- profiles ----------------------------------------------------------------------------------------------------
+  /** An installation of an older build has no such list: that is said, not shown as an error of MADP. */
+  private async newer<T>(work: Promise<T>): Promise<T> {
+    try {
+      return await work;
+    } catch (e) {
+      if (!isUnknownRoute(e)) throw e;
+      throw new ConflictException({
+        code: 'connect_older',
+        message: 'This needs the newest build of SampConnect. Update it first.',
+      });
+    }
+  }
+  async profileOptions(actor: string): Promise<ConnectProfileOptions> {
+    return this.newer((await this.client()).admin(actor, 'GET', 'profile-options'));
+  }
+  async saveProfileOptions(actor: string, patch: Partial<ConnectProfileOptions>): Promise<void> {
+    await this.newer((await this.client()).admin(actor, 'PATCH', 'profile-options', patch));
+  }
+  async titleChecks(actor: string): Promise<{ items: ConnectTitleCheck[] }> {
+    const { items } = await this.newer(
+      (await this.client()).admin<{ items: ConnectTitleCheck[] }>(actor, 'GET', 'verifications'),
+    );
+    const names = await this.adminNames(items.map((i) => i.decidedBy ?? ''));
+    return {
+      items: items.map(({ id, displayName, label, note, askedAt, state, decidedAt, decidedBy, answer }) => ({
+        id,
+        displayName,
+        label,
+        note,
+        askedAt,
+        state,
+        decidedAt,
+        decidedBy: decidedBy ? (names.get(idOf(decidedBy)) ?? 'An admin') : null,
+        answer,
+      })),
+    };
+  }
+  async decideTitle(actor: string, id: string, b: { verified: boolean; note?: string }): Promise<void> {
+    await (await this.client()).admin(actor, 'POST', `verifications/${encodeURIComponent(id)}`, b);
+  }
+
+  async jobSettings(actor: string): Promise<ConnectJobSettings> {
+    return this.newer((await this.client()).admin(actor, 'GET', 'jobs/settings'));
+  }
+  async saveJobSettings(actor: string, patch: Partial<ConnectJobSettings>): Promise<void> {
+    await this.newer((await this.client()).admin(actor, 'PATCH', 'jobs/settings', patch));
+  }
+  async jobs(actor: string, q: ConnectJobsQuery): Promise<ConnectJobsPage> {
+    const query = new URLSearchParams({ q: q.q, status: q.status, page: String(q.page) });
+    const r = await this.newer(
+      (await this.client()).admin<
+        Omit<ConnectJobsPage, 'items'> & { items: (ConnectJob & { by: { name: string } })[] }
+      >(actor, 'GET', `jobs?${query}`),
+    );
+    return {
+      total: r.total,
+      counts: r.counts,
+      items: r.items.map((j) => ({
+        jobId: j.jobId,
+        title: j.title,
+        company: j.company,
+        place: j.place,
+        postedBy: j.by.name,
+        status: j.status,
+        postedAt: j.postedAt,
+        deadline: j.deadline,
+        applications: j.applications,
+        comments: j.comments,
+        reports: j.reports,
+        removedReason: j.removedReason,
+      })),
+    };
+  }
+  async removeJob(actor: string, id: string, reason: string): Promise<void> {
+    await (await this.client()).admin(actor, 'POST', `jobs/${id}/remove`, { reason });
+  }
+  async restoreJob(actor: string, id: string): Promise<void> {
+    await (await this.client()).admin(actor, 'POST', `jobs/${id}/restore`, {});
   }
 }
 

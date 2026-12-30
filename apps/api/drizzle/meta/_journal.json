@@ -449,6 +449,13 @@
       "when": 1798575903640,
       "tag": "0063_connect_access",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798576071100,
+      "tag": "0064_connect_basics",
+      "breakpoints": true
     }
   ]
 }

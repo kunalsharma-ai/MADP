@@ -1,5 +1,18 @@
 # Progress
 
+## SampConnect: basic profile, attributes, badges and Jobs (2026-12-29)
+
+Asked for and approved by Kunal on 29 Dec 2026. Needs the SampConnect build with the same change. Not deployed.
+
+- **Basic profile**: the answers of a panel's basic profile go to SampConnect for members who joined, only those. The member
+  alone sees them until they open a line. Survey and health answers never go.
+- **Profiles tab**: switches for badges, own words and title checks; the Network's tabs and filters; the lists of attributes and
+  badges; titles to check.
+- **Jobs tab**: seven switches, five limits, the list of jobs (open, reported, closed, taken down), take down and bring back
+  with a reason. MADP sees how many applied, never who, and never a CV.
+- Every change is in the audit log with its reason. Tests: `apps/api/test/connect.test.ts`; the tabs were checked in a browser against
+  a local SampConnect with DEMO data.
+
 ## Users section: rights per section and action, invitations by e-mail (2026-12-29)
 
 How it works: `docs/USERS_AND_RIGHTS.md`.
