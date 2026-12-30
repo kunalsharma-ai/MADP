@@ -34,8 +34,11 @@ import {
   SaveBenefitCategorySchema,
   SaveBenefitGameSchema,
   SaveBenefitRewardSchema,
+  SaveCoinRulesSchema,
+  SimulateCoinsSchema,
   UpdateBenefitSettingsSchema,
   type BenefitDesk,
+  type SaveCoinRules,
 } from '@madp/contracts';
 import { AuditService } from '../audit/audit.service.js';
 import type { Principal } from '../auth/auth.types.js';
@@ -108,6 +111,36 @@ export class BenefitsController {
     const d = await this.svc.earning(p.id, b);
     await this.log(req, 'earning', undefined, { before, after: b });
     return d;
+  }
+
+  // ─── how SampCoins are earned ─────────────────────────────────────────────
+
+  @RequirePermissions('benefits.read')
+  @Get('rules')
+  rules(@CurrentPrincipal() p: Principal) {
+    return this.svc.rules(p.id);
+  }
+  @RequirePermissions('benefits.manage')
+  @Put('rules')
+  async saveRules(
+    @Body(new ZodPipe(SaveCoinRulesSchema)) b: SaveCoinRules,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const before = (await this.svc.rules(p.id)).rules;
+    const v = await this.svc.saveRules(p.id, b);
+    await this.log(req, 'rules', undefined, { before, after: b.rules, metadata: { reason: b.note } });
+    return v;
+  }
+  /** Made-up members under rules that are not saved. Changes nothing, so nothing is logged. */
+  @RequirePermissions('benefits.read')
+  @Post('rules/simulate')
+  @HttpCode(200)
+  simulate(
+    @Body(new ZodPipe(SimulateCoinsSchema)) b: z.output<typeof SimulateCoinsSchema>,
+    @CurrentPrincipal() p: Principal,
+  ) {
+    return this.svc.simulate(p.id, b);
   }
 
   // ─── categories and brands ────────────────────────────────────────────────

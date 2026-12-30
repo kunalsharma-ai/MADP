@@ -20,10 +20,11 @@ In the menu it is one entry, **SampConnect → Rewards & benefits**, with these 
 | Vouchers & offers (also brands, categories) | `/benefits/rewards` | `benefits_rewards` |
 | Scratch cards & wheels | `/benefits/games` | `benefits_games` |
 | Requests & history | `/benefits/orders` | `benefits_orders` |
+| SampCoin rules (what brings SampCoins, limits, simulator) | `/benefits/rules` | `benefits_rules` |
 | Reward settings | `/benefits/settings` | `benefits_settings` |
 
 `apps/api/src/connect/benefits.{service,controller}.ts` checks the right, validates with
-`packages/contracts/src/benefits.ts` and writes the audit log. That file mirrors SampConnect's: change both.
+`packages/contracts/src/benefits.ts` and `coin-rules.ts` and writes the audit log. That file mirrors SampConnect's: change both.
 
 ## Opening it
 

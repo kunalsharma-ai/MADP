@@ -1,18 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Plus, Trash2 } from 'lucide-react';
-import {
-  CONNECT_COUNTRIES,
-  type BenefitDesk,
-  type BenefitEarning,
-  type BenefitSettings,
-} from '@madp/contracts';
-import {
-  benefitConversionsAction,
-  saveBenefitEarningAction,
-  saveBenefitSettingsAction,
-} from '@/app/benefit-actions';
+import { CONNECT_COUNTRIES, type BenefitDesk, type BenefitSettings } from '@madp/contracts';
+import { benefitConversionsAction, saveBenefitSettingsAction } from '@/app/benefit-actions';
 import { Badge, Card, CardHeader, btn, fmtDate, input } from '@/components/ui';
 import { CountryOptions, CountryPick, Field, Num, Switch, useDo } from '../lib';
 
@@ -296,7 +288,17 @@ export function SettingsForm({
         )}
       </Part>
 
-      <Earning earning={desk.earning} canEdit={canEdit} />
+      <Card id="earning" className="scroll-mt-24">
+        <CardHeader
+          title="How SampCoins are earned"
+          hint="Levels, limits, streaks and a simulator have a page of their own"
+        />
+        <div className="px-5 py-4">
+          <Link href="/benefits/rules" className={btn.secondary}>
+            Open SampCoin rules
+          </Link>
+        </div>
+      </Card>
 
       <Part
         {...p}
@@ -385,47 +387,6 @@ export function SettingsForm({
 
       {canEdit ? <Partner url={partner} canCount={canCount} /> : null}
     </div>
-  );
-}
-
-const EARN: [keyof BenefitEarning, string, string?][] = [
-  ['activitiesDay', 'Most SampCoins a day from activities', 'Between 10 and 10,000'],
-  ['gamesDay', 'Most SampCoins a day from games', 'Between 10 and 100,000'],
-  ['streakDay', 'SampCoins for a day of a streak'],
-  ['weeklyBonus', 'Extra after 7 days in a row'],
-  ['monthlyBonus', 'Extra after 30 days in a row'],
-];
-function Earning({ earning, canEdit }: { earning: BenefitEarning; canEdit: boolean }) {
-  const [v, setV] = useState(earning);
-  const { pending, run } = useDo();
-  const changed = JSON.stringify(v) !== JSON.stringify(earning);
-  return (
-    <Card id="earning" className="scroll-mt-24">
-      <CardHeader
-        title="How SampCoins are earned"
-        hint="Works from the moment you save; SampCoins earned before stay"
-      />
-      <fieldset disabled={!canEdit} className={`${grid} px-5 py-4`}>
-        <legend className="sr-only">How SampCoins are earned</legend>
-        {EARN.map(([k, label, hint]) => (
-          <Field key={k} label={label} hint={hint}>
-            <Num value={v[k]} onChange={(n) => setV({ ...v, [k]: n ?? 0 })} />
-          </Field>
-        ))}
-      </fieldset>
-      {canEdit ? (
-        <div className="flex justify-end border-t border-border px-5 py-3">
-          <button
-            type="button"
-            className={btn.primary}
-            disabled={!changed || pending}
-            onClick={() => run(() => saveBenefitEarningAction(v), 'How SampCoins are earned: saved')}
-          >
-            Save
-          </button>
-        </div>
-      ) : null}
-    </Card>
   );
 }
 

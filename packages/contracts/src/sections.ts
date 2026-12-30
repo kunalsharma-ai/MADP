@@ -766,6 +766,15 @@ const DEFS = [
     },
   },
   {
+    // What brings SampCoins, the limits, and trying new rules out.
+    key: 'benefits_rules',
+    group: 'SampConnect',
+    label: 'Rewards & benefits: how SampCoins are earned',
+    paths: ['/benefits/rules'],
+    scope: 'all',
+    actions: { view: ['benefits.read'], edit: ['benefits.manage'] },
+  },
+  {
     key: 'benefits_settings',
     group: 'SampConnect',
     label: 'Rewards & benefits: settings',

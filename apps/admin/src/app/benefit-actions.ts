@@ -7,8 +7,10 @@ import type {
   BenefitCodeRow,
   BenefitCodesAdded,
   BenefitDesk,
-  BenefitEarning,
   BenefitSettings,
+  CoinRules,
+  CoinRulesView,
+  CoinSimPair,
   SaveBenefitBrand,
   SaveBenefitCampaign,
   SaveBenefitCategory,
@@ -36,7 +38,10 @@ const how = (id: string | null) => (id ? 'PUT' : 'POST') as Method;
 
 export const saveBenefitSettingsAction = async (v: Partial<BenefitSettings>) =>
   call<BenefitDesk>('PATCH', '/settings', v);
-export const saveBenefitEarningAction = async (v: BenefitEarning) => call<BenefitDesk>('PUT', '/earning', v);
+export const saveCoinRulesAction = async (rules: CoinRules, note: string) =>
+  call<CoinRulesView>('PUT', '/rules', { rules, note });
+export const simulateCoinsAction = async (rules: CoinRules, members: number) =>
+  call<CoinSimPair>('POST', '/rules/simulate', { rules, members }, false);
 export const saveBenefitCategoryAction = async (id: string | null, v: SaveBenefitCategory) =>
   call<BenefitDesk>(how(id), at('categories', id), v);
 export const saveBenefitBrandAction = async (id: string | null, v: SaveBenefitBrand) =>

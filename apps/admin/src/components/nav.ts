@@ -442,6 +442,7 @@ export const NAV: NavGroup[] = [
             label: 'Requests & history',
             permission: 'benefits.read',
           },
+          { key: 'rules', href: '/benefits/rules', label: 'SampCoin rules', permission: 'benefits.read' },
           { key: 'settings', href: '/benefits/settings', label: 'Settings', permission: 'benefits.read' },
         ],
       },

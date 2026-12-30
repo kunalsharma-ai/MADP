@@ -41,6 +41,7 @@ const LATER_SECTIONS: SectionKey[] = [
   'benefits_rewards',
   'benefits_games',
   'benefits_orders',
+  'benefits_rules',
   'benefits_settings',
 ];
 
