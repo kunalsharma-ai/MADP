@@ -201,6 +201,30 @@ describe('Digital Library Management', () => {
     await call(editor, 'put', path, { words: [{ word: 'Keeper' }] }).expect(400);
   });
 
+  it('puts pictures between the paragraphs, for those who may edit a book only', async () => {
+    const reader = await member({ library: ['view'] });
+    const at = '/library/books/b1/parts/2/art';
+    const pic = '0197a1b2-0000-7000-8000-000000000001';
+    const body = { pic, kind: 'diagram', after: 3, alt: 'How the lamp works', credit: 'Library team', licence: 'owner' }; // prettier-ignore
+    await call(reader, 'post', at, body).expect(403);
+    await call(reader, 'patch', `${at}/${pic}`, { state: 'off' }).expect(403);
+    await call(reader, 'put', '/library/books/b1/cards', { on: false }).expect(403);
+    lib.calls.length = 0;
+    await call(owner, 'post', at, body).expect(200);
+    await call(owner, 'post', at, { ...body, instead: 'photo-london' }).expect(200);
+    await call(owner, 'patch', `${at}/photo-london`, { state: 'off' }).expect(200);
+    await call(owner, 'delete', `${at}/${pic}`).expect(200);
+    await call(owner, 'put', '/library/books/b1/cards', { on: false }).expect(200);
+    expect(lib.calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /books/b1/parts/2/art', 'POST /books/b1/parts/2/art', 'PATCH /books/b1/parts/2/art/photo-london', `DELETE /books/b1/parts/2/art/${pic}`, 'PUT /books/b1/cards']); // prettier-ignore
+    expect(lib.calls[0]!.body).toEqual({ ...body, caption: '', link: '' });
+    expect((await audits('library.book.picture.replace'))[0]).toMatchObject({ target_id: 'b1', metadata: { chapter: 3 } }); // prettier-ignore
+    expect(await audits('library.book.picture.remove')).toHaveLength(1);
+    // Nobody may use what a licence does not allow, or leave out what it shows.
+    await call(owner, 'post', at, { ...body, licence: 'cc-by-nc' }).expect(400);
+    await call(owner, 'post', at, { ...body, alt: '' }).expect(400);
+    await call(owner, 'patch', `${at}/${pic}`, { state: 'wait' }).expect(400);
+  });
+
   it('does not take a step through the address of another', async () => {
     await call(owner, 'post', '/library/submit', { ids: ['b1'], to: 'published' }).expect(400);
     await call(owner, 'post', '/library/publish', { ids: ['b1'], to: 'removed', note: 'Not here' }).expect(
