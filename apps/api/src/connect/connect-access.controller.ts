@@ -22,7 +22,7 @@ export const problemOf = (panels: Record<string, string | null>) => {
   return bad.length ? bad.map(([k, x]) => `${k.toUpperCase()}: ${x}`).join(' · ') : null;
 };
 
-/** SAM Connect Access & Eligibility Management. It covers all panels together, so it needs its rights on every brand. */
+/** SampConnect Access & Eligibility Management. It covers all panels together, so it needs its rights on every brand. */
 @Controller('connect/access')
 export class ConnectAccessController {
   constructor(
