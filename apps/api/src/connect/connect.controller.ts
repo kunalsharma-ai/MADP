@@ -285,6 +285,12 @@ export class ConnectController {
   }
 
   @RequirePermissions('connect.read')
+  @Get('text-guard')
+  textGuard(@CurrentPrincipal() p: Principal) {
+    return this.connect.textGuard(p.id);
+  }
+
+  @RequirePermissions('connect.read')
   @Get('analytics')
   analytics(@CurrentPrincipal() p: Principal) {
     return this.connect.analytics(p.id);

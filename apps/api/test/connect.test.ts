@@ -311,6 +311,13 @@ function fakeConnect() {
         ],
       });
     if (/^reports\/[\w-]+\/action$/.test(p)) return send(200, { ok: true });
+    if (p === 'text-guard')
+      return send(200, {
+        days: 30,
+        total: 3,
+        byKind: { link: 2, email: 0, phone: 1, payment: 0, code: 0, script: 0 },
+        people: [],
+      });
     if (p === 'analytics')
       return send(200, {
         days: [],
@@ -675,6 +682,29 @@ describe('Connect, run from MADP', () => {
     const o = (await call('get', '').expect(200)).body;
     expect(JSON.stringify([o.rules, o.segments])).not.toMatch(/teen|minor/i);
     for (const path of ['/posts?place=publish', '/communities']) await call('get', path).expect(404);
+  });
+
+  it('runs what members can’t send each other: the switch, the trusted websites, the numbers', async () => {
+    const save = (textGuard: unknown, as?: string) =>
+      call('patch', '/rules', { textGuard, reason: REASON }, as);
+    // a SampConnect from before: MADP says so, and nothing is "saved" for nothing
+    expect((await call('get', '').expect(200)).body.rules.textGuard).toBeNull();
+    expect((await save({ enabled: false, trusted: [] }).expect(409)).body.code).toBe('connect_version');
+    sc.settings.textGuard = { enabled: true, trusted: ['youtube.com'] };
+    await save({ enabled: true, trusted: ['not a site'] }).expect(400);
+    await save(null).expect(400);
+    await save({ enabled: false, trusted: [] }, 'manager').expect(403);
+    const r = await save({ enabled: true, trusted: ['https://www.Example.com/x', 'example.com'] }).expect(
+      200,
+    );
+    expect(r.body.rules.textGuard).toEqual({ enabled: true, trusted: ['example.com'] });
+    expect(await audit('connect.rules')).toMatchObject({
+      before: { textGuard: { trusted: ['youtube.com'] } },
+      after: { textGuard: { trusted: ['example.com'] } },
+    });
+    expect((await call('get', '/text-guard', undefined, 'manager').expect(200)).body.total).toBe(3);
+    await call('get', '/text-guard', undefined, 'mfrOnly').expect(403);
+    delete sc.settings.textGuard;
   });
 
   it('switches single ranking boards, and says so when SampConnect has no rankings yet', async () => {

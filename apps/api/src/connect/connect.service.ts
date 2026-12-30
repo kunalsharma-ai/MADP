@@ -49,6 +49,8 @@ import {
   type ConnectPersonRow,
   type ConnectReportQueue,
   type ConnectRules,
+  type ConnectTextGuard,
+  type ConnectTextGuardReport,
   type ConnectRunView,
   type ConnectSection,
   type ConnectSegmentSave,
@@ -141,10 +143,12 @@ type RemoteReport = Omit<ConnectReportQueue['reports'][number], 'media'> & {
   media?: { url: string; mimeType: string } | null;
 };
 /** What the panels are told of the rules: never the boards. */
-type PanelRules = Omit<ConnectRules, 'rankingsOff'>;
+type PanelRules = Omit<ConnectRules, 'rankingsOff' | 'textGuard'>;
 type RemoteRules = PanelRules & {
   /** Missing from a SampConnect that has no rankings yet. */
   rankingsOff?: ConnectRules['rankingsOff'];
+  /** Missing from a SampConnect that does not check links, numbers and codes yet. */
+  textGuard?: ConnectTextGuard;
   sectionsOffFor: Record<string, ConnectSection[]>;
 };
 
@@ -544,6 +548,12 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       throw new ConflictException({
         code: 'connect_version',
         message: 'This SampConnect has no rankings yet. Its new version has to be put live first.',
+      });
+    if (patch.textGuard && !before.textGuard)
+      throw new ConflictException({
+        code: 'connect_version',
+        message:
+          'This SampConnect does not check links, numbers and codes yet. Its new version has to be put live first.',
       });
     const after = await c.admin<RemoteRules>(actor, 'PATCH', 'settings', patch);
     // the panels show the menu entry only while SampConnect is open, and count the same notice days
@@ -1770,6 +1780,11 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     names.set(CONNECT_ACTOR, 'MADP, by itself');
     return { ...r, items: r.items.map((x) => ({ ...x, by: names.get(idOf(x.by ?? '')) ?? x.by })) };
   }
+  /** Links, numbers and codes SampConnect stopped between members: how often and who, never the words. */
+  async textGuard(actor: string) {
+    return (await this.client()).admin<ConnectTextGuardReport>(actor, 'GET', 'text-guard');
+  }
+
   async analytics(actor: string) {
     return (await this.client()).admin<ConnectAnalytics>(actor, 'GET', 'analytics');
   }
@@ -1878,5 +1893,6 @@ function rulesOf(r: RemoteRules): ConnectRules {
     messaging: r.messaging,
     maxFileBytes: r.maxFileBytes,
     noticeDays: r.noticeDays,
+    textGuard: r.textGuard ?? null,
   };
 }

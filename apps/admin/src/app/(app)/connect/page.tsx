@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
+  CONNECT_GUARD_KINDS,
   CONNECT_JOB_LISTS,
+  type ConnectGuardKind,
+  type ConnectTextGuardReport,
   type ConnectJobList,
   type ConnectJobSettings,
   type ConnectJobsPage,
@@ -38,6 +41,7 @@ import {
 } from '@/components/ui';
 import { JobAction, JobSettings } from './jobs';
 import { PersonAction, ReportActions, ReportMedia } from './people-actions';
+import { GuardForm } from './guard';
 import { AttributeList, BadgeList, NetworkChoices, ProfileSwitches, TitleChecks } from './profiles';
 import { AutoSwitch, ConnectionForm, PanelForm, RulesForm, RunButtons, SegmentCard } from './settings';
 
@@ -51,6 +55,7 @@ const TABS = [
   ['panels', 'Panels'],
   ['profiles', 'Profiles'],
   ['jobs', 'Jobs'],
+  ['safety', 'Links & codes'],
   ['settings', 'Settings'],
   ['reports', 'Reports'],
   ['log', 'Log'],
@@ -170,6 +175,8 @@ export default async function ConnectPage({
           <Jobs sp={sp} canEdit={v.can.manage} canSee={v.can.moderate} />
         ) : tab === 'reports' ? (
           <Reports status={sp.status} />
+        ) : tab === 'safety' ? (
+          <Guard view={v} />
         ) : tab === 'numbers' ? (
           <Numbers />
         ) : (
@@ -616,6 +623,84 @@ async function Reports({ status }: { status?: string }) {
         <EmptyState title={picked === 'open' ? 'Nothing to look at' : 'Nothing here'} />
       )}
     </Card>
+  );
+}
+
+const KINDS = Object.entries(CONNECT_GUARD_KINDS) as [ConnectGuardKind, string][];
+
+/** What members can't send each other, and who keeps trying (SampConnect: docs/safety.md). */
+async function Guard({ view }: { view: View }) {
+  const g = view.rules?.textGuard;
+  if (!g)
+    return (
+      <Card>
+        <EmptyState
+          title={
+            view.rules ? 'This needs the new SampConnect' : 'SampConnect is not connected or does not answer'
+          }
+        >
+          {view.rules
+            ? 'Update SampConnect to its newest build, then the switch and the list appear here by themselves.'
+            : 'Check the connection in Settings.'}
+        </EmptyState>
+      </Card>
+    );
+  const r = await api<ConnectTextGuardReport>('/connect/text-guard');
+  return (
+    <>
+      <GuardForm key={JSON.stringify(g)} view={g} ro={!view.can.manage} />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <Card>
+          <CardHeader
+            title={`Stopped in the last ${r.days} days: ${fmt(r.total)}`}
+            hint="Counted only. What somebody wrote is never kept."
+          />
+          <dl className="grid gap-y-2 px-5 py-4 text-[13px]">
+            {KINDS.map(([k, name]) => (
+              <div key={k} className="flex justify-between gap-3 border-b border-border pb-1.5">
+                <dt className="text-fg-2">{name}</dt>
+                <dd className="num font-semibold">{fmt(r.byKind[k] ?? 0)}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+        <Card>
+          <CardHeader
+            title="Who was stopped most often"
+            hint="Once or twice is usually a mistake. Many times is worth a look: open the person to suspend them."
+          />
+          {r.people.length ? (
+            <Table head={['Person', 'Times', 'What', 'Last']}>
+              {r.people.map((p, i) => (
+                <tr key={p.personId ?? i}>
+                  <td className="px-5 py-2.5 font-medium">
+                    {p.personId ? (
+                      <Link
+                        className="text-accent hover:underline"
+                        href={`/connect?tab=people&q=${encodeURIComponent(p.name)}`}
+                      >
+                        {p.name}
+                      </Link>
+                    ) : (
+                      p.name
+                    )}
+                  </td>
+                  <td className="num px-5 py-2.5">{fmt(p.count)}</td>
+                  <td className="px-5 py-2.5 min-w-52 text-[12.5px] text-fg-2">
+                    {KINDS.filter(([k]) => p.byKind[k])
+                      .map(([k, name]) => `${name} ${fmt(p.byKind[k] ?? 0)}`)
+                      .join(', ')}
+                  </td>
+                  <td className="px-5 py-2.5 whitespace-nowrap">{fmtDate(p.lastAt)}</td>
+                </tr>
+              ))}
+            </Table>
+          ) : (
+            <EmptyState title="Nobody yet">When a member is stopped, they appear here.</EmptyState>
+          )}
+        </Card>
+      </div>
+    </>
   );
 }
 
