@@ -231,8 +231,8 @@ importers:
         specifier: 0.8.4
         version: 0.8.4
       flag-icons:
-        specifier: 7.6.0
-        version: 7.6.0
+        specifier: 7.10.0
+        version: 7.10.0
       geist:
         specifier: 1.9.2
         version: 1.9.2(next@16.4.6(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
@@ -2752,8 +2752,8 @@ packages:
     resolution: {integrity: sha512-PpOwAdQ/YlXQ2vj8a3h8IipDuYRi3wceVQQGYWxNINccq40Anw7BlsEXCMbt1Zt+OLA6Fq9suIpIWD0OsnISlw==}
     engines: {node: '>=8'}
 
-  flag-icons@7.6.0:
-    resolution: {integrity: sha512-hir/PsXwr0EESyizKrXJzmkzpLIMf+1vlNKLqAfvdh+bsU94a7LYWTiubkHKqptGoCPzOUGcm6c4PfC9/BaGSQ==}
+  flag-icons@7.10.0:
+    resolution: {integrity: sha512-U/L79AtPhg4xHqHJT/wdqk/IZ946opcWxmEjH1c6qLuDxKy5ki8MUp13aR0Ue9rRe/t4sqR+wcnzdTrPftJmJg==}
 
   form-data@4.0.6:
     resolution: {integrity: sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==}
@@ -5803,7 +5803,7 @@ snapshots:
       locate-path: 5.0.0
       path-exists: 4.0.0
 
-  flag-icons@7.6.0: {}
+  flag-icons@7.10.0: {}
 
   form-data@4.0.6:
     dependencies:
