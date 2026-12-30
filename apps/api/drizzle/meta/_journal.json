@@ -477,6 +477,13 @@
       "when": 1798612000000,
       "tag": "0067_rewards_benefits",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798626722859,
+      "tag": "0068_connect_panel_news",
+      "breakpoints": true
     }
   ]
 }

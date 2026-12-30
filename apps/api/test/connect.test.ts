@@ -8,8 +8,9 @@ import {
   type ConnectAccess,
   type ConnectAccessHistory,
   type ConnectAccessView,
+  type ConnectOverview,
 } from '@madp/contracts';
-import { CORE_CAPABILITIES, SHARED_BACKEND_CAPABILITIES } from '@madp/panel-contract';
+import { CORE_CAPABILITIES, PANEL_CONTRACT_VERSION, SHARED_BACKEND_CAPABILITIES } from '@madp/panel-contract';
 import { ageOn, connectName } from '../src/connect/connect-people.js';
 import { Connect } from '../src/connect/connect.service.js';
 import { ConnectAccessControl } from '../src/connect/connect-access.service.js';
@@ -21,7 +22,7 @@ import { startTestApp } from './helpers.js';
 
 /**
  * Connect (SampConnect) run from MADP for T2O, MFR and MHO. A stand-in for SampConnect keeps its admin API's shapes
- * (its docs/panel-network.md) and one for the panels keeps contract 1.21.0. What is tested is MADP's part: who gets an
+ * (its docs/panel-network.md) and one for the panels keeps contract 1.22.0. What is tested is MADP's part: who gets an
  * account, one per person, what leaves MADP, the switches, retries, roles and the audit trail. People are made up.
  */
 const BRANDS = ['t2o', 'mfr', 'mho'] as const;
@@ -501,7 +502,7 @@ function fakeConnect() {
   return { server, people, panels, keys, settings, calls, ctl, options };
 }
 
-/** The panels' side of contract 1.21.0. */
+/** The panels' side of contract 1.22.0. */
 function fakePanels() {
   const saved: Record<string, Record<string, unknown> & { access?: SentAccess }> = {};
   const answers: Record<string, Record<string, string | null>[]> = { t2o: [], mfr: [], mho: [] };
@@ -528,7 +529,7 @@ function fakePanels() {
         status: 'success',
         data: {
           contract: 'madp-panel-api',
-          version: '1.21.0',
+          version: PANEL_CONTRACT_VERSION,
           implementation: { name: 'demo-panel', version: 'demo' },
           brands: [{ origin: 'www.myhealthopinions.com' }],
           capabilities: [...new Set(capabilities)],
@@ -609,7 +610,7 @@ describe('Connect, run from MADP', () => {
   const offer = (brand: Brand, on: boolean) =>
     (t.app.get(ConnectorRegistry) as unknown as { contracts: Map<string, unknown> }).contracts.set(brand, {
       source: 'discovered',
-      version: on ? '1.21.0' : '1.18.0',
+      version: on ? PANEL_CONTRACT_VERSION : '1.18.0',
       capabilities: [...SHARED_BACKEND_CAPABILITIES, ...(on ? ['admin.connect'] : [])],
     });
 
@@ -789,6 +790,39 @@ describe('Connect, run from MADP', () => {
       after: { enabled: true },
       reason: REASON,
     });
+  });
+
+  it('tells members about new surveys and profiles only once a panel’s own switch is on', async () => {
+    const row = async () =>
+      ((await call('get', '').expect(200)).body as ConnectOverview).panels.find((p) => p.panel === 'mfr')!;
+    await call('put', '/panels/mfr', panelBody()).expect(200);
+    expect(panels.saved.mfr).toMatchObject({ news: { adults: false, teens: false } });
+    expect(await row()).toMatchObject({ news: { adults: false, teens: false }, newsSupported: true });
+
+    await call('put', '/panels/mfr', panelBody({ news: { adults: true, teens: false } })).expect(200);
+    expect(panels.saved.mfr).toMatchObject({ news: { adults: true, teens: false } });
+    expect(panels.saved.t2o).not.toMatchObject({ news: { adults: true } });
+    const log = await audit('connect.panel');
+    expect(JSON.stringify(log)).toContain('newsAdults');
+    // saved without it: it stays
+    await call('put', '/panels/mfr', panelBody()).expect(200);
+    expect(await row()).toMatchObject({ news: { adults: true, teens: false }, problem: null });
+    await call('put', '/panels/mfr', panelBody({ news: { adults: 'yes' } })).expect(400);
+
+    // a build from before is told nothing about it, and MADP says why
+    const registry = t.app.get(ConnectorRegistry) as unknown as {
+      contracts: Map<string, { version: string }>;
+    };
+    const now = registry.contracts.get('mfr')!;
+    registry.contracts.set('mfr', { ...now, version: '1.21.0' });
+    const old = await call('put', '/panels/mfr', panelBody()).expect(200);
+    expect(JSON.stringify(old.body)).toContain('1.22.0');
+    expect(panels.saved.mfr).not.toHaveProperty('news');
+    expect(await row()).toMatchObject({ newsSupported: false });
+    registry.contracts.set('mfr', now);
+    await call('put', '/panels/mfr', panelBody({ news: { adults: false, teens: false } })).expect(200);
+    expect(panels.saved.mfr).toMatchObject({ news: { adults: false, teens: false } });
+    expect((await row()).problem).toBeNull();
   });
 
   it('refuses files over 1 MB and anything for teens, and knows nothing of the sections that are gone', async () => {
@@ -1361,7 +1395,7 @@ describe('Connect, run from MADP', () => {
       expect(r.body.problem).toBeNull();
       expect(t.app.get(ConnectorRegistry).contract('mho')).toMatchObject({
         source: 'discovered',
-        version: '1.21.0',
+        version: PANEL_CONTRACT_VERSION,
       });
     } finally {
       panels.ctl.contract = false;

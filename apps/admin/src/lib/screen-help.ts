@@ -318,6 +318,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Update the privacy page of the panel and confirm it here.',
       'Then switch the panel on. Health panels are always Join only.',
       '“New launch key” is for when a key may have leaked.',
+      '“New surveys and profiles” tells members about them in the panel’s bell and inside SampConnect. Only that something new came, never its name.',
     ],
   },
   '/connect/community-posts': {
@@ -372,7 +373,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/connect/settings': {
     why: 'The connection to SampConnect, its main switch and the rules for everybody.',
     where:
-      'MADP passes every setting to SampConnect and the panels (Panel API Contract 1.21.0). Every change is in the audit log with its reason.',
+      'MADP passes every setting to SampConnect and the panels (Panel API Contract 1.22.0). Every change is in the audit log with its reason.',
     how: [
       'First time: paste the code of SampConnect’s Console and save.',
       'Choose what members can do. The main switch opens SampConnect for everyone.',

@@ -154,6 +154,17 @@ export const ConnectNotice = z.object({
 });
 export type ConnectNotice = z.infer<typeof ConnectNotice>;
 
+/**
+ * New surveys and profiles of a panel, in the bell of its dashboard and in SampConnect inside it. Only a kind and a number,
+ * and only from the panel to the member's own browser: SampConnect's server is told nothing.
+ */
+export const ConnectPanelNews = z.object({
+  adults: z.boolean(),
+  /** Teens have a switch of their own; the panel also needs their parent's yes. */
+  teens: z.boolean(),
+});
+export type ConnectPanelNews = z.infer<typeof ConnectPanelNews>;
+
 export const ConnectPanelSave = z.object({
   /** Accounts are made for this panel's members, and Connect shows in its dashboards. */
   enabled: z.boolean(),
@@ -167,6 +178,8 @@ export const ConnectPanelSave = z.object({
   notice: ConnectNotice,
   /** The owner confirms that the panel's published privacy page describes Connect. Needed to switch a panel on. */
   privacyPageUpdated: z.boolean(),
+  /** Left out: it stays as it is. */
+  news: ConnectPanelNews.optional(),
   reason: Reason,
 });
 export type ConnectPanelSave = z.infer<typeof ConnectPanelSave>;
@@ -243,6 +256,9 @@ export interface ConnectPanelView {
   origins: string[];
   notice: ConnectNotice;
   privacyPageUpdated: boolean;
+  news: ConnectPanelNews;
+  /** Its backend can tell members about new surveys and profiles (Panel API Contract 1.22.0). */
+  newsSupported: boolean;
   keySet: boolean;
   /** People with an account on this panel. */
   people: number;

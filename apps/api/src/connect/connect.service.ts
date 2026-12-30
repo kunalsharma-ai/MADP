@@ -84,6 +84,8 @@ import { connectPanelId, readPeople, type ConnectPerson, type ConnectScope } fro
 const TICK_MS = 5 * 60_000;
 /** Panels from this contract version on know countries, rules and single members themselves. */
 const ACCESS_CONTRACT = '1.21.0';
+/** The first panel build that tells members about new surveys and profiles (`news`). */
+const NEWS_CONTRACT = '1.22.0';
 /** How often MADP asks who opened SampConnect before their account was there. */
 const DOOR_MS = 10_000;
 /** A panel is not synced more often than this for somebody at the door. */
@@ -254,6 +256,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
             noticeMessage: (p.sensitive ? JOIN_NOTICE : DEFAULT_NOTICE).message,
             guardianMails: false,
             privacyPageUpdated: false,
+            newsAdults: false,
+            newsTeens: false,
             keyEnc: null,
             readUntil: null,
             readAt: null,
@@ -598,8 +602,10 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
     body.origins.forEach((o) => this.checkAddress(o));
     if (body.enabled && !cur.enabled) await this.oneMode(panel);
     // a panel updated since its last contract check: ask it again, so nobody has to press Check contract first
+    const news = body.news ?? { adults: cur.newsAdults, teens: cur.newsTeens };
+    const needs = news.adults || news.teens ? NEWS_CONTRACT : undefined;
     const checked =
-      this.panel.configured(panel) && !this.supported(panel)
+      this.panel.configured(panel) && !this.supported(panel, needs)
         ? await this.contract.check(panel, actor, { keepOnFailure: true })
         : null;
     await c.admin(actor, 'PUT', `panels/${connectPanelId(panel)}`, {
@@ -617,6 +623,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       noticeTitle: body.notice.title,
       noticeMessage: body.notice.message,
       privacyPageUpdated: body.privacyPageUpdated,
+      newsAdults: news.adults,
+      newsTeens: news.teens,
       keyEnc,
       updatedBy: actor,
       updatedAt: new Date(),
@@ -637,6 +645,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
       noticeTitle: p.noticeTitle,
       noticeMessage: p.noticeMessage,
       privacyPageUpdated: p.privacyPageUpdated,
+      newsAdults: p.newsAdults,
+      newsTeens: p.newsTeens,
     });
     return { before: shown(cur), after: shown({ ...cur, ...values }), problem };
   }
@@ -786,8 +796,15 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
           categories,
           access,
           guardianMails,
+          // an older build refuses or drops what it does not know, so it is told nothing
+          ...(this.supported(panel, NEWS_CONTRACT)
+            ? { news: { adults: row.newsAdults, teens: row.newsTeens } }
+            : {}),
           reason: 'Set in MADP',
         });
+        if ((row.newsAdults || row.newsTeens) && !this.supported(panel, NEWS_CONTRACT))
+          problem =
+            'The panel’s build can’t tell members about new surveys and profiles yet (Panel API Contract 1.22.0). Update it, then press Check contract on Panel connections';
       }
     } catch (e) {
       problem = messageOf(e);
@@ -1498,6 +1515,8 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
           origins: p.origins,
           notice: { title: p.noticeTitle, message: p.noticeMessage },
           privacyPageUpdated: p.privacyPageUpdated,
+          news: { adults: p.newsAdults, teens: p.newsTeens },
+          newsSupported: this.supported(p.panel, NEWS_CONTRACT),
           keySet: Boolean(p.keyEnc),
           people: byPanel.get(p.panel) ?? 0,
           noticed: a?.noticed ?? 0,
