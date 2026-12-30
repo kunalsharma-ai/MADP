@@ -428,6 +428,7 @@ export function PanelForm({ p, ro }: { p: ConnectPanelView; ro: boolean }) {
     origins: p.origins.join('\n'),
     notice: p.notice,
     privacyPageUpdated: p.privacyPageUpdated,
+    news: p.news,
   };
   const [d, setD] = useState(first);
   const set = (v: Partial<typeof d>) => setD((x) => ({ ...x, ...v }));
@@ -519,6 +520,36 @@ export function PanelForm({ p, ro }: { p: ConnectPanelView; ro: boolean }) {
         <div className="grid gap-2 md:col-span-2">
           {tick('privacyPageUpdated', 'The panel’s published privacy page describes SampConnect')}
         </div>
+        <fieldset className="rounded-xl border border-border p-4 md:col-span-2">
+          <legend className="px-1 text-[13px] font-medium">New surveys and profiles</legend>
+          <p className="text-xs text-fg-3">
+            When a new survey or profile comes for a member, the panel’s bell and SampConnect inside the
+            dashboard say so, also while they play. It says only that something new came, never which one.
+            {p.newsSupported
+              ? ''
+              : ' This panel’s build can’t do it yet: update it, then press Check contract on Panel connections.'}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
+            {(
+              [
+                ['adults', 'Adults'],
+                ['teens', 'Teens, after their parent’s yes'],
+              ] as const
+            ).map(([k, label]) => (
+              <span key={k} className="inline-flex items-center gap-2 text-[13px]">
+                <Toggle
+                  on={d.news[k]}
+                  readOnly={ro}
+                  pending={d.news[k] !== p.news[k]}
+                  label={`New surveys and profiles on ${p.name}: ${label}`}
+                  onClick={() => set({ news: { ...d.news, [k]: !d.news[k] } })}
+                />
+                {label}
+                <ToggleLabel on={d.news[k]} />
+              </span>
+            ))}
+          </div>
+        </fieldset>
       </div>
       {ro ? null : (
         <SaveBar

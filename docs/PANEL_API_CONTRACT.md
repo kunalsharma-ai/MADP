@@ -209,6 +209,12 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.22.0** (2026-12-30): additive, in `admin.connect`. `PUT /connect/settings` may carry `news` (`{adults, teens}`, both
+  off at first; left out, it stays as it is), and `GET` answers it. While on, the panel tells its own members that a new
+  survey or profile came, in the bell of its dashboard and in the SampConnect frame inside it. The member side
+  (`/api/v1/me/connect/panel`) is the panel's own: the kind, how many and when the newest came, never a name, a topic or a
+  link. Only what came after the switch counts, teens also need their parent's yes, and SampConnect's server is told
+  nothing.
 - **1.21.0** (2026-12-29): additive, in `admin.connect`. `PUT /connect/settings` may carry `access`: who may use Connect by
   country (ISO codes), member type, a mix of the two, and single members. The panel decides for each member from it, also
   for one who signed up a minute ago, so the entry, the bell and the address are gone at once; SampConnect closes the

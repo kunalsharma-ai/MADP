@@ -2143,6 +2143,9 @@ export const connectPanels = pgTable('connect_panel', {
   noticeMessage: text('notice_message').notNull(),
   guardianMails: boolean('guardian_mails').notNull().default(false),
   privacyPageUpdated: boolean('privacy_page_updated').notNull().default(false),
+  /** New surveys and profiles of the panel are told in its bell and in SampConnect inside its dashboard. */
+  newsAdults: boolean('news_adults').notNull().default(false),
+  newsTeens: boolean('news_teens').notNull().default(false),
   keyEnc: text('key_enc'),
   /** Members' answers on the panel are read from here on. */
   readUntil: timestamp('read_until', { withTimezone: true }),
