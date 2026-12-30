@@ -70,7 +70,7 @@ export type Say = (done: number, of: number) => void;
  * One request with bytes, tried again after a short break in the connection. A book of many pages can be faster than
  * MADP lets one admin be; then it waits instead of giving up.
  */
-async function send(path: string, body: Blob): Promise<void> {
+async function send(path: string, body: Blob): Promise<unknown> {
   let why = 'The upload was interrupted';
   let wait = 0;
   for (let tries = 0, busy = 0; tries < 3 && busy < 8;) {
@@ -82,7 +82,7 @@ async function send(path: string, body: Blob): Promise<void> {
         body,
         headers: { 'x-madp-upload': '1' },
       });
-      if (r.ok) return;
+      if (r.ok) return await r.json().catch(() => null);
       why =
         ((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? `Error ${r.status}`;
       if (r.status === 429) {
@@ -116,6 +116,9 @@ const value = <T>(r: Result<T>): T => {
   return r.data;
 };
 
+/** A picture for the text of a book; its id comes back. */
+export const sendPicture = async (book: string, f: Blob) =>
+  (await send(`${book}/art`, await pictureFor(f))) as { pic: string; w: number; h: number };
 export const sendCover = async (book: string, f: Blob) => send(`${book}/cover`, await pictureFor(f));
 
 interface Pages {

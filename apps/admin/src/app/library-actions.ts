@@ -13,6 +13,8 @@ import {
   type LibraryMoveBody,
   type LibraryMoved,
   type LibraryPart,
+  type LibraryPictureAdd,
+  type LibraryPictureEdit,
   type LibraryTemplate,
 } from '@madp/contracts';
 import { api, ApiError } from '@/lib/api';
@@ -52,6 +54,14 @@ export const readPartAction = async (id: string, n: number) =>
   call<LibraryPart>('GET', `/books/${seg(id)}/parts/${n}`, undefined, false);
 export const saveAidAction = async (id: string, n: number, aid: LibraryAid) =>
   call<LibraryBookPage>('PUT', `/books/${seg(id)}/parts/${n}/aid`, aid);
+export const addPictureAction = async (id: string, n: number, body: LibraryPictureAdd) =>
+  call<LibraryPart>('POST', `/books/${seg(id)}/parts/${n}/art`, body);
+export const editPictureAction = async (id: string, n: number, pic: string, body: LibraryPictureEdit) =>
+  call<LibraryPart>('PATCH', `/books/${seg(id)}/parts/${n}/art/${seg(pic)}`, body);
+export const removePictureAction = async (id: string, n: number, pic: string) =>
+  call<LibraryPart>('DELETE', `/books/${seg(id)}/parts/${n}/art/${seg(pic)}`);
+export const cardsAction = async (id: string, on: boolean) =>
+  call<LibraryBookPage>('PUT', `/books/${seg(id)}/cards`, { on });
 
 export type Shelf = 'languages' | 'genres' | 'ages' | 'collections';
 export const saveShelfAction = async (kind: Shelf, id: string, body: object, isNew: boolean) =>

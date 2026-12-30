@@ -34,6 +34,8 @@ import {
   LibraryLangSave,
   LibraryMoveBody,
   LibraryPagesDone,
+  LibraryPictureAdd,
+  LibraryPictureEdit,
   LibraryReportAnswer,
   LibraryTemplate,
   type LibraryShelfKind,
@@ -60,6 +62,7 @@ const HistoryQuery = z.object({
   q: z.string().trim().max(80).optional(),
   page: z.coerce.number().int().min(0).max(1000).default(0),
 });
+const CardsBody = z.object({ on: z.boolean() }).strict();
 const OrderBody = z.object({ ids: z.array(LibraryBookId).max(LIBRARY_COLLECTIONS_MOST) }).strict();
 
 /**
@@ -199,6 +202,73 @@ export class LibraryController {
   ) {
     const b = await this.lib.aid(p.id, id, n, body);
     await this.log(req, 'book.keypoints', id, { metadata: { chapter: n + 1 }, after: body });
+    return b;
+  }
+
+  // ─── pictures between the paragraphs ──────────────────────────────────────
+
+  /** The picture itself; readers see it once the next step says where it stands and what it shows. */
+  @RequirePermissions('library.manage')
+  @Post('books/:id/art')
+  @HttpCode(200)
+  async keepPicture(@Param('id', Id) id: string, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+    return this.lib.keepPicture(p.id, id, await rawBody(req, LIBRARY_PIECE_BYTES + 100_000));
+  }
+  @RequirePermissions('library.manage')
+  @Post('books/:id/parts/:n/art')
+  @HttpCode(200)
+  async addPicture(
+    @Param('id', Id) id: string,
+    @Param('n', Num) n: number,
+    @Body(new ZodPipe(LibraryPictureAdd)) body: LibraryPictureAdd,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const r = await this.lib.addPicture(p.id, id, n, body);
+    await this.log(req, body.instead ? 'book.picture.replace' : 'book.picture.add', id, {
+      metadata: { chapter: n + 1 },
+      after: body,
+    });
+    return r;
+  }
+  @RequirePermissions('library.manage')
+  @Patch('books/:id/parts/:n/art/:pic')
+  async editPicture(
+    @Param('id', Id) id: string,
+    @Param('n', Num) n: number,
+    @Param('pic', Id) pic: string,
+    @Body(new ZodPipe(LibraryPictureEdit)) body: LibraryPictureEdit,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const r = await this.lib.editPicture(p.id, id, n, pic, body);
+    await this.log(req, 'book.picture.edit', id, { metadata: { chapter: n + 1, picture: pic }, after: body });
+    return r;
+  }
+  @RequirePermissions('library.manage')
+  @Delete('books/:id/parts/:n/art/:pic')
+  async dropPicture(
+    @Param('id', Id) id: string,
+    @Param('n', Num) n: number,
+    @Param('pic', Id) pic: string,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const r = await this.lib.dropPicture(p.id, id, n, pic);
+    await this.log(req, 'book.picture.remove', id, { metadata: { chapter: n + 1, picture: pic } });
+    return r;
+  }
+  /** Cards with the book's own lines, names and dates, on or off for one book. */
+  @RequirePermissions('library.manage')
+  @Put('books/:id/cards')
+  async cards(
+    @Param('id', Id) id: string,
+    @Body(new ZodPipe(CardsBody)) body: z.infer<typeof CardsBody>,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const b = await this.lib.cards(p.id, id, body.on);
+    await this.log(req, 'book.cards', id, { after: body });
     return b;
   }
 

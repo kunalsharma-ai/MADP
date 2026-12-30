@@ -38,6 +38,19 @@ to 8 key points, up to 8 words with their meaning and one question. Readers see 
 reader; a chapter without them shows nothing. The book's own text can't be changed there, nothing is written by a
 machine, and a replaced file keeps them with the chapter of the same name. Saving an empty form takes them away.
 
+## Pictures of a chapter
+
+Books → a book → Look inside → a chapter. SampConnect sends the chapter with its pictures in their places: the book's own old
+drawings, photographs and paintings of what a paragraph names, and what the team put in. "To check" means that readers don't
+see it until somebody presses Show; the reason is written beside it.
+
+With `library:edit` a picture can be hidden, shown, replaced, moved to another paragraph and given other words, and a picture
+or diagram can be added after any paragraph. Whoever adds one names its maker and the right to use it. Only the team's own
+pictures can be removed; the others are hidden, so they can come back. The text itself can't be changed.
+
+"Cards with the book's own words" (a line printed large, names and dates of a chapter) is one switch per book.
+Every change is audited (`library.book.picture.*`, `library.book.cards`).
+
 ## Licences
 
 Public domain, open and Creative Commons licences, own content, and the rights holder's permission. A licence that

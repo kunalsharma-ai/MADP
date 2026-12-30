@@ -1,7 +1,7 @@
 import { LIBRARY_PIECE_BYTES } from '@madp/contracts';
 import { apiSend } from '@/lib/api';
 
-const WHERE = /^[A-Za-z0-9._~-]{1,80}\/(pieces\/\d{1,4}|pages\/\d{1,4}|cover)$/;
+const WHERE = /^[A-Za-z0-9._~-]{1,80}\/(pieces\/\d{1,4}|pages\/\d{1,4}|cover|art)$/;
 
 /** Pages, covers and pieces of files on their way to the library; each is under 1 MB (lib/library-files.ts). */
 export async function POST(req: Request, ctx: { params: Promise<{ path: string[] }> }) {

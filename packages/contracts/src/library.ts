@@ -296,8 +296,20 @@ export interface LibraryLog {
   total: number;
 }
 export interface LibraryBookPage extends LibraryRow {
-  /** `aid`: something was written for the end of this chapter. An older SampConnect does not say. */
-  contents: { n: number; title: string; words: number; aid?: boolean }[];
+  /**
+   * `aid`: something was written for the end of this chapter. `pictures`: shown between its paragraphs; `waiting`: the
+   * team should look at them first. An older SampConnect says none of this.
+   */
+  contents: {
+    n: number;
+    title: string;
+    words: number;
+    aid?: boolean;
+    pictures?: number;
+    waiting?: number;
+  }[];
+  /** Cards with the book's own lines, names and dates between its paragraphs. */
+  cards?: boolean;
   pages: { id: string; w: number; h: number }[];
   reports: LibraryReport[];
   log: LibraryLogRow[];
@@ -308,7 +320,62 @@ export interface LibraryPart {
   /** Every second string of `s` is in italics. */
   blocks: { t: 'h' | 'p' | 'q' | 'v' | 'r'; s: string[] }[];
   aid?: LibraryAid | null;
+  /** Missing: this SampConnect can't show pictures between the paragraphs yet. */
+  art?: LibraryPicture[];
 }
+/** Pictures between the paragraphs of a book. The same words and limits as in SampConnect. */
+export const LIBRARY_PICTURE_KINDS = {
+  drawing: 'Drawing from the book',
+  photo: 'Matched by name',
+  picture: 'Picture of the team',
+  diagram: 'Diagram of the team',
+} as const;
+export const LIBRARY_PICTURE_STATES = { on: 'Shown', off: 'Hidden', wait: 'Please check' } as const;
+export const LIBRARY_PICTURE_LICENCES = ['owner', 'pd', 'cc0', 'cc-by', 'cc-by-sa'] as const;
+export interface LibraryPicture {
+  id: string;
+  pic: string;
+  kind: keyof typeof LIBRARY_PICTURE_KINDS;
+  state: keyof typeof LIBRARY_PICTURE_STATES;
+  /** It stands after the paragraph with this number; -1: before the first one. */
+  after: number;
+  w: number;
+  h: number;
+  alt: string;
+  caption: string;
+  credit: string;
+  licence: string;
+  link: string;
+  /** Why it is here, or why somebody should look at it. */
+  why: string;
+}
+const PictureAfter = z.number().int().min(-1).max(20_000);
+const PictureAlt = z.string().trim().min(3, 'Say in a few words what it shows').max(300);
+export const LibraryPictureAdd = z
+  .object({
+    pic: z.uuid(),
+    kind: z.enum(['picture', 'diagram']),
+    after: PictureAfter,
+    alt: PictureAlt,
+    caption: z.string().trim().max(300).default(''),
+    credit: z.string().trim().min(2, 'Say who made it').max(200),
+    licence: z.enum(LIBRARY_PICTURE_LICENCES),
+    link: z.union([z.literal(''), z.url({ protocol: /^https$/ })]).default(''),
+    /** Id of the picture it takes the place of. */
+    instead: z.string().min(1).max(80).optional(),
+  })
+  .strict();
+export type LibraryPictureAdd = z.infer<typeof LibraryPictureAdd>;
+export const LibraryPictureEdit = z
+  .object({
+    state: z.enum(['on', 'off']),
+    after: PictureAfter,
+    alt: PictureAlt,
+    caption: z.string().trim().max(300),
+  })
+  .partial()
+  .strict();
+export type LibraryPictureEdit = z.infer<typeof LibraryPictureEdit>;
 /** Shown after a chapter: key points, words worth knowing and one question. The same limits as in SampConnect. */
 export const LIBRARY_AID_MOST = 8;
 export const LibraryAid = z

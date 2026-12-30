@@ -13,6 +13,8 @@ import {
   type LibraryMoveBody,
   type LibraryMoved,
   type LibraryPart,
+  type LibraryPictureAdd,
+  type LibraryPictureEdit,
   type LibraryReport,
   type LibraryRow,
   type LibraryShelfKind,
@@ -56,6 +58,16 @@ export class Library {
     this.call<LibraryPart>(by, 'GET', `/books/${id(b)}/parts/${n}`);
   aid = (by: string, b: string, n: number, body: LibraryAid) =>
     this.page(this.call(by, 'PUT', `/books/${id(b)}/parts/${n}/aid`, body));
+  keepPicture = (by: string, b: string, bytes: Uint8Array) =>
+    this.call<{ pic: string; w: number; h: number }>(by, 'POST', `/books/${id(b)}/art`, bytes);
+  addPicture = (by: string, b: string, n: number, body: LibraryPictureAdd) =>
+    this.call<LibraryPart>(by, 'POST', `/books/${id(b)}/parts/${n}/art`, body);
+  editPicture = (by: string, b: string, n: number, pic: string, body: LibraryPictureEdit) =>
+    this.call<LibraryPart>(by, 'PATCH', `/books/${id(b)}/parts/${n}/art/${id(pic)}`, body);
+  dropPicture = (by: string, b: string, n: number, pic: string) =>
+    this.call<LibraryPart>(by, 'DELETE', `/books/${id(b)}/parts/${n}/art/${id(pic)}`);
+  cards = (by: string, b: string, on: boolean) =>
+    this.page(this.call(by, 'PUT', `/books/${id(b)}/cards`, { on }));
   add = (by: string, body: { book: LibraryBookInput; again: boolean }) =>
     this.page(this.call(by, 'POST', '/books', body));
   edit = (by: string, b: string, body: LibraryBookInput) =>

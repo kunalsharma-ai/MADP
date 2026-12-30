@@ -9,12 +9,13 @@ import {
   type LibraryBookPage,
   type LibraryPart,
 } from '@madp/contracts';
-import { editBookAction, readPartAction, removeCoverAction } from '@/app/library-actions';
+import { cardsAction, editBookAction, readPartAction, removeCoverAction } from '@/app/library-actions';
 import { SmallModal } from '@/components/small-modal';
 import { Badge, Card, CardHeader, btn } from '@/components/ui';
 import { BOOK_ACCEPT, COVER_ACCEPT, sendBook, sendCover } from '@/lib/library-files';
 import { BookForm, draftNeeds, draftOf, toBook } from '../../book-form';
 import { KeyPoints } from './key-points';
+import { ChapterText } from './pictures';
 import { Drop, Missing, Progress, useDo, type Desk } from '../../lib';
 
 export function EditBook({
@@ -147,6 +148,7 @@ export function Inside({ b, can }: { b: LibraryBookPage; can: boolean }) {
   const [part, setPart] = useState<LibraryPart | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
   const [pending, start] = useTransition();
+  const cards = useDo();
   const open = (n: number) =>
     start(async () => {
       const r = await readPartAction(b.id, n);
@@ -161,7 +163,7 @@ export function Inside({ b, can }: { b: LibraryBookPage; can: boolean }) {
         hint={
           b.pages.length
             ? `${b.pages.length} pages`
-            : `${b.contents.length} chapters. Open one${can ? ' to read it and to write its key points' : ''}.`
+            : `${b.contents.length} chapters. Open one${can ? ' to read it, to write its key points and to choose its pictures' : ''}.`
         }
       />
       {b.pages.length ? (
@@ -196,6 +198,12 @@ export function Inside({ b, can }: { b: LibraryBookPage; can: boolean }) {
                 onClick={() => open(c.n)}
               >
                 <span className="min-w-0 flex-1 truncate">{c.title || `Part ${c.n + 1}`}</span>
+                {c.waiting ? <Badge tone="warn">{c.waiting} to check</Badge> : null}
+                {c.pictures ? (
+                  <Badge tone="accent">
+                    {c.pictures} {c.pictures === 1 ? 'picture' : 'pictures'}
+                  </Badge>
+                ) : null}
                 {c.aid ? <Badge tone="teal">Key points</Badge> : null}
                 <span className="num shrink-0 text-fg-3">{c.words.toLocaleString('en-IN')} words</span>
               </button>
@@ -203,20 +211,31 @@ export function Inside({ b, can }: { b: LibraryBookPage; can: boolean }) {
           ))}
         </ol>
       )}
+      {b.cards !== undefined && !b.pages.length ? (
+        <label className="flex items-start gap-3 border-t border-border px-5 py-4 text-[13px]">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 accent-[var(--accent)]"
+            checked={b.cards}
+            disabled={!can || cards.pending}
+            onChange={(e) => {
+              const on = e.target.checked;
+              cards.run(() => cardsAction(b.id, on), on ? 'Cards are on' : 'Cards are off');
+            }}
+          />
+          <span>
+            <span className="font-semibold">Cards with the book&apos;s own words</span>
+            <span className="block text-fg-3">
+              A strong line of the chapter printed large, and its names and dates at the end. Every word is
+              copied from the book.
+            </span>
+          </span>
+        </label>
+      ) : null}
       {part ? (
-        <SmallModal wide title={part.title || `Part ${part.n + 1}`} onClose={() => setPart(null)}>
+        <SmallModal wide="xl" title={part.title || `Part ${part.n + 1}`} onClose={() => setPart(null)}>
           <KeyPoints key={part.n} book={b.id} part={part} can={can} onDone={() => setPart(null)} />
-          <div dir="auto" className="grid gap-3 text-[15px] leading-7">
-            {part.blocks.slice(0, 120).map((x, i) => (
-              <p
-                key={i}
-                className={x.t === 'h' ? 'font-bold' : x.t === 'v' ? 'whitespace-pre-line' : undefined}
-              >
-                {x.t === 'r' ? '* * *' : x.s.map((s, j) => (j % 2 ? <em key={j}>{s}</em> : s))}
-              </p>
-            ))}
-            {part.blocks.length > 120 ? <p className="text-fg-3">The rest is shown to readers.</p> : null}
-          </div>
+          <ChapterText key={`t${part.n}`} book={b.id} part={part} can={can} onPart={setPart} />
         </SmallModal>
       ) : null}
       {zoom !== null ? (
