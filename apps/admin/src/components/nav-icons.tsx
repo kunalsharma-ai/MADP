@@ -64,6 +64,7 @@ import {
   MessagesSquare,
   Newspaper,
   BriefcaseBusiness,
+  Radio,
   Trophy,
   PartyPopper,
 } from 'lucide-react';
@@ -105,6 +106,7 @@ export const ICONS = {
   MessagesSquare,
   Newspaper,
   BriefcaseBusiness,
+  Radio,
   Trophy,
   PartyPopper,
   Activity,

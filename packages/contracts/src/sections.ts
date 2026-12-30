@@ -616,6 +616,14 @@ const DEFS = [
     actions: { view: ['connect.read'], manage: ['connect.manage'] },
   },
   {
+    key: 'connect_live',
+    group: 'SampConnect',
+    label: 'SampConnect LIVE NOW',
+    paths: ['/connect/live-now'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
     // What members are told, and what makes a sound.
     key: 'connect_notifications',
     group: 'SampConnect',

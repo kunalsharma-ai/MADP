@@ -996,6 +996,36 @@ describe('Connect, run from MADP', () => {
     await call('patch', '/rules', { sectionsOff: [], rankingsOff: [], reason: REASON }).expect(200);
   });
 
+  it('LIVE NOW: only its own switch and rules, and not on a SampConnect that has none', async () => {
+    await call('patch', '/rules', { sectionsOff: ['jobs'], reason: REASON }).expect(200);
+    const body = { on: true, visibility: 'everyone', awayMinutes: 30, requestsPerHour: 15, reason: REASON };
+    const save = (b: object = {}) => call('put', '/live-now', { ...body, ...b });
+    // a SampConnect from before it: nothing is "saved" for nothing
+    expect((await call('get', '').expect(200)).body.live).toBeNull();
+    expect((await save().expect(409)).body.code).toBe('connect_version');
+    Object.assign(sc.settings, { liveVisibility: 'everyone', liveAwayMinutes: 30, requestsPerHour: 15 });
+    for (const bad of [
+      { visibility: 'nobody' },
+      { awayMinutes: 4 },
+      { requestsPerHour: 41 },
+      { enabled: false },
+      { reason: '' },
+    ])
+      await save(bad).expect(400);
+    await save({ on: false, visibility: 'connections', awayMinutes: 10, requestsPerHour: 5 }).expect(200);
+    const o = (await call('get', '').expect(200)).body;
+    expect(o.live).toEqual({ visibility: 'connections', awayMinutes: 10, requestsPerHour: 5 });
+    expect(o.rules).toMatchObject({ enabled: true, sectionsOff: ['jobs', 'live-now'] });
+    expect(await audit('connect.live')).toMatchObject({
+      before: { on: true, visibility: 'everyone', awayMinutes: 30, requestsPerHour: 15 },
+      after: { on: false, visibility: 'connections', awayMinutes: 10, requestsPerHour: 5 },
+      reason: REASON,
+    });
+    await save().expect(200);
+    expect(sc.settings.sectionsOff).toEqual(['jobs']);
+    await call('patch', '/rules', { sectionsOff: [], reason: REASON }).expect(200);
+  });
+
   let multi: string;
   let teen: string;
   let patient: string;
