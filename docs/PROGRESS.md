@@ -1,5 +1,20 @@
 # Progress
 
+## SampConnect: Link security (2026-12-30)
+
+Asked for by Kunal on 30 Dec 2026 ("restrict dangerous links, not normal communication") and approved the same day. Needs the
+SampConnect build with the same change (Sampledge-Connect#489). Not deployed.
+
+- SampConnect → Safety → **Link security**: what waits for a decision, reported links, removed links, mistakes, links checked, day by
+  day. Search by website or number. A record opens with the full address and a reference to the message, never its words.
+- Decide: dangerous or safe, for one address or the whole website, always with a reason.
+- Settings: checking, the warning, "Report link", what short, new, unreachable and download links do, how many days records
+  are kept; trusted and blocked websites; how the free lists are doing.
+- A section of its own in Users, "SampConnect link security": hidden in the ready-made roles until a Super Admin ticks it.
+- Every change, every decision and every look at a full address is in the audit log.
+- With an older SampConnect the screen says that the new build is needed.
+- Test: `apps/api/test/connect.test.ts`.
+
 ## One menu section for all of SampConnect (2026-12-30)
 
 Asked for and approved by Kunal on 30 Dec 2026. Only MADP changes; the panels and SampConnect stay as they are. Not deployed.

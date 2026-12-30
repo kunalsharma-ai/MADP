@@ -439,6 +439,7 @@ export const NAV: NavGroup[] = [
         hint: 'Everything that needs a decision',
         tabs: [
           { key: 'reports', href: '/connect/reports', label: 'Reports', permission: 'connect.moderate' },
+          { key: 'links', href: '/connect-security', label: 'Link security', permission: 'connect.moderate' },
           {
             key: 'complaints',
             href: '/connect-grievances',
