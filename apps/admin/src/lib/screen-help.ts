@@ -356,6 +356,16 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     where: 'Straight from the memory of SampConnect. Nothing here is saved, in MADP or in SampConnect.',
     how: ['Hide a story that does not belong there.', 'Pin one to keep it at the top.'],
   },
+  '/connect/ready-messages': {
+    why: 'Greetings and conversation starters, so nobody has to begin with an empty box. People pick one and press send; nothing is ever sent by itself.',
+    where:
+      'With every connection request, and in every chat, group, game and support chat of SampConnect: in the app and in every panel. Kept by SampConnect; every change is in the audit log.',
+    how: [
+      'Switch a message off and people stop seeing it within 5 minutes.',
+      'Add your own, or change one: always in English and Hindi, up to 160 characters.',
+      'Groups marked “Work” are not shown to members of the panels, who have a personal account.',
+    ],
+  },
   '/connect/profiles': {
     why: 'Decides what members can show about themselves, and who gets the blue tick.',
     where:
@@ -386,6 +396,16 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'To hide a section for one member type only, use Settings & log.',
     ],
   },
+  '/connect/notifications': {
+    why: 'Members should hear what matters and nothing else. Here you decide which kinds they get, which make a sound, and how many a day.',
+    where:
+      'Passed on to SampConnect at once, for the full app and every panel. Every change is in the audit log with its reason. What a member switched off themselves stays off.',
+    how: [
+      'Switch a kind off, or leave it on without a sound: then it only waits in the bell.',
+      'Set how many less urgent sounds one member hears in a day.',
+      'Support Team, messages and account safety are always told.',
+    ],
+  },
   '/connect/reports': {
     why: 'Members report what is wrong, and SampConnect hides what looks wrong until you decide.',
     where: 'Read live from SampConnect. Every look at a report, photo or video is in the audit log.',
@@ -398,7 +418,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/connect/settings': {
     why: 'The connection to SampConnect, its main switch and the rules for everybody.',
     where:
-      'MADP passes every setting to SampConnect and the panels (Panel API Contract 1.22.0). Every change is in the audit log with its reason.',
+      'MADP passes every setting to SampConnect and the panels (Panel API Contract 1.23.0). Every change is in the audit log with its reason.',
     how: [
       'First time: paste the code of SampConnect’s Console and save.',
       'Choose what members can do. The main switch opens SampConnect for everyone.',
@@ -411,6 +431,18 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Written by SampConnect itself. MADP’s own Security audit has the same changes with their reasons.',
     how: ['The newest is at the top; press Older for more.', '“A member” means a member did it themselves.'],
   },
+  '/connect-duplicates': {
+    why: 'One person has one SampConnect account, and it opens from one panel. Here you see members with accounts on several panels, find two SampConnect accounts with the same e-mail, and make them one.',
+    where:
+      'MADP decides the panel and tells the panels and SampConnect. SampConnect compares e-mails with a secret key, so no e-mail address leaves MADP. The member never sees the name of another panel. Every change is in the audit log with its reason.',
+    how: [
+      'Which panel opens it: the panel account that was made first, by itself. If that one is closed, or SampConnect is off on that panel, the next one opens it.',
+      'Pick another panel in the list, write a reason and press Save. It stays until you change it. Chats, connections and points stay the same.',
+      'Same e-mail twice: press “Look and compare” first, then “Make them one account”. Nothing is deleted, and for 30 days you can undo it under “Made one”.',
+      'Accounts of teens are never made one. A company login can only be joined by the person, signed in to both.',
+      'Two different people can share one e-mail address, for example in a family. When you are not sure, leave them.',
+    ],
+  },
   '/connect-access': {
     why: 'Here you decide who may use SampConnect: by country, by panel, by member type, by any mix of these, and for single members. Their panel account, surveys and points are never touched.',
     where:
@@ -421,7 +453,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Combined rules are for a mix, such as “off for HCP in Germany”. The most exact rule decides.',
       'Single members: always on or always off for people you name, alone or as a group. It works at once.',
       'Country check shows who opened SampConnect from another country than their profile says. It closes nobody.',
-      'Teens are off and see nothing of SampConnect. To open it for them, switch Teens on under “Panels & member types”, or add a rule that names Teens and a country. Before it goes live you confirm a warning, and each teen needs a parent’s yes.',
+      'Teens are off and see nothing of SampConnect. To open it for them, switch Teens on under “Panels & member types”, or add a rule that names Teens and a country. Before it goes live you confirm a warning, and each teen needs a parent’s yes. “Teens & parents” shows who still waits, who said yes and who said no.',
     ],
   },
   '/benefits': {

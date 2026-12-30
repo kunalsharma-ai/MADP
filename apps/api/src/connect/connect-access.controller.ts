@@ -6,6 +6,7 @@ import {
   ConnectExceptionEnd,
   ConnectExceptionQuery,
   ConnectExceptionSave,
+  ConnectParentQuery,
 } from '@madp/contracts';
 import type { Request } from 'express';
 import { AuditService } from '../audit/audit.service.js';
@@ -17,12 +18,12 @@ import { ConnectAccessControl, pack } from './connect-access.service.js';
 const Discard = z.object({ version: z.number().int().min(0) });
 const Before = z.object({ before: z.coerce.number().int().positive().optional() });
 const Page = z.object({ page: z.coerce.number().int().min(1).max(100_000).default(1) });
-const problemOf = (panels: Record<string, string | null>) => {
+export const problemOf = (panels: Record<string, string | null>) => {
   const bad = Object.entries(panels).filter(([, x]) => x);
   return bad.length ? bad.map(([k, x]) => `${k.toUpperCase()}: ${x}`).join(' · ') : null;
 };
 
-/** SAM Connect Access & Eligibility Management. It covers all panels together, so it needs its rights on every brand. */
+/** SampConnect Access & Eligibility Management. It covers all panels together, so it needs its rights on every brand. */
 @Controller('connect/access')
 export class ConnectAccessController {
   constructor(
@@ -132,6 +133,14 @@ export class ConnectAccessController {
   @Get('history')
   history(@Query(new ZodPipe(Before)) q: z.infer<typeof Before>) {
     return this.control.history(q.before);
+  }
+
+  @RequirePermissions('connect.read')
+  @Get('parents')
+  async parents(@Query(new ZodPipe(ConnectParentQuery)) q: ConnectParentQuery, @Req() req: Request) {
+    const r = await this.control.parents(q);
+    await this.log(req, 'parents', { metadata: { state: q.state ?? null, page: q.page } });
+    return r;
   }
 
   @RequirePermissions('connect.read')

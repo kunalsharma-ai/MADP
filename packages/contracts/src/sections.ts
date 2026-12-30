@@ -584,6 +584,14 @@ const DEFS = [
     actions: { view: ['connect.read'], manage: ['connect.manage'] },
   },
   {
+    key: 'connect_ready',
+    group: 'SampConnect',
+    label: 'SampConnect ready-made messages',
+    paths: ['/connect/ready-messages'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
     key: 'connect_profiles',
     group: 'SampConnect',
     label: 'SampConnect profiles',
@@ -604,6 +612,15 @@ const DEFS = [
     group: 'SampConnect',
     label: 'SampConnect rankings & games',
     paths: ['/connect/games'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
+    // What members are told, and what makes a sound.
+    key: 'connect_notifications',
+    group: 'SampConnect',
+    label: 'SampConnect notifications',
+    paths: ['/connect/notifications'],
     scope: 'all',
     actions: { view: ['connect.read'], manage: ['connect.manage'] },
   },
@@ -637,10 +654,19 @@ const DEFS = [
     // Who may use SampConnect: countries, panels, member types, single members.
     key: 'connect_access',
     group: 'SampConnect',
-    label: 'SAM Connect Access & Eligibility',
+    label: 'SampConnect Access & Eligibility',
     paths: ['/connect-access'],
     scope: 'all',
     actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
+    // Two accounts of one person: which panel opens it, and making two accounts one. Joining also joins them in MADP.
+    key: 'connect_duplicates',
+    group: 'SampConnect',
+    label: 'SampConnect one account each',
+    paths: ['/connect-duplicates'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage', 'identity.review'] },
   },
   {
     // Reported and removed links, with the sender's name: only for those who are ticked.

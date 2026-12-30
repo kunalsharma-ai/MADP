@@ -258,10 +258,11 @@ function Waiting({
             <p className="font-semibold text-danger">This opens SampConnect for members under 18</p>
             <p className="mt-1 text-fg-2">
               {fmt(Math.max(0, more))} more teens will see it in their dashboard. Before a teen can go in, a
-              parent or guardian must say yes: when the teen asks, the panel sends the parent an e-mail. A
-              teen then gets games against the computer and the chat with your support team. They have no
-              profile, no network and no messages with other members, and SampConnect learns only their first
-              name. Check first that your privacy page and the law in these countries allow it.
+              parent or guardian must accept the SampConnect Terms: when the teen presses “Ask my parent”, the
+              panel sends the parent one e-mail with a link to that page. A teen then gets games against the
+              computer and the chat with your support team. They have no profile, no network and no messages
+              with other members, and SampConnect learns only their first name. Check first that your privacy
+              page and the law in these countries allow it.
             </p>
             {ro ? null : (
               <label className="mt-2 flex cursor-pointer items-start gap-2 font-medium">

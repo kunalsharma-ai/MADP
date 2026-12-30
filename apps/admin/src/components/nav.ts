@@ -353,6 +353,12 @@ export const NAV: NavGroup[] = [
             label: 'Access & eligibility',
             permission: 'connect.read',
           },
+          {
+            key: 'duplicates',
+            href: '/connect-duplicates',
+            label: 'One account each',
+            permission: 'connect.read',
+          },
         ],
       },
       {
@@ -360,7 +366,7 @@ export const NAV: NavGroup[] = [
         label: 'Messages & support',
         icon: 'MessagesSquare',
         permission: 'support.read',
-        hint: 'Answer members, or write to everybody',
+        hint: 'Answer members, write to everybody, and the ready-made messages',
         brandScoped: true,
         tabs: [
           {
@@ -375,6 +381,13 @@ export const NAV: NavGroup[] = [
             href: '/connect-support/everybody',
             label: 'Message to everybody',
             permission: 'connect.manage',
+            anyBrand: true,
+          },
+          {
+            key: 'ready',
+            href: '/connect/ready-messages',
+            label: 'Ready-made messages',
+            permission: 'connect.read',
             anyBrand: true,
           },
         ],
@@ -415,6 +428,13 @@ export const NAV: NavGroup[] = [
         icon: 'Trophy',
         permission: 'connect.read',
         hint: 'Games, streaks and each ranking board',
+      },
+      {
+        href: '/connect/notifications',
+        label: 'Notifications',
+        icon: 'BellRing',
+        permission: 'connect.read',
+        hint: 'What members hear, and how often',
       },
       {
         href: '/benefits',
