@@ -584,6 +584,14 @@ const DEFS = [
     actions: { view: ['connect.read'], manage: ['connect.manage'] },
   },
   {
+    key: 'connect_ready',
+    group: 'SampConnect',
+    label: 'SampConnect ready-made messages',
+    paths: ['/connect/ready-messages'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
     key: 'connect_profiles',
     group: 'SampConnect',
     label: 'SampConnect profiles',

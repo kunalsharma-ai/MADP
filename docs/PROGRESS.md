@@ -1,5 +1,18 @@
 # Progress
 
+## SampConnect: ready-made messages (2026-12-30)
+
+Asked for and approved by Kunal on 30 Dec 2026. Needs the SampConnect build with the same change (its guide:
+`docs/ready-messages.md` there). Not deployed.
+
+- SampConnect → Messages & support → **Ready-made messages**: the greetings of a connection request and the lines people pick in
+  every chat, in 15 groups, English and Hindi. Search, filter by place, switch on or off, change, add, delete, and put a
+  built-in message back as it was.
+- Kept in SampConnect; MADP saves none of them. Every change is in the audit log.
+- A section of its own in Users, "SampConnect ready-made messages": hidden in the ready-made roles until a Super Admin ticks it.
+- With an older SampConnect the screen says that the new build is needed.
+- Test: `apps/api/test/connect.test.ts`.
+
 ## Rewards & Benefits: what SampConnect points can be used for (2026-12-30)
 
 Asked for and approved by Kunal on 30 Dec 2026. How it works: `docs/REWARDS_BENEFITS.md`. Needs the SampConnect build

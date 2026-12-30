@@ -303,6 +303,11 @@ function fakeConnect() {
         return send(200, { id: HEX, state: json.when === 'draft' ? 'draft' : 'published' });
       return send(200, { ok: true });
     }
+    if (/^ready-lines(\/|$)/.test(p) && !ctl.old) {
+      if (p === 'ready-lines' && req.method === 'GET') return send(200, { groups: [], lines: [], max: 1000 });
+      if (req.method === 'DELETE') return send(200, { ok: true });
+      return send(200, { id: p.split('/')[1] ?? 'new-1', on: true, ...json });
+    }
     if (p === 'jobs/settings' && !ctl.old) {
       if (req.method === 'PATCH') Object.assign(jobSettings, json);
       return send(200, jobSettings);
@@ -2071,6 +2076,43 @@ describe('Connect, run from MADP', () => {
     });
 
     it('says so when SampConnect is older', async () => {
+      sc.ctl.old = true;
+      try {
+        expect((await call('get', at()).expect(409)).body.message).toMatch(/newest build/);
+      } finally {
+        sc.ctl.old = false;
+      }
+    });
+  });
+
+  describe('ready-made messages', () => {
+    const at = (path = '') => `/ready-messages${path}`;
+    const line = { group: 'general', en: 'Hello there', hi: 'नमस्ते' };
+
+    it('are read by who may look, and changed by who may manage; each change is logged', async () => {
+      await call('get', at(), undefined, 'manager').expect(200);
+      await call('post', at(), line, 'manager').expect(403);
+      expect((await call('post', at(), line).expect(200)).body).toMatchObject({ id: 'new-1', ...line });
+      expect(sc.calls.at(-1)).toMatchObject({ method: 'POST', body: line });
+      expect(await audit('connect.ready.added')).toMatchObject({ target_id: 'new-1', after: line });
+      await call('put', at('/general-1'), { ...line, en: ' Hi ' }).expect(200);
+      expect(sc.calls.at(-1)).toMatchObject({ method: 'PUT', body: { en: 'Hi' } });
+      await call('patch', at('/general-1'), { on: false }, 'manager').expect(403);
+      await call('patch', at('/general-1'), { on: false }).expect(200);
+      expect(await audit('connect.ready.switched')).toMatchObject({
+        target_id: 'general-1',
+        after: { on: false },
+      });
+      await call('delete', at('/general-1')).expect(200);
+      expect(await audit('connect.ready.removed')).toMatchObject({ target_id: 'general-1' });
+    });
+
+    it('need both languages and stay short', async () => {
+      for (const bad of [{ hi: '' }, { en: 'x'.repeat(161) }, { group: '../x' }, { extra: 1 }])
+        await call('post', at(), { ...line, ...bad }).expect(400);
+    });
+
+    it('say so when SampConnect is older', async () => {
       sc.ctl.old = true;
       try {
         expect((await call('get', at()).expect(409)).body.message).toMatch(/newest build/);

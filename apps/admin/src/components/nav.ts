@@ -360,7 +360,7 @@ export const NAV: NavGroup[] = [
         label: 'Messages & support',
         icon: 'MessagesSquare',
         permission: 'support.read',
-        hint: 'Answer members, or write to everybody',
+        hint: 'Answer members, write to everybody, and the ready-made messages',
         brandScoped: true,
         tabs: [
           {
@@ -375,6 +375,13 @@ export const NAV: NavGroup[] = [
             href: '/connect-support/everybody',
             label: 'Message to everybody',
             permission: 'connect.manage',
+            anyBrand: true,
+          },
+          {
+            key: 'ready',
+            href: '/connect/ready-messages',
+            label: 'Ready-made messages',
+            permission: 'connect.read',
             anyBrand: true,
           },
         ],

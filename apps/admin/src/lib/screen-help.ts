@@ -356,6 +356,16 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     where: 'Straight from the memory of SampConnect. Nothing here is saved, in MADP or in SampConnect.',
     how: ['Hide a story that does not belong there.', 'Pin one to keep it at the top.'],
   },
+  '/connect/ready-messages': {
+    why: 'Greetings and conversation starters, so nobody has to begin with an empty box. People pick one and press send; nothing is ever sent by itself.',
+    where:
+      'With every connection request, and in every chat, group, game and support chat of SampConnect: in the app and in every panel. Kept by SampConnect; every change is in the audit log.',
+    how: [
+      'Switch a message off and people stop seeing it within 5 minutes.',
+      'Add your own, or change one: always in English and Hindi, up to 160 characters.',
+      'Groups marked “Work” are not shown to members of the panels, who have a personal account.',
+    ],
+  },
   '/connect/profiles': {
     why: 'Decides what members can show about themselves, and who gets the blue tick.',
     where:
