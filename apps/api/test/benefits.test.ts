@@ -43,10 +43,21 @@ const RULES = {
   weeklyBonus: 50,
   monthlyBonus: 200,
 };
+const ladder = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'].map((x, i) => ({
+  title: `Demo ${x}`,
+  from: i * 100,
+  art: i + 1,
+}));
+const RANKS = {
+  ranks: { games: ladder, brain: ladder, placement: 3 },
+  streak: [{ days: 3, title: 'Demo flame', points: 15 }],
+  achievements: { 'first-win': { on: true, title: 'Demo win', target: 1, coins: 10 } },
+};
 function fake() {
   const calls: Call[] = [];
   const ctl = { old: false };
   const rules = { current: RULES };
+  const ranks = { current: RANKS };
   const desk = {
     settings: { ...DEFAULT_BENEFIT_SETTINGS },
     earning: { activitiesDay: 300, gamesDay: 600, streakDay: 10, weeklyBonus: 50, monthlyBonus: 100 },
@@ -109,6 +120,10 @@ function fake() {
         const by = `madp:${String(req.headers['x-madp-actor']).replace('madp:', '')}`;
         const history = body ? [{ id: ID, at: '2026-12-30T00:00:00.000Z', by, note: body.note }] : [];
         return send(200, { rules: rules.current, builtIn: RULES, games: [], history });
+      }
+      if (path === '/ranks') {
+        if (body) ranks.current = body.settings;
+        return send(200, { settings: ranks.current, builtIn: RANKS, achievements: [] });
       }
       if (path === '/partner') return send(200, { path: '/api/v1/benefits/partner/k?click={click}' });
       if (path.startsWith('/orders?'))
@@ -221,7 +236,7 @@ describe('Rewards & Benefits', () => {
     const view = await member({ benefits: ['view'] });
     const shop = await member({ benefits_rewards: ['view', 'create', 'edit'] });
     const teller = await member({ benefits_rewards: ['view', 'manage'] });
-    const wheels = await member({ benefits_games: ['view', 'create'] });
+    const wheels = await member({ benefits_games: ['view', 'create'], benefits_ranks: ['view', 'edit'] });
     const desk = await member({ benefits_orders: ['view', 'manage'] });
     const boss = await member({ benefits_settings: ['view', 'edit'] });
     const mint = await member({ benefits_rules: ['view', 'edit'] });
@@ -238,6 +253,7 @@ describe('Rewards & Benefits', () => {
       ['settings', 'patch', '/settings', { enabled: true }],
       ['rules', 'put', '/rules', { rules: RULES, note: 'Demo reason' }],
       ['try', 'post', '/rules/simulate', { rules: RULES, members: 100 }],
+      ['ranks', 'put', '/ranks', { settings: RANKS, note: 'Demo reason' }],
     ];
     const allowed = async (token: string) => {
       const out: string[] = [];
@@ -251,7 +267,7 @@ describe('Rewards & Benefits', () => {
     expect(await allowed(view)).toEqual(['stats']);
     expect(await allowed(shop)).toEqual(['reward', 'codes']);
     expect(await allowed(teller)).toEqual(['tell']);
-    expect(await allowed(wheels)).toEqual(['game']);
+    expect(await allowed(wheels)).toEqual(['game', 'ranks']);
     expect(await allowed(desk)).toEqual(['orders', 'decide']);
     expect(await allowed(boss)).toEqual(['settings']);
     expect(await allowed(mint)).toEqual(['rules', 'try']);
@@ -321,6 +337,25 @@ describe('Rewards & Benefits', () => {
     const count = (await audits('benefits.rules')).length;
     await call(owner, 'post', '/rules/simulate', { rules: next, members: 1000 }).expect(200);
     expect(await audits('benefits.rules')).toHaveLength(count);
+  });
+
+  it('saves ranks with a reason and both versions, and refuses a ladder out of order', async () => {
+    const at = (i: number, x: object) => ladder.map((r, j) => (i === j ? { ...r, ...x } : r));
+    const next = { ...RANKS, ranks: { ...RANKS.ranks, games: at(4, { title: 'Demo star' }) } };
+    const put = (settings: object, note?: string) => call(owner, 'put', '/ranks', { settings, note });
+    await put(next).expect(400);
+    await put({ ...RANKS, ranks: { ...RANKS.ranks, games: at(4, { from: 200 }) } }, 'Demo reason').expect(
+      400,
+    );
+    await put({ ...RANKS, ranks: { ...RANKS.ranks, brain: at(9, { from: 1200 }) } }, 'Demo reason').expect(
+      400,
+    );
+    const r = await put(next, 'Demo reason').expect(200);
+    expect(r.body.settings.ranks.games[4].title).toBe('Demo star');
+    const log = (await audits('benefits.ranks'))[0]!;
+    expect(log).toMatchObject({ metadata: { reason: 'Demo reason' } });
+    expect(JSON.stringify(log.before)).not.toContain('Demo star');
+    expect(JSON.stringify(log.after)).toContain('Demo star');
   });
 
   it('gives MADP’s own name of a panel, and audits who looked at people', async () => {

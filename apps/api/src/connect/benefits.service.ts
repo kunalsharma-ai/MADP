@@ -18,7 +18,9 @@ import type {
   CoinRules,
   CoinRulesView,
   CoinSimPair,
+  RankSettingsView,
   SaveCoinRules,
+  SaveRankSettings,
 } from '@madp/contracts';
 import type { z } from 'zod';
 import { PanelDirectory } from '../panels/panel-directory.js';
@@ -118,6 +120,8 @@ export class Benefits {
     this.named(await this.call<CoinRulesView>(by, 'PUT', '/rules', v));
   simulate = (by: string, v: { rules: CoinRules; members: number }) =>
     this.call<CoinSimPair>(by, 'POST', '/rules/simulate', v);
+  ranks = (by: string) => this.call<RankSettingsView>(by, 'GET', '/ranks');
+  saveRanks = (by: string, v: SaveRankSettings) => this.call<RankSettingsView>(by, 'PUT', '/ranks', v);
   /** Who changed the rules, by name. Somebody of SampConnect's own console has none here. */
   private async named(v: CoinRulesView): Promise<CoinRulesView> {
     const names = await this.connect.adminNames(v.history.map((h) => h.by));

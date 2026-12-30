@@ -35,10 +35,12 @@ import {
   SaveBenefitGameSchema,
   SaveBenefitRewardSchema,
   SaveCoinRulesSchema,
+  SaveRankSettingsSchema,
   SimulateCoinsSchema,
   UpdateBenefitSettingsSchema,
   type BenefitDesk,
   type SaveCoinRules,
+  type SaveRankSettings,
 } from '@madp/contracts';
 import { AuditService } from '../audit/audit.service.js';
 import type { Principal } from '../auth/auth.types.js';
@@ -141,6 +143,26 @@ export class BenefitsController {
     @CurrentPrincipal() p: Principal,
   ) {
     return this.svc.simulate(p.id, b);
+  }
+
+  // ─── ranks, streak titles, achievements ───────────────────────────────────
+
+  @RequirePermissions('benefits.read')
+  @Get('ranks')
+  ranks(@CurrentPrincipal() p: Principal) {
+    return this.svc.ranks(p.id);
+  }
+  @RequirePermissions('benefits.manage')
+  @Put('ranks')
+  async saveRanks(
+    @Body(new ZodPipe(SaveRankSettingsSchema)) b: SaveRankSettings,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const before = (await this.svc.ranks(p.id)).settings;
+    const v = await this.svc.saveRanks(p.id, b);
+    await this.log(req, 'ranks', undefined, { before, after: b.settings, metadata: { reason: b.note } });
+    return v;
   }
 
   // ─── categories and brands ────────────────────────────────────────────────

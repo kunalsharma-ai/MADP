@@ -443,6 +443,12 @@ export const NAV: NavGroup[] = [
             permission: 'benefits.read',
           },
           { key: 'rules', href: '/benefits/rules', label: 'SampCoin rules', permission: 'benefits.read' },
+          {
+            key: 'ranks',
+            href: '/benefits/ranks',
+            label: 'Ranks & achievements',
+            permission: 'benefits.read',
+          },
           { key: 'settings', href: '/benefits/settings', label: 'Settings', permission: 'benefits.read' },
         ],
       },

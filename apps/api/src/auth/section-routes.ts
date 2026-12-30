@@ -395,6 +395,8 @@ export const SECTION_ROUTES: Record<string, RouteRule> = {
   'GET /benefits/rules': 'benefits_rules:view',
   'PUT /benefits/rules': 'benefits_rules:edit',
   'POST /benefits/rules/simulate': 'benefits_rules:view',
+  'GET /benefits/ranks': 'benefits_ranks:view',
+  'PUT /benefits/ranks': 'benefits_ranks:edit',
   'POST /benefits/games': 'benefits_games:create',
   'PUT /benefits/games/:id': 'benefits_games:edit',
   'POST /benefits/games/:id/archive': 'benefits_games:delete',

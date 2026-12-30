@@ -21,10 +21,11 @@ In the menu it is one entry, **SampConnect → Rewards & benefits**, with these 
 | Scratch cards & wheels | `/benefits/games` | `benefits_games` |
 | Requests & history | `/benefits/orders` | `benefits_orders` |
 | SampCoin rules (what brings SampCoins, limits, simulator) | `/benefits/rules` | `benefits_rules` |
+| Ranks & achievements (Games and Brain Arena ranks, streak titles) | `/benefits/ranks` | `benefits_ranks` |
 | Reward settings | `/benefits/settings` | `benefits_settings` |
 
 `apps/api/src/connect/benefits.{service,controller}.ts` checks the right, validates with
-`packages/contracts/src/benefits.ts` and `coin-rules.ts` and writes the audit log. That file mirrors SampConnect's: change both.
+`packages/contracts/src/benefits.ts` `coin-rules.ts` and `rank-settings.ts` and writes the audit log. These files mirror SampConnect's: change both.
 
 ## Opening it
 
