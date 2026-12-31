@@ -746,7 +746,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'The panel’s Social Media Rewards section (Panel API Contract 1.18.0). The panel takes the submissions; only MADP approves them and releases the points, each with its own transaction id. Every look, decision and credit is in the audit log.',
     how: [
       'Settings: choose the activities per segment, the points, the official accounts and the pop-up, then switch the section on.',
-      'Waiting: open the link or the screenshot, read the warnings, then approve with the final points, reject, or ask the member to correct it. Both of those reasons are shown to the member.',
+      'Waiting: click the link under Proof (it opens in a new tab) or the screenshot, click the member’s name for the details, read the warnings, then approve with the final points, reject, or ask the member to correct it. Both of those reasons are shown to the member.',
       'The points go out by themselves once the days since the submission are over. If nobody can say the post stayed public, it comes back as “Final check”.',
       'Credited: every payment with its transaction id.',
     ],
