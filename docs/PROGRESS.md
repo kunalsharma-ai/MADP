@@ -14,8 +14,8 @@ SampConnect build with Language Universe (migration 231). Not deployed.
 - Checked in a browser against a local SampConnect with DEMO admins, on a desktop and at phone size.
 
 ### Not done
-- The prepared A1 courses (English, Hindi, French, Spanish) were written with the help of AI. No speaker has checked them, so
-  members see no course until somebody does. A2 and the other languages are not written.
+- The prepared A1 courses (English, Hindi, French, Spanish) were written with the help of AI. No speaker has checked them.
+  Kunal chose on 31 Dec to open them with the label Beta until then. A2 and the other languages are not written.
 - No recording of a native speaker yet.
 
 ## SampConnect: ready-made messages (2026-12-30)

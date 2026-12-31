@@ -81,6 +81,8 @@ function fakeSampConnect() {
         return send(200, { done: body.ids.length - 1, left: [{ id: body.ids.at(-1), why: 'It is not approved yet' }] }); // prettier-ignore
       if (path === '/import')
         return send(200, { added: body.entries.length, changed: 0, same: 0, wrong: [] });
+      if (path === '/course') return send(200, { done: 3, left: [] });
+      if (path === '/beta') return send(200, { ok: true });
       if (path.startsWith('/prepared/')) return send(200, { added: 5, changed: 0, same: 0, wrong: [] });
       if (path.startsWith('/export'))
         return send(200, { format: LU_PACK, languages: [{ code: 'fr' }], entries: [entry] });
@@ -169,6 +171,10 @@ describe('Language Universe', () => {
       ['publish', 'post', '/publish', { ids }],
       ['take off', 'post', '/take-off', { ids }],
       ['prepared', 'post', '/list/fr/prepared', {}],
+      ['submit all', 'post', '/list/fr/submit', {}],
+      ['check all', 'post', '/list/fr/check', {}],
+      ['publish all', 'post', '/list/fr/publish', {}],
+      ['beta', 'put', '/list/fr/beta', { on: true }],
       ['switches', 'put', '/policy', { on: false, speechCheck: false }],
       ['language', 'post', '/list', language],
       ['import', 'post', '/import', { format: LU_PACK, dry: true, entries: [entry] }],
@@ -187,9 +193,9 @@ describe('Language Universe', () => {
     };
     expect(await allowed({ dashboard: ['view'] })).toEqual([]);
     expect(await allowed({ language_universe: ['view'], language_review: ['view'] })).toEqual([]);
-    expect(await allowed({ language_universe: ['view', 'create', 'edit'] })).toEqual(['add', 'edit', 'submit', 'language']); // prettier-ignore
-    expect(await allowed({ language_review: ['view', 'manage'] })).toEqual(['check', 'voice']);
-    expect(await allowed({ language_universe: ['view', 'manage'] })).toEqual(['publish', 'take off', 'prepared', 'switches']); // prettier-ignore
+    expect(await allowed({ language_universe: ['view', 'create', 'edit'] })).toEqual(['add', 'edit', 'submit', 'submit all', 'language']); // prettier-ignore
+    expect(await allowed({ language_review: ['view', 'manage'] })).toEqual(['check', 'check all', 'voice']);
+    expect(await allowed({ language_universe: ['view', 'manage'] })).toEqual(['publish', 'take off', 'prepared', 'publish all', 'beta', 'switches']); // prettier-ignore
     expect(await allowed({ language_files: ['view', 'create'] })).toEqual(['import']);
     expect(await allowed({ language_reports: ['view', 'manage'] })).toEqual(['report']);
   });
@@ -205,6 +211,16 @@ describe('Language Universe', () => {
     expect((await audits('languages.send_back'))[0]).toMatchObject({ reason: 'Accent missing', metadata: { asked: 2, done: 1 } }); // prettier-ignore
     await call(owner, 'post', '/publish', { ids }).expect(200);
     expect((await audits('languages.publish'))[0]!.metadata).toMatchObject({ ids, done: 1 });
+  });
+
+  it('takes a whole language a step further, and opens it as Beta', async () => {
+    await call(owner, 'post', '/list/fr/publish', {}).expect(200);
+    expect(sc.calls[0]).toMatchObject({ path: '/course', actor: ownerId, body: { lang: 'fr', to: 'published' } }); // prettier-ignore
+    expect((await audits('languages.publish'))[0]!.metadata).toMatchObject({ all: true, done: 3 });
+    await call(owner, 'put', '/list/fr/beta', { on: 'yes' }).expect(400);
+    await call(owner, 'put', '/list/fr/beta', { on: true }).expect(200);
+    expect(sc.calls[1]).toMatchObject({ path: '/beta', body: { lang: 'fr', on: true } });
+    expect(await audits('languages.beta_on')).not.toHaveLength(0);
   });
 
   it('changes an entry only as the version that was open, and never its name', async () => {

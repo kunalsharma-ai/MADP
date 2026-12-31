@@ -13,6 +13,7 @@ import { readPaging } from '@/lib/paging';
 import { Card, EmptyState, Pager, btn, input, pill } from '@/components/ui';
 import { canIn, loadDesk } from './load';
 import { EntryTable } from './entry-table';
+import { CourseSteps } from './overview';
 
 export type Params = Record<string, string | undefined>;
 
@@ -60,6 +61,7 @@ export async function Entries({
       </select>
     </label>
   ); // prettier-ignore
+  const chosen = langs.find((l) => l.code === q.lang);
   return (
     <>
       <nav aria-label="Status" className="mb-4 flex flex-wrap gap-2">
@@ -74,6 +76,14 @@ export async function Entries({
           </Link>
         ))}
       </nav>
+      {chosen ? (
+        <div className="mb-4">
+          <CourseSteps
+            l={chosen}
+            can={{ write: can.create || can.edit, check: check.manage, publish: can.manage }}
+          />
+        </div>
+      ) : null}
       <Card>
         <form
           action={path}

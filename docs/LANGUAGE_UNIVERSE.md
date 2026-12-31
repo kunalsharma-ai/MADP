@@ -11,6 +11,13 @@ Draft → waiting for a check → approved → published. The admin who approved
 it. A published entry that is changed is a draft again, and members keep the earlier version until the change is published.
 Publishing a lesson takes along the approved entries it teaches; the course is published last.
 
+**Beta** (a switch for each language on the first screen) shows a course before it is checked. SampConnect writes "Beta" on
+it and says that no teacher has checked it; nothing counts as checked by it. Kunal decided on 31 Dec 2026 that English,
+Hindi, French and Spanish start with it on.
+
+"Send all", "Approve all" and "Publish all" take a whole language one step further, on the first screen and wherever a
+language is chosen. The rules stay the same: the admin who approved it can't publish it.
+
 ## Screens and rights
 
 | Screen | Address | Section in Users |
@@ -27,7 +34,8 @@ Publishing a lesson takes along the approved entries it teaches; the course is p
 | --- | --- | --- |
 | Write, change, send to the check | `POST` or `PUT /languages/entries`, `POST /languages/submit` | courses → create, edit |
 | Approve, send back | `POST /languages/check` | checking → manage |
-| Publish, take off, load a prepared course, switches | `/publish`, `/take-off`, `/list/:code/prepared`, `/policy` | courses → manage |
+| Publish, take off, load a prepared course, Beta, switches | `/publish`, `/take-off`, `/list/:code/prepared`, `/list/:code/beta`, `/policy` | courses → manage |
+| The same for a whole language | `POST /languages/list/:code/submit`, `/check`, `/publish` | as for one entry |
 | Add a voice | `POST /languages/audio` | courses → create or edit, or checking → manage |
 | Approve a voice | `PATCH /languages/audio/:id` | checking → manage |
 | Import | `POST /languages/import` | import & export → create |

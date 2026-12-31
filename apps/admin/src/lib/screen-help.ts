@@ -639,7 +639,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'SampConnect keeps the courses, the voices and what members learned; MADP is the only place they are managed from. Every change is in the history and in the audit log.',
     how: [
       'A prepared course loads as drafts. It was written with the help of AI, so somebody who knows the language checks it first.',
-      'The way to members: draft, check, approved, published. The one who approves can’t publish.',
+      'Beta shows a course to members before it is checked, and SampConnect tells them so. Switch it off to show only what is published.',
+      'The way to members: draft, check, approved, published. The one who approves can’t publish. “Send all”, “Approve all” and “Publish all” do it for a whole language.',
       'Leave “Check speech with the browser” off unless you want it: in Chrome the voice of the member goes to Google.',
     ],
   },
@@ -649,7 +650,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'SampConnect keeps the courses, the voices and what members learned; MADP is the only place they are managed from. Every change is in the history and in the audit log.',
     how: [
       'Add a language with its code, its own name and its letters.',
-      'Members can start it once it has a published course; until then they can ask for it.',
+      'Members can start it once it has a published course, or one open as Beta; until then they can ask for it.',
       'Hide a language to take it away from everybody. What they learned is kept.',
     ],
   },

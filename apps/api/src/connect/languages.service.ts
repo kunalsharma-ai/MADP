@@ -61,6 +61,11 @@ export class Languages {
   language = (by: string, body: LuLanguageSave) => this.call<LuLanguage>(by, 'PUT', '/language', body);
   prepared = (by: string, lang: string) => this.call<LuImported>(by, 'POST', `/prepared/${id(lang)}`, {});
 
+  beta = (by: string, lang: string, on: boolean) =>
+    this.call<{ ok: true }>(by, 'POST', '/beta', { lang, on });
+  whole = (by: string, lang: string, to: 'review' | 'approved' | 'published') =>
+    this.call<LuDone>(by, 'POST', '/course', { lang, to });
+
   async list(by: string, q: LuEntriesQuery): Promise<LuEntryPage> {
     const r = await this.call<LuEntryPage>(by, 'GET', `/entries?${query(q)}`);
     return { ...r, items: await this.named(r.items) };
