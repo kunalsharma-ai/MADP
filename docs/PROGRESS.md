@@ -1,5 +1,23 @@
 # Progress
 
+## SampConnect: Language Universe (2026-12-31)
+
+Asked for by Kunal on 31 Dec 2026, sample approved the same day. How it works: `docs/LANGUAGE_UNIVERSE.md`. Needs the
+SampConnect build with Language Universe (migration 231). Not deployed.
+
+- One entry in the SampConnect menu with seven tabs: courses, languages, lessons & words, checking, import & export, reports,
+  history. Languages, courses and lessons are added there without a developer.
+- Five sections in Users. A teacher can be given only the checking. They are hidden in the ready-made roles until a Super
+  Admin ticks them.
+- Two people look at everything: whoever approves an entry can't publish it.
+- A panel can switch the section off alone (`language-universe` in SampConnect → Settings).
+- Checked in a browser against a local SampConnect with DEMO admins, on a desktop and at phone size.
+
+### Not done
+- The prepared A1 courses (English, Hindi, French, Spanish) were written with the help of AI. No speaker has checked them, so
+  members see no course until somebody does. A2 and the other languages are not written.
+- No recording of a native speaker yet.
+
 ## SampConnect: ready-made messages (2026-12-30)
 
 Asked for and approved by Kunal on 30 Dec 2026. Needs the SampConnect build with the same change (its guide:

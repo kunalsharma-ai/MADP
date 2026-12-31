@@ -44,6 +44,7 @@ export * from './connect-notifications.js';
 export * from './connect-security.js';
 export * from './connect-duplicates.js';
 export * from './library.js';
+export * from './language-universe.js';
 export * from './benefit-art.js';
 export * from './benefits.js';
 export * from './coin-rules.js';

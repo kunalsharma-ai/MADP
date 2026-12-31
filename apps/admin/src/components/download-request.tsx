@@ -18,7 +18,8 @@ export type DownloadPayload = {
     | 'report'
     | 'question-bank'
     | 'privacy'
-    | 'network-template';
+    | 'network-template'
+    | 'languages';
   [k: string]: unknown;
 };
 

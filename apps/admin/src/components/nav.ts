@@ -507,6 +507,27 @@ export const NAV: NavGroup[] = [
         ],
       },
       {
+        href: '/languages',
+        label: 'Language Universe',
+        icon: 'Languages',
+        permission: 'languages.read',
+        hint: 'Courses, words, voices and their checking',
+        tabs: [
+          { key: 'languages', href: '/languages', label: 'Courses', permission: 'languages.read' },
+          { key: 'list', href: '/languages/list', label: 'Languages', permission: 'languages.read' },
+          {
+            key: 'content',
+            href: '/languages/content',
+            label: 'Lessons & words',
+            permission: 'languages.read',
+          },
+          { key: 'review', href: '/languages/review', label: 'Checking', permission: 'languages.read' },
+          { key: 'files', href: '/languages/files', label: 'Import & export', permission: 'languages.read' },
+          { key: 'reported', href: '/languages/reports', label: 'Reports', permission: 'languages.read' },
+          { key: 'history', href: '/languages/history', label: 'History', permission: 'languages.read' },
+        ],
+      },
+      {
         href: '/connect/reports',
         label: 'Safety',
         icon: 'ShieldCheck',
