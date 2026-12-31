@@ -210,8 +210,12 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/surveys': {
     why: 'See the brand’s surveys and invite members to one.',
     where:
-      'The panel’s surveys, through its admin API. Inviting never sends e-mail while the e-mail switch is off.',
-    how: ['Open a survey.', 'Count invitations in a dry run first, then invite.'],
+      'The panel’s surveys, through its admin API. Inviting never sends e-mail while the e-mail switch is off. Surveys sent from Supply360 are in their own list, to look at only: Supply360 runs them.',
+    how: [
+      'Open a survey.',
+      'Count invitations in a dry run first, then invite.',
+      'Open a Supply360 survey to see which members got it, opened it and completed it.',
+    ],
   },
   '/points': {
     why: 'Second-person check on large points changes, and points held while they are checked.',

@@ -254,6 +254,10 @@ export interface Supply360Project {
   lastActivityAt: string;
 }
 
+/** With a panel, only that panel's members and counts (the Surveys screen works on one brand). */
+export const Supply360ProjectsQuery = z.object({ panel: PanelCode.optional() }).strict();
+export type Supply360ProjectsQuery = z.infer<typeof Supply360ProjectsQuery>;
+
 export const Supply360MembersQuery = z.object({
   client: z.string().uuid(),
   project: projectRef,

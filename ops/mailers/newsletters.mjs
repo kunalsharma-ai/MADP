@@ -13,12 +13,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LEGAL_FOOTER } from './legal-footer.mjs';
 
-const LEGAL_OLD =
-  'Frequent Research Fieldwork Solutions Pvt. Ltd. · Mangolpur Kalan, New Delhi 110085, India';
-/** The legal footer Kunal gave for every panel (project notes, 24 Nov 2026). */
-export const LEGAL_FOOTER =
-  'FREQUENT RESEARCH FIELDWORK SOLUTIONS PRIVATE LIMITED · 70/1/2 Mangolpur Kalan, First Floor, West Enclave, Pitampura, Delhi 110085, India';
+/** The full legal footer; legal-footer.mjs has put it in every pack mailer before this runs. */
+export { LEGAL_FOOTER };
 
 const reason = (panel) =>
   `You are receiving this because you chose to receive news and offers from ${panel}. You can unsubscribe at any time.`;
@@ -336,7 +334,6 @@ export function buildNewsletter(mailersDir, spec) {
     s = s.replace(re, (_, a, b) => `>${a}${to}${b}<`);
   }
   s = replaceOnce(s, '{{ user.origin }}', spec.site, what, true);
-  s = replaceOnce(s, LEGAL_OLD, LEGAL_FOOTER, what, true);
   s = s.replace(/<title>[^<]*<\/title>/, `<title>${spec.subjects[0]}</title>`);
   s = s.replace(/(<body[^>]*>)/, `$1${EDIT_NOTE}`);
   if (spec.footerLinks.preferences) {

@@ -9,6 +9,8 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeLegalFooters } from './legal-footer.mjs';
+import { writeMhoNewSurvey } from './mho-newsurvey.mjs';
 import { writeNewsletters } from './newsletters.mjs';
 import { writeProfileChecks } from './profile-check.mjs';
 
@@ -110,6 +112,9 @@ for (const pack of PACKS) {
   console.log(`${pack.id}: ${templates.length} templates, ${used.size} images (${Math.round(bytes / 1024)} KB) -> ${relative(root, out)}`);
 }
 writeFileSync(join(apiOut, 'catalogue.json'), `${JSON.stringify(catalogue, null, 1)}\n`);
+// The full legal footer in every mailer, and no survey name in MHO's "new survey" mail.
+writeLegalFooters(apiOut);
+writeMhoNewSurvey(apiOut);
 // The packs have no newsletter: MADP makes one per pack from its "Account active" mailer (newsletters.mjs).
 writeNewsletters(apiOut);
 // ...and a "Please check your profile" mailer per pack, made from that newsletter (profile-check.mjs).

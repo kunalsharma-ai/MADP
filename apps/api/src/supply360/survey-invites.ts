@@ -509,7 +509,7 @@ export class SurveyInvites {
       ) s on true`;
   }
 
-  async projects(only?: { client: string; project: string }): Promise<Supply360Project[]> {
+  async projects(only?: { client: string; project: string }, panel?: string): Promise<Supply360Project[]> {
     const where = only ? sql`ar.client_id = ${only.client} and ar.project_ref = ${only.project}` : sql`true`;
     const { rows } = await this.db.execute<{
       client_id: string;
@@ -525,7 +525,7 @@ export class SurveyInvites {
     }>(sql`
       with g as (
         select client_id, client_name, project_ref, data_mode, panel, status, count(*) as n, max(updated_at) as last
-        from (${this.memberRows(where)}) r group by 1, 2, 3, 4, 5, 6),
+        from (${this.memberRows(where)}) r where ${panel ? sql`r.panel = ${panel}` : sql`true`} group by 1, 2, 3, 4, 5, 6),
       st as (select client_id, project_ref, status, sum(n) as n from g group by 1, 2, 3)
       select g.client_id, g.client_name, g.project_ref, g.data_mode, array_agg(distinct g.panel) as panels,
         sum(g.n) as members, max(g.last) as last,

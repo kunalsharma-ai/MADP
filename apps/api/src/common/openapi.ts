@@ -350,7 +350,7 @@ export function openApiDocument() {
         },
       },
       '/supply360-projects': {
-        get: { security: secured, summary: 'Supply360 projects with member counts by status', responses: ok('Projects') },
+        get: { security: secured, summary: 'Supply360 projects with member counts by status, all panels or one (?panel=)', responses: ok('Projects') },
       },
       '/supply360-projects/members': {
         get: {

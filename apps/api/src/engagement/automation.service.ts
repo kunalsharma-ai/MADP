@@ -45,7 +45,7 @@ import { Mongo } from '../mongo/mongo.js';
 import { EngagementService } from './engagement.service.js';
 import { CONTACT_STATES, audienceFilter, contactColumns, gate, type GateRow } from './gate.js';
 import { isBirthday, localDate, nextSendTime } from './schedule.js';
-import { winBackDraft } from './win-back-drafts.js';
+import { isPlainWinBack, winBackDraft } from './win-back-drafts.js';
 import { MailSender, type MailActor } from './mail-sender.js';
 import { randomUUID } from 'node:crypto';
 
@@ -484,6 +484,9 @@ export class AutomationService {
               templateId: messageTemplateVersions.templateId,
               version: messageTemplateVersions.version,
               status: messageTemplateVersions.status,
+              subject: messageTemplateVersions.subject,
+              bodyHtml: messageTemplateVersions.bodyHtml,
+              bodyText: messageTemplateVersions.bodyText,
             })
             .from(messageTemplateVersions)
             .where(inArray(messageTemplateVersions.templateId, templates.map((t) => t.id)))
@@ -503,6 +506,7 @@ export class AutomationService {
             template: t ? { id: t.id, name: t.name } : null,
             approved: ok ? { versionId: ok.id, version: ok.version } : null,
             latestStatus: mine[0]?.status ?? null,
+            plainDesign: !!mine[0] && isPlainWinBack(s.atDays, mine[0]),
           };
         }),
       });
@@ -511,23 +515,33 @@ export class AutomationService {
   }
 
   /**
-   * One click: drafts the panel's missing win-back mailers (re-engagement templates with ready copy and the
-   * unsubscribe and preference links). Drafts only: an admin edits them on Messages and a second admin approves them.
+   * One click: drafts the panel's missing win-back mailers (re-engagement templates with ready copy in the panel's own
+   * design and the unsubscribe and preference links). A template still in MADP's old plain design, with its words
+   * unchanged, gets a new draft version in the panel's design; its older versions stay as they are. Drafts only: an
+   * admin edits them on Messages and a second admin approves them.
    */
   async draftWinBack(mode: DataMode, panel: PanelCode, actor: Actor) {
     const [status] = await this.winBack(mode, [panel]);
     const created: string[] = [];
+    const redesigned: string[] = [];
     for (const s of WIN_BACK_STEPS) {
-      if (status!.steps.find((x) => x.key === s.key)?.template) continue;
+      const draft = { language: 'en', ...winBackDraft(s.atDays, panel) };
+      const now = status!.steps.find((x) => x.key === s.key);
+      if (now?.template) {
+        if (!now.plainDesign) continue;
+        await this.engagement.addVersion(now.template.id, draft, actor);
+        redesigned.push(s.key);
+        continue;
+      }
       const t = await this.engagement.createTemplate(
         { panel, key: s.key, name: `Win-back day ${s.atDays}: ${s.label}`, kind: 'reengagement' },
         actor,
       );
-      await this.engagement.addVersion(t.id, { language: 'en', ...winBackDraft(s.atDays) }, actor);
+      await this.engagement.addVersion(t.id, draft, actor);
       created.push(s.key);
     }
-    await this.log(actor, 'automation.win_back_drafted', 'panel', panel, { created });
-    return { panel, created };
+    await this.log(actor, 'automation.win_back_drafted', 'panel', panel, { created, redesigned });
+    return { panel, created, redesigned };
   }
 
   /** Sets up the win-back journey from the three approved templates and sends it to a second admin for review. */
