@@ -629,6 +629,72 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'SampConnect keeps the books, the files and the readers’ notes; MADP is the only place they are managed from. Every change is in the library’s history and in the audit log.',
     how: ['Search a title or an action. Nothing here can be changed or deleted.'],
   },
+  '/languages': {
+    why: 'The language courses members learn from in SampConnect → My Library, at a glance: what there is, what waits for you and which languages are asked for.',
+    where:
+      'SampConnect keeps the courses, the voices and what members learned; MADP is the only place they are managed from. Every change is in the history and in the audit log.',
+    how: [
+      'A prepared course loads as drafts. It was written with the help of AI, so somebody who knows the language checks it first.',
+      'The way to members: draft, check, approved, published. The one who approves can’t publish.',
+      'Leave “Check speech with the browser” off unless you want it: in Chrome the voice of the member goes to Google.',
+    ],
+  },
+  '/languages/list': {
+    why: 'Which languages can be learned or asked for. A new one needs no developer.',
+    where:
+      'SampConnect keeps the courses, the voices and what members learned; MADP is the only place they are managed from. Every change is in the history and in the audit log.',
+    how: [
+      'Add a language with its code, its own name and its letters.',
+      'Members can start it once it has a published course; until then they can ask for it.',
+      'Hide a language to take it away from everybody. What they learned is kept.',
+    ],
+  },
+  '/languages/content': {
+    why: 'Every course, lesson, word, sentence, grammar topic, conversation, reading and translation, to add, change and publish.',
+    where:
+      'SampConnect keeps the courses, the voices and what members learned; MADP is the only place they are managed from. Every change is in the history and in the audit log.',
+    how: [
+      'Choose a language and a lesson to see the lesson with everything it teaches.',
+      'The same meaning has the same key in every language. That is why each language can be learned from any other.',
+      'A published entry that you change stays as it was for members until the change is checked and published.',
+      'Publishing a lesson takes along the approved words and sentences it teaches.',
+    ],
+  },
+  '/languages/review': {
+    why: 'For teachers and native speakers: say whether each entry and each voice is right, before a member learns it.',
+    where:
+      'SampConnect keeps the courses, the voices and what members learned; MADP is the only place they are managed from. Every change is in the history and in the audit log.',
+    how: [
+      'Give a teacher only the right “Language Universe checking” in Users; the rest of MADP stays closed for them.',
+      'Choose the language and a lesson, open an entry or tick many, and approve them, or send them back with what is wrong.',
+      '“No recording” shows words and sentences without an approved voice.',
+    ],
+  },
+  '/languages/files': {
+    why: 'A whole course as one file, or a sheet of words and sentences, in and out.',
+    where:
+      'SampConnect keeps the courses, the voices and what members learned; MADP is the only place they are managed from. Every change is in the history and in the audit log.',
+    how: [
+      'Choose the file and look what it would change. Only then import it; everything arrives as drafts.',
+      'An entry that is refused is named with the reason, and the others still come in.',
+      'An export waits for a second admin, like every download.',
+    ],
+  },
+  '/languages/reports': {
+    why: 'What learners say is wrong in a lesson.',
+    where:
+      'SampConnect keeps the courses, the voices and what members learned; MADP is the only place they are managed from. Every change is in the history and in the audit log.',
+    how: [
+      'Open the entry, correct it and send it to the check.',
+      'Settle the report with a short note for the team.',
+    ],
+  },
+  '/languages/history': {
+    why: 'Who did what with the courses, and when.',
+    where:
+      'SampConnect keeps the courses, the voices and what members learned; MADP is the only place they are managed from. Every change is in the history and in the audit log.',
+    how: ['Choose a language to see only its changes. Nothing here can be changed or deleted.'],
+  },
   '/connect-support': {
     why: 'Every member has a chat with their panel’s support team in SampConnect: “T2O Support Team”, “MFR Support Team” or “MHO Support Team”. All questions arrive here, in one place.',
     where:

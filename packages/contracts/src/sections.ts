@@ -751,6 +751,58 @@ const DEFS = [
     actions: { view: ['library.read'] },
   },
   {
+    key: 'language_universe',
+    group: 'SampConnect',
+    label: 'Language Universe courses',
+    paths: ['/languages'],
+    scope: 'all',
+    actions: {
+      view: ['languages.read'],
+      create: ['languages.manage'],
+      edit: ['languages.manage'],
+      delete: ['languages.manage'],
+      // Manage is publish, take off, load a prepared course and the switches.
+      manage: ['languages.manage'],
+    },
+  },
+  {
+    // For somebody who knows the language: says whether an entry or a voice is right, and nothing else.
+    key: 'language_review',
+    group: 'SampConnect',
+    label: 'Language Universe checking',
+    paths: ['/languages/review'],
+    scope: 'all',
+    actions: { view: ['languages.read'], manage: ['languages.manage'] },
+  },
+  {
+    key: 'language_files',
+    group: 'SampConnect',
+    label: 'Language Universe import & export',
+    paths: ['/languages/files'],
+    scope: 'all',
+    actions: {
+      view: ['languages.read'],
+      create: ['languages.manage'],
+      export: ['export.read', 'languages.read'],
+    },
+  },
+  {
+    key: 'language_reports',
+    group: 'SampConnect',
+    label: 'Language Universe reports',
+    paths: ['/languages/reports'],
+    scope: 'all',
+    actions: { view: ['languages.read'], manage: ['languages.manage'] },
+  },
+  {
+    key: 'language_history',
+    group: 'SampConnect',
+    label: 'Language Universe history',
+    paths: ['/languages/history'],
+    scope: 'all',
+    actions: { view: ['languages.read'] },
+  },
+  {
     key: 'benefits',
     group: 'SampConnect',
     label: 'Rewards & benefits: numbers',

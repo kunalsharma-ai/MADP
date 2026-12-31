@@ -30,6 +30,7 @@ export const CONNECT_SECTIONS = {
   'knowledge-hub': 'Knowledge Hub',
   'my-notes': 'My Notes',
   'discovery-hub': 'Discovery Hub',
+  'language-universe': 'Language Universe',
 } as const;
 export type ConnectSection = keyof typeof CONNECT_SECTIONS;
 export const ConnectSection = z.enum(Object.keys(CONNECT_SECTIONS) as [ConnectSection, ...ConnectSection[]]);

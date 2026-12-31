@@ -27,6 +27,8 @@ function route(b: Body): { path: string; json?: unknown } | null {
       return /^(members|answers|questions)$/.test(String(rest.kind))
         ? { path: `/networks/template/${String(rest.kind)}` }
         : null;
+    case 'languages':
+      return { path: '/languages/export', json: rest };
     case 'audit':
       return { path: `/audit/export?${new URLSearchParams(String(rest.query ?? ''))}` };
     case 'report': {
