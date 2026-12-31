@@ -753,8 +753,8 @@ describe('Connect, run from MADP', () => {
       .id as string;
     for (const [panel, member] of Object.entries(accounts)) {
       await sql.query(
-        `insert into source_identity (data_mode, panel, source_member_id, master_person_id, source_category, email_enc, phone_enc, first_name_enc, last_name_enc, date_of_birth_enc, source_active, country, state, city, photo_path_enc)
-         values ('live', $1, $2, $3, 'x', $4, $5, $6, $7, $8, $9, $11, 'IN-MH', 'Pune', $10)`,
+        `insert into source_identity (data_mode, panel, source_member_id, master_person_id, source_category, email_enc, phone_enc, first_name_enc, last_name_enc, date_of_birth_enc, source_active, country, state, city, photo_path_enc, created_at)
+         values ('live', $1, $2, $3, 'x', $4, $5, $6, $7, $8, $9, $11, 'IN-MH', 'Pune', $10, now() - interval '1 hour' + $12 * interval '1 millisecond')`,
         [
           panel,
           member,
@@ -767,6 +767,7 @@ describe('Connect, run from MADP', () => {
           o.active ?? true,
           enc(o.photo ?? `/storage/1/images/${member}.webp`),
           o.country === undefined ? 'in' : o.country,
+          n, // two accounts made in one millisecond have no first one
         ],
       );
       if (o.category !== null)
