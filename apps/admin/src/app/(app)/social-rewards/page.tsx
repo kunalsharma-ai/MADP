@@ -7,6 +7,7 @@ import { panelName } from '@/lib/panel-names';
 import { ACTIVITY, PLATFORM, STATUS } from '@/lib/social-rewards';
 import { segmentName } from '@/lib/segment-names';
 import { DownloadMenu } from '@/components/files';
+import { PostLink } from '@/components/post-link';
 import { SocialFollowShot } from '@/components/social-follow-shot';
 import {
   Badge,
@@ -222,12 +223,12 @@ export default async function SocialRewardsPage({
                             />
                           ) : null}
                           {x.url ? (
-                            <span>
-                              Link{' '}
+                            <div className="flex flex-col items-start gap-1">
+                              <PostLink url={x.url} />
                               {x.link ? (
                                 <Badge tone={LINK[x.link.state].tone}>{LINK[x.link.state].text}</Badge>
                               ) : null}
-                            </span>
+                            </div>
                           ) : null}
                         </div>
                       </td>
@@ -350,14 +351,7 @@ function Detail({
           {d.url ? (
             <div>
               <p className="text-[11px] uppercase tracking-wide text-fg-3">Link</p>
-              <a
-                className="break-all text-accent hover:underline"
-                href={d.url}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-              >
-                {d.url}
-              </a>
+              <PostLink url={d.url} full />
               <div className="mt-1 flex items-center gap-2">
                 {d.link ? (
                   <span className="text-[12px] text-fg-3">
