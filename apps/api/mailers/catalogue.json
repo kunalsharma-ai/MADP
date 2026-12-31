@@ -1747,14 +1747,14 @@
      "internal": false,
      "trigger": "Member matched to an open study",
      "subjects": [
-      "A {{ survey.time }}-minute study for you: {{ survey.name }}",
+      "A {{ survey.time }}-minute study for you",
       "{{ user.name.first }}, {{ survey.points }} pts for about {{ survey.time }} minutes",
-      "New study in your specialty: {{ survey.name }}"
+      "A new MyHealthOpinions study is open"
      ],
      "subjectsSample": [
-      "A 18-minute study for you: Heart-failure management in outpatient cardiology",
+      "A 18-minute study for you",
       "Ananya, 1,500 pts for about 18 minutes",
-      "New study in your specialty: Heart-failure management in outpatient cardiology"
+      "A new MyHealthOpinions study is open"
      ],
      "preheader": "The reward and the length are shown before you start. You can decline.",
      "cta": null,
@@ -1763,7 +1763,6 @@
      "fields": [
       "preferences_url",
       "survey.link",
-      "survey.name",
       "survey.points",
       "survey.time",
       "unsubscribe_url",
@@ -2357,14 +2356,14 @@
      "internal": false,
      "trigger": "Member matched to an open study",
      "subjects": [
-      "A {{ survey.time }}-minute survey for you: {{ survey.name }}",
+      "A {{ survey.time }}-minute survey for you",
       "{{ user.name.first }}, {{ survey.points }} Care Points for about {{ survey.time }} minutes",
-      "New caregiver survey: {{ survey.name }}"
+      "A new MyHealthOpinions survey is open"
      ],
      "subjectsSample": [
-      "A 15-minute survey for you: Caring for a parent with dementia at home",
+      "A 15-minute survey for you",
       "Meera, 750 Care Points for about 15 minutes",
-      "New caregiver survey: Caring for a parent with dementia at home"
+      "A new MyHealthOpinions survey is open"
      ],
      "preheader": "The reward and the length are shown before you start. You can decline.",
      "cta": null,
@@ -2373,7 +2372,6 @@
      "fields": [
       "preferences_url",
       "survey.link",
-      "survey.name",
       "survey.points",
       "survey.time",
       "unsubscribe_url",
@@ -2967,14 +2965,14 @@
      "internal": false,
      "trigger": "Member matched to an open study",
      "subjects": [
-      "A {{ survey.time }}-minute survey for you: {{ survey.name }}",
+      "A {{ survey.time }}-minute survey for you",
       "{{ user.name.first }}, {{ survey.points }} points for about {{ survey.time }} minutes",
-      "New health survey: {{ survey.name }}"
+      "A new MyHealthOpinions survey is open"
      ],
      "subjectsSample": [
-      "A 12-minute survey for you: Living with type 2 diabetes: daily routines",
+      "A 12-minute survey for you",
       "Rohan, 600 points for about 12 minutes",
-      "New health survey: Living with type 2 diabetes: daily routines"
+      "A new MyHealthOpinions survey is open"
      ],
      "preheader": "The reward and the length are shown before you start. You can decline.",
      "cta": null,
@@ -2983,7 +2981,6 @@
      "fields": [
       "preferences_url",
       "survey.link",
-      "survey.name",
       "survey.points",
       "survey.time",
       "unsubscribe_url",

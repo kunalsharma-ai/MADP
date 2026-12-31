@@ -340,6 +340,12 @@ describe('Supply360 survey invitations', () => {
     expect(list.body.items.map((x: { reason: string }) => x.reason)).toContain('opted_out');
     const all = await request(t.server).get('/api/v1/supply360-projects').set(as('platform_admin')).expect(200);
     expect(all.body.find((p: { projectRef: string }) => p.projectRef === ref)).toMatchObject({ clientId: client.id, panels: ['t2o'], members: 6 });
+    // The Surveys screen asks for one brand: a project shows only on the panels its members came from.
+    const of = async (panel: string) =>
+      (await request(t.server).get(`/api/v1/supply360-projects?panel=${panel}`).set(as('platform_admin')).expect(200)).body as { projectRef: string; panels: string[]; members: number }[];
+    expect((await of('t2o')).find((p) => p.projectRef === ref)).toMatchObject({ panels: ['t2o'], members: 6 });
+    expect((await of('mho')).some((p) => p.projectRef === ref)).toBe(false);
+    await request(t.server).get('/api/v1/supply360-projects?panel=../x').set(as('platform_admin')).expect(400);
     const [n] = await q<{ n: string }>(sql`select count(*) as n from audit_event where action = 'supply360.members_viewed'`);
     expect(Number(n!.n)).toBeGreaterThan(0);
 

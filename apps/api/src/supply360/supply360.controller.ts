@@ -13,6 +13,7 @@ import {
   ServiceClientDelivery,
   ServiceCountsRequest,
   Supply360MembersQuery,
+  Supply360ProjectsQuery,
   Supply360Release,
   SurveyQuestionAnswer,
 } from '@madp/contracts';
@@ -232,8 +233,8 @@ export class Supply360ProjectsController {
 
   @RequirePermissions('service_clients.manage')
   @Get()
-  projects() {
-    return this.invites.projects();
+  projects(@Query(new ZodPipe(Supply360ProjectsQuery)) q: Supply360ProjectsQuery) {
+    return this.invites.projects(undefined, q.panel);
   }
 
   @RequirePermissions('service_clients.manage', 'panellists.read')

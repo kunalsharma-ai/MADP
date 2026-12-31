@@ -45,8 +45,11 @@ export function WinBack({ panels: list, canManage }: { panels: WinBackPanel[]; c
     start(async () => {
       const r = await draftWinBackAction(panel);
       if (!r.ok) return void toast.error(r.error);
+      const redone = r.data.redesigned.length;
       toast.success(
-        r.data.created.length
+        redone
+          ? `${redone} win-back mailer${redone === 1 ? '' : 's'} now in ${panelShort(panel, panels)}’s own design, as a new draft. Send for review on Messages.`
+          : r.data.created.length
           ? `${r.data.created.length} win-back mailer draft${r.data.created.length === 1 ? '' : 's'} made for ${panelShort(panel, panels)}. Edit them on Messages and send for review.`
           : 'Those drafts already exist.',
       );
@@ -71,7 +74,7 @@ export function WinBack({ panels: list, canManage }: { panels: WinBackPanel[]; c
             why: 'Members who stop taking surveys rarely come back on their own. A friendly reminder at 30, 60 and 90 days brings many of them back, on T2O, MFR and MHO alike.',
             where: 'The counts come from each panel’s own last activity (teens left out). The journey is an ordinary Inactivity automation built from three re-engagement templates on that panel.',
             how: [
-              'Press Draft mailers. Three ready e-mails are made as drafts: “We miss you”, “New surveys are waiting” and “Last reminder”.',
+              'Press Draft mailers. Three ready e-mails are made as drafts, in that panel’s own logo and colours: “We miss you”, “New surveys are waiting” and “Last reminder”.',
               'Edit them on Messages if you like, send each for review, and a second admin approves them.',
               'Press Set up. The journey goes to a second admin, who approves it before it turns on. Nothing is sent while sending is off.',
             ],
@@ -84,6 +87,7 @@ export function WinBack({ panels: list, canManage }: { panels: WinBackPanel[]; c
           const s = state(p);
           const [a, b] = PANEL_TONES[p.panel] ?? ['#fbbf24', '#ea580c'];
           const notDrafted = p.steps.filter((x) => !x.template).length;
+          const plain = p.steps.filter((x) => x.plainDesign).length;
           const notApproved = p.steps.filter((x) => !x.approved).length;
           return (
             <div key={p.panel} className="relative overflow-hidden rounded-2xl border border-border p-4">
@@ -141,6 +145,17 @@ export function WinBack({ panels: list, canManage }: { panels: WinBackPanel[]; c
                 ))}
               </ol>
 
+              {canManage && plain ? (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => draft(p.panel)}
+                  title="Makes a new draft with this panel’s logo and colours. The words stay the same, and a second admin approves it."
+                  className="relative mt-3 inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-1.5 text-[12px] font-semibold text-fg shadow-sm transition hover:-translate-y-px disabled:opacity-60"
+                >
+                  <Sparkles className="size-3.5" aria-hidden /> Use {panelShort(p.panel, panels)}’s own design ({plain})
+                </button>
+              ) : null}
               {canManage && !p.automation ? (
                 <div className="relative mt-3 flex flex-wrap gap-2">
                   {notDrafted ? (

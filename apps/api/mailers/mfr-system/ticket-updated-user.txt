@@ -14,5 +14,5 @@ use the Support Ticket system on your account, quoting {{ reply.ticketNo }}.
 
 You are receiving this because a support ticket you opened has been updated.
 
-Frequent Research Fieldwork Solutions Pvt. Ltd.
-Mangolpur Kalan, New Delhi 110085, India
+FREQUENT RESEARCH FIELDWORK SOLUTIONS PRIVATE LIMITED
+70/1/2 Mangolpur Kalan, First Floor, West Enclave, Pitampura, Delhi 110085, India

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { api } from '@/lib/api';
+import { api, currentBrand } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, btn, fmt, input } from '@/components/ui';
 import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
@@ -12,6 +12,7 @@ import { panelSegments } from '@/lib/panel-segments';
 import type { SurveyRow } from './shared';
 import { DownloadMenu } from '@/components/files';
 import { scopeText } from '@/lib/export-scope';
+import { Supply360Surveys } from './supply360-surveys';
 import { DeleteContent } from '@/app/(app)/members/delete-tools';
 
 export const metadata: Metadata = { title: 'Surveys' };
@@ -25,6 +26,7 @@ export default async function SurveysPage({
   const qs = new URLSearchParams();
   for (const k of ['status', 'category', 'q'] as const) if (sp[k]) qs.set(k, sp[k]!);
   const paging = readPaging(sp);
+  const brand = await currentBrand();
   return (
     <>
       <PageHeader
@@ -32,6 +34,7 @@ export default async function SurveysPage({
         title="Surveys & invitations"
         description="Surveys of the brand picked at the top. Invitations are always counted in a dry run first. Inviting never sends an e-mail: members see the survey on their dashboard, and e-mail waits for the e-mail switch."
       />
+      {brand && brand !== 'all' ? <Supply360Surveys brand={brand} q={sp.q} /> : null}
       {await withPanel(async () => {
         const rows = await api<SurveyRow[]>(`/panel/surveys?${qs}`);
         const pg = slicePage(rows, paging.page, paging.size);

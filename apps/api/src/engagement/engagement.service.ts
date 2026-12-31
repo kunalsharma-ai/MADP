@@ -39,6 +39,7 @@ import {
 } from '../db/schema.js';
 import { AuditService } from '../audit/audit.service.js';
 import { lintTemplate, render } from './render.js';
+import { LEGAL_SLOT } from './win-back-drafts.js';
 import { nextSendTime } from './schedule.js';
 import { fatigueScore } from './fatigue.js';
 import { CONTACT_STATES, audienceFilter, contactColumns, gate } from './gate.js';
@@ -262,18 +263,25 @@ export class EngagementService {
     const esc = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     const logo = brand.logo ? (sendOrigin ? `${sendOrigin}${brand.logo}` : brand.logo) : null;
     const header = logo ? `<div style="padding:16px 0"><img src="${esc(logo)}" alt="${esc(brand.displayName)}" height="48"></div>` : '';
-    const footer = `<hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0 12px"><p style="font:12px/1.5 sans-serif;color:#6b7280">${
-      brand.legalFooter ? esc(brand.legalFooter) : '[legal footer not set in Brands &amp; settings]'
-    }${brand.privacyUrl ? ` · <a href="${esc(brand.privacyUrl)}">Privacy policy</a>` : ' · [privacy policy link not set]'}</p>`;
+    const legal = `${brand.legalFooter ? esc(brand.legalFooter) : '[legal footer not set in Brands &amp; settings]'}${
+      brand.privacyUrl ? ` · <a href="${esc(brand.privacyUrl)}">Privacy policy</a>` : ' · [privacy policy link not set]'
+    }`;
+    const footer = `<hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0 12px"><p style="font:12px/1.5 sans-serif;color:#6b7280">${legal}</p>`;
     const make = (values: Partial<Record<TemplatePlaceholder, string>>) => {
       const body = render(v, { panelName: brand.displayName, ...values });
       // A mailer pack carries its own logo, legal footer and privacy link. Its images point at the panels' mail asset
       // host; the preview uses the copies the admin app serves, as the mailer library does.
       if (source)
         return { ...body, html: sendOrigin ? body.html : body.html.split(source.assetHost).join(`/mailers/${source.pack}/`) };
+      // A win-back draft has the panel's design and logo in its body; only the legal line is filled in here.
+      const framed = v.bodyHtml.includes(LEGAL_SLOT);
       return {
         ...body,
-        html: `${header}${body.html}${footer}`,
+        html: framed
+          ? body.html
+              .replace(LEGAL_SLOT, () => legal)
+              .replaceAll('src="/mailers/', `src="${sendOrigin ?? ''}/mailers/`)
+          : `${header}${body.html}${footer}`,
         text: `${body.text}\n\n--\n${brand.legalFooter ?? '[legal footer not set]'}${brand.privacyUrl ? `\nPrivacy policy: ${brand.privacyUrl}` : ''}`,
       };
     };

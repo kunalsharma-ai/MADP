@@ -432,7 +432,7 @@ export async function decideInsightAction(id: string, decision: 'accepted' | 'di
 /** Drafts a panel's three win-back mailers (30, 60 and 90 days quiet) for review on Messages. */
 export async function draftWinBackAction(panel: string) {
   return attempt(async () => {
-    const r = await api<{ panel: string; created: string[] }>('/communications/automations/win-back/drafts', {
+    const r = await api<{ panel: string; created: string[]; redesigned: string[] }>('/communications/automations/win-back/drafts', {
       method: 'POST',
       json: { panel },
     });

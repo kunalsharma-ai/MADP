@@ -1,10 +1,10 @@
-{{ survey.name }}
+A new survey is open for you
 
 {{ user.name.first }},
 
 WHAT THIS EMAIL IS ABOUT
 A caregiver survey is open for you.
-{{ survey.name }} — the brief is below in full. Places close as soon as
+The brief is below in full. Places close as soon as
 the quota fills, so this one is worth opening today.
   - Reward: {{ survey.points }} Care Points
   - Time: About {{ survey.time }} minutes
@@ -16,7 +16,7 @@ below.
 THE BRIEF
   Reward          {{ survey.points }} Care Points
   Estimated time  {{ survey.time }} minutes
-  Topic           {{ survey.name }}
+  Topic           Shown when you open the survey
   Device          Phone, tablet or computer
 
 START THE SURVEY
@@ -39,5 +39,5 @@ The MyHealthOpinions Caregivers team
 You are receiving this because you are a member of the MyHealthOpinions
 Caregivers panel matched to this study.
 
-Frequent Research Fieldwork Solutions Pvt. Ltd.
-Mangolpur Kalan, New Delhi 110085, India
+FREQUENT RESEARCH FIELDWORK SOLUTIONS PRIVATE LIMITED
+70/1/2 Mangolpur Kalan, First Floor, West Enclave, Pitampura, Delhi 110085, India

@@ -4,6 +4,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { Database } from '../src/db/database.js';
+import { EngagementService } from '../src/engagement/engagement.service.js';
+import { winBackDraft } from '../src/engagement/win-back-drafts.js';
 import { startTestApp } from './helpers.js';
 
 /**
@@ -51,7 +53,7 @@ const get = async (who = 'super_admin') =>
     inactive: Record<string, number> | null;
     since: Record<string, string>;
     automation: { status: string; versionStatus: string | null } | null;
-    steps: { atDays: number; key: string; template: { id: string } | null; approved: { versionId: string } | null; latestStatus: string | null }[];
+    steps: { atDays: number; key: string; plainDesign: boolean; template: { id: string } | null; approved: { versionId: string } | null; latestStatus: string | null }[];
   }[];
 
 describe('win-back journey', () => {
@@ -94,6 +96,15 @@ describe('win-back journey', () => {
         const tpl = (versions.items ?? versions).find((x: { id: string }) => x.id === s.template!.id);
         const vId = (tpl.versions ?? [])[0]?.id;
         expect(vId, JSON.stringify(tpl)).toBeTruthy();
+        // each panel's own logo and picture, with the legal footer from Brands & settings filled in once
+        const shown = (await request(t.server).get(`/api/v1/communications/template-versions/${vId}/preview`).set(as('data_steward')).expect(200)).body.html as string;
+        expect(shown).toContain({ t2o: '/mailers/t2o/brand/', mfr: '/mailers/mfr-system/brand/', mho: '/mailers/mho-patient/brand/' }[code]!);
+        expect(shown).not.toContain(`/brands/${code}.png`);
+        expect(shown).not.toContain('madp:legal-footer');
+        expect(shown.split('Pitampura')).toHaveLength(2);
+        const mail = await t.app.get(EngagementService).compose(vId, {}, 'https://madp.example.invalid');
+        expect(mail.html).toContain('src="https://madp.example.invalid/mailers/');
+        expect(mail.html).not.toContain('src="/');
         await request(t.server).post(`/api/v1/communications/template-versions/${vId}/submit`).set(as('data_steward')).expect(200);
         await request(t.server).post(`/api/v1/communications/template-versions/${vId}/review`).set(as('privacy_officer')).send({ decision: 'approve' }).expect(200);
       }
@@ -114,6 +125,25 @@ describe('win-back journey', () => {
       await t.app.get(Database).db.execute<{ n: number }>(sql`select count(*)::int as n from audit_event where action = 'automation.win_back_drafted'`)
     ).rows[0]!.n;
     expect(audit).toBe(6);
+  });
+
+  it('gives a mailer still in the old plain design a new draft in the panel design, and leaves reworded ones alone', async () => {
+    const day = async (n: number) => (await get()).find((p) => p.panel === 't2o')!.steps.find((s) => s.atDays === n)!;
+    const { subject, bodyText } = winBackDraft(30, 't2o');
+    const [title, , first, , second] = bodyText.split('\n');
+    const old = { language: 'en', subject, bodyText, bodyHtml: `<td style="background:#4f46e5;color:#ffffff;padding:20px 28px">{{panelName}}</td><h1>${title}</h1><p>${first}</p><p>${second}</p><a>Check my profile</a>` };
+    const add = async (n: number, body: object) =>
+      request(t.server).post(`/api/v1/communications/templates/${(await day(n)).template!.id}/versions`).set(as('data_steward')).send(body).expect(201);
+    await add(30, old);
+    await add(60, { ...old, subject: 'Our own words' });
+    expect((await day(30)).plainDesign).toBe(true);
+    expect((await day(60)).plainDesign).toBe(false);
+    const draft = () => request(t.server).post('/api/v1/communications/automations/win-back/drafts').set(as('data_steward')).send({ panel: 't2o' }).expect(201);
+    expect((await draft()).body).toMatchObject({ created: [], redesigned: ['win-back-30'] });
+    expect(await day(30)).toMatchObject({ plainDesign: false, latestStatus: 'draft' });
+    // the approved version the journey uses is untouched
+    expect((await day(30)).approved).toBeTruthy();
+    expect((await draft()).body.redesigned).toEqual([]);
   });
 
   it('needs communications.manage to draft or set up', async () => {

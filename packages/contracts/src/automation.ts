@@ -180,5 +180,7 @@ export interface WinBackPanel {
     approved: { versionId: string; version: number } | null;
     /** Its newest version's status (draft, in_review, approved, ...). */
     latestStatus: string | null;
+    /** Its newest version still has MADP's old plain design with the ready words, so it can take the panel's design. */
+    plainDesign: boolean;
   }[];
 }
