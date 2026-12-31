@@ -22,6 +22,7 @@ import {
   LuAudioAdd,
   LuAudioCheck,
   LuAudioId,
+  LuBetaBody,
   LuCheckBody,
   LuCode,
   LuEntriesQuery,
@@ -127,6 +128,52 @@ export class LanguagesController {
   async prepared(@Param('code', Code) code: string, @CurrentPrincipal() p: Principal, @Req() req: Request) {
     const r = await this.lu.prepared(p.id, code);
     await this.log(req, 'prepared', code, { metadata: { added: r.added, wrong: r.wrong.length } });
+    return r;
+  }
+
+  /** Shows a course before it is checked, with the label Beta, or hides what is not checked. */
+  @RequirePermissions('languages.manage')
+  @Put('list/:code/beta')
+  async beta(
+    @Param('code', Code) code: string,
+    @Body(new ZodPipe(LuBetaBody)) { on }: z.infer<typeof LuBetaBody>,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    const r = await this.lu.beta(p.id, code, on);
+    await this.log(req, on ? 'beta_on' : 'beta_off', code, {});
+    return r;
+  }
+
+  // Everything of a language that is ready for the step. Three routes, because they are three rights.
+
+  @RequirePermissions('languages.manage')
+  @Post('list/:code/submit')
+  @HttpCode(200)
+  submitAll(@Param('code', Code) code: string, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+    return this.whole(req, p, code, 'review', 'submit');
+  }
+  @RequirePermissions('languages.manage')
+  @Post('list/:code/check')
+  @HttpCode(200)
+  checkAll(@Param('code', Code) code: string, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+    return this.whole(req, p, code, 'approved', 'approve');
+  }
+  @RequirePermissions('languages.manage')
+  @Post('list/:code/publish')
+  @HttpCode(200)
+  publishAll(@Param('code', Code) code: string, @CurrentPrincipal() p: Principal, @Req() req: Request) {
+    return this.whole(req, p, code, 'published', 'publish');
+  }
+  private async whole(
+    req: Request,
+    p: Principal,
+    code: string,
+    to: 'review' | 'approved' | 'published',
+    action: string,
+  ) {
+    const r = await this.lu.whole(p.id, code, to);
+    await this.log(req, action, code, { metadata: { all: true, done: r.done, left: r.left.length } });
     return r;
   }
 

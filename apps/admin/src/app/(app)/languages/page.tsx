@@ -3,15 +3,21 @@ import Link from 'next/link';
 import { LU_KINDS, type LuDeskLanguage, type LuKind } from '@madp/contracts';
 import { Card, CardHeader, PageHeader, Stat, Table, btn, fmt } from '@/components/ui';
 import { EYEBROW, canIn, loadDesk } from './load';
-import { Prepared, Switches } from './overview';
+import { Beta, CourseSteps, Prepared, Switches } from './overview';
 
 export const metadata: Metadata = { title: 'Language Universe' };
 
 export default async function LanguageUniversePage() {
-  const [d, can] = await Promise.all([loadDesk(), canIn('language_universe')]);
+  const [d, can, check] = await Promise.all([
+    loadDesk(),
+    canIn('language_universe'),
+    canIn('language_review'),
+  ]);
   const sum = (f: (l: LuDeskLanguage) => number) => d.languages.reduce((n, l) => n + f(l), 0);
   const withCourse = d.languages.filter((l) => Object.values(l.kinds).some(Boolean));
   const ready = d.languages.filter((l) => l.prepared);
+  const steps = d.languages.filter((l) => l.beta || l.prepared || Object.values(l.kinds).some(Boolean));
+  const rights = { write: can.create || can.edit, check: check.manage, publish: can.manage };
   const wanted = d.languages.filter((l) => l.votes && !l.counts.live).sort((a, b) => b.votes - a.votes);
   const todo: [number, string, string][] = [
     [sum((l) => l.counts.review), 'waiting for a check', '/languages/review'],
@@ -24,7 +30,7 @@ export default async function LanguageUniversePage() {
       <PageHeader
         eyebrow={EYEBROW}
         title="Language Universe"
-        description="The language courses in SampConnect’s My Library. Members see only what was checked and published."
+        description="The language courses in SampConnect’s My Library. Members see what was checked and published, and what you open as Beta."
         actions={
           <Link href="/languages/content" className={btn.primary}>
             Lessons & words
@@ -35,7 +41,7 @@ export default async function LanguageUniversePage() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat
             label="Languages members can learn"
-            value={fmt(d.languages.filter((l) => l.counts.live && !l.hidden).length)}
+            value={fmt(d.languages.filter((l) => (l.counts.live || l.beta) && !l.hidden).length)}
             tone="teal"
           />{' '}
           {/* prettier-ignore */}
@@ -66,11 +72,34 @@ export default async function LanguageUniversePage() {
           <Card>
             <CardHeader
               title="Prepared courses"
-              hint="Written with the help of AI and not checked by a speaker yet. They load as drafts, so members see nothing."
+              hint="Written with the help of AI and not checked by a speaker yet. They load as drafts, to be checked."
             />
             <ul className="grid gap-2 px-5 py-4 text-[13px] sm:grid-cols-2">
               {ready.map((l) => (
                 <Prepared key={l.code} code={l.code} name={l.name} n={l.prepared} can={can.manage} />
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+        {steps.length ? (
+          <Card>
+            <CardHeader
+              title="Open to members"
+              hint="Beta shows a course before it is checked; SampConnect tells members so. The label goes when everything is published. Whoever approves can’t publish it too."
+            />
+            <ul className="divide-y divide-border text-[13px]">
+              {steps.map((l) => (
+                <li key={l.code} className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4">
+                  <b className="w-28">{l.name}</b>
+                  <span className="flex items-center gap-2">
+                    <Beta code={l.code} name={l.name} on={!!l.beta} can={can.manage} /> Beta
+                  </span>
+                  <span className="min-w-40 flex-1 text-fg-3">
+                    {fmt(l.counts.live)} published
+                    {l.prepared ? `, ${fmt(l.prepared)} to load for the check` : ''}
+                  </span>
+                  <CourseSteps l={l} can={rights} />
+                </li>
               ))}
             </ul>
           </Card>

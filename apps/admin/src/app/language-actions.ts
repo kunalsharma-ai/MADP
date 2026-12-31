@@ -35,6 +35,11 @@ export const saveLanguageAction = async (body: LuLanguageSave, isNew: boolean) =
   isNew ? call<LuLanguage>('POST', '/list', body) : call<LuLanguage>('PUT', `/list/${seg(body.code)}`, body);
 export const loadPreparedAction = async (code: string) =>
   call<LuImported>('POST', `/list/${seg(code)}/prepared`, {});
+export const betaAction = async (code: string, on: boolean) =>
+  call<{ ok: true }>('PUT', `/list/${seg(code)}/beta`, { on });
+/** One step for everything of a language that is ready for it. */
+export const wholeAction = async (code: string, step: 'submit' | 'check' | 'publish') =>
+  call<LuDone>('POST', `/list/${seg(code)}/${step}`, {});
 /** Without a version a new entry is made. */
 export const saveEntryAction = async (body: LuEntrySave, version?: number) =>
   version

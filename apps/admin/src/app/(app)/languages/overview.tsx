@@ -1,11 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import { toast } from 'sonner';
-import type { LuPolicy } from '@madp/contracts';
-import { loadPreparedAction, savePolicyAction } from '@/app/language-actions';
+import type { LuDeskLanguage, LuPolicy } from '@madp/contracts';
+import { betaAction, loadPreparedAction, savePolicyAction, wholeAction } from '@/app/language-actions';
 import { Toggle } from '@/components/toggle';
 import { Card, CardHeader, btn, fmt } from '@/components/ui';
 import { useDo } from '../library/lib';
+import { sayDone } from './parts';
 
 export function Prepared({ code, name, n, can }: { code: string; name: string; n: number; can: boolean }) {
   const { pending, run } = useDo();
@@ -35,6 +37,54 @@ export function Prepared({ code, name, n, can }: { code: string; name: string; n
     </li>
   );
 }
+
+/** The next step for a whole language, so nobody has to go through it page by page. */
+export function CourseSteps({
+  l,
+  can,
+}: {
+  l: Pick<LuDeskLanguage, 'code' | 'name' | 'counts'>;
+  can: { write: boolean; check: boolean; publish: boolean };
+}) {
+  const { pending, run } = useDo();
+  const [sure, setSure] = useState(false);
+  const go = (step: 'submit' | 'check' | 'publish', word: string) =>
+    run(() => wholeAction(l.code, step), sayDone(word), () => setSure(false));
+  const { draft, review, approved } = l.counts;
+  if (sure)
+    return (
+      <div role="group" aria-label={`Approve ${l.name}`} className="flex flex-wrap items-center gap-2 text-[13px]">
+        <span>Did somebody who knows {l.name} go through all {fmt(review)}?</span>
+        <button type="button" className={btn.primary} disabled={pending} onClick={() => go('check', 'approved')}>
+          {pending ? 'Working…' : 'Yes, approve all'}
+        </button>
+        <button type="button" className={btn.ghost} disabled={pending} onClick={() => setSure(false)}>
+          Cancel
+        </button>
+      </div>
+    );
+  return (
+    <div className="flex flex-wrap gap-2">
+      {can.write && draft ? <button type="button" className={btn.secondary} disabled={pending} onClick={() => go('submit', 'sent to the check')}>Send all {fmt(draft)} to the check</button> : null}
+      {can.check && review ? <button type="button" className={btn.secondary} disabled={pending} onClick={() => setSure(true)}>Approve all {fmt(review)}</button> : null}
+      {can.publish && approved ? <button type="button" className={btn.primary} disabled={pending} onClick={() => go('publish', 'published')}>Publish all {fmt(approved)}</button> : null}
+    </div>
+  );
+} // prettier-ignore
+
+/** Members see the course before it is checked; SampConnect labels it Beta. */
+export function Beta({ code, name, on, can }: { code: string; name: string; on: boolean; can: boolean }) {
+  const { pending, run } = useDo();
+  return (
+    <Toggle
+      on={on}
+      label={`Show ${name} before it is checked`}
+      pending={pending}
+      disabled={!can || pending}
+      onClick={() => run(() => betaAction(code, !on), on ? `${name}: only what is published` : `${name} is open as Beta`)}
+    />
+  );
+} // prettier-ignore
 
 const SWITCHES: { key: keyof LuPolicy; label: string; text: string }[] = [
   {

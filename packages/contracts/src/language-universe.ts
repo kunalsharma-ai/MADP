@@ -294,6 +294,8 @@ export type LuEntriesQuery = z.infer<typeof LuEntriesQuery>;
 
 const Ids = z.array(LuId).min(1).max(500);
 export const LuIdsBody = z.object({ ids: Ids }).strict();
+/** Members see a language before it is checked, with the label Beta. */
+export const LuBetaBody = z.object({ on: z.boolean() }).strict();
 /** The checker's answer: it is right, or it goes back with a word on what is wrong. */
 export const LuCheckBody = z
   .object({ ids: Ids, ok: z.boolean(), note: z.string().trim().max(500).default('') })
@@ -336,6 +338,8 @@ export interface LuDeskLanguage extends LuLanguage {
   learners: number;
   /** Entries of a course that comes with SampConnect and is not loaded yet. */
   prepared: number;
+  /** Members see it before the check, labelled. A SampConnect from before this leaves it out. */
+  beta?: boolean;
 }
 export interface LuDesk {
   policy: LuPolicy;
