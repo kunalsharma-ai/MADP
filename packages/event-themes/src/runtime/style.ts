@@ -30,6 +30,7 @@ export const CSS = `
 .evt button:focus-visible{outline:3px solid var(--evt-ink);outline-offset:2px}
 .evt-menu{position:absolute;right:8px;top:calc(50% + 26px);z-index:30;background:#fff;color:#1f2430;border-radius:14px;padding:6px;box-shadow:0 14px 34px rgba(0,0,0,.34);display:grid;width:min(280px,calc(100% - 16px));box-sizing:border-box}
 .evt-menu[hidden]{display:none}
+.evt:has(.evt-menu:not([hidden])){z-index:30}
 .evt-menu button{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 11px;border-radius:9px;font-size:13.5px;line-height:1.35}
 .evt-menu button:hover,.evt-menu button:focus-visible{background:#eef1f7}
 @keyframes evt-in{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
