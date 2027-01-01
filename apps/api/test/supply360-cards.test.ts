@@ -86,8 +86,10 @@ function call(method: 'POST' | 'DELETE', path: string, body?: unknown) {
   return body === undefined ? r : r.set('content-type', 'application/json').send(raw);
 }
 async function hold(projectRef: string, panel: string, limit: number) {
-  const m = await call('POST', '/match', { projectRef, panels: [panel], limit }).expect(200);
-  const refs = m.body.members.map((x: { ref: string }) => x.ref) as string[];
+  // Members of no other project: a member can be in several, and then the contact rules of one test reach the next.
+  const m = await call('POST', '/match', { projectRef, panels: [panel], limit: 5000 }).expect(200);
+  const used = new Set((await q<{ ref: string }>(sql`select distinct ref from reservation_member`)).map((x) => x.ref));
+  const refs = (m.body.members.map((x: { ref: string }) => x.ref) as string[]).filter((ref) => !used.has(ref)).slice(0, limit);
   const r = await call('POST', '/reservations', { projectRef, refs, expiresAt: new Date(Date.now() + 10 * 86_400_000).toISOString() }).expect(201);
   const a = await call('POST', '/invitations/authorize', { reservationId: r.body.reservationId, refs }).expect(200);
   return { reservationId: r.body.reservationId as string, ids: a.body.authorized.map((x: { invitationId: string }) => x.invitationId) as string[] };
