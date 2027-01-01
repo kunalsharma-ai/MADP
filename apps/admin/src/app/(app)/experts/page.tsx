@@ -2,7 +2,18 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate, pill } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  Table,
+  fmt,
+  fmtDate,
+  pill,
+} from '@/components/ui';
 import { Donut3D } from '@/components/dashboard/charts-kit';
 import { ExpertDecision } from '@/components/expert-decision';
 
@@ -199,7 +210,11 @@ export default async function ExpertsPage({
               {r.items.length === 0 ? (
                 <EmptyState title={status === 'requested' ? 'No one is waiting' : 'Nothing here'} />
               ) : (
-                <Table name="expert requests" graphs="graphs" head={['Member', 'Evidence', 'Asked', 'Status', '']}>
+                <Table
+                  name="expert requests"
+                  graphs="graphs"
+                  head={['Member', 'Evidence', 'Asked', 'Status', '']}
+                >
                   {r.items.map((x) => (
                     <tr key={x.id}>
                       <td className="px-5 py-2.5">

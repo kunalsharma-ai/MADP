@@ -3,7 +3,19 @@ import Link from 'next/link';
 import type { RatingItem, RatingPage } from '@madp/contracts';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, fmt, fmtDate, pill } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Pager,
+  Stat,
+  Table,
+  fmt,
+  fmtDate,
+  pill,
+} from '@/components/ui';
 import { Donut3D } from '@/components/dashboard/charts-kit';
 import { RatingDecision } from '@/components/rating-decision';
 import { Stars } from '@/components/rating-stars';
@@ -181,7 +193,7 @@ export default async function RatingsPage({
                     : null}
                 </EmptyState>
               ) : (
-                <Table head={['Member', 'Rating', 'Sent', 'Status', '']}>
+                <Table name="ratings" total={r.total} head={['Member', 'Rating', 'Sent', 'Status', '']}>
                   {r.items.map((x) => (
                     <tr key={x.id}>
                       <td className="px-5 py-2.5">

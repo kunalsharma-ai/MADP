@@ -7,19 +7,22 @@ import { LIBRARY_FORMS, LIBRARY_LICENCES, type LibraryRow } from '@madp/contract
 import { Badge, Table, fmt, fmtDate } from '@/components/ui';
 import { StateBadge, Thumb, type Can } from '../lib';
 import { MoveBar } from '../move-bar';
+import { onScreen } from '@/lib/table-view';
 
 export function BooksTable({
   rows,
+  total,
   can,
   names,
 }: {
   rows: LibraryRow[];
+  /** How many there are over all pages. */
+  total: number;
   can: Can;
   names: { langs: Record<string, string>; genres: Record<string, string> };
 }) {
   const [picked, setPicked] = useState<string[]>([]);
   const here = picked.filter((id) => rows.some((r) => r.id === id));
-  const all = rows.length > 0 && here.length === rows.length;
   const acts = can.create || can.edit || can.delete || can.manage;
   return (
     <>
@@ -36,14 +39,18 @@ export function BooksTable({
         </div>
       ) : null}
       <Table
+        name="books"
+        total={total}
+        detail={false}
+        pin={false}
         head={[
           acts ? (
             <input
               key="all"
               type="checkbox"
               aria-label="Choose every book on this page"
-              checked={all}
-              onChange={() => setPicked(all ? [] : rows.map((r) => r.id))}
+              checked={here.length > 0}
+              onChange={() => setPicked(here.length ? [] : onScreen('books', rows).map((r) => r.id))}
             />
           ) : (
             ''

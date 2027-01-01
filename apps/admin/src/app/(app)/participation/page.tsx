@@ -243,7 +243,9 @@ export default async function ParticipationPage({
             name="survey records"
             total={list.total}
             graphs="none"
-            empty={<EmptyState title="Nothing matches">Try another panel, result, date or survey name.</EmptyState>}
+            empty={
+              <EmptyState title="Nothing matches">Try another panel, result, date or survey name.</EmptyState>
+            }
             remote={{
               path: '/participation',
               params,
@@ -274,40 +276,34 @@ export default async function ParticipationPage({
             }}
             head={['When', 'Panel', 'Member', 'Survey', 'Result', 'Points', 'Length']}
           >
-              {list.items.map((r) => (
-                <tr key={r.id}>
-                  <td className="whitespace-nowrap px-5 py-2.5 text-fg-2">
-                    {fmtDate(r.endedAt ?? r.startedAt)}
-                  </td>
-                  <td className="px-5 py-2.5">
-                    <PanelChip panel={r.panel} />
-                  </td>
-                  <td className="px-5 py-2.5">
-                    <Link
-                      href={`/panellists/${r.personId}`}
-                      className="whitespace-nowrap font-mono text-[12px] text-accent hover:underline"
-                    >
-                      {r.memberRef ?? r.personId.slice(0, 8)}
-                    </Link>
-                  </td>
-                  <td className="whitespace-nowrap px-5 py-2.5">{r.surveySlug ?? '—'}</td>
-                  <td className="px-5 py-2.5">
-                    <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{statusLabel(r.status)}</Badge>
-                  </td>
-                  <td className="num px-5 py-2.5">{r.points ? `+${fmt(r.points)}` : '0'}</td>
-                  <td className="num whitespace-nowrap px-5 py-2.5 text-fg-2">
-                    {r.loi ? `${r.loi} min` : '—'}
-                  </td>
-                </tr>
-              ))}
-            </Table>
-          <Pager
-            total={list.total}
-            page={page}
-            size={SIZE}
-            path="/participation"
-            params={params}
-          />
+            {list.items.map((r) => (
+              <tr key={r.id}>
+                <td className="whitespace-nowrap px-5 py-2.5 text-fg-2">
+                  {fmtDate(r.endedAt ?? r.startedAt)}
+                </td>
+                <td className="px-5 py-2.5">
+                  <PanelChip panel={r.panel} />
+                </td>
+                <td className="px-5 py-2.5">
+                  <Link
+                    href={`/panellists/${r.personId}`}
+                    className="whitespace-nowrap font-mono text-[12px] text-accent hover:underline"
+                  >
+                    {r.memberRef ?? r.personId.slice(0, 8)}
+                  </Link>
+                </td>
+                <td className="whitespace-nowrap px-5 py-2.5">{r.surveySlug ?? '—'}</td>
+                <td className="px-5 py-2.5">
+                  <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{statusLabel(r.status)}</Badge>
+                </td>
+                <td className="num px-5 py-2.5">{r.points ? `+${fmt(r.points)}` : '0'}</td>
+                <td className="num whitespace-nowrap px-5 py-2.5 text-fg-2">
+                  {r.loi ? `${r.loi} min` : '—'}
+                </td>
+              </tr>
+            ))}
+          </Table>
+          <Pager total={list.total} page={page} size={SIZE} path="/participation" params={params} />
         </Card>
         <div className="grid content-start gap-4">
           <Card>

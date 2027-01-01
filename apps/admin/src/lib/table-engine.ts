@@ -112,7 +112,8 @@ export function passes(row: RowValues, filters: Filters, today?: string): boolea
       if (f.any.length && !f.any.includes(c.head)) return false;
     } else if (f.kind === 'num') {
       const n = num(c);
-      if (n === null || (f.min !== undefined && n < f.min) || (f.max !== undefined && n > f.max)) return false;
+      if (n === null || (f.min !== undefined && n < f.min) || (f.max !== undefined && n > f.max))
+        return false;
     } else {
       const t = time(c);
       if (t === null) return false;
@@ -148,7 +149,12 @@ const rankOf = (s: string) => {
 };
 
 /** The order of the rows, as indexes. Empty cells stay last either way; equal rows keep their order. */
-export function order(rows: readonly (RowValues | undefined)[], idx: number[], kind: ColKind, s: SortBy | null) {
+export function order(
+  rows: readonly (RowValues | undefined)[],
+  idx: number[],
+  kind: ColKind,
+  s: SortBy | null,
+) {
   if (!s) return idx;
   const key = (i: number): string | number | null => {
     const c = rows[i]?.[s.col];
@@ -157,7 +163,8 @@ export function order(rows: readonly (RowValues | undefined)[], idx: number[], k
     if (kind === 'date') return time(c);
     return c.head.toLowerCase();
   };
-  const ranked = kind === 'set' && idx.every((i) => isEmpty(rows[i]?.[s.col]) || rankOf(rows[i]![s.col]!.head) >= 0);
+  const ranked =
+    kind === 'set' && idx.every((i) => isEmpty(rows[i]?.[s.col]) || rankOf(rows[i]![s.col]!.head) >= 0);
   const keyed = idx.map((i) => {
     const k = key(i);
     return [i, ranked && typeof k === 'string' ? rankOf(k) : k] as const;
@@ -235,12 +242,16 @@ export function timeline(rows: readonly RowValues[], col: number): Bucket[] {
 export function split(rows: readonly RowValues[], col: number): { label: string; n: number }[] {
   const m = new Map<string, number>();
   for (const r of rows) if (!isEmpty(r[col])) m.set(r[col]!.head, (m.get(r[col]!.head) ?? 0) + 1);
-  return [...m].map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+  return [...m]
+    .map(([label, n]) => ({ label, n }))
+    .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
 }
 
 const pickSet = (heads: readonly string[], cols: readonly ColInfo[], want: RegExp, not: number[]) => {
-  const ok = cols.flatMap((c, i) => (c.kind === 'set' && c.options.length > 1 && !not.includes(i) ? [i] : []));
-  return ok.find((i) => want.test(heads[i]!)) ?? ok[0];
+  const ok = cols.flatMap((c, i) =>
+    c.kind === 'set' && c.options.length > 1 && !not.includes(i) ? [i] : [],
+  );
+  return ok.find((i) => want.test(heads[i]!)) ?? ok.find((i) => cols[i]!.options.length <= 8);
 };
 /** Which columns make the clearest graphs: a state, a second split and a date. */
 export function graphColumns(heads: readonly string[], cols: readonly ColInfo[]) {
@@ -257,8 +268,14 @@ export function graphColumns(heads: readonly string[], cols: readonly ColInfo[])
 
 const WORDS: [RegExp, string][] = [
   [/^(urgent|blocked|banned|failed|failure|denied|rejected|refused|error|expired|breach|lost)/i, '#e0406a'],
-  [/^(not |no\b|off\b|on hold|held|suspended|paused|pending|waiting|asked|high|warn|draft|queued|partial)/i, '#f0a429'],
-  [/^(active|live|on\b|approved|success|complete|completed|done|sent|solved|resolved|published|paid|yes|verified|open now|ready|granted|working)/i, '#12b394'],
+  [
+    /^(not |no\b|off\b|on hold|held|suspended|paused|pending|waiting|asked|high|warn|draft|queued|partial)/i,
+    '#f0a429',
+  ],
+  [
+    /^(active|live|on\b|approved|success|complete|completed|done|sent|solved|resolved|published|paid|yes|verified|open now|ready|granted|working)/i,
+    '#12b394',
+  ],
   [/^(closed|cancel|archived|withdrawn|ended|low|inactive|skipped)/i, '#94a0b8'],
   [/^(t2o|turn2)/i, 'var(--panel-t2o)'],
   [/^(mfr|myfreq)/i, 'var(--panel-mfr)'],
@@ -266,7 +283,8 @@ const WORDS: [RegExp, string][] = [
 ];
 const TINTS = ['#6366f1', '#0ea5e9', '#ec4899', '#f97316', '#14b8a6', '#a855f7', '#eab308', '#64748b'];
 /** The same word keeps the same colour on every screen. */
-export const colourOf = (label: string, i: number) => WORDS.find(([w]) => w.test(label))?.[1] ?? TINTS[i % TINTS.length]!;
+export const colourOf = (label: string, i: number) =>
+  WORDS.find(([w]) => w.test(label))?.[1] ?? TINTS[i % TINTS.length]!;
 
 /** A filter in plain words, for its chip. */
 export function describe(head: string, f: ColFilter): string {
@@ -293,7 +311,8 @@ export function soundFilters(x: unknown, cols: number): Filters {
     const f = v as Record<string, unknown> | null;
     if (!Number.isInteger(i) || i < 0 || i >= cols || !f) continue;
     const day = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
-    if (f.kind === 'set' && Array.isArray(f.any)) out[i] = { kind: 'set', any: f.any.filter((s) => typeof s === 'string') };
+    if (f.kind === 'set' && Array.isArray(f.any))
+      out[i] = { kind: 'set', any: f.any.filter((s) => typeof s === 'string') };
     else if (f.kind === 'text' && typeof f.has === 'string') out[i] = { kind: 'text', has: f.has };
     else if (f.kind === 'num')
       out[i] = {
@@ -302,7 +321,12 @@ export function soundFilters(x: unknown, cols: number): Filters {
         max: typeof f.max === 'number' ? f.max : undefined,
       };
     else if (f.kind === 'date' && day(f.from) && day(f.to))
-      out[i] = { kind: 'date', from: f.from, to: f.to, last: typeof f.last === 'number' ? f.last : undefined };
+      out[i] = {
+        kind: 'date',
+        from: f.from,
+        to: f.to,
+        last: typeof f.last === 'number' ? f.last : undefined,
+      };
   }
   return out;
 }

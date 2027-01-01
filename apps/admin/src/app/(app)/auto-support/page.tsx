@@ -111,7 +111,19 @@ export default async function AutoSupportInbox({
 }) {
   const sp = await searchParams;
   const qs = new URLSearchParams();
-  for (const k of ['view', 'panel', 'intent', 'priority', 'q', 'from', 'to', 'sort', 'dir', 'page', 'status'] as const)
+  for (const k of [
+    'view',
+    'panel',
+    'intent',
+    'priority',
+    'q',
+    'from',
+    'to',
+    'sort',
+    'dir',
+    'page',
+    'status',
+  ] as const)
     if (sp[k]) qs.set(k, sp[k]!);
   const [s, d] = await Promise.all([
     api<Summary>('/support/desk/summary'),
@@ -207,102 +219,105 @@ export default async function AutoSupportInbox({
             </Link>
           ))}
         </div>
-          <Table
-            name="tickets"
-            total={d.total}
-            graphs="none"
-            empty={
-              <EmptyState title="No tickets here">
-                Nothing matches this view. Tickets arrive once a panel&apos;s Help page sends them to MADP.
-              </EmptyState>
-            }
-            remote={{
-              path: '/auto-support',
-              params: sp,
-              sort: { by: sp.sort, dir: sp.dir },
-              search: { param: 'q', placeholder: 'Ticket number or member id' },
-              cols: {
-                0: {
-                  label: 'Priority',
-                  sort: 'ticket',
-                  desc: true,
-                  filter: {
-                    kind: 'choice',
-                    param: 'priority',
-                    options: [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `Priority ${n}` })),
-                  },
+        <Table
+          name="tickets"
+          total={d.total}
+          graphs="none"
+          empty={
+            <EmptyState title="No tickets here">
+              Nothing matches this view. Tickets arrive once a panel&apos;s Help page sends them to MADP.
+            </EmptyState>
+          }
+          remote={{
+            path: '/auto-support',
+            params: sp,
+            sort: { by: sp.sort, dir: sp.dir },
+            search: { param: 'q', placeholder: 'Ticket number or member id' },
+            cols: {
+              0: {
+                label: 'Priority',
+                sort: 'ticket',
+                desc: true,
+                filter: {
+                  kind: 'choice',
+                  param: 'priority',
+                  options: [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `Priority ${n}` })),
                 },
-                1: {
-                  sort: 'panel',
-                  filter: {
-                    kind: 'choice',
-                    param: 'panel',
-                    options: Object.entries(PANEL_LABEL).map(([value, label]) => ({ value, label })),
-                  },
-                },
-                2: { sort: 'topic', filter: { kind: 'text', param: 'intent', placeholder: 'Topic code, e.g. R1' } },
-                3: {
-                  sort: 'status',
-                  filter: {
-                    kind: 'choice',
-                    param: 'status',
-                    options: Object.keys(STATUS_TONE).map((value) => ({ value, label: words(value) })),
-                  },
-                },
-                5: { sort: 'due' },
-                6: { sort: 'updated', desc: true },
               },
-            }}
-            head={['Ticket', 'Panel', 'Topic', 'Status', 'Who', 'Reply due', 'Updated']}
-          >
-            {d.rows.map((r) => (
-              <tr key={r.id}>
-                <td className="px-5 py-3">
-                  <Link href={`/auto-support/${r.id}`} className="font-semibold text-accent hover:underline">
-                    {r.ticketNo}
-                  </Link>
-                  <div className="mt-0.5 flex flex-wrap gap-1">
-                    {r.dataMode === 'demo' ? <Badge tone="demo">DEMO</Badge> : null}
-                    {r.priority <= 2 ? (
-                      <Badge tone="danger">P{r.priority}</Badge>
-                    ) : (
-                      <Badge>P{r.priority}</Badge>
-                    )}
-                    {r.draft ? <Badge tone="warn">Draft</Badge> : null}
-                    {r.tags.includes('sensitive') ? <Badge tone="danger">Sensitive</Badge> : null}
-                  </div>
-                </td>
-                <td className="px-5 py-3 text-fg-2">{r.panel.toUpperCase()}</td>
-                <td className="max-w-[260px] px-5 py-3">
-                  <span className="font-medium">{r.intent ?? '—'}</span>{' '}
-                  <span className="text-fg-3">{[r.category, r.subCategory].filter(Boolean).join(' › ')}</span>
-                  <div className="text-[11px] text-fg-3">{r.member}</div>
-                </td>
-                <td className="px-5 py-3">
-                  <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{words(r.status)}</Badge>
-                  {r.mode === 'HUMAN' && r.handoffReason ? (
-                    <div className="mt-0.5 text-[11px] text-fg-3">{words(r.handoffReason)}</div>
-                  ) : null}
-                </td>
-                <td className="px-5 py-3 text-[12px]">
-                  {r.mode === 'AUTO' ? (
-                    <span className="inline-flex items-center gap-1 text-teal">
-                      <Bot className="size-3.5" aria-hidden /> Automatic
-                    </span>
+              1: {
+                sort: 'panel',
+                filter: {
+                  kind: 'choice',
+                  param: 'panel',
+                  options: Object.entries(PANEL_LABEL).map(([value, label]) => ({ value, label })),
+                },
+              },
+              2: {
+                sort: 'topic',
+                filter: { kind: 'text', param: 'intent', placeholder: 'Topic code, e.g. R1' },
+              },
+              3: {
+                sort: 'status',
+                filter: {
+                  kind: 'choice',
+                  param: 'status',
+                  options: Object.keys(STATUS_TONE).map((value) => ({ value, label: words(value) })),
+                },
+              },
+              5: { sort: 'due' },
+              6: { sort: 'updated', desc: true },
+            },
+          }}
+          head={['Ticket', 'Panel', 'Topic', 'Status', 'Who', 'Reply due', 'Updated']}
+        >
+          {d.rows.map((r) => (
+            <tr key={r.id}>
+              <td className="px-5 py-3">
+                <Link href={`/auto-support/${r.id}`} className="font-semibold text-accent hover:underline">
+                  {r.ticketNo}
+                </Link>
+                <div className="mt-0.5 flex flex-wrap gap-1">
+                  {r.dataMode === 'demo' ? <Badge tone="demo">DEMO</Badge> : null}
+                  {r.priority <= 2 ? (
+                    <Badge tone="danger">P{r.priority}</Badge>
                   ) : (
-                    <span className="text-fg-2">{r.assigned ?? 'Unassigned'}</span>
+                    <Badge>P{r.priority}</Badge>
                   )}
-                  {r.lockedBy ? <div className="text-[11px] text-warn">Open by {r.lockedBy}</div> : null}
-                </td>
-                <td
-                  className={`px-5 py-3 text-[12px] ${r.slaBreached ? 'font-semibold text-danger' : 'text-fg-2'}`}
-                >
-                  {r.slaDueAt ? fmtDate(r.slaDueAt) : '—'}
-                </td>
-                <td className="px-5 py-3 text-[12px] text-fg-3">{fmtDate(r.updatedAt)}</td>
-              </tr>
-            ))}
-          </Table>
+                  {r.draft ? <Badge tone="warn">Draft</Badge> : null}
+                  {r.tags.includes('sensitive') ? <Badge tone="danger">Sensitive</Badge> : null}
+                </div>
+              </td>
+              <td className="px-5 py-3 text-fg-2">{r.panel.toUpperCase()}</td>
+              <td className="max-w-[260px] px-5 py-3">
+                <span className="font-medium">{r.intent ?? '—'}</span>{' '}
+                <span className="text-fg-3">{[r.category, r.subCategory].filter(Boolean).join(' › ')}</span>
+                <div className="text-[11px] text-fg-3">{r.member}</div>
+              </td>
+              <td className="px-5 py-3">
+                <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{words(r.status)}</Badge>
+                {r.mode === 'HUMAN' && r.handoffReason ? (
+                  <div className="mt-0.5 text-[11px] text-fg-3">{words(r.handoffReason)}</div>
+                ) : null}
+              </td>
+              <td className="px-5 py-3 text-[12px]">
+                {r.mode === 'AUTO' ? (
+                  <span className="inline-flex items-center gap-1 text-teal">
+                    <Bot className="size-3.5" aria-hidden /> Automatic
+                  </span>
+                ) : (
+                  <span className="text-fg-2">{r.assigned ?? 'Unassigned'}</span>
+                )}
+                {r.lockedBy ? <div className="text-[11px] text-warn">Open by {r.lockedBy}</div> : null}
+              </td>
+              <td
+                className={`px-5 py-3 text-[12px] ${r.slaBreached ? 'font-semibold text-danger' : 'text-fg-2'}`}
+              >
+                {r.slaDueAt ? fmtDate(r.slaDueAt) : '—'}
+              </td>
+              <td className="px-5 py-3 text-[12px] text-fg-3">{fmtDate(r.updatedAt)}</td>
+            </tr>
+          ))}
+        </Table>
         <div className="px-5 py-3">
           <Pager total={d.total} page={d.page} size={d.pageSize} path="/auto-support" params={sp} />
         </div>

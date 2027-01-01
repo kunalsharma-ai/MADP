@@ -100,7 +100,7 @@ export interface TableProps {
   /** Shown in place of rows when there are none. A remote list keeps its filters in sight then. */
   empty?: ReactNode;
   /** Number cards and graphs above the rows. Default: graphs for a named list. */
-  graphs?: 'all' | 'graphs' | 'none';
+  graphs?: 'all' | 'cards' | 'graphs' | 'none';
   /** A click on a row opens it in the side panel. Default: on for a named list. */
   detail?: boolean;
   /** Search, filter and sort tools. Default: on when the table has enough rows to need them. */
@@ -115,7 +115,16 @@ export interface TableProps {
 
 /** What a cell shows, as text. Buttons count only when they are all there is (a status badge that explains itself). */
 function readCell(td: HTMLElement): CellValue {
-  const raw = td.dataset.v ?? td.querySelector<HTMLElement>('[data-v]')?.dataset.v ?? td.querySelector('time')?.dateTime;
+  const raw =
+    td.dataset.v ??
+    td.querySelector<HTMLElement>('[data-v]')?.dataset.v ??
+    td.querySelector('time')?.dateTime;
+  // The screen says what the cell is about (a status with a picker under it).
+  if (td.dataset.t)
+    return {
+      head: td.dataset.t,
+      full: `${td.dataset.t} ${td.querySelector('select')?.selectedOptions[0]?.textContent ?? ''}`,
+    };
   const sel = td.querySelector('select');
   if (sel) {
     const label = sel.selectedOptions[0]?.textContent?.trim() ?? '';
@@ -130,7 +139,8 @@ function readCell(td: HTMLElement): CellValue {
           const t = c.textContent!.replace(/\s+/g, ' ').trim();
           if (t) out.push(t);
         } else if (c instanceof HTMLElement) {
-          if (c.hidden || c.classList.contains('sr-only') || c.getAttribute('aria-hidden') === 'true') continue;
+          if (c.hidden || c.classList.contains('sr-only') || c.getAttribute('aria-hidden') === 'true')
+            continue;
           if (!buttons && (c.tagName === 'BUTTON' || c.getAttribute('role') === 'dialog')) continue;
           walk(c);
         }
@@ -153,7 +163,11 @@ const sameRows = (a: Map<string, RowValues>, b: Map<string, RowValues>) =>
   a.size === b.size &&
   [...b].every(([k, r]) => {
     const o = a.get(k);
-    return !!o && o.length === r.length && o.every((c, i) => c.full === r[i]!.full && c.head === r[i]!.head && c.raw === r[i]!.raw);
+    return (
+      !!o &&
+      o.length === r.length &&
+      o.every((c, i) => c.full === r[i]!.full && c.head === r[i]!.head && c.raw === r[i]!.raw)
+    );
   });
 
 /** Rows out of mapped lists and fragments, each with a stable key. */
@@ -311,6 +325,18 @@ export function DataTable(p: TableProps) {
       cells.forEach((td, c) => {
         const kind = cols[c]?.kind ?? 'none';
         if (td.dataset.k !== kind) td.dataset.k = kind;
+        // On a phone card these take the whole width: the name, long text and rows of buttons.
+        const text = next.get(keys[i]!)![c]!;
+        const main = c === 0 || (c === 1 && !!next.get(keys[i]!)![0]!.control);
+        const wide = main
+          ? 'main'
+          : kind === 'none' || text.full.length > 22 || /@|\*\*/.test(text.full)
+            ? 'long'
+            : '';
+        if ((td.dataset.w ?? '') !== wide) {
+          if (wide) td.dataset.w = wide;
+          else delete td.dataset.w;
+        }
         const label = texts[c] ?? '';
         if (label ? td.dataset.l !== label : td.dataset.l !== undefined) {
           if (label) td.dataset.l = label;
@@ -366,12 +392,19 @@ export function DataTable(p: TableProps) {
       return go({ [sortBy]: r.sort, [sortDir]: dir });
     }
     const first = firstDir(cols[c]!.kind);
-    setSort((s) => (s?.col !== c ? { col: c, dir: first } : s.dir === first ? { col: c, dir: first === 1 ? -1 : 1 } : null));
+    setSort((s) =>
+      s?.col !== c ? { col: c, dir: first } : s.dir === first ? { col: c, dir: first === 1 ? -1 : 1 } : null,
+    );
     setPage(1);
     top();
   };
   const sortOf = (c: number): 1 | -1 | 0 => {
-    if (remote) return remote.cols[c]?.sort && remote.sort?.by === remote.cols[c]!.sort ? (remote.sort?.dir === 'asc' ? 1 : -1) : 0;
+    if (remote)
+      return remote.cols[c]?.sort && remote.sort?.by === remote.cols[c]!.sort
+        ? remote.sort?.dir === 'asc'
+          ? 1
+          : -1
+        : 0;
     return sort?.col === c ? sort.dir : 0;
   };
   const canSort = (c: number) =>
@@ -382,7 +415,8 @@ export function DataTable(p: TableProps) {
     const f = remote?.cols[c]?.filter;
     if (!f) return null;
     const v = remote!.params;
-    if (f.kind === 'choice') return f.options.find((o) => o.value === v[f.param])?.label ?? (v[f.param] || null);
+    if (f.kind === 'choice')
+      return f.options.find((o) => o.value === v[f.param])?.label ?? (v[f.param] || null);
     if (f.kind === 'text') return v[f.param] || null;
     const [a, b] = f.kind === 'num' ? [v[f.min], v[f.max]] : [v[f.from], v[f.to]];
     return a || b ? (a && b ? (a === b ? a : `${a} to ${b}`) : a ? `from ${a}` : `up to ${b}`) : null;
@@ -390,7 +424,9 @@ export function DataTable(p: TableProps) {
   const remoteClear = (c: number): Record<string, undefined> => {
     const f = remote!.cols[c]!.filter!;
     if (f.kind === 'choice' || f.kind === 'text') return { [f.param]: undefined };
-    return f.kind === 'num' ? { [f.min]: undefined, [f.max]: undefined } : { [f.from]: undefined, [f.to]: undefined };
+    return f.kind === 'num'
+      ? { [f.min]: undefined, [f.max]: undefined }
+      : { [f.from]: undefined, [f.to]: undefined };
   };
   const filterOn = (c: number) => (remote ? !!remoteOn(c) : !!filters[c]);
   const dateCol = remote
@@ -402,7 +438,11 @@ export function DataTable(p: TableProps) {
     ? Object.keys(remote.cols)
         .map(Number)
         .filter((c) => remoteOn(c))
-        .map((c) => ({ key: c, text: `${remote.cols[c]!.label ?? labels[c] ?? ''}: ${remoteOn(c)}`, off: () => go(remoteClear(c)) }))
+        .map((c) => ({
+          key: c,
+          text: `${remote.cols[c]!.label ?? labels[c] ?? ''}: ${remoteOn(c)}`,
+          off: () => go(remoteClear(c)),
+        }))
     : Object.entries(filters).map(([c, f]) => ({
         key: Number(c),
         text: describe(labels[Number(c)] ?? '', f),
@@ -411,7 +451,8 @@ export function DataTable(p: TableProps) {
   const clear = () => {
     if (remote) {
       const off: Record<string, undefined> = {};
-      for (const c of Object.keys(remote.cols).map(Number)) if (remote.cols[c]!.filter) Object.assign(off, remoteClear(c));
+      for (const c of Object.keys(remote.cols).map(Number))
+        if (remote.cols[c]!.filter) Object.assign(off, remoteClear(c));
       if (remote.search) off[remote.search.param] = undefined;
       return go(off);
     }
@@ -424,12 +465,42 @@ export function DataTable(p: TableProps) {
   const graphMode = p.graphs ?? (full ? 'graphs' : 'none');
   const graphable = useMemo(() => {
     const g = graphColumns(labels, cols);
-    return graphMode !== 'none' && known.length >= 4 && (g.state !== undefined || g.by !== undefined || g.date !== undefined);
+    return (
+      graphMode !== 'none' &&
+      known.length >= 4 &&
+      (g.state !== undefined || g.by !== undefined || g.date !== undefined)
+    );
   }, [graphMode, labels, cols, known.length]);
   const graphRows = useMemo(
     () => match.map((i) => values[i]).filter((v): v is RowValues => !!v),
     [match, values],
   );
+
+  // A card or slice of a remote list asks the API for the whole list with that choice.
+  const choice = (c: number, label: string) => {
+    const f = remote?.cols[c]?.filter;
+    const is = (x: string) => x.toLowerCase().replaceAll('_', ' ') === label.toLowerCase();
+    return f?.kind === 'choice' ? f.options.find((o) => is(o.value) || is(o.label)) : undefined;
+  };
+  const remotePicked: Filters = {};
+  if (remote)
+    for (const [c, r] of Object.entries(remote.cols)) {
+      const f = r.filter;
+      const on = f?.kind === 'choice' ? remote.params[f.param] : undefined;
+      if (!on) continue;
+      const shown = known
+        .map((v) => v[Number(c)]?.head ?? '')
+        .find((h) => choice(Number(c), h)?.value === on);
+      remotePicked[Number(c)] = { kind: 'set', any: [shown ?? on] };
+    }
+  const remotePress = (c: number, f: ColFilter | null) => {
+    const r = remote?.cols[c]?.filter;
+    if (r?.kind === 'choice') {
+      const o = f?.kind === 'set' ? choice(c, f.any[0] ?? '') : undefined;
+      if (!f || o) go({ [r.param]: o?.value });
+    } else if (r?.kind === 'text') go({ [r.param]: f?.kind === 'set' ? f.any[0] : undefined });
+    else if (r?.kind === 'date' && f?.kind === 'date') go({ [r.from]: f.from, [r.to]: f.to });
+  };
 
   const detail = (p.detail ?? full) && !odd && ready;
   const views = full && !remote && !more;
@@ -445,7 +516,11 @@ export function DataTable(p: TableProps) {
   };
 
   return (
-    <div data-table-box className={cn('min-w-0', moving && 'opacity-60 transition-opacity')} aria-busy={moving}>
+    <div
+      data-table-box
+      className={cn('min-w-0', moving && 'opacity-60 transition-opacity')}
+      aria-busy={moving}
+    >
       {tools || (remote && !odd) ? (
         <div className="grid gap-2.5 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -476,18 +551,29 @@ export function DataTable(p: TableProps) {
                 aria-haspopup="dialog"
               >
                 <CalendarDays className="size-4" aria-hidden />
-                {filterOn(date) ? (chips.find((c) => c.key === date)?.text.split(': ').slice(1).join(': ') ?? 'Date') : 'Any date'}
+                {filterOn(date)
+                  ? (chips
+                      .find((c) => c.key === date)
+                      ?.text.split(': ')
+                      .slice(1)
+                      .join(': ') ?? 'Date')
+                  : 'Any date'}
               </button>
             ) : null}
             {head.length > 4 ? (
-              <button type="button" className={cn('dt-btn max-sm:flex-1', hide.length && 'on')} onClick={(e) => open('cols', e)} aria-haspopup="dialog">
+              <button
+                type="button"
+                className={cn('dt-btn max-sm:flex-1', hide.length && 'on')}
+                onClick={(e) => open('cols', e)}
+                aria-haspopup="dialog"
+              >
                 <Columns3 className="size-4" aria-hidden /> Columns
               </button>
             ) : null}
             {full ? (
               <button
                 type="button"
-                className={cn('dt-btn max-sm:hidden', saved.dense && 'on')}
+                className={cn('dt-btn dt-big', saved.dense && 'on')}
                 aria-pressed={saved.dense}
                 title="Fit more rows on the screen"
                 onClick={() => keep({ dense: !saved.dense })}
@@ -560,7 +646,11 @@ export function DataTable(p: TableProps) {
                   <X className="size-3 shrink-0" aria-hidden />
                 </button>
               ))}
-              <button type="button" onClick={clear} className="min-h-8 px-2 text-[12.5px] font-semibold text-danger hover:underline">
+              <button
+                type="button"
+                onClick={clear}
+                className="min-h-8 px-2 text-[12.5px] font-semibold text-danger hover:underline"
+              >
                 Clear all
               </button>
             </div>
@@ -579,16 +669,17 @@ export function DataTable(p: TableProps) {
           all={known}
           heads={labels}
           cols={cols}
-          filters={filters}
-          onFilter={filter}
+          filters={remote ? remotePicked : filters}
+          onFilter={remote ? remotePress : filter}
           noun={more ? 'on this page' : noun}
           scope={more ? 'on this page' : ''}
-          tiles={graphMode === 'all'}
-          canFilter={(c) => !remote && canFilter(c)}
+          mode={graphMode as 'all' | 'cards' | 'graphs'}
+          canFilter={(c) => canFilter(c) && (!remote || remote.cols[c]?.filter?.kind !== 'num')}
         />
       ) : null}
       <div
         ref={wrap}
+        onScroll={(e) => e.currentTarget.toggleAttribute('data-moved', e.currentTarget.scrollLeft > 4)}
         className={cn('dt-wrap', (tools || remote) && 'border-t border-border')}
         data-tall={visible.length > 12 ? '' : undefined}
         data-cards={cards ? '' : undefined}
@@ -616,9 +707,22 @@ export function DataTable(p: TableProps) {
                     {canSort(c) || canFilter(c) ? (
                       <span className="dt-h">
                         {canSort(c) && typeof h === 'string' ? (
-                          <button type="button" className={dir ? 'on' : ''} onClick={() => press(c)} title={`Sort by ${h.toLowerCase()}`}>
+                          <button
+                            type="button"
+                            className={dir ? 'on' : ''}
+                            onClick={() => press(c)}
+                            title={`Sort by ${h.toLowerCase()}`}
+                          >
                             <span data-label>{h}</span>
-                            {dir ? dir > 0 ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden /> : <ArrowUpDown aria-hidden />}
+                            {dir ? (
+                              dir > 0 ? (
+                                <ArrowUp aria-hidden />
+                              ) : (
+                                <ArrowDown aria-hidden />
+                              )
+                            ) : (
+                              <ArrowUpDown aria-hidden />
+                            )}
                           </button>
                         ) : (
                           <>
@@ -626,8 +730,21 @@ export function DataTable(p: TableProps) {
                               {h}
                             </span>
                             {canSort(c) ? (
-                              <button type="button" className={dir ? 'on' : ''} onClick={() => press(c)} aria-label="Sort by this column">
-                                {dir ? dir > 0 ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden /> : <ArrowUpDown aria-hidden />}
+                              <button
+                                type="button"
+                                className={dir ? 'on' : ''}
+                                onClick={() => press(c)}
+                                aria-label="Sort by this column"
+                              >
+                                {dir ? (
+                                  dir > 0 ? (
+                                    <ArrowUp aria-hidden />
+                                  ) : (
+                                    <ArrowDown aria-hidden />
+                                  )
+                                ) : (
+                                  <ArrowUpDown aria-hidden />
+                                )}
                               </button>
                             ) : null}
                           </>
@@ -660,7 +777,12 @@ export function DataTable(p: TableProps) {
                     const t = e.target as HTMLElement;
                     // A portal (dialog, menu) opened from a row sends its clicks here too: only real cells count.
                     if (!tbody.current?.contains(t)) return;
-                    if (t.closest('a, button, input, select, textarea, label, summary, details, [role=dialog], [role=button]')) return;
+                    if (
+                      t.closest(
+                        'a, button, input, select, textarea, label, summary, details, [role=dialog], [role=button]',
+                      )
+                    )
+                      return;
                     if (window.getSelection()?.toString()) return;
                     const tr = t.closest('tr');
                     const at = tr ? [...tbody.current.children].indexOf(tr) : -1;
@@ -685,13 +807,23 @@ export function DataTable(p: TableProps) {
         </div>
       ) : null}
       {paged || (tools && !remote && !more && full && match.length > 0) ? (
-        <Pages total={match.length} of={rows.length} noun={noun} page={now} pages={pages} size={size} paged={paged} onSize={(s) => {
-          keep({ size: s });
-          setPage(1);
-        }} onPage={(x) => {
-          setPage(x);
-          top();
-        }} />
+        <Pages
+          total={match.length}
+          of={rows.length}
+          noun={noun}
+          page={now}
+          pages={pages}
+          size={size}
+          paged={paged}
+          onSize={(s) => {
+            keep({ size: s });
+            setPage(1);
+          }}
+          onPage={(x) => {
+            setPage(x);
+            top();
+          }}
+        />
       ) : null}
       {pop ? (
         <Popover at={pop.at} wide={isDate(pop, remote, cols)} label={pop.kind} onClose={() => setPop(null)}>
@@ -704,7 +836,9 @@ export function DataTable(p: TableProps) {
                     <input
                       type="checkbox"
                       checked={!hide.includes(c)}
-                      onChange={(e) => keep({ hide: e.target.checked ? hide.filter((x) => x !== c) : [...hide, c] })}
+                      onChange={(e) =>
+                        keep({ hide: e.target.checked ? hide.filter((x) => x !== c) : [...hide, c] })
+                      }
                     />
                     {l}
                   </label>
@@ -720,7 +854,9 @@ export function DataTable(p: TableProps) {
             <SaveView
               taken={saved.views.map((v) => v.name)}
               onSave={(nm) => {
-                keep({ views: [...saved.views.filter((v) => v.name !== nm), { name: nm, filters, sort, q }] });
+                keep({
+                  views: [...saved.views.filter((v) => v.name !== nm), { name: nm, filters, sort, q }],
+                });
                 setPop(null);
               }}
             />
@@ -750,7 +886,11 @@ export function DataTable(p: TableProps) {
         <SidePanel
           labels={labels}
           values={values[sideRow]!}
-          link={() => tbody.current?.children[drawn.indexOf(sideRow)]?.querySelector<HTMLAnchorElement>('a[href]')?.getAttribute('href') ?? null}
+          link={() =>
+            tbody.current?.children[drawn.indexOf(sideRow)]
+              ?.querySelector<HTMLAnchorElement>('a[href]')
+              ?.getAttribute('href') ?? null
+          }
           onClose={() => setSide(null)}
           onStep={(d) => {
             const at = match.indexOf(sideRow) + d;
@@ -767,7 +907,8 @@ export function DataTable(p: TableProps) {
 }
 
 const isDate = (pop: NonNullable<Pop>, remote: RemoteTable | undefined, cols: { kind: string }[]) =>
-  pop.kind === 'filter' && (remote ? remote.cols[pop.col!]?.filter?.kind === 'date' : cols[pop.col!]?.kind === 'date');
+  pop.kind === 'filter' &&
+  (remote ? remote.cols[pop.col!]?.filter?.kind === 'date' : cols[pop.col!]?.kind === 'date');
 
 /** How many rows each choice would show, with the other filters on. */
 function countsFor(c: number, rows: RowValues[], filters: Filters, q: string) {
@@ -782,7 +923,15 @@ function countsFor(c: number, rows: RowValues[], filters: Filters, q: string) {
   return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
-function SearchBox({ value, placeholder, onChange }: { value: string; placeholder: string; onChange: (v: string) => void }) {
+function SearchBox({
+  value,
+  placeholder,
+  onChange,
+}: {
+  value: string;
+  placeholder: string;
+  onChange: (v: string) => void;
+}) {
   return (
     <label className="relative min-w-0 flex-[1_1_220px]">
       <span className="sr-only">{placeholder}</span>
@@ -798,7 +947,15 @@ function SearchBox({ value, placeholder, onChange }: { value: string; placeholde
   );
 }
 
-function RemoteSearch({ value, placeholder, onGo }: { value: string; placeholder: string; onGo: (v: string) => void }) {
+function RemoteSearch({
+  value,
+  placeholder,
+  onGo,
+}: {
+  value: string;
+  placeholder: string;
+  onGo: (v: string) => void;
+}) {
   const [v, setV] = useState(value);
   return (
     <form
@@ -838,9 +995,16 @@ function Pages({
 }) {
   const near = [...new Set([1, page - 1, page, page + 1, pages])].filter((x) => x >= 1 && x <= pages);
   return (
-    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-5 py-3 text-[13px] text-fg-3">
+    <nav
+      aria-label="Pages"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-5 py-3 text-[13px] text-fg-3"
+    >
       <p>
-        Showing <b className="text-fg-2">{n((page - 1) * size + 1)}–{n(Math.min(total, page * size))}</b> of <b className="text-fg-2">{n(total)}</b> {noun}
+        Showing{' '}
+        <b className="text-fg-2">
+          {n((page - 1) * size + 1)}–{n(Math.min(total, page * size))}
+        </b>{' '}
+        of <b className="text-fg-2">{n(total)}</b> {noun}
         {total < of ? `, filtered from ${n(of)}` : ''}
       </p>
       {paged ? (
@@ -848,24 +1012,47 @@ function Pages({
           <div className="flex items-center gap-1.5" role="group" aria-label="Rows per page">
             <span>Rows</span>
             {SIZES.map((s) => (
-              <button key={s} type="button" aria-pressed={s === size} className={cn('dt-btn !h-9 !px-2.5', s === size && 'on')} onClick={() => onSize(s)}>
+              <button
+                key={s}
+                type="button"
+                aria-pressed={s === size}
+                className={cn('dt-btn !h-9 !px-2.5', s === size && 'on')}
+                onClick={() => onSize(s)}
+              >
                 {s}
               </button>
             ))}
           </div>
           <div className="flex items-center gap-1.5">
-            <button type="button" className="dt-btn !h-9 !px-2" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">
+            <button
+              type="button"
+              className="dt-btn !h-9 !px-2"
+              disabled={page <= 1}
+              onClick={() => onPage(page - 1)}
+              aria-label="Previous page"
+            >
               <ChevronLeft className="size-4" aria-hidden />
             </button>
             {near.map((x, i) => (
               <span key={x} className="flex items-center gap-1.5">
                 {i > 0 && x - near[i - 1]! > 1 ? <span>…</span> : null}
-                <button type="button" aria-current={x === page ? 'page' : undefined} className={cn('dt-btn !h-9 min-w-9 !px-2', x === page && 'on')} onClick={() => onPage(x)}>
+                <button
+                  type="button"
+                  aria-current={x === page ? 'page' : undefined}
+                  className={cn('dt-btn !h-9 min-w-9 !px-2', x === page && 'on')}
+                  onClick={() => onPage(x)}
+                >
                   {x}
                 </button>
               </span>
             ))}
-            <button type="button" className="dt-btn !h-9 !px-2" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page">
+            <button
+              type="button"
+              className="dt-btn !h-9 !px-2"
+              disabled={page >= pages}
+              onClick={() => onPage(page + 1)}
+              aria-label="Next page"
+            >
               <ChevronRight className="size-4" aria-hidden />
             </button>
           </div>
@@ -876,7 +1063,19 @@ function Pages({
 }
 
 /** A small card on top of the page, so a scrolling table never cuts it. On a phone it rises from the bottom. */
-function Popover({ at, wide, label, onClose, children }: { at: DOMRect; wide: boolean; label: string; onClose: () => void; children: ReactNode }) {
+function Popover({
+  at,
+  wide,
+  label,
+  onClose,
+  children,
+}: {
+  at: DOMRect;
+  wide: boolean;
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: at.left, top: at.bottom + 6 });
   useIsoLayout(() => {
@@ -905,7 +1104,14 @@ function Popover({ at, wide, label, onClose, children }: { at: DOMRect; wide: bo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return createPortal(
-    <div ref={box} role="dialog" aria-label={label} className="dt-pop" data-wide={wide ? '' : undefined} style={pos}>
+    <div
+      ref={box}
+      role="dialog"
+      aria-label={label}
+      className="dt-pop"
+      data-wide={wide ? '' : undefined}
+      style={pos}
+    >
       {children}
     </div>,
     document.body,
@@ -984,7 +1190,9 @@ function LocalFilter({
             <input
               type="checkbox"
               checked={set.includes(o)}
-              onChange={(e) => onChange({ kind: 'set', any: e.target.checked ? [...set, o] : set.filter((x) => x !== o) })}
+              onChange={(e) =>
+                onChange({ kind: 'set', any: e.target.checked ? [...set, o] : set.filter((x) => x !== o) })
+              }
             />
             <span className="min-w-0 flex-1 break-words first-letter:uppercase">{o}</span>
             <span className="num text-fg-3">{n(c)}</span>
@@ -992,11 +1200,31 @@ function LocalFilter({
         ))
       ) : kind === 'num' ? (
         <div className="flex gap-2">
-          <input className={field} type="number" aria-label={`${label} from`} placeholder="From" defaultValue={num?.min} onChange={(e) => onChange({ kind: 'num', min: asNum(e.target.value), max: num?.max })} />
-          <input className={field} type="number" aria-label={`${label} up to`} placeholder="Up to" defaultValue={num?.max} onChange={(e) => onChange({ kind: 'num', min: num?.min, max: asNum(e.target.value) })} />
+          <input
+            className={field}
+            type="number"
+            aria-label={`${label} from`}
+            placeholder="From"
+            defaultValue={num?.min}
+            onChange={(e) => onChange({ kind: 'num', min: asNum(e.target.value), max: num?.max })}
+          />
+          <input
+            className={field}
+            type="number"
+            aria-label={`${label} up to`}
+            placeholder="Up to"
+            defaultValue={num?.max}
+            onChange={(e) => onChange({ kind: 'num', min: num?.min, max: asNum(e.target.value) })}
+          />
         </div>
       ) : (
-        <input className={field} aria-label={`${label} has`} placeholder="Type part of it" defaultValue={value?.kind === 'text' ? value.has : ''} onChange={(e) => onChange({ kind: 'text', has: e.target.value })} />
+        <input
+          className={field}
+          aria-label={`${label} has`}
+          placeholder="Type part of it"
+          defaultValue={value?.kind === 'text' ? value.has : ''}
+          onChange={(e) => onChange({ kind: 'text', has: e.target.value })}
+        />
       )}
       <div className="mt-3 flex gap-2">
         <button
@@ -1028,7 +1256,9 @@ function RemoteFilter({
   params: Record<string, string | undefined>;
   onGo: (change: Record<string, string | undefined>) => void;
 }) {
-  const [a, setA] = useState((f.kind === 'num' ? params[f.min] : f.kind === 'text' ? params[f.param] : '') ?? '');
+  const [a, setA] = useState(
+    (f.kind === 'num' ? params[f.min] : f.kind === 'text' ? params[f.param] : '') ?? '',
+  );
   const [b, setB] = useState((f.kind === 'num' ? params[f.max] : '') ?? '');
   if (f.kind === 'date') {
     const from = params[f.from];
@@ -1050,7 +1280,12 @@ function RemoteFilter({
         <p className="mb-2 font-semibold">Filter: {label}</p>
         {[{ value: '', label: 'Any' }, ...f.options].map((o) => (
           <label key={o.value} className="dt-opt">
-            <input type="radio" name="dt-choice" checked={(params[f.param] ?? '') === o.value} onChange={() => onGo({ [f.param]: o.value || undefined })} />
+            <input
+              type="radio"
+              name="dt-choice"
+              checked={(params[f.param] ?? '') === o.value}
+              onChange={() => onGo({ [f.param]: o.value || undefined })}
+            />
             <span className="first-letter:uppercase">{o.label}</span>
           </label>
         ))}
@@ -1060,13 +1295,33 @@ function RemoteFilter({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onGo(f.kind === 'num' ? { [f.min]: a || undefined, [f.max]: b || undefined } : { [f.param]: a.trim() || undefined });
+        onGo(
+          f.kind === 'num'
+            ? { [f.min]: a || undefined, [f.max]: b || undefined }
+            : { [f.param]: a.trim() || undefined },
+        );
       }}
     >
       <p className="mb-2 font-semibold">Filter: {label}</p>
       <div className="flex gap-2">
-        <input className={field} type={f.kind === 'num' ? 'number' : 'text'} aria-label={f.kind === 'num' ? `${label} from` : label} placeholder={f.kind === 'num' ? 'From' : (f.placeholder ?? 'Type here')} value={a} onChange={(e) => setA(e.target.value)} />
-        {f.kind === 'num' ? <input className={field} type="number" aria-label={`${label} up to`} placeholder="Up to" value={b} onChange={(e) => setB(e.target.value)} /> : null}
+        <input
+          className={field}
+          type={f.kind === 'num' ? 'number' : 'text'}
+          aria-label={f.kind === 'num' ? `${label} from` : label}
+          placeholder={f.kind === 'num' ? 'From' : (f.placeholder ?? 'Type here')}
+          value={a}
+          onChange={(e) => setA(e.target.value)}
+        />
+        {f.kind === 'num' ? (
+          <input
+            className={field}
+            type="number"
+            aria-label={`${label} up to`}
+            placeholder="Up to"
+            value={b}
+            onChange={(e) => setB(e.target.value)}
+          />
+        ) : null}
       </div>
       <button className="dt-btn on mt-3 w-full">Show</button>
     </form>
@@ -1103,21 +1358,40 @@ export function Calendar({
     <div className="gap-4 sm:grid sm:grid-cols-[124px_1fr]">
       <div className="flex gap-1 max-sm:mb-3 max-sm:overflow-x-auto sm:flex-col">
         {QUICK.map(([t, d]) => (
-          <button key={t} type="button" className="whitespace-nowrap rounded-lg px-2.5 py-2 text-left font-medium text-fg-2 hover:bg-surface-2 max-sm:bg-surface-2" onClick={() => onPick({ from: addDays(today, 1 - d), to: today, last: d })}>
+          <button
+            key={t}
+            type="button"
+            className="whitespace-nowrap rounded-lg px-2.5 py-2 text-left font-medium text-fg-2 hover:bg-surface-2 max-sm:bg-surface-2"
+            onClick={() => onPick({ from: addDays(today, 1 - d), to: today, last: d })}
+          >
             {t}
           </button>
         ))}
-        <button type="button" className="whitespace-nowrap rounded-lg px-2.5 py-2 text-left font-medium text-danger hover:bg-surface-2 max-sm:bg-surface-2" onClick={() => onPick(null)}>
+        <button
+          type="button"
+          className="whitespace-nowrap rounded-lg px-2.5 py-2 text-left font-medium text-danger hover:bg-surface-2 max-sm:bg-surface-2"
+          onClick={() => onPick(null)}
+        >
           Any date
         </button>
       </div>
       <div>
         <div className="flex items-center justify-between gap-2 font-semibold">
-          <button type="button" className="dt-btn !h-9 !px-2" onClick={() => shift(-1)} aria-label="Month before">
+          <button
+            type="button"
+            className="dt-btn !h-9 !px-2"
+            onClick={() => shift(-1)}
+            aria-label="Month before"
+          >
             <ChevronLeft className="size-4" aria-hidden />
           </button>
           {new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1))}
-          <button type="button" className="dt-btn !h-9 !px-2" onClick={() => shift(1)} aria-label="Month after">
+          <button
+            type="button"
+            className="dt-btn !h-9 !px-2"
+            onClick={() => shift(1)}
+            aria-label="Month after"
+          >
             <ChevronRight className="size-4" aria-hidden />
           </button>
         </div>
@@ -1152,7 +1426,9 @@ export function Calendar({
           })}
         </div>
         <p className="mt-2 text-[12.5px] text-fg-3">
-          {half ? 'Now press the last day. Press the same day again for one day.' : `${label}: press the first day, then the last day`}
+          {half
+            ? 'Now press the last day. Press the same day again for one day.'
+            : `${label}: press the first day, then the last day`}
         </p>
       </div>
     </div>
@@ -1204,10 +1480,22 @@ function SidePanel({
       >
         <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3">
           <div className="flex items-center gap-1.5 text-[12.5px] text-fg-3">
-            <button type="button" className="dt-btn !h-9 !px-2" disabled={at <= 1} onClick={() => onStep(-1)} aria-label="Row before">
+            <button
+              type="button"
+              className="dt-btn !h-9 !px-2"
+              disabled={at <= 1}
+              onClick={() => onStep(-1)}
+              aria-label="Row before"
+            >
               <ChevronLeft className="size-4" aria-hidden />
             </button>
-            <button type="button" className="dt-btn !h-9 !px-2" disabled={at >= of} onClick={() => onStep(1)} aria-label="Next row">
+            <button
+              type="button"
+              className="dt-btn !h-9 !px-2"
+              disabled={at >= of}
+              onClick={() => onStep(1)}
+              aria-label="Next row"
+            >
               <ChevronRight className="size-4" aria-hidden />
             </button>
             {n(at)} of {n(of)}
@@ -1219,12 +1507,17 @@ function SidePanel({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
           <h2 className="break-words text-[20px] font-semibold leading-tight">{title}</h2>
           {values[0] && values[0].full !== title ? (
-            <p className="mt-1 break-words text-[13px] text-fg-3">{values[0].full.replace(title, '').trim()}</p>
+            <p className="mt-1 break-words text-[13px] text-fg-3">
+              {values[0].full.replace(title, '').trim()}
+            </p>
           ) : null}
           <dl className="mt-5">
             {values.map((v, i) =>
               i === 0 || !labels[i] || v.control ? null : (
-                <div key={i} className="grid grid-cols-[130px_minmax(0,1fr)] gap-3 border-b border-border py-3 text-[13.5px]">
+                <div
+                  key={i}
+                  className="grid grid-cols-[130px_minmax(0,1fr)] gap-3 border-b border-border py-3 text-[13.5px]"
+                >
                   <dt className="text-fg-3">{labels[i]}</dt>
                   <dd className="break-words font-medium">{v.full || '—'}</dd>
                 </div>

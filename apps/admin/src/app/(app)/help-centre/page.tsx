@@ -82,7 +82,11 @@ export default async function HelpCentrePage({
                   The member Help centre shows its built-in content until you publish one.
                 </EmptyState>
               ) : (
-                <Table name="entries" graphs="all" head={['Question', 'Topic', 'Shown to', 'Status', 'Updated', '']}>
+                <Table
+                  name="entries"
+                  graphs="all"
+                  head={['Question', 'Topic', 'Shown to', 'Status', 'Updated', '']}
+                >
                   {rows.map((e) => (
                     <tr key={e.id}>
                       <td className="px-5 py-2.5">

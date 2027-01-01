@@ -108,6 +108,15 @@ describe('needs a person', () => {
     // the Ticket desk's "Needs a person" list reads the same hand-overs for its brand
     const desk = await admin.get('/support/desk/tickets?view=needs_human', 'mho').expect(200);
     expect(desk.body.rows.map((x: { ticketNo: string }) => x.ticketNo)).toContain(h.no);
+    // the headings of the Support inbox sort the whole list
+    const nos = async (dir: string) =>
+      (await admin.get(`/support/desk/tickets?sort=ticket&dir=${dir}`).expect(200)).body.rows.map(
+        (x: { ticketNo: string }) => x.ticketNo,
+      ) as string[];
+    const up = await nos('asc');
+    expect(up.length).toBeGreaterThan(0);
+    expect((await nos('desc')).length).toBe(up.length);
+    await admin.get('/support/desk/tickets?sort=secret').expect(400);
   });
 
   it('alert rules can watch waiting and new support tickets', async () => {

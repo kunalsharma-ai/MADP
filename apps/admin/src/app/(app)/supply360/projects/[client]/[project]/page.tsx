@@ -1,10 +1,30 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { SURVEY_MEMBER_STATUSES, type Supply360Card, type Supply360MembersPage, type SurveyMemberStatus } from '@madp/contracts';
+import {
+  SURVEY_MEMBER_STATUSES,
+  type Supply360Card,
+  type Supply360MembersPage,
+  type SurveyMemberStatus,
+} from '@madp/contracts';
 import { ApiError, api } from '@/lib/api';
 import { PAGE_SIZES, readPaging } from '@/lib/paging';
-import { Badge, Card, CardHeader, DataModeBadge, DemoBanner, EmptyState, PageHeader, PanelChip, Pager, Stat, Table, fmt, fmtDate, pill } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  DataModeBadge,
+  DemoBanner,
+  EmptyState,
+  PageHeader,
+  PanelChip,
+  Pager,
+  Stat,
+  Table,
+  fmt,
+  fmtDate,
+  pill,
+} from '@/components/ui';
 import { CARD, STATUS, StateBadge, projectHref, projectLabel, reasonText } from '../../../status';
 import { HeldMails } from './survey-card';
 
@@ -18,17 +38,31 @@ export default async function ProjectMembersPage({
   searchParams,
 }: {
   params: Promise<{ client: string; project: string }>;
-  searchParams: Promise<{ status?: string; panel?: string; card?: string; q?: string; page?: string; size?: string }>;
+  searchParams: Promise<{
+    status?: string;
+    panel?: string;
+    card?: string;
+    q?: string;
+    page?: string;
+    size?: string;
+  }>;
 }) {
   const p = await params;
   const sp = await searchParams;
   const project = decodeURIComponent(p.project);
-  const status = SURVEY_MEMBER_STATUSES.includes(sp.status as SurveyMemberStatus) ? (sp.status as SurveyMemberStatus) : undefined;
+  const status = SURVEY_MEMBER_STATUSES.includes(sp.status as SurveyMemberStatus)
+    ? (sp.status as SurveyMemberStatus)
+    : undefined;
   const panel = sp.panel && /^[a-z][a-z0-9_]{1,15}$/.test(sp.panel) ? sp.panel : undefined;
   const card = sp.card && sp.card in CARD_FILTERS ? (sp.card as CardFilter) : undefined;
   const find = sp.q?.trim().slice(0, 80) || undefined;
   const paging = readPaging(sp);
-  const q = new URLSearchParams({ client: p.client, project, limit: String(paging.size), page: String(paging.page) });
+  const q = new URLSearchParams({
+    client: p.client,
+    project,
+    limit: String(paging.size),
+    page: String(paging.page),
+  });
   if (status) q.set('status', status);
   if (panel) q.set('panel', panel);
   if (card) q.set('card', card);
@@ -44,7 +78,10 @@ export default async function ProjectMembersPage({
   const { counts, members, panels } = data.project;
   const path = projectHref(data.project);
   const view = data.onPanel;
-  const cardCounts: Record<CardFilter, number> = { points: view?.pointsWaiting ?? 0, errors: view?.errors ?? 0 };
+  const cardCounts: Record<CardFilter, number> = {
+    points: view?.pointsWaiting ?? 0,
+    errors: view?.errors ?? 0,
+  };
   const href = (next: { status?: string; panel?: string; card?: string }) => {
     const x = new URLSearchParams();
     if (next.status) x.set('status', next.status);
@@ -64,7 +101,10 @@ export default async function ProjectMembersPage({
           <>
             <StateBadge state={data.project.state} />
             <DataModeBadge mode={data.project.dataMode} />
-            <Link className="text-[13px] font-semibold text-accent hover:underline" href="/supply360#projects">
+            <Link
+              className="text-[13px] font-semibold text-accent hover:underline"
+              href="/supply360#projects"
+            >
               All projects
             </Link>
           </>
@@ -74,9 +114,17 @@ export default async function ProjectMembersPage({
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Members" value={fmt(members)} hint="The survey was sent or tried" />
         <Stat label="Got the survey" value={fmt(mailed)} hint="Mail sent or survey opened" />
-        <Stat label="Opened survey" value={fmt(counts.opened + counts.started + counts.completed + counts.ended)} hint="Opened the survey link" />
+        <Stat
+          label="Opened survey"
+          value={fmt(counts.opened + counts.started + counts.completed + counts.ended)}
+          hint="Opened the survey link"
+        />
         <Stat label="Completed" value={fmt(counts.completed)} hint="Reported by Supply360" />
-        <Stat label="Did not get it" value={fmt(counts.not_sent + counts.bounced)} hint="Not sent or bounced" />
+        <Stat
+          label="Did not get it"
+          value={fmt(counts.not_sent + counts.bounced)}
+          hint="Not sent or bounced"
+        />
       </div>
       <Card className="mb-4">
         <CardHeader
@@ -103,8 +151,9 @@ export default async function ProjectMembersPage({
           </dl>
         ) : (
           <p className="px-5 py-4 text-[13px] text-fg-2">
-            Supply360 has not sent points for this project, so members get only the mail. In Supply360, open Workflow Automation and fill in the survey name
-            and points; the next send shows the survey on their Surveys page.
+            Supply360 has not sent points for this project, so members get only the mail. In Supply360, open
+            Workflow Automation and fill in the survey name and points; the next send shows the survey on
+            their Surveys page.
           </p>
         )}
         {data.project.state !== 'open' ? (
@@ -115,12 +164,17 @@ export default async function ProjectMembersPage({
           </p>
         ) : null}
         {view?.pointsWaiting ? (
-          <p className="px-5 pb-4 text-[13px] text-fg-2">Points are added by themselves once Supply360 reports that the client approved the complete.</p>
+          <p className="px-5 pb-4 text-[13px] text-fg-2">
+            Points are added by themselves once Supply360 reports that the client approved the complete.
+          </p>
         ) : null}
-        {view?.heldMails ? <HeldMails client={data.project.clientId} project={project} count={view.heldMails} /> : null}
+        {view?.heldMails ? (
+          <HeldMails client={data.project.clientId} project={project} count={view.heldMails} />
+        ) : null}
         {view?.unsupported.length ? (
           <p className="mx-5 mb-4 rounded-xl border border-warn/40 bg-warn/5 px-3 py-2 text-[13px] text-fg-2">
-            {view.unsupported.map((x) => x.toUpperCase()).join(', ')} can’t show Supply360 surveys yet. Update the panel, then press Check contract in{' '}
+            {view.unsupported.map((x) => x.toUpperCase()).join(', ')} can’t show Supply360 surveys yet. Update
+            the panel, then press Check contract in{' '}
             <Link className="font-semibold text-accent hover:underline" href="/panel-connections">
               Panel connections
             </Link>
@@ -138,7 +192,12 @@ export default async function ProjectMembersPage({
             All {fmt(members)}
           </Link>
           {SURVEY_MEMBER_STATUSES.filter((s) => counts[s] > 0 || s === status).map((s) => (
-            <Link key={s} className={pill(status === s)} href={href({ status: s, panel, card })} title={STATUS[s].hint}>
+            <Link
+              key={s}
+              className={pill(status === s)}
+              href={href({ status: s, panel, card })}
+              title={STATUS[s].hint}
+            >
               {STATUS[s].label} {fmt(counts[s])}
             </Link>
           ))}
@@ -153,7 +212,10 @@ export default async function ProjectMembersPage({
             placeholder="Supply360 member code, e.g. T2O-3FA9-C21B"
             className="h-9 w-80 rounded-lg border border-border bg-surface px-3 font-mono text-[13px]"
           />
-          <button type="submit" className="h-9 rounded-lg bg-accent px-3 text-[13px] font-semibold text-white">
+          <button
+            type="submit"
+            className="h-9 rounded-lg bg-accent px-3 text-[13px] font-semibold text-white"
+          >
             Find
           </button>
           {find ? (
@@ -161,7 +223,9 @@ export default async function ProjectMembersPage({
               Clear
             </Link>
           ) : null}
-          <span className="text-[12px] text-fg-3">Supply360 shows each member by this code; paste it here to find them.</span>
+          <span className="text-[12px] text-fg-3">
+            Supply360 shows each member by this code; paste it here to find them.
+          </span>
         </form>
         {panels.length > 1 ? (
           <div className="flex flex-wrap gap-1.5 px-5 pb-3">
@@ -192,9 +256,13 @@ export default async function ProjectMembersPage({
           </>
         ) : null}
         {data.items.length === 0 ? (
-          <EmptyState title="Nobody here">{find ? `No member of this project has the code ${find}.` : 'No member matches this filter.'}</EmptyState>
+          <EmptyState title="Nobody here">
+            {find ? `No member of this project has the code ${find}.` : 'No member matches this filter.'}
+          </EmptyState>
         ) : (
           <Table
+            name="project members"
+            total={data.total}
             head={[
               'Member',
               'Supply360 code',
@@ -209,12 +277,17 @@ export default async function ProjectMembersPage({
             {data.items.map((m) => (
               <tr key={`${m.personId}|${m.panel}`} className="align-top">
                 <td className="px-5 py-3">
-                  <Link className="font-medium text-accent hover:underline" href={`/panellists/${m.personId}`}>
+                  <Link
+                    className="font-medium text-accent hover:underline"
+                    href={`/panellists/${m.personId}`}
+                  >
                     {m.name ?? 'Member'}
                   </Link>
                   <div className="font-mono text-[12px] text-fg-3">{m.email ?? 'no e-mail'}</div>
                 </td>
-                <td className="px-5 py-3 font-mono text-[13px] font-semibold whitespace-nowrap">{m.code ?? '—'}</td>
+                <td className="px-5 py-3 font-mono text-[13px] font-semibold whitespace-nowrap">
+                  {m.code ?? '—'}
+                </td>
                 <td className="px-5 py-3">
                   <PanelChip panel={m.panel} />
                 </td>
@@ -222,7 +295,9 @@ export default async function ProjectMembersPage({
                   <span title={STATUS[m.status].hint}>
                     <Badge tone={STATUS[m.status].tone}>{STATUS[m.status].label}</Badge>
                   </span>
-                  {m.reason ? <div className="mt-1 max-w-64 text-[12px] text-fg-2">{reasonText(m.reason)}</div> : null}
+                  {m.reason ? (
+                    <div className="mt-1 max-w-64 text-[12px] text-fg-2">{reasonText(m.reason)}</div>
+                  ) : null}
                   {m.reminders ? (
                     <div className="mt-1 text-[12px] text-fg-3">
                       {fmt(m.reminders)} {m.reminders === 1 ? 'reminder' : 'reminders'} sent
@@ -241,7 +316,14 @@ export default async function ProjectMembersPage({
             ))}
           </Table>
         )}
-        <Pager total={data.total} page={data.page} size={data.size} sizes={PAGE_SIZES} path={path} params={{ status, panel, card, q: find, size: sp.size }} />
+        <Pager
+          total={data.total}
+          page={data.page}
+          size={data.size}
+          sizes={PAGE_SIZES}
+          path={path}
+          params={{ status, panel, card, q: find, size: sp.size }}
+        />
       </Card>
     </>
   );
@@ -255,9 +337,15 @@ function SurveysPageCell({ card }: { card: Supply360Card | null }) {
       {state ? <Badge tone={state.tone}>{state.label}</Badge> : <span className="text-fg-3">Not shown</span>}
       {card.pointsWaiting ? <Badge tone="warn">Points waiting: {fmt(card.points)}</Badge> : null}
       {card.decision ? (
-        <span className="text-fg-2">{card.decision === 'approved' ? `${fmt(card.points)} points approved` : 'Points not approved'}</span>
+        <span className="text-fg-2">
+          {card.decision === 'approved' ? `${fmt(card.points)} points approved` : 'Points not approved'}
+        </span>
       ) : null}
-      {card.error ? <span className="max-w-56 text-danger">{card.error}</span> : card.syncing ? <span className="text-fg-3">Updating the panel</span> : null}
+      {card.error ? (
+        <span className="max-w-56 text-danger">{card.error}</span>
+      ) : card.syncing ? (
+        <span className="text-fg-3">Updating the panel</span>
+      ) : null}
     </div>
   );
 }
@@ -265,7 +353,8 @@ function SurveysPageCell({ card }: { card: Supply360Card | null }) {
 function BadSearch({ find }: { find: string }) {
   return (
     <EmptyState title="Not a member code">
-      “{find}” is not a Supply360 member code. A code looks like T2O-3FA9-C21B; a full reference starting ref_ works too.
+      “{find}” is not a Supply360 member code. A code looks like T2O-3FA9-C21B; a full reference starting ref_
+      works too.
     </EmptyState>
   );
 }

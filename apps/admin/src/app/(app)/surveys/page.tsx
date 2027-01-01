@@ -89,28 +89,15 @@ export default async function SurveysPage({
                 </Card>
               </div>
             ) : null}
-            <Card>
-              <form className="flex flex-wrap items-end gap-3 px-5 py-4 text-[13px]" method="get">
-                <label>
-                  Search
-                  <input name="q" defaultValue={sp.q} className={input} placeholder="Survey name" />
-                </label>
-                <label>
-                  Status
-                  <select name="status" defaultValue={sp.status ?? ''} className={input}>
-                    <option value="">Any</option>
-                    <option value="draft">Draft</option>
-                    <option value="active">Live</option>
-                    <option value="paused">Paused</option>
-                    <option value="closed">Closed</option>
-                  </select>
-                </label>
-                <button className={btn.primary}>Filter</button>
-                <Link href="/surveys" className={btn.ghost}>
-                  Clear
+            {sp.q || sp.status || sp.category ? (
+              <p className="rounded-2xl border border-border bg-surface px-5 py-3 text-[13px] text-fg-2">
+                This list is narrowed to{' '}
+                {scopeText({ search: sp.q, status: sp.status, segment: sp.category })}.{' '}
+                <Link href="/surveys" className="font-semibold text-accent hover:underline">
+                  Show every survey
                 </Link>
-              </form>
-            </Card>
+              </p>
+            ) : null}
             <Card>
               <CardHeader
                 title={`${fmt(rows.length)} surveys`}
@@ -157,7 +144,9 @@ export default async function SurveysPage({
               {rows.length === 0 ? (
                 <EmptyState title="No surveys yet">Create the first one below.</EmptyState>
               ) : (
-                <Table name="surveys" graphs="graphs"
+                <Table
+                  name="surveys"
+                  graphs="cards"
                   head={[
                     'Survey',
                     'Segment',
@@ -205,7 +194,10 @@ export default async function SurveysPage({
                 </Table>
               )}
             </Card>
-            <NewSurvey segments={await panelSegments()} minQualityDefault={(await madpQualityNumbers()).surveyMinDefault} />
+            <NewSurvey
+              segments={await panelSegments()}
+              minQualityDefault={(await madpQualityNumbers()).surveyMinDefault}
+            />
           </div>
         );
       })}

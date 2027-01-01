@@ -95,7 +95,11 @@ export default async function MessagesPage({
               {rows.length === 0 ? (
                 <EmptyState title="No messages yet" />
               ) : (
-                <Table name="messages" graphs="all" head={['Message', 'Status', 'Recipients', 'Read', 'Sent', '']}>
+                <Table
+                  name="messages"
+                  graphs="all"
+                  head={['Message', 'Status', 'Recipients', 'Read', 'Sent', '']}
+                >
                   {rows.map((m) => (
                     <tr key={m.id}>
                       <td className="px-5 py-2.5">

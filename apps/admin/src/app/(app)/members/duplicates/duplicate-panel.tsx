@@ -154,7 +154,7 @@ export async function DuplicatePanel({
             hint="Newest first. Undo puts every moved row back and reopens the duplicate."
             action={
               <DownloadMenu
-                    table="merges"
+                table="merges"
                 screen="duplicates"
                 title="Member merges"
                 columns={[

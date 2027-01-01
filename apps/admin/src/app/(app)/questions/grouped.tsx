@@ -44,8 +44,8 @@ export function GroupedQuestions({
       tree.set(s, byProfile);
     }
   }
-  const segments = [...tree.entries()].sort(
-    ([a], [b]) => (a === '' ? 1 : b === '' ? -1 : (segmentLabel[a] ?? a).localeCompare(segmentLabel[b] ?? b)),
+  const segments = [...tree.entries()].sort(([a], [b]) =>
+    a === '' ? 1 : b === '' ? -1 : (segmentLabel[a] ?? a).localeCompare(segmentLabel[b] ?? b),
   );
   return (
     <div className="space-y-3">
@@ -64,16 +64,28 @@ export function GroupedQuestions({
       </div>
       {segments.map(([seg, byProfile], si) => {
         const tint = TINTS[si % TINTS.length]!;
-        const profiles = [...byProfile.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
-        const total = new Set(profiles.flatMap(([, qs]) => qs.map((q) => `${q.panel}|${q.sourceQuestionId}`))).size;
+        const profiles = [...byProfile.entries()].sort(([a], [b]) =>
+          a === '' ? 1 : b === '' ? -1 : a.localeCompare(b),
+        );
+        const total = new Set(profiles.flatMap(([, qs]) => qs.map((q) => `${q.panel}|${q.sourceQuestionId}`)))
+          .size;
         return (
-          <details key={seg || 'none'} className="group/seg rise overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-soft" open={si === 0}>
+          <details
+            key={seg || 'none'}
+            className="group/seg rise overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-soft"
+            open={si === 0}
+          >
             <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4">
-              <span className="grid size-10 place-items-center rounded-xl text-white" style={{ backgroundImage: `linear-gradient(135deg, ${mixIn(tint, 67)}, ${tint})` }}>
+              <span
+                className="grid size-10 place-items-center rounded-xl text-white"
+                style={{ backgroundImage: `linear-gradient(135deg, ${mixIn(tint, 67)}, ${tint})` }}
+              >
                 <FolderOpen className="size-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-bold text-fg">{seg ? (segmentLabel[seg] ?? seg) : 'Not in a segment yet'}</p>
+                <p className="text-[15px] font-bold text-fg">
+                  {seg ? (segmentLabel[seg] ?? seg) : 'Not in a segment yet'}
+                </p>
                 <p className="text-[12px] text-fg-3">
                   {fmt(total)} questions in {fmt(profiles.length)} profiles
                 </p>
@@ -84,11 +96,22 @@ export function GroupedQuestions({
               {profiles.map(([profile, qs]) => {
                 const linked = qs.filter((q) => q.mapping?.status === 'approved').length;
                 return (
-                  <details key={profile || 'none'} className="group/pro rounded-xl border border-border bg-surface">
+                  <details
+                    key={profile || 'none'}
+                    className="group/pro rounded-xl border border-border bg-surface"
+                  >
                     <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3">
-                      <ChevronRight className="size-4 text-fg-3 transition group-open/pro:rotate-90" aria-hidden />
-                      <span className="text-[14px] font-semibold text-fg">{profile ? pretty(profile) : 'Not in a profile'}</span>
-                      <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: `${mixIn(tint, 10)}`, color: tint }}>
+                      <ChevronRight
+                        className="size-4 text-fg-3 transition group-open/pro:rotate-90"
+                        aria-hidden
+                      />
+                      <span className="text-[14px] font-semibold text-fg">
+                        {profile ? pretty(profile) : 'Not in a profile'}
+                      </span>
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                        style={{ background: `${mixIn(tint, 10)}`, color: tint }}
+                      >
                         {fmt(qs.length)} questions
                       </span>
                       <span className="ml-auto text-[12px] text-fg-3">
@@ -97,7 +120,10 @@ export function GroupedQuestions({
                     </summary>
                     <ul className="divide-y divide-border border-t border-border">
                       {qs.map((q) => (
-                        <li key={`${q.panel}-${q.sourceQuestionId}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[13px]">
+                        <li
+                          key={`${q.panel}-${q.sourceQuestionId}`}
+                          className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[13px]"
+                        >
                           <div className="min-w-0 flex-1">
                             <p className="text-fg">{q.label}</p>
                             <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-fg-3">
@@ -105,7 +131,9 @@ export function GroupedQuestions({
                               <span className="font-mono">{q.sourceQuestionId}</span>
                               <span>{q.optionCount} options</span>
                               {q.parent ? <span>shown after {q.parent}</span> : null}
-                              {q.sensitivity === 'special_category' ? <Badge tone="danger">sensitive</Badge> : null}
+                              {q.sensitivity === 'special_category' ? (
+                                <Badge tone="danger">sensitive</Badge>
+                              ) : null}
                             </p>
                           </div>
                           <AttributeChip q={q} label={attrLabel} />
@@ -150,7 +178,8 @@ function AttributeChip({ q, label }: { q: QuestionRow; label: Map<string, string
         className="inline-flex items-center gap-1 rounded-full bg-[var(--v2)]/12 px-2.5 py-1 text-[12px] font-semibold text-[var(--v2-ink)] hover:underline"
         title="Suggested. Approve it in the Mapping workbench."
       >
-        <Sparkles className="size-3.5" aria-hidden /> {label.get(m.suggestedAttributeKey) ?? m.suggestedAttributeKey}
+        <Sparkles className="size-3.5" aria-hidden />{' '}
+        {label.get(m.suggestedAttributeKey) ?? m.suggestedAttributeKey}
       </Link>
     );
   return (
@@ -186,18 +215,31 @@ export function AttributeMatrix({
   }
   const groups = new Map<string, Attribute[]>();
   for (const a of attributes) groups.set(a.category ?? '', [...(groups.get(a.category ?? '') ?? []), a]);
-  const unlinked = panels.map((p) => items.filter((q) => q.panel === p.code && !q.mapping?.attributeKey && !q.mapping?.suggestedAttributeKey).length);
+  const unlinked = panels.map(
+    (p) =>
+      items.filter((q) => q.panel === p.code && !q.mapping?.attributeKey && !q.mapping?.suggestedAttributeKey)
+        .length,
+  );
   return (
     <div className="space-y-4">
       {[...groups.entries()].map(([cat, attrs], gi) => (
-        <section key={cat || 'all'} className="rise overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-soft">
+        <section
+          key={cat || 'all'}
+          className="rise overflow-hidden rounded-2xl border border-border/80 bg-surface shadow-soft"
+        >
           <header className="flex items-center gap-3 border-b border-border px-5 py-3.5">
-            <span className="size-3 rounded-full" style={{ background: TINTS[gi % TINTS.length] }} aria-hidden />
-            <h2 className="text-[15px] font-bold text-fg">{cat ? (segmentLabel[cat] ?? cat) : 'Every segment'}</h2>
+            <span
+              className="size-3 rounded-full"
+              style={{ background: TINTS[gi % TINTS.length] }}
+              aria-hidden
+            />
+            <h2 className="text-[15px] font-bold text-fg">
+              {cat ? (segmentLabel[cat] ?? cat) : 'Every segment'}
+            </h2>
             <span className="text-[12px] text-fg-3">{fmt(attrs.length)} attributes</span>
           </header>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[13px]">
+          <div className="dt-wrap">
+            <table className="dt dt-mini">
               <thead>
                 <tr className="border-b border-border bg-surface-2/50 text-[11px] uppercase tracking-wider text-fg-3">
                   <th className="px-5 py-3 font-semibold">Attribute</th>
@@ -228,13 +270,19 @@ export function AttributeMatrix({
                               <ul className="space-y-1.5">
                                 {ap.map((q) => (
                                   <li key={q.sourceQuestionId} className="flex gap-1.5">
-                                    <Link2 className="mt-0.5 size-3.5 shrink-0 text-[#10b981]" aria-label="linked" />
+                                    <Link2
+                                      className="mt-0.5 size-3.5 shrink-0 text-[#10b981]"
+                                      aria-label="linked"
+                                    />
                                     <span>{q.label}</span>
                                   </li>
                                 ))}
                                 {sg.map((q) => (
                                   <li key={q.sourceQuestionId} className="flex gap-1.5 text-fg-2">
-                                    <Sparkles className="mt-0.5 size-3.5 shrink-0 text-[var(--v2)]" aria-label="suggested" />
+                                    <Sparkles
+                                      className="mt-0.5 size-3.5 shrink-0 text-[var(--v2)]"
+                                      aria-label="suggested"
+                                    />
                                     <Link href={`/mappings?panel=${q.panel}`} className="hover:underline">
                                       {q.label}
                                     </Link>

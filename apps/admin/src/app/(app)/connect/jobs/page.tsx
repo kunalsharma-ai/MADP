@@ -119,7 +119,11 @@ async function Jobs({
             </form>
           </div>
           {r.items.length ? (
-            <Table head={['Job', 'Posted by', 'Posted', 'Last date', 'Applied', 'Comments', 'Reports', '']}>
+            <Table
+              name="jobs"
+              total={r.total}
+              head={['Job', 'Posted by', 'Posted', 'Last date', 'Applied', 'Comments', 'Reports', '']}
+            >
               {r.items.map((j) => (
                 <tr key={j.jobId}>
                   <td className="min-w-52 px-5 py-2.5">
@@ -181,7 +185,11 @@ async function Jobs({
             <button className={btn.secondary}>Search</button>
           </form>
           {companies.items.length ? (
-            <Table head={['Company', 'Added by', 'Added', 'Open jobs', '']}>
+            <Table
+              name="job companies"
+              total={companies.total}
+              head={['Company', 'Added by', 'Added', 'Open jobs', '']}
+            >
               {companies.items.map((c) => (
                 <tr key={c.companyId}>
                   <td className="min-w-52 px-5 py-2.5">

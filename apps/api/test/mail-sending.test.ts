@@ -209,6 +209,17 @@ describe('Sending control', () => {
     expect(p2.body.items[0].id).not.toBe(p1.body.items[0].id);
     const past = await request(t.server).get('/api/v1/communications/sending/queue?status=sent&limit=1&page=9999').set(as('data_steward')).expect(200);
     expect(past.body.page).toBe(queue.body.items.length);
+    // the headings sort the whole list, the calendar takes whole days
+    const list = (more: string) =>
+      request(t.server).get(`/api/v1/communications/sending/queue?status=sent${more}`).set(as('data_steward'));
+    const ids = (b: { items: { id: unknown }[] }) => b.items.map((i) => i.id);
+    for (const sort of ['to', 'when']) {
+      const up = await list(`&sort=${sort}&dir=asc`).expect(200);
+      expect(ids(up.body).sort()).toEqual(ids(queue.body).sort());
+    }
+    expect((await list('&from=2000-01-01&to=2000-01-02').expect(200)).body.total).toBe(0);
+    expect((await list('&q=no-such-mail-anywhere').expect(200)).body.total).toBe(0);
+    await list('&sort=password').expect(400);
     const cancelled = await request(t.server).get('/api/v1/communications/sending/queue?status=cancelled').set(as('data_steward')).expect(200);
     expect(cancelled.body.items[0].why.title).toBe('Stopped with "Stop all"');
   });

@@ -415,7 +415,9 @@ export function RegistrationBoard({
             type="checkbox"
             aria-label="Tick all on screen"
             checked={all}
-            onChange={(e) => setTicked(e.target.checked ? onScreen('registrations', items).map((i) => i.id) : [])}
+            onChange={(e) =>
+              setTicked(e.target.checked ? onScreen('registrations', items).map((i) => i.id) : [])
+            }
           />,
           'Teen',
           'Where it is',
@@ -423,133 +425,133 @@ export function RegistrationBoard({
           'Quick actions',
         ]}
       >
-            {items.map((r) => {
-              const ex = expiry(r);
-              const days = r.daysWaiting ?? 0;
-              const stuck = !FINAL.has(r.status) && r.status !== 'expired' && days >= STUCK_DAYS;
-              const ask = asking?.id === r.id ? asking.action : null;
-              return (
-                <tr
-                  key={r.id}
-                  className={`border-b border-border/70 align-top transition hover:bg-surface-2/60 ${ticked.includes(r.id) ? 'bg-accent-soft/40' : ''}`}
+        {items.map((r) => {
+          const ex = expiry(r);
+          const days = r.daysWaiting ?? 0;
+          const stuck = !FINAL.has(r.status) && r.status !== 'expired' && days >= STUCK_DAYS;
+          const ask = asking?.id === r.id ? asking.action : null;
+          return (
+            <tr
+              key={r.id}
+              className={`border-b border-border/70 align-top transition hover:bg-surface-2/60 ${ticked.includes(r.id) ? 'bg-accent-soft/40' : ''}`}
+            >
+              <td className="px-5 py-3">
+                <input
+                  type="checkbox"
+                  aria-label={`Tick ${r.reference}`}
+                  checked={ticked.includes(r.id)}
+                  onChange={(e) =>
+                    setTicked((t) => (e.target.checked ? [...t, r.id] : t.filter((x) => x !== r.id)))
+                  }
+                />
+              </td>
+              <td className="px-3 py-3">
+                <button
+                  className="text-left font-medium text-accent hover:underline"
+                  onClick={() => setOpenId(r.id)}
                 >
-                  <td className="px-5 py-3">
-                    <input
-                      type="checkbox"
-                      aria-label={`Tick ${r.reference}`}
-                      checked={ticked.includes(r.id)}
-                      onChange={(e) =>
-                        setTicked((t) => (e.target.checked ? [...t, r.id] : t.filter((x) => x !== r.id)))
-                      }
-                    />
-                  </td>
-                  <td className="px-3 py-3">
-                    <button
-                      className="text-left font-medium text-accent hover:underline"
-                      onClick={() => setOpenId(r.id)}
-                    >
-                      {r.teen || 'Teen'}
-                    </button>
-                    <div className="text-[11px] text-fg-3">
-                      born {r.birthYear ?? '—'} ·{' '}
-                      <span className="whitespace-nowrap font-mono">{r.reference}</span>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3">
-                    <Badge
-                      tone={
-                        r.status === 'manual_review'
-                          ? 'warn'
-                          : r.status === 'expired'
-                            ? 'danger'
-                            : FINAL.has(r.status)
-                              ? 'neutral'
-                              : 'accent'
-                      }
-                    >
-                      {LABEL[r.status] ?? r.status}
-                    </Badge>
-                    <div className="mt-1 flex flex-wrap gap-x-2 text-[11px]">
-                      <span className={stuck ? 'font-semibold text-danger' : 'text-fg-3'}>
-                        {days === 0 ? 'changed today' : `${days} day${days === 1 ? '' : 's'} in this step`}
-                      </span>
-                      {ex ? (
-                        <span className={ex.tone === 'danger' ? 'font-semibold text-danger' : 'text-fg-3'}>
-                          {ex.text}
-                        </span>
-                      ) : null}
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 text-[12px]">
-                    <div className="capitalize text-fg-2">
-                      {(r.guardian.relation ?? 'guardian').replace('_', ' ')}
-                    </div>
-                    <div className="flex items-center gap-1 font-mono text-[11.5px]">
-                      <MaskedValue
-                        value={r.guardian.email}
-                        label="guardian e-mail"
-                        target={{ type: 'guardian', id: r.id, status: r.status, teen: r.teen }}
-                        canReveal={canUnmask}
-                      />
-                    </div>
-                    {canChangeGuardianEmail && canChangeEmailAt(r) ? (
-                      <button
-                        className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:text-fg-3 disabled:no-underline"
-                        disabled={!guardianEmailOffered}
-                        title={
-                          guardianEmailOffered
-                            ? 'The teen typed it wrong? Type the right one; a fresh link goes there'
-                            : "This panel's build can't change it yet. Once the panel is updated, press Check contract on Panel connections."
-                        }
-                        onClick={() => (setAsking(null), setEditing(r.id))}
-                      >
-                        <PencilLine className="size-3" aria-hidden /> Change e-mail
-                      </button>
+                  {r.teen || 'Teen'}
+                </button>
+                <div className="text-[11px] text-fg-3">
+                  born {r.birthYear ?? '—'} ·{' '}
+                  <span className="whitespace-nowrap font-mono">{r.reference}</span>
+                </div>
+              </td>
+              <td className="px-3 py-3">
+                <Badge
+                  tone={
+                    r.status === 'manual_review'
+                      ? 'warn'
+                      : r.status === 'expired'
+                        ? 'danger'
+                        : FINAL.has(r.status)
+                          ? 'neutral'
+                          : 'accent'
+                  }
+                >
+                  {LABEL[r.status] ?? r.status}
+                </Badge>
+                <div className="mt-1 flex flex-wrap gap-x-2 text-[11px]">
+                  <span className={stuck ? 'font-semibold text-danger' : 'text-fg-3'}>
+                    {days === 0 ? 'changed today' : `${days} day${days === 1 ? '' : 's'} in this step`}
+                  </span>
+                  {ex ? (
+                    <span className={ex.tone === 'danger' ? 'font-semibold text-danger' : 'text-fg-3'}>
+                      {ex.text}
+                    </span>
+                  ) : null}
+                </div>
+              </td>
+              <td className="px-3 py-3 text-[12px]">
+                <div className="capitalize text-fg-2">
+                  {(r.guardian.relation ?? 'guardian').replace('_', ' ')}
+                </div>
+                <div className="flex items-center gap-1 font-mono text-[11.5px]">
+                  <MaskedValue
+                    value={r.guardian.email}
+                    label="guardian e-mail"
+                    target={{ type: 'guardian', id: r.id, status: r.status, teen: r.teen }}
+                    canReveal={canUnmask}
+                  />
+                </div>
+                {canChangeGuardianEmail && canChangeEmailAt(r) ? (
+                  <button
+                    className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:text-fg-3 disabled:no-underline"
+                    disabled={!guardianEmailOffered}
+                    title={
+                      guardianEmailOffered
+                        ? 'The teen typed it wrong? Type the right one; a fresh link goes there'
+                        : "This panel's build can't change it yet. Once the panel is updated, press Check contract on Panel connections."
+                    }
+                    onClick={() => (setAsking(null), setEditing(r.id))}
+                  >
+                    <PencilLine className="size-3" aria-hidden /> Change e-mail
+                  </button>
+                ) : null}
+              </td>
+              <td className="px-3 py-3">
+                {editing === r.id ? (
+                  <GuardianEmailBox
+                    r={r}
+                    pending={pending}
+                    onGo={(email, reason, ticket) => changeEmail(r, email, reason, ticket)}
+                    onCancel={() => setEditing(null)}
+                  />
+                ) : ask ? (
+                  <ReasonBox
+                    action={ask}
+                    count={1}
+                    pending={pending}
+                    onGo={(reason) => one(r, ask, reason)}
+                    onCancel={() => setAsking(null)}
+                  />
+                ) : (
+                  <div className="flex flex-wrap gap-1">
+                    {canReview
+                      ? buttons(r).map((a) => {
+                          const Icon = ACT[a].icon;
+                          return (
+                            <button
+                              key={a}
+                              className={`${btn.ghost} ${ACT[a].danger ? 'text-danger' : a === 'approve' ? 'text-teal' : ''}`}
+                              onClick={() => (setEditing(null), setAsking({ id: r.id, action: a }))}
+                            >
+                              <Icon className="size-3.5" aria-hidden /> {ACT[a].label}
+                            </button>
+                          );
+                        })
+                      : null}
+                    {canOpenMember && r.teenId ? (
+                      <Link className={btn.ghost} href={`/members/${r.teenId}`}>
+                        <UserRound className="size-3.5" aria-hidden /> Profile
+                      </Link>
                     ) : null}
-                  </td>
-                  <td className="px-3 py-3">
-                    {editing === r.id ? (
-                      <GuardianEmailBox
-                        r={r}
-                        pending={pending}
-                        onGo={(email, reason, ticket) => changeEmail(r, email, reason, ticket)}
-                        onCancel={() => setEditing(null)}
-                      />
-                    ) : ask ? (
-                      <ReasonBox
-                        action={ask}
-                        count={1}
-                        pending={pending}
-                        onGo={(reason) => one(r, ask, reason)}
-                        onCancel={() => setAsking(null)}
-                      />
-                    ) : (
-                      <div className="flex flex-wrap gap-1">
-                        {canReview
-                          ? buttons(r).map((a) => {
-                              const Icon = ACT[a].icon;
-                              return (
-                                <button
-                                  key={a}
-                                  className={`${btn.ghost} ${ACT[a].danger ? 'text-danger' : a === 'approve' ? 'text-teal' : ''}`}
-                                  onClick={() => (setEditing(null), setAsking({ id: r.id, action: a }))}
-                                >
-                                  <Icon className="size-3.5" aria-hidden /> {ACT[a].label}
-                                </button>
-                              );
-                            })
-                          : null}
-                        {canOpenMember && r.teenId ? (
-                          <Link className={btn.ghost} href={`/members/${r.teenId}`}>
-                            <UserRound className="size-3.5" aria-hidden /> Profile
-                          </Link>
-                        ) : null}
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
+                  </div>
+                )}
+              </td>
+            </tr>
+          );
+        })}
       </Table>
       {open ? (
         <TimelinePanel

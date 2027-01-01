@@ -1964,3 +1964,20 @@ other admin can rename, re-role, disable, reset or sign out that account: the AP
 audits changes and resets that were tried. The owner keeps full control over everyone else. The console shows a
 **Primary Super Admin** badge on Admins & roles and in the menu. No API route sets it; the server's
 `reset-admin-password` command still works if the owner loses access. MADP only. Not deployed.
+
+## One table for every screen (2027-01-01)
+
+Asked for and approved by Kunal on 1 Jan 2027. MADP only, no panel change. Not deployed.
+
+- **One table**: `apps/admin/src/components/data-table.tsx` (used through `Table` in `ui.tsx`). Search, calendar, a filter
+  and sorting per column, number cards that filter, column choice, compact rows, saved views (this browser only), a side
+  panel with the whole row, a heading and name that stay in sight, and cards on a phone. Hand-made tables (forms, previews)
+  use the same look through the `dt dt-mini` classes.
+- **Graphs** are drawn with CSS and SVG from the rows the browser already has: no request, no chart library, no loop. They
+  stand still under "reduce motion".
+- **Lists the API pages** (`remote`): members, tickets, survey participation, Support inbox, mail queue and the audit log
+  sort and filter the whole list. Other paged lists say that search and sort work on this page only.
+- Up to 1,000 rows are handed to one table (`wholeList` in `lib/paging.ts`); a longer list stays in pages.
+- "Tick all" ticks only the rows in sight, and Download takes the rows and order on screen (still with a second admin).
+- New API filters: mail queue `q, from, to, sort, dir`; participation `from, to, sort, dir`; Support inbox `sort, dir`. A
+  day without a time in the audit log's `to` now means the whole day.

@@ -122,9 +122,9 @@ export function PlanResult({ plan, title }: { plan: GuardianReminderPlan; title:
         </p>
       ) : null}
       {plan.rows.length ? (
-        <div className="max-h-72 overflow-auto rounded-xl border border-border">
-          <table className="w-full text-left text-[12.5px]">
-            <thead className="sticky top-0 bg-surface-2 text-[11px] uppercase tracking-wide text-fg-3">
+        <div className="dt-wrap max-h-72 rounded-xl border border-border">
+          <table className="dt dt-mini">
+            <thead>
               <tr>
                 <th className="px-3 py-1.5">Registration</th>
                 <th className="px-3 py-1.5">Where it is</th>
@@ -434,8 +434,8 @@ export function GuardianReminders({ view, waiting }: { view: GuardianReminderVie
               Sending control’s Queue and log; “Accepted” means the panel took the request. “By e-mail” ones
               are MADP’s own mails and are in Queue and log.
             </p>
-            <table className="mt-2 w-full text-left text-[12.5px]">
-              <thead className="text-fg-3">
+            <table className="dt dt-mini mt-2">
+              <thead>
                 <tr>
                   <th className="py-1 pr-3 font-medium">When</th>
                   <th className="py-1 pr-3 font-medium">Registration</th>

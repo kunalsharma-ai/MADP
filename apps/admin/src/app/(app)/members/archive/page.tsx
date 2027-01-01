@@ -143,7 +143,11 @@ export default async function ArchivePage({
                     : 'The six-month check on the members page archives inactive members.'}
                 </EmptyState>
               ) : tab === 'deleted' ? (
-                <Table head={['Member', 'E-mail', 'Segment', 'Deleted', 'Restore until', 'Reason', '']}>
+                <Table
+                  name="deleted members"
+                  total={data.total}
+                  head={['Member', 'E-mail', 'Segment', 'Deleted', 'Restore until', 'Reason', '']}
+                >
                   {data.items.map((m) => {
                     const left = daysLeft(m.restoreUntil);
                     return (
@@ -174,7 +178,11 @@ export default async function ArchivePage({
                   })}
                 </Table>
               ) : (
-                <Table head={['Member', 'E-mail', 'Segment', 'Archived', 'Last active', '']}>
+                <Table
+                  name="archived members"
+                  total={data.total}
+                  head={['Member', 'E-mail', 'Segment', 'Archived', 'Last active', '']}
+                >
                   {data.items.map((m) => (
                     <tr key={m.id} className="align-top">
                       <td className="px-5 py-2">
@@ -193,7 +201,13 @@ export default async function ArchivePage({
                   ))}
                 </Table>
               )}
-              <Pager total={data.total} page={page} size={data.pageSize || 50} path="/members/archive" params={{ tab }} />
+              <Pager
+                total={data.total}
+                page={page}
+                size={data.pageSize || 50}
+                path="/members/archive"
+                params={{ tab }}
+              />
             </Card>
           </div>
         );

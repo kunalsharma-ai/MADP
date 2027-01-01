@@ -184,8 +184,8 @@ export default async function QuestionsPage({
           ) : (
             <Table
               name="questions"
-                  total={list.total}
-                 
+              total={list.total}
+
               head={[
                 'Panel',
                 'Source question',
@@ -247,7 +247,7 @@ export default async function QuestionsPage({
               ))}
             </Table>
           )}
-              {list.pager ? <Pager {...list.pager} path="/questions" params={sp} /> : null}
+          {list.pager ? <Pager {...list.pager} path="/questions" params={sp} /> : null}
         </Card>
       )}
     </>

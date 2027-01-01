@@ -94,7 +94,11 @@ async function People({ sp, canAct }: { sp: { show?: string; q?: string; page?: 
         </form>
       </div>
       {r.items.length ? (
-        <Table head={['Person', 'Panel accounts', 'Member type', 'Account', 'State', '']}>
+        <Table
+          name="connect people"
+          total={r.total}
+          head={['Person', 'Panel accounts', 'Member type', 'Account', 'State', '']}
+        >
           {r.items.map((p) => (
             <tr key={p.personId}>
               <td className="px-5 py-2.5">

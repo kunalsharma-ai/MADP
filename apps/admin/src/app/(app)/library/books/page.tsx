@@ -175,6 +175,7 @@ export default async function BooksPage({
         </form>
         {list.items.length ? (
           <BooksTable
+            total={list.total}
             rows={list.items}
             can={can}
             names={{

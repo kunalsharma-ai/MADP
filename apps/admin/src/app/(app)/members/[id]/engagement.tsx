@@ -11,10 +11,30 @@ import type { TopicHelp } from '@/components/screen-info';
 export interface Engagement {
   /** Set when MADP answered from its synced copy because the panel doesn't serve this screen. */
   source?: 'madp_copy';
-  member: { id: string; type: string; teen: boolean; status: string; joinedAt: string | null; lastActivityAt: string | null };
+  member: {
+    id: string;
+    type: string;
+    teen: boolean;
+    status: string;
+    joinedAt: string | null;
+    lastActivityAt: string | null;
+  };
   surveys: { byStatus: Record<string, number>; completeRate: number | null; points: number };
-  points: { earned: number; cleared: number; pending: number; onHold: number; spent: number; available: number };
-  streak: { current: number; best: number; todayDone: boolean; next: { days: number; points: number; daysLeft: number } | null; strip: { day: string; active: boolean }[] };
+  points: {
+    earned: number;
+    cleared: number;
+    pending: number;
+    onHold: number;
+    spent: number;
+    available: number;
+  };
+  streak: {
+    current: number;
+    best: number;
+    todayDone: boolean;
+    next: { days: number; points: number; daysLeft: number } | null;
+    strip: { day: string; active: boolean }[];
+  };
   profiles: { done: number; total: number } | null;
   referrals: {
     tiersOn: boolean;
@@ -27,7 +47,9 @@ export interface Engagement {
   } | null;
   tasks: Record<string, number>;
   alerts: {
-    notifications: Record<string, boolean> & { quietHours?: { enabled: boolean; start: string; end: string } };
+    notifications: Record<string, boolean> & {
+      quietHours?: { enabled: boolean; start: string; end: string };
+    };
     survey: { invitesPerWeek: number | null; topics?: string[]; bestTimes?: string[] };
     leaderboard?: { optIn: boolean };
     pushDevices: number;
@@ -39,10 +61,23 @@ export interface Responses {
   total: number;
   page: number;
   size: number;
-  items: { id: string; survey: string | null; status: string; points: number; loi: number | null; startedAt: string | null; endedAt: string | null; rating: number | null }[];
+  items: {
+    id: string;
+    survey: string | null;
+    status: string;
+    points: number;
+    loi: number | null;
+    startedAt: string | null;
+    endedAt: string | null;
+    rating: number | null;
+  }[];
 }
 
-const STAGE: Record<string, string> = { joined: 'Joined', verified: 'E-mail verified', first_survey: 'Took a survey' };
+const STAGE: Record<string, string> = {
+  joined: 'Joined',
+  verified: 'E-mail verified',
+  first_survey: 'Took a survey',
+};
 
 /** Everything the member sees in their own member area, on one tab of the member page. */
 export function MemberEngagement({
@@ -68,7 +103,15 @@ export function MemberEngagement({
     <div className="mt-4 grid gap-4">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card className="flex items-center gap-4 p-5">
-          <Ring value={rate ?? 0} max={100} size={84} stroke={9} from={from} to={to} label={`Complete rate ${rate ?? 0}%`}>
+          <Ring
+            value={rate ?? 0}
+            max={100}
+            size={84}
+            stroke={9}
+            from={from}
+            to={to}
+            label={`Complete rate ${rate ?? 0}%`}
+          >
             <span className="text-center leading-tight">
               <span className="block text-[16px] font-bold">{rate === null ? '—' : `${rate}%`}</span>
               <span className="text-[9.5px] text-fg-3">complete</span>
@@ -87,10 +130,24 @@ export function MemberEngagement({
             <p className="text-fg-3">{fmt(e.surveys.points)} points from surveys</p>
           </div>
         </Card>
-        <Tile icon={Coins} tint="from-amber-400 to-orange-500" title="Points" help={HELP.memberPoints} big={fmt(e.points.available)} sub="available to redeem">
+        <Tile
+          icon={Coins}
+          tint="from-amber-400 to-orange-500"
+          title="Points"
+          help={HELP.memberPoints}
+          big={fmt(e.points.available)}
+          sub="available to redeem"
+        >
           {fmt(e.points.pending)} pending · {fmt(e.points.onHold)} on hold · {fmt(e.points.spent)} spent
         </Tile>
-        <Tile icon={Flame} tint="from-pink-500 to-rose-500" title="Streak" help={HELP.memberStreak} big={`${e.streak.current} days`} sub={`best ${e.streak.best} days`}>
+        <Tile
+          icon={Flame}
+          tint="from-pink-500 to-rose-500"
+          title="Streak"
+          help={HELP.memberStreak}
+          big={`${e.streak.current} days`}
+          sub={`best ${e.streak.best} days`}
+        >
           <span className="mt-1 flex gap-[3px]" aria-label="Last 28 days">
             {e.streak.strip.map((d) => (
               <span
@@ -110,24 +167,35 @@ export function MemberEngagement({
           icon={UserPlus}
           tint="from-teal-400 to-emerald-500"
           title="Referrals"
-        help={HELP.memberReferrals}
-        align="right"
+          help={HELP.memberReferrals}
+          align="right"
           big={e.referrals ? fmt(e.referrals.joined) : '—'}
           sub={e.referrals ? 'friends joined' : 'not for teens'}
         >
           {e.referrals
             ? `${fmt(e.referrals.firstSurvey)} took a survey · ${fmt(e.referrals.invitedWaiting)} invites waiting`
             : null}
-          {e.profiles ? <span className="block">Profiles done: {e.profiles.done} of {e.profiles.total}</span> : null}
+          {e.profiles ? (
+            <span className="block">
+              Profiles done: {e.profiles.done} of {e.profiles.total}
+            </span>
+          ) : null}
         </Tile>
       </div>
 
       <Card>
-        <CardHeader title={<Titled title="Survey records" help={HELP.memberRecords} />} hint={r ? `${fmt(r.total)} surveys on this panel, newest first` : 'Not available'} />
+        <CardHeader
+          title={<Titled title="Survey records" help={HELP.memberRecords} />}
+          hint={r ? `${fmt(r.total)} surveys on this panel, newest first` : 'Not available'}
+        />
         {!r || r.items.length === 0 ? (
           <EmptyState title="No surveys yet" />
         ) : (
-          <Table head={['Started', 'Survey', 'Result', 'Points', 'Length', 'Rating']}>
+          <Table
+            name="member surveys"
+            total={r.total}
+            head={['Started', 'Survey', 'Result', 'Points', 'Length', 'Rating']}
+          >
             {r.items.map((x) => (
               <tr key={x.id}>
                 <td className="whitespace-nowrap px-5 py-2 text-fg-2">{fmtDate(x.startedAt ?? x.endedAt)}</td>
@@ -142,13 +210,18 @@ export function MemberEngagement({
             ))}
           </Table>
         )}
-        {r ? <Pager total={r.total} page={r.page} size={r.size} path={path} params={{ tab: 'engagement' }} /> : null}
+        {r ? (
+          <Pager total={r.total} page={r.page} size={r.size} path={path} params={{ tab: 'engagement' }} />
+        ) : null}
       </Card>
 
       <div className="grid gap-4 xl:grid-cols-3">
         <AlertsForm member={member} alerts={e.alerts} canEdit={canEdit && !e.member.teen} />
         <Card>
-          <CardHeader title={<Titled title="Payout method" help={HELP.memberPayout} />} hint="Only the method name and masked destinations leave the panel" />
+          <CardHeader
+            title={<Titled title="Payout method" help={HELP.memberPayout} />}
+            hint="Only the method name and masked destinations leave the panel"
+          />
           <div className="grid gap-3 px-5 py-4 text-[13px]">
             {e.payout === null ? (
               <p className="text-fg-3">Teen accounts have no payout method.</p>
@@ -156,7 +229,11 @@ export function MemberEngagement({
               <>
                 <p>
                   Saved method:{' '}
-                  {e.payout.current ? <Badge tone="accent">{e.payout.current}</Badge> : <span className="text-fg-3">none</span>}
+                  {e.payout.current ? (
+                    <Badge tone="accent">{e.payout.current}</Badge>
+                  ) : (
+                    <span className="text-fg-3">none</span>
+                  )}
                 </p>
                 {e.payout.used.length ? (
                   <ul className="space-y-1 text-[12px] text-fg-2">
@@ -176,7 +253,10 @@ export function MemberEngagement({
           </div>
         </Card>
         <Card>
-          <CardHeader title={<Titled title="Referred friends" help={HELP.memberFriends} align="right" />} hint="Who joined with this member's link" />
+          <CardHeader
+            title={<Titled title="Referred friends" help={HELP.memberFriends} align="right" />}
+            hint="Who joined with this member's link"
+          />
           {!e.referrals || e.referrals.people.length === 0 ? (
             <EmptyState title={e.referrals ? 'Nobody yet' : 'Not for teens'} />
           ) : (
@@ -188,7 +268,9 @@ export function MemberEngagement({
                   </Link>
                   <span className="flex items-center gap-1.5 text-[11.5px] text-fg-3">
                     {fmtDate(p.joinedAt)}
-                    <Badge tone={p.stage === 'first_survey' ? 'teal' : 'neutral'}>{STAGE[p.stage] ?? p.stage}</Badge>
+                    <Badge tone={p.stage === 'first_survey' ? 'teal' : 'neutral'}>
+                      {STAGE[p.stage] ?? p.stage}
+                    </Badge>
                   </span>
                 </li>
               ))}
@@ -222,7 +304,10 @@ function Tile({
   return (
     <Card className="p-5">
       <div className="flex items-center gap-2.5">
-        <span className={`grid size-9 place-items-center rounded-xl bg-gradient-to-br text-white shadow-sm ${tint}`} aria-hidden>
+        <span
+          className={`grid size-9 place-items-center rounded-xl bg-gradient-to-br text-white shadow-sm ${tint}`}
+          aria-hidden
+        >
           <Icon className="size-4.5" />
         </span>
         <div className="text-[13px] font-semibold text-fg">

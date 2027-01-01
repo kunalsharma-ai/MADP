@@ -1,6 +1,16 @@
 import { describe as group, expect, it } from 'vitest';
 import {
-  describe, graphColumns, inferColumns, matches, order, passes, soundFilters, timeline, toNumber, toTime, type RowValues,
+  describe,
+  graphColumns,
+  inferColumns,
+  matches,
+  order,
+  passes,
+  soundFilters,
+  timeline,
+  toNumber,
+  toTime,
+  type RowValues,
 } from './table-engine';
 
 const cell = (s: string) => ({ head: s.split('|')[0]!, full: s.replace('|', ' ') });
@@ -16,7 +26,13 @@ const DATA = rows(
 
 group('table engine', () => {
   it('reads numbers and dates as the console writes them', () => {
-    expect([toNumber('1,284'), toNumber('75%'), toNumber('₹ 500'), toNumber('60 yr'), toNumber('−5')]).toEqual([1284, 75, 500, 60, -5]);
+    expect([
+      toNumber('1,284'),
+      toNumber('75%'),
+      toNumber('₹ 500'),
+      toNumber('60 yr'),
+      toNumber('−5'),
+    ]).toEqual([1284, 75, 500, 60, -5]);
     expect([toNumber('3 of 5'), toNumber('T2O'), toNumber('2027-01-01')]).toEqual([null, null, null]);
     expect(toTime('01 Jan 2027, 10:10')).toBe(new Date(2027, 0, 1, 10, 10).getTime());
     expect(toTime('2027-01-01')).toBe(new Date(2027, 0, 1).getTime());
@@ -24,7 +40,14 @@ group('table engine', () => {
     expect(toTime('3 h ago')).toBeNull();
   });
   it('works out what each column holds', () => {
-    expect(inferColumns(DATA, HEADS).map((c) => c.kind)).toEqual(['text', 'set', 'num', 'date', 'set', 'none']);
+    expect(inferColumns(DATA, HEADS).map((c) => c.kind)).toEqual([
+      'text',
+      'set',
+      'num',
+      'date',
+      'set',
+      'none',
+    ]);
   });
   it('sorts numbers, dates and text, with empty cells last both ways', () => {
     const all = [0, 1, 2, 3, 4];
@@ -38,7 +61,8 @@ group('table engine', () => {
     expect(order(p, [0, 1, 2, 3], 'set', { col: 0, dir: 1 })).toEqual([1, 3, 2, 0]);
   });
   it('filters by choice, number, calendar and text', () => {
-    const hit = (f: Parameters<typeof passes>[1]) => DATA.map((r, i) => (passes(r, f, '2027-01-01') ? i : -1)).filter((i) => i >= 0);
+    const hit = (f: Parameters<typeof passes>[1]) =>
+      DATA.map((r, i) => (passes(r, f, '2027-01-01') ? i : -1)).filter((i) => i >= 0);
     expect(hit({ 1: { kind: 'set', any: ['MFR'] } })).toEqual([1, 3]);
     expect(hit({ 2: { kind: 'num', min: 90 } })).toEqual([0, 1, 3]);
     expect(hit({ 3: { kind: 'date', from: '2026-12-05', to: '2026-12-20' } })).toEqual([0, 1]);
@@ -59,7 +83,14 @@ group('table engine', () => {
   });
   it('says filters in words and drops unsound saved ones', () => {
     expect(describe('Points', { kind: 'num', min: 5 })).toBe('Points: 5 or more');
-    expect(describe('Joined', { kind: 'date', from: '2026-12-05', to: '2026-12-20' })).toBe('Joined: 5 Dec 2026 to 20 Dec 2026');
-    expect(soundFilters({ 1: { kind: 'set', any: ['x', 3] }, 9: { kind: 'text', has: 'a' }, 2: { kind: 'date', from: 'x' } }, 5)).toEqual({ 1: { kind: 'set', any: ['x'] } });
+    expect(describe('Joined', { kind: 'date', from: '2026-12-05', to: '2026-12-20' })).toBe(
+      'Joined: 5 Dec 2026 to 20 Dec 2026',
+    );
+    expect(
+      soundFilters(
+        { 1: { kind: 'set', any: ['x', 3] }, 9: { kind: 'text', has: 'a' }, 2: { kind: 'date', from: 'x' } },
+        5,
+      ),
+    ).toEqual({ 1: { kind: 'set', any: ['x'] } });
   });
 });

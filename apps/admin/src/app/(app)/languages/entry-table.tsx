@@ -7,14 +7,18 @@ import { LU_KIND_ONE, LU_LEVELS, type LuEntryRow } from '@madp/contracts';
 import { Badge, Table, fmtDate } from '@/components/ui';
 import { StepBar, type Rights } from './step-bar';
 import { StateBadge } from './parts';
+import { onScreen } from '@/lib/table-view';
 
 export function EntryTable({
   rows,
+  total,
   can,
   names,
   path,
 }: {
   rows: LuEntryRow[];
+  /** How many there are over all pages. */
+  total: number;
   can: Rights;
   names: Record<string, string>;
   /** Where one entry opens. */
@@ -22,7 +26,6 @@ export function EntryTable({
 }) {
   const [picked, setPicked] = useState<string[]>([]);
   const here = rows.filter((r) => picked.includes(r.id));
-  const all = here.length === rows.length;
   const acts = can.create || can.edit || can.check || can.manage;
   return (
     <>
@@ -33,14 +36,18 @@ export function EntryTable({
         </div>
       ) : null}
       <Table
+        name="entries"
+        total={total}
+        detail={false}
+        pin={false}
         head={[
           acts ? (
             <input
               key="all"
               type="checkbox"
               aria-label="Choose everything on this page"
-              checked={all}
-              onChange={() => setPicked(all ? [] : rows.map((r) => r.id))}
+              checked={here.length > 0}
+              onChange={() => setPicked(here.length ? [] : onScreen('entries', rows).map((r) => r.id))}
             />
           ) : (
             ''

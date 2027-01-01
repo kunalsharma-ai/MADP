@@ -350,8 +350,11 @@ export function Pager({
           'Nothing to show'
         ) : (
           <>
-            Showing <b className="text-fg-2">{fmt((shown - 1) * size + 1)}–{fmt(Math.min(total, shown * size))}</b> of{' '}
-            <b className="text-fg-2">{fmt(total)}</b>
+            Showing{' '}
+            <b className="text-fg-2">
+              {fmt((shown - 1) * size + 1)}–{fmt(Math.min(total, shown * size))}
+            </b>{' '}
+            of <b className="text-fg-2">{fmt(total)}</b>
             {pages > 1 ? (
               <span className="whitespace-nowrap">
                 {' '}
@@ -363,7 +366,11 @@ export function Pager({
       </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {sizes?.length ? (
-          <div className="flex items-center gap-1.5 text-[12px] text-fg-3" role="group" aria-label="Rows per page">
+          <div
+            className="flex items-center gap-1.5 text-[12px] text-fg-3"
+            role="group"
+            aria-label="Rows per page"
+          >
             <span className="whitespace-nowrap">Rows per page</span>
             {sizes.map((s) => (
               <a
@@ -402,7 +409,9 @@ export function Pager({
                   aria-label={`Page ${n}`}
                   className={cn(
                     cell,
-                    n === shown ? 'bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft' : plain,
+                    n === shown
+                      ? 'bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft'
+                      : plain,
                   )}
                 >
                   {n}

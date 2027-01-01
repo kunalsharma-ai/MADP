@@ -205,7 +205,11 @@ async function Members({ q, page, manage }: { q: string; page: number; manage: b
           }
         />
         {r.items.length ? (
-          <Table head={['Person', 'Panel accounts', 'SampConnect', 'Group', 'Why', '']}>
+          <Table
+            name="access members"
+            total={r.total}
+            head={['Person', 'Panel accounts', 'SampConnect', 'Group', 'Why', '']}
+          >
             {r.items.map((p) => (
               <tr key={p.personId}>
                 <td className="px-5 py-2.5">
@@ -279,7 +283,11 @@ async function Teens({ state, page, open }: { state?: keyof typeof PARENT; page:
         ))}
       </nav>
       {r.items.length ? (
-        <Table head={['Teen', 'Panel account', 'Status', 'E-mail sent', 'Answered']}>
+        <Table
+          name="access teens"
+          total={r.total}
+          head={['Teen', 'Panel account', 'Status', 'E-mail sent', 'Answered']}
+        >
           {r.items.map((x) => (
             <tr key={`${x.panel}:${x.memberId}`}>
               <td className="px-5 py-2.5">{x.personId ? <Person id={x.personId} /> : '—'}</td>
@@ -329,7 +337,11 @@ async function Checks({ page }: { page: number }) {
         hint="These people opened SampConnect from another country than their profile says. It is only a hint: people travel and use VPNs, so nobody is closed by it. Only the country is kept, never the internet address."
       />
       {r.items.length ? (
-        <Table head={['Person', 'Panel accounts', 'On the profile', 'Seen in', 'When']}>
+        <Table
+          name="access checks"
+          total={r.total}
+          head={['Person', 'Panel accounts', 'On the profile', 'Seen in', 'When']}
+        >
           {r.items.map((x) => (
             <tr key={x.personId}>
               <td className="px-5 py-2.5">

@@ -361,9 +361,9 @@ export function ProfileRows({
           </div>
         ) : null}
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[980px] text-left text-[13px]">
-          <thead className="border-y border-border bg-surface-2/60 text-[11px] uppercase tracking-wide text-fg-3">
+      <div className="dt-wrap" data-cards="">
+        <table className="dt md:min-w-[980px]" data-cards="">
+          <thead>
             <tr>
               <th className="w-16 px-4 py-2.5">
                 {canEdit ? (
@@ -487,7 +487,7 @@ export function ProfileRows({
                       </div>
                     </div>
                   </td>
-                  <td className="num px-3 py-2.5 text-right">
+                  <td data-l="Questions" data-k="num" className="num px-3 py-2.5 text-right">
                     {fmt(p.questions)}
                     <Link
                       href={`/questionnaires?${new URLSearchParams({ category: p.category, slug: p.slug })}`}
@@ -497,7 +497,7 @@ export function ProfileRows({
                       <Plus className="size-3" aria-hidden /> Add question
                     </Link>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td data-l="Points" className="px-3 py-2.5">
                     <input
                       type="number"
                       min={0}
@@ -512,7 +512,7 @@ export function ProfileRows({
                       aria-label={`Points for ${p.name}`}
                     />
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td data-l="Minutes" className="px-3 py-2.5">
                     <input
                       type="number"
                       min={1}
@@ -526,7 +526,7 @@ export function ProfileRows({
                       aria-label={`Minutes for ${p.name}`}
                     />
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td data-l="Finish rate" className="px-3 py-2.5">
                     <div className="flex items-center gap-2">
                       <span className="h-2 w-24 overflow-hidden rounded-full bg-surface-2">
                         <span
@@ -540,7 +540,7 @@ export function ProfileRows({
                       {c ? `${fmt(c.finished)} of ${fmt(c.started)} who started` : 'no data'}
                     </div>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td data-l="First unanswered question" className="px-3 py-2.5">
                     {c?.dropOff ? (
                       <div className="max-w-64">
                         <Link
@@ -562,7 +562,7 @@ export function ProfileRows({
                       <span className="text-fg-3">—</span>
                     )}
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td data-l="Status" className="px-3 py-2.5">
                     <button
                       role="switch"
                       aria-checked={p.isActive}

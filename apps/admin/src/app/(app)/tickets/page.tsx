@@ -403,7 +403,10 @@ export default async function TicketsPage({
                         filter: {
                           kind: 'choice',
                           param: 'priority',
-                          options: ['urgent', 'high', 'normal', 'low'].map((value) => ({ value, label: value })),
+                          options: ['urgent', 'high', 'normal', 'low'].map((value) => ({
+                            value,
+                            label: value,
+                          })),
                         },
                       },
                       3: {

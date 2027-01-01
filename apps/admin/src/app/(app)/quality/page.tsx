@@ -3,7 +3,20 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { madpQualityNumbers } from '@/lib/quality-thresholds';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, btn, fmt, fmtDate, input, Pager } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  Table,
+  btn,
+  fmt,
+  fmtDate,
+  input,
+  Pager,
+} from '@/components/ui';
 import { wholeList } from '@/lib/paging';
 
 export const metadata: Metadata = { title: 'Quality & referrals' };
@@ -173,9 +186,10 @@ export default async function QualityPage({
               {review.rows.length === 0 ? (
                 <EmptyState title="Nobody this low" />
               ) : (
-                <Table name="members to review"
+                <Table
+                  name="members to review"
                   total={list.total}
-                  graphs="all"
+                  graphs="cards"
                   head={['Member', 'Segment', 'Score', 'Tier', 'Status', 'Rejected responses', 'Last change']}
                 >
                   {list.rows.map((r) => (
@@ -230,7 +244,9 @@ export default async function QualityPage({
               {fraud.referrers.length === 0 ? (
                 <EmptyState title="No referrer with 5 or more referrals" />
               ) : (
-                <Table name="referrers" graphs="none"
+                <Table
+                  name="referrers"
+                  graphs="none"
                   head={['Referrer', 'Referrals', 'E-mail verified', 'Finished a survey', 'Never took part']}
                 >
                   {fraud.referrers.map((r) => (

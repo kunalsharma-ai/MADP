@@ -1,7 +1,19 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate, pill, Pager } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  Table,
+  fmt,
+  fmtDate,
+  pill,
+  Pager,
+} from '@/components/ui';
 import { wholeList } from '@/lib/paging';
 import { ReasonAction } from '@/components/reason-action';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
@@ -175,9 +187,12 @@ export default async function TeensPage({
               {r.items.length === 0 ? (
                 <EmptyState title="No one to show" />
               ) : (
-                <Table name="teens"
+                <Table
+                  name="teens"
                   total={list.total}
-                  graphs="graphs" head={['Teen', 'Age', '18th birthday', 'Adult terms', 'Registration', 'Guardian', '']}>
+                  graphs="none"
+                  head={['Teen', 'Age', '18th birthday', 'Adult terms', 'Registration', 'Guardian', '']}
+                >
                   {list.rows.map((t) => (
                     <tr key={t.id}>
                       <td className="px-5 py-2.5 font-medium">

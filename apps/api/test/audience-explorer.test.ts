@@ -103,6 +103,24 @@ describe('audience explorer: saved searches', () => {
 
     const audit = await request(t.server).get('/api/v1/audit?action=audience.saved').set(auth(token));
     if (audit.status === 200) expect(JSON.stringify(audit.body)).toContain('audience.saved');
+    // one day picked in the calendar means the whole of that day
+    const today = new Date().toISOString().slice(0, 10);
+    const day = await request(t.server)
+      .get(`/api/v1/audit?action=audience.saved&from=${today}&to=${today}`)
+      .set(auth(token));
+    if (day.status === 200) expect(JSON.stringify(day.body)).toContain('audience.saved');
+  });
+
+  it('survey participation sorts and filters the whole list', async () => {
+    const get = (x: string) => request(t.server).get(`/api/v1/participation?size=100${x}`).set(auth(token));
+    const pts = async (dir: string) =>
+      (await get(`&sort=points&dir=${dir}`).expect(200)).body.items.map((i: { points: number }) => i.points);
+    const up = await pts('asc');
+    expect(up).toEqual([...up].sort((a: number, b: number) => a - b));
+    const down = await pts('desc');
+    expect(down).toEqual([...down].sort((a: number, b: number) => b - a));
+    expect((await get('&from=2000-01-01&to=2000-01-02').expect(200)).body.total).toBe(0);
+    await get('&sort=secret').expect(400);
   });
 });
 

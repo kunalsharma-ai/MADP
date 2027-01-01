@@ -84,7 +84,9 @@ export default async function SegmentsPage({
               {segments.length === 0 ? (
                 <EmptyState title="No segments" />
               ) : (
-                <Table name="segments" graphs="none"
+                <Table
+                  name="segments"
+                  graphs="none"
                   head={[
                     'Segment',
                     'Sign-up',

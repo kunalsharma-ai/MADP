@@ -35,7 +35,7 @@ export function TableGraphs({
   filters,
   onFilter,
   noun,
-  tiles,
+  mode,
   scope,
   canFilter,
 }: {
@@ -48,7 +48,8 @@ export function TableGraphs({
   filters: Filters;
   onFilter: (col: number, f: ColFilter | null) => void;
   noun: string;
-  tiles: boolean;
+  /** What to draw: number cards, graphs or both. */
+  mode: 'all' | 'cards' | 'graphs';
   /** Said beside each graph when the browser has only part of the list. */
   scope: string;
   canFilter: (col: number) => boolean;
@@ -57,9 +58,15 @@ export function TableGraphs({
   const main = pick.state ?? pick.by;
   const second = pick.by ?? pick.state;
   const states = useMemo(() => (main === undefined ? [] : split(all, main)), [all, main]);
-  const slices = useMemo(() => (second === undefined ? [] : top(split(rows, second), 6)), [rows, second]);
-  const time = useMemo(() => (pick.date === undefined ? [] : timeline(rows, pick.date)), [rows, pick.date]);
-  const showTiles = tiles && states.length > 1;
+  const slices = useMemo(
+    () => (second === undefined || mode === 'cards' ? [] : top(split(rows, second), 6)),
+    [rows, second, mode],
+  );
+  const time = useMemo(
+    () => (pick.date === undefined || mode === 'cards' ? [] : timeline(rows, pick.date)),
+    [rows, pick.date, mode],
+  );
+  const showTiles = mode !== 'graphs' && states.length > 1;
   if (!showTiles && slices.length < 2 && !time.length) return null;
 
   const picked = (col: number, label: string) => {
@@ -82,6 +89,7 @@ export function TableGraphs({
             className="dt-tile"
             style={{ '--c': 'var(--v1)' } as React.CSSProperties}
             aria-pressed={!filters[main!]}
+            disabled={!canFilter(main!)}
             onClick={() => onFilter(main!, null)}
           >
             <span className="col-span-2 text-[12.5px] font-medium text-fg-2">All {noun}</span>
@@ -119,7 +127,9 @@ export function TableGraphs({
         </div>
       ) : null}
       {time.length || slices.length > 1 ? (
-        <div className={`grid gap-3 ${time.length && slices.length > 1 ? 'lg:grid-cols-[1.7fr_1fr]' : ''}`}>
+        <div
+          className={`grid gap-3 ${time.length && slices.length > 1 ? 'lg:grid-cols-[1.7fr_1fr]' : slices.length > 1 ? 'max-w-xl' : ''}`}
+        >
           {time.length ? (
             <figure className="min-w-0 rounded-2xl border border-border/70 px-4 py-3">
               <figcaption className="text-[13px] font-semibold text-fg">
@@ -146,7 +156,10 @@ export function TableGraphs({
                   >
                     <span
                       className="dt-bar block w-full rounded-t-[6px] rounded-b-[2px] bg-gradient-to-t from-[var(--v1-ink)] to-[var(--v2-soft)]"
-                      style={{ height: b.n ? `${Math.max(5, (b.n / max) * 100)}%` : 2, animationDelay: `${i * 18}ms` }}
+                      style={{
+                        height: b.n ? `${Math.max(5, (b.n / max) * 100)}%` : 2,
+                        animationDelay: `${i * 18}ms`,
+                      }}
                     />
                   </button>
                 ))}
@@ -162,7 +175,9 @@ export function TableGraphs({
           ) : null}
           {slices.length > 1 ? (
             <figure className="min-w-0 rounded-2xl border border-border/70 px-4 py-3">
-              <figcaption className="text-[13px] font-semibold text-fg">By {heads[second!]!.toLowerCase()} <span className="font-normal text-fg-3">{scope}</span></figcaption>
+              <figcaption className="text-[13px] font-semibold text-fg">
+                By {heads[second!]!.toLowerCase()} <span className="font-normal text-fg-3">{scope}</span>
+              </figcaption>
               <div className="mt-2 flex items-center gap-4">
                 <svg viewBox="0 0 120 120" className="size-[120px] shrink-0 -rotate-90" aria-hidden>
                   <circle cx="60" cy="60" r={R} fill="none" stroke="var(--surface-2)" strokeWidth="14" />

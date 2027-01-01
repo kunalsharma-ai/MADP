@@ -110,22 +110,68 @@
   background: var(--accent);
   color: var(--surface);
 }
+/* The name column never gets squeezed into three lines. */
 @media (min-width: 701px) {
-  .dt[data-pin] > thead > tr > th:first-child {
+  .dt td[data-w='main']:not(:has(> input)) {
+    min-width: 190px;
+  }
+  .dt[data-pin] > thead > tr > th:first-child,
+  .dt[data-pin]:has(> thead > tr > th:first-child input) > thead > tr > th:nth-child(2) {
     left: 0;
     z-index: 3;
   }
-  .dt[data-pin] > tbody > tr > td:first-child {
+  .dt[data-pin] > tbody > tr > td:first-child,
+  .dt[data-pin]:has(> thead > tr > th:first-child input) > tbody > tr > td:nth-child(2) {
     position: sticky;
     left: 0;
     z-index: 1;
     max-width: 340px;
     background: var(--surface);
-    box-shadow: 8px 0 10px -10px color-mix(in oklab, var(--v1-ink) 45%, transparent);
   }
-  .dt[data-pin] > tbody > tr:hover > td:first-child {
+  /* A tick box comes first: keep it and the name beside it. */
+  .dt[data-pin] > thead > tr > th:first-child:has(input),
+  .dt[data-pin]:has(> thead > tr > th:first-child input) > tbody > tr > td:first-child {
+    width: 46px;
+    min-width: 46px;
+    max-width: 46px;
+  }
+  .dt[data-pin]:has(> thead > tr > th:first-child input) > :is(thead, tbody) > tr > :nth-child(2) {
+    left: 46px;
+  }
+  .dt[data-pin] > tbody > tr:hover > td:first-child,
+  .dt[data-pin]:has(> thead > tr > th:first-child input) > tbody > tr:hover > td:nth-child(2) {
     background: color-mix(in oklab, var(--accent) 5%, var(--surface));
   }
+  .dt-wrap[data-moved]
+    > .dt[data-pin]:not(:has(> thead > tr > th:first-child input))
+    > tbody
+    > tr
+    > td:first-child,
+  .dt-wrap[data-moved]
+    > .dt[data-pin]:has(> thead > tr > th:first-child input)
+    > tbody
+    > tr
+    > td:nth-child(2) {
+    box-shadow: 8px 0 10px -10px color-mix(in oklab, var(--v1-ink) 60%, transparent);
+  }
+}
+/* An open card inside a kept column must lie over the rows below it. */
+.dt > tbody > tr > td:has([role='dialog']) {
+  z-index: 4 !important;
+}
+/* Small tables inside a card, a preview or a form: the same look, tighter. */
+.dt-mini {
+  font-size: 13px;
+}
+.dt-mini > thead > tr > th {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.dt-mini > tbody > tr > td,
+.dt-mini > tbody > tr > th {
+  height: 42px;
+  padding: 7px 12px;
 }
 /* Before the browser has read the table: show one page, so a long list does not jump. */
 .dt[data-cut] > tbody > tr:nth-child(n + 26) {
@@ -170,12 +216,36 @@
     color: var(--text-3);
   }
   .dt[data-cards] > tbody > tr > td:first-child,
+  .dt[data-cards] > tbody > tr > td[data-w],
   .dt[data-cards] > tbody > tr > td:not([data-l]),
   .dt[data-cards] > tbody > tr > td[colspan] {
     grid-column: 1 / -1;
   }
   .dt[data-cards] > tbody > tr > td:first-child::before {
     display: none;
+  }
+  .dt[data-cards] > tbody > tr > td[data-w='main']::before {
+    display: none;
+  }
+  .dt[data-cards] > tbody > tr > td[data-w='main'] {
+    font-size: 15px;
+  }
+  /* A tick box sits in the corner of the card, not on a line of its own. */
+  .dt[data-cards] > tbody > tr:has(> td:first-child > input[type='checkbox']) {
+    position: relative;
+  }
+  .dt[data-cards] > tbody > tr > td:first-child:has(> input[type='checkbox']) {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    z-index: 1;
+    padding: 6px;
+  }
+  .dt[data-cards] > tbody > tr > td:first-child:has(> input[type='checkbox']) + td {
+    padding-right: 44px;
+  }
+  .dt[data-cards] select {
+    max-width: 100%;
   }
   .dt[data-cards] > tbody > tr > td:empty {
     display: none;
@@ -208,6 +278,11 @@
   border-color: color-mix(in oklab, var(--accent) 40%, var(--border));
   background: var(--accent-soft);
   color: var(--accent);
+}
+@media (max-width: 700px) {
+  .dt-big {
+    display: none;
+  }
 }
 .dt-btn:disabled {
   opacity: 0.4;

@@ -2,7 +2,19 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, btn, fmt, fmtDate, Pager } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  Table,
+  btn,
+  fmt,
+  fmtDate,
+  Pager,
+} from '@/components/ui';
 import { wholeList } from '@/lib/paging';
 import { Columns3D } from '@/components/dashboard/charts-kit';
 import { DecideButtons, ReleaseHold } from './points-actions';
@@ -148,9 +160,12 @@ export default async function PointsPage({
               {rows.length === 0 ? (
                 <EmptyState title="Nothing here" />
               ) : (
-                <Table name="adjustments"
+                <Table
+                  name="adjustments"
                   total={list.total}
-                  graphs="graphs" head={['Member', 'Points', 'Reason', 'Note', 'Status', 'Asked', 'Decided', '']}>
+                  graphs="graphs"
+                  head={['Member', 'Points', 'Reason', 'Note', 'Status', 'Asked', 'Decided', '']}
+                >
                   {list.rows.map((a) => (
                     <tr key={a.id}>
                       <td className="px-5 py-2.5">
@@ -209,7 +224,11 @@ export default async function PointsPage({
               {holds.length === 0 ? (
                 <EmptyState title="No open holds" />
               ) : (
-                <Table name="holds" graphs="none" head={['Member', 'Source', 'Reason', 'Member sees', 'Expected by', 'Held since', '']}>
+                <Table
+                  name="holds"
+                  graphs="none"
+                  head={['Member', 'Source', 'Reason', 'Member sees', 'Expected by', 'Held since', '']}
+                >
                   {holds.map((h) => (
                     <tr key={h.id}>
                       <td className="px-5 py-2.5">

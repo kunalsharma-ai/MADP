@@ -2,7 +2,18 @@ import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { FromCopy, NotServed, notServed, withPanel } from '@/lib/panel';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate, Pager } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  Table,
+  fmt,
+  fmtDate,
+  Pager,
+} from '@/components/ui';
 import { wholeList } from '@/lib/paging';
 import { ReasonAction } from '@/components/reason-action';
 import { CatalogueForm, OfferForm } from './forms';
@@ -242,9 +253,12 @@ export default async function RewardsPage({
                     : 'Requests appear here once members can redeem (the redemptions switch).'}
                 </EmptyState>
               ) : (
-                <Table name="withdrawals"
+                <Table
+                  name="withdrawals"
                   total={list.total}
-                  graphs="graphs" head={['Request', 'Member', 'Reward', 'Points', 'Payout to', 'Status', '']}>
+                  graphs="graphs"
+                  head={['Request', 'Member', 'Reward', 'Points', 'Payout to', 'Status', '']}
+                >
                   {list.rows.map((r) => (
                     <tr key={r.id}>
                       <td className="px-5 py-2.5">
