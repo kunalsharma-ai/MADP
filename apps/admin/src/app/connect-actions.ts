@@ -2,6 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import type {
+  ClAdmin,
+  ClDraftSave,
+  ClLive,
+  ClPublish,
   CnItemChange,
   CnSourceAdd,
   CnStoryChange,
@@ -133,6 +137,19 @@ export const saveReadyAction = async (id: string | null, b: CrLineSave) =>
 export const switchReadyAction = async (id: string, on: boolean) =>
   change('PATCH', `${READY}/${seg(id)}`, { on });
 export const removeReadyAction = async (id: string) => change('DELETE', `${READY}/${seg(id)}`);
+
+const LEGAL = 'legal';
+export const saveLegalAction = async (b: ClDraftSave) => change<ClAdmin>('PUT', `${LEGAL}/draft`, b);
+export const discardLegalAction = async () => change<ClAdmin>('DELETE', `${LEGAL}/draft`);
+export const publishLegalAction = async (b: ClPublish) => change<ClAdmin>('POST', `${LEGAL}/publish`, b);
+/** Reads one version only, when the admin looks at it. */
+export async function legalVersionAction(no: number): Promise<ConnectResult<ClLive>> {
+  try {
+    return { ...(await api<ClLive>(`/connect/${LEGAL}/versions/${Number(no)}`)), ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof ApiError ? e.message : 'Something went wrong' };
+  }
+}
 
 /** Reads only, when the admin opens the comments: each look is in the audit log. */
 export async function postCommentsAction(

@@ -388,6 +388,18 @@ function fakeConnect() {
         return send(200, { id: HEX, state: json.when === 'draft' ? 'draft' : 'published' });
       return send(200, { ok: true });
     }
+    if (/^legal(\/|$)/.test(p) && !ctl.old) {
+      const texts = json?.texts ?? {};
+      if (p === 'legal/versions/1') return send(200, { version: 1, publishedAt: null, texts });
+      if (json?.rev === 9)
+        return send(409, { error: { code: 'CONFLICT', message: 'Somebody else changed it' } });
+      const draft =
+        req.method === 'PUT'
+          ? { rev: json.rev + 1, texts, savedAt: '2027-01-01T00:00:00.000Z', savedBy: 'x' }
+          : null;
+      const live = { version: p === 'legal/publish' ? 2 : 1, publishedAt: null, texts };
+      return send(200, { live, draft, versions: [] });
+    }
     if (/^ready-lines(\/|$)/.test(p) && !ctl.old) {
       if (p === 'ready-lines' && req.method === 'GET') return send(200, { groups: [], lines: [], max: 1000 });
       if (req.method === 'DELETE') return send(200, { ok: true });
@@ -2531,6 +2543,70 @@ describe('Connect, run from MADP', () => {
     it('need both languages and stay short', async () => {
       for (const bad of [{ hi: '' }, { en: 'x'.repeat(161) }, { group: '../x' }, { extra: 1 }])
         await call('post', at(), { ...line, ...bad }).expect(400);
+    });
+
+    it('say so when SampConnect is older', async () => {
+      sc.ctl.old = true;
+      try {
+        expect((await call('get', at()).expect(409)).body.message).toMatch(/newest build/);
+      } finally {
+        sc.ctl.old = false;
+      }
+    });
+  });
+
+  describe('terms and privacy', () => {
+    const at = (path = '') => `/legal${path}`;
+    const doc = { title: 'Terms', intro: 'In short', sections: [{ title: 'One', points: ['First'] }] };
+    const box = 'I agree to the {terms}, {offers} and {privacy}.';
+    const consent = {
+      signup: box,
+      note: 'Not a yes to offers.',
+      login: 'No offers without your yes.',
+      appSignup: box,
+      appNote: 'Chat in {app}.',
+      appLogin: 'Chat in {app}.',
+    };
+    const text = { terms: doc, offers: doc, privacy: doc, consent };
+    const texts = { en: text, hinglish: text };
+
+    it('are read by who may look, and drafted and published by who may manage; each change is logged', async () => {
+      await call('get', at(), undefined, 'manager').expect(200);
+      expect((await call('get', at('/versions/1'), undefined, 'manager').expect(200)).body.version).toBe(1);
+      await call('put', at('/draft'), { texts, rev: 0 }, 'manager').expect(403);
+      await call('post', at('/publish'), { rev: 1, note: 'First words' }, 'manager').expect(403);
+      await call('delete', at('/draft'), undefined, 'manager').expect(403);
+
+      expect((await call('put', at('/draft'), { texts, rev: 0 }).expect(200)).body.draft.rev).toBe(1);
+      expect(sc.calls.at(-1)).toMatchObject({ method: 'PUT', body: { texts, rev: 0 } });
+      expect(await audit('connect.legal.draft_saved')).toMatchObject({ after: { rev: 1 } });
+      await call('delete', at('/draft')).expect(200);
+      expect(await audit('connect.legal.draft_discarded')).toMatchObject({ target_id: 'draft' });
+      const out = await call('post', at('/publish'), { rev: 1, note: ' First words ' }).expect(200);
+      expect(out.body.live.version).toBe(2);
+      expect(await audit('connect.legal.published')).toMatchObject({
+        target_id: 'v2',
+        after: { version: 2, note: 'First words' },
+      });
+    });
+
+    it('keep their links, say what changed, and never overwrite a newer draft', async () => {
+      const broken = (c: object) => ({
+        texts: { ...texts, en: { ...text, consent: { ...consent, ...c } } },
+        rev: 0,
+      });
+      for (const c of [
+        { signup: 'I agree.' },
+        { signup: `${box} {terms}` },
+        { appNote: 'Chat.' },
+        { note: '' },
+      ])
+        await call('put', at('/draft'), broken(c)).expect(400);
+      await call('post', at('/publish'), { rev: 1, note: 'x' }).expect(400);
+      await call('get', at('/versions/none')).expect(400);
+      expect((await call('put', at('/draft'), { texts, rev: 9 }).expect(409)).body.message).toMatch(
+        /Somebody else/,
+      );
     });
 
     it('say so when SampConnect is older', async () => {

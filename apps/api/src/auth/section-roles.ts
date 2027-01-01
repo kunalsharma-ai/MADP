@@ -28,6 +28,7 @@ const LATER_SECTIONS: SectionKey[] = [
   'connect_broadcast',
   'connect_news',
   'connect_ready',
+  'connect_legal',
   'connect_notifications',
   'connect_access',
   'connect_security',

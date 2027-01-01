@@ -1,5 +1,20 @@
 # Progress
 
+## SampConnect: terms and privacy (2027-01-01)
+
+Asked for by Kunal on 1 Jan 2027. Needs the SampConnect build with the same change (its guide: `docs/legal-texts.md` there).
+Not deployed.
+
+- SampConnect → **Terms & privacy**: terms, Network offers, privacy policy and the words beside the sign-up box, in English and
+  Hinglish, with a preview. Save a draft, publish it as the next version, look at older versions and bring one back.
+- Kept in SampConnect; MADP saves none of it. SampConnect and SampTrek show the published words. Every change is in the audit log.
+- Two admins can't overwrite each other: the older draft is refused.
+- A section of its own in Users, "SampConnect terms and privacy": hidden in the ready-made roles until a Super Admin ticks it.
+
+### Not done
+- No lawyer has checked the first text.
+- Panel members' own terms are not edited here. A new version does not ask people who already have an account.
+
 ## SampConnect: Language Universe (2026-12-31)
 
 Asked for by Kunal on 31 Dec 2026, sample approved the same day. How it works: `docs/LANGUAGE_UNIVERSE.md`. Needs the

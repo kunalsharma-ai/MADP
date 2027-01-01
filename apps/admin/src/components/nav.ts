@@ -393,6 +393,13 @@ export const NAV: NavGroup[] = [
         ],
       },
       {
+        href: '/connect/legal',
+        label: 'Terms & privacy',
+        icon: 'Scale',
+        permission: 'connect.read',
+        hint: 'What people accept at sign-up: edit, publish, older versions',
+      },
+      {
         href: '/connect/community-posts',
         label: 'Community Posts',
         icon: 'Newspaper',
