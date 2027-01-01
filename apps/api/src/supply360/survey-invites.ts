@@ -88,7 +88,6 @@ type MemberRow = {
   person: string;
   status: SurveyMemberStatus;
   reason: string | null;
-  held_at: string;
   sent_at: string | null;
   clicked_at: string | null;
   reminders: string;
@@ -459,11 +458,14 @@ export class SurveyInvites {
 
   // --- the console ----------------------------------------------------------------------------------------------
 
-  /** One row per member and project, with where they stand. A member held twice for a project counts once. */
+  /**
+   * One row per member and project, with where they stand. A member held twice for a project counts once. Status is null
+   * for members Supply360 only picked: no mail was asked for, so the console leaves them out.
+   */
   private memberRows(where: SQL) {
     return sql`
       select b.client_id, sc.name as client_name, b.project_ref, b.data_mode, b.m, pm.panel, pm.master_person_id as person,
-        b.held_at, b.clicked_at, s.sent_at, s.reminders,
+        b.clicked_at, s.sent_at, s.reminders,
         greatest(b.held_at, b.inv_at, b.refused_at, b.clicked_at, d.status_at) as updated_at,
         case
           when b.inv_status = 'complete' then 'completed'
@@ -474,8 +476,7 @@ export class SurveyInvites {
           when d.status in ('sent', 'delivered', 'opened') then 'invited'
           when d.status = 'queued' then 'waiting'
           when d.status is not null or b.refused_reason is not null then 'not_sent'
-          when not b.active then 'released'
-          else 'held' end as status,
+          end as status,
         case
           when b.inv_status <> 'complete' and b.inv_status = any(${arr(FINAL)}::text[]) then b.inv_status
           when b.clicked_at is not null or b.inv_status in ('complete', 'start', 'partial') then null
@@ -485,7 +486,7 @@ export class SurveyInvites {
       from (
         select distinct on (ar.client_id, ar.project_ref, rm.panel_membership_id)
           ar.client_id, ar.project_ref, ar.data_mode, rm.panel_membership_id as m, ar.created_at as held_at,
-          (ar.status = 'active' and ar.expires_at > now()) as active, rm.refused_reason, rm.refused_at,
+          rm.refused_reason, rm.refused_at,
           si.id as inv, si.status as inv_status, si.clicked_at, si.updated_at as inv_at
         from reservation_member rm
         join audience_reservation ar on ar.id = rm.reservation_id
@@ -525,7 +526,7 @@ export class SurveyInvites {
     }>(sql`
       with g as (
         select client_id, client_name, project_ref, data_mode, panel, status, count(*) as n, max(updated_at) as last
-        from (${this.memberRows(where)}) r where ${panel ? sql`r.panel = ${panel}` : sql`true`} group by 1, 2, 3, 4, 5, 6),
+        from (${this.memberRows(where)}) r where r.status is not null and ${panel ? sql`r.panel = ${panel}` : sql`true`} group by 1, 2, 3, 4, 5, 6),
       st as (select client_id, project_ref, status, sum(n) as n from g group by 1, 2, 3)
       select g.client_id, g.client_name, g.project_ref, g.data_mode, array_agg(distinct g.panel) as panels,
         sum(g.n) as members, max(g.last) as last,
@@ -549,11 +550,11 @@ export class SurveyInvites {
 
   async members(q: Supply360MembersQuery, admin: { id: string; pii: boolean }): Promise<Supply360MembersPage> {
     const [project] = await this.projects(q);
-    if (!project) throw new NotFoundException('No members were held for this project');
+    if (!project) throw new NotFoundException('No survey mail was asked for in this project');
     const rows = this.memberRows(sql`ar.client_id = ${q.client} and ar.project_ref = ${q.project}`);
     const found = q.q ? memberSearchSql(sql`sr.ref`, sql`r.panel`, q.q) : sql`true`;
     if (!found) throw new BadRequestException('Type a member code such as T2O-3FA9-C21B, or a reference');
-    const filter = sql`${q.status ? sql`r.status = ${q.status}` : sql`true`} and ${q.panel ? sql`r.panel = ${q.panel}` : sql`true`} and ${found}`;
+    const filter = sql`r.status is not null and ${q.status ? sql`r.status = ${q.status}` : sql`true`} and ${q.panel ? sql`r.panel = ${q.panel}` : sql`true`} and ${found}`;
     const cards = this.cards.joinTo(q.card);
     const refs = sql`left join service_reference sr on sr.client_id = r.client_id and sr.panel_membership_id = r.m`;
     const [{ n } = { n: '0' }] = (
@@ -589,7 +590,6 @@ export class SurveyInvites {
       email: r.email_masked,
       status: r.status,
       reason: r.reason ?? (r.status === 'waiting' && r.audience === 'chosen' && !r.chosen ? 'not_chosen' : null),
-      heldAt: iso(r.held_at)!,
       sentAt: iso(r.sent_at),
       clickedAt: iso(r.clicked_at),
       reminders: Number(r.reminders),

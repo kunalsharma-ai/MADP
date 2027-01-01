@@ -4,7 +4,6 @@ import { Badge, fmt } from '@/components/ui';
 type Tone = 'teal' | 'warn' | 'danger' | 'neutral';
 
 export const STATUS: Record<SurveyMemberStatus, { label: string; tone: Tone; hint: string }> = {
-  held: { label: 'Held', tone: 'neutral', hint: 'Kept for this project; Supply360 has not asked MADP to mail them yet.' },
   waiting: { label: 'Waiting to send', tone: 'warn', hint: 'In the mail queue: quiet hours, a switch or the daily limit.' },
   invited: { label: 'Invited', tone: 'teal', hint: 'The survey mail was sent.' },
   opened: { label: 'Opened survey', tone: 'teal', hint: 'The member opened the survey link.' },
@@ -13,7 +12,6 @@ export const STATUS: Record<SurveyMemberStatus, { label: string; tone: Tone; hin
   ended: { label: 'Ended without complete', tone: 'neutral', hint: 'Screened out, quota full or a quality check.' },
   bounced: { label: 'Bounced', tone: 'danger', hint: "The member's mailbox refused the mail." },
   not_sent: { label: 'Not sent', tone: 'danger', hint: 'No mail went to this member; the reason is shown.' },
-  released: { label: 'Released', tone: 'neutral', hint: 'The hold ended before an invite.' },
 };
 
 /** The survey card on the member's own Surveys page. */
@@ -29,7 +27,7 @@ export const CARD: Record<string, { label: string; tone: Tone }> = {
 };
 
 const REASONS: Record<string, string> = {
-  not_chosen: 'Held by an old project setting',
+  not_chosen: 'Kept back by an old project setting',
   points_over_limit: 'Points at or above the brand’s second-admin limit',
   opted_out: 'Opted out of e-mails',
   no_consent: 'Has not accepted the terms',
@@ -41,11 +39,11 @@ const REASONS: Record<string, string> = {
   frequency_cap_month: 'Monthly mail limit reached',
   demo_member: 'DEMO member, never e-mailed',
   survey_closed: 'The survey closes before the mail could go',
-  reservation_not_active: 'The hold had ended',
+  reservation_not_active: 'The time to invite this member had ended',
   bad_link: 'The survey link was not from Supply360',
   channel_not_supported: 'SMS is not available, only e-mail',
   final_outcome: 'Already finished the survey',
-  reserved_elsewhere: 'Held for another project',
+  reserved_elsewhere: 'Picked for another project',
   same_person: 'Already in this project through another panel',
   not_invited_yet: 'A reminder came before any invite',
   too_soon: 'Less than a day since the last mail',
