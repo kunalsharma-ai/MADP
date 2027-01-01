@@ -3,7 +3,19 @@ import Link from 'next/link';
 import type { SocialFollowDetail, SocialFollowItem } from '@madp/contracts';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, fmt, fmtDate, pill } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Pager,
+  Stat,
+  Table,
+  fmt,
+  fmtDate,
+  pill,
+} from '@/components/ui';
 import { Donut3D } from '@/components/dashboard/charts-kit';
 import { SocialFollowDecision, SocialFollowRefresh } from '@/components/social-follow-decision';
 import { DownloadMenu } from '@/components/files';
@@ -231,7 +243,11 @@ export default async function SocialFollowsPage({
                     : null}
                 </EmptyState>
               ) : (
-                <Table head={['Screenshot', 'Member', 'Follow', 'Sent', 'Status', '']}>
+                <Table
+                  name="social follows"
+                  total={r.total}
+                  head={['Screenshot', 'Member', 'Follow', 'Sent', 'Status', '']}
+                >
                   {r.items.map((x) => (
                     <tr key={x.id}>
                       <td className="px-5 py-2.5">

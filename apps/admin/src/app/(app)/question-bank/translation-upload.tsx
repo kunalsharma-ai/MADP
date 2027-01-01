@@ -148,9 +148,9 @@ export function TranslationUpload({ lang }: { lang: string }) {
             </ul>
           ) : null}
           {p.items.length ? (
-            <div className="max-h-72 overflow-auto rounded-lg border border-border bg-surface">
-              <table className="w-full text-left text-[12.5px]">
-                <thead className="sticky top-0 bg-surface-2 text-[11px] uppercase tracking-wider text-fg-3">
+            <div className="dt-wrap max-h-72 rounded-lg border border-border bg-surface">
+              <table className="dt dt-mini">
+                <thead>
                   <tr>
                     <th className="px-3 py-1.5">Question</th>
                     <th className="px-3 py-1.5">Wording</th>

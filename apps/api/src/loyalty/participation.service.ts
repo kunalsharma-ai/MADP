@@ -33,6 +33,18 @@ export interface Engagement {
   band: 'very active' | 'active' | 'cooling' | 'inactive';
 }
 
+/** What each heading of the list sorts by. Fixed text: nothing from the request reaches the SQL. */
+const SORTS: Record<ParticipationQuery['sort'], SQL> = {
+  when: sql`coalesce(sp.ended_at, sp.started_at, sp.updated_at)`,
+  panel: sql`sp.panel`,
+  survey: sql`sp.survey_slug`,
+  result: sql`sp.status`,
+  points: sql`sp.points`,
+  loi: sql`sp.loi`,
+};
+type ListFilters = Pick<ParticipationQuery, 'panel' | 'status' | 'survey'> &
+  Partial<Pick<ParticipationQuery, 'personId' | 'from' | 'to'>>;
+
 const ENDED = ['complete', 'terminate', 'quota_full'];
 
 /** MHO is a health panel: its survey names are hidden from admins without health access. */
@@ -52,7 +64,7 @@ export class ParticipationService {
     return this.database.db;
   }
 
-  private where(mode: DataMode, q: Pick<ParticipationQuery, 'panel' | 'status' | 'survey' | 'personId'>, health: boolean): SQL {
+  private where(mode: DataMode, q: ListFilters, health: boolean): SQL {
     const parts: SQL[] = [sql`sp.data_mode = ${mode}`];
     // A survey name can name a condition, so without health access a name search never matches MHO rows.
     if (q.survey && !health) parts.push(sql`sp.panel <> 'mho'`);
@@ -60,11 +72,16 @@ export class ParticipationService {
     if (q.status) parts.push(sql`sp.status = ${q.status}`);
     if (q.survey) parts.push(sql`sp.survey_slug ilike ${'%' + q.survey.replace(/[%_\\]/g, '\\$&') + '%'}`);
     if (q.personId) parts.push(sql`pm.master_person_id = ${q.personId}`);
+    const at = sql`coalesce(sp.ended_at, sp.started_at, sp.updated_at)`;
+    if (q.from) parts.push(sql`${at} >= ${`${q.from}T00:00:00+05:30`}::timestamptz`);
+    if (q.to) parts.push(sql`${at} < ${`${q.to}T00:00:00+05:30`}::timestamptz + interval '1 day'`);
     return sql.join(parts, sql` and `);
   }
 
   async list(mode: DataMode, q: ParticipationQuery, health: boolean) {
     const where = this.where(mode, q, health);
+    // Sorting by a hidden health survey name would give its order away.
+    const by = q.sort === 'survey' && !health ? sql`case when sp.panel = 'mho' then null else sp.survey_slug end` : SORTS[q.sort];
     const [{ total }] = (
       await this.db.execute<{ total: string }>(sql`
         select count(*) as total from survey_participation sp
@@ -90,7 +107,7 @@ export class ParticipationService {
       join panel_membership pm on pm.id = sp.panel_membership_id
       left join source_identity si on si.id = pm.source_identity_id
       where ${where}
-      order by coalesce(sp.ended_at, sp.started_at, sp.updated_at) desc nulls last, sp.id
+      order by ${by} ${q.dir === 'asc' ? sql`asc` : sql`desc`} nulls last, ${SORTS.when} desc nulls last, sp.id
       limit ${q.size} offset ${(q.page - 1) * q.size}`);
     const items: ParticipationRow[] = rows.rows.map((r) => ({
       id: r.id,
@@ -109,7 +126,7 @@ export class ParticipationService {
   }
 
   /** Totals per panel, and the surveys with the most attempts, for the same filters as the list. */
-  async summary(mode: DataMode, q: Pick<ParticipationQuery, 'panel' | 'status' | 'survey'>, health: boolean) {
+  async summary(mode: DataMode, q: ListFilters, health: boolean) {
     const where = this.where(mode, q, health);
     const per = await this.db.execute<{ panel: PanelCode; status: string; n: string; points: string; members: string }>(sql`
       select sp.panel, sp.status, count(*) as n, coalesce(sum(sp.points), 0) as points,

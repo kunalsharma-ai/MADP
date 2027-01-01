@@ -31,6 +31,9 @@ const Filters = z.object({
 });
 type Filters = z.infer<typeof Filters>;
 
+/** A day without a time ("2027-01-01") means the whole of that day, so picking one day shows that day. */
+const lastMoment = (d: Date) => (d.getTime() % 86_400_000 === 0 ? new Date(d.getTime() + 86_399_999) : d);
+
 const CSV_COLUMNS = [
   'id',
   'at',
@@ -84,7 +87,7 @@ export class AuditController {
       q.targetId ? eq(auditEvents.targetId, q.targetId) : undefined,
       q.outcome ? eq(auditEvents.outcome, q.outcome) : undefined,
       q.from ? gte(auditEvents.at, q.from) : undefined,
-      q.to ? lte(auditEvents.at, q.to) : undefined,
+      q.to ? lte(auditEvents.at, lastMoment(q.to)) : undefined,
     ];
     return and(...c.filter(Boolean));
   }

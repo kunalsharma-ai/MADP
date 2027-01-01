@@ -27,6 +27,7 @@ import {
   input,
   Pager,
 } from '@/components/ui';
+import { wholeList } from '@/lib/paging';
 
 export const metadata: Metadata = { title: 'Question registry' };
 
@@ -49,10 +50,7 @@ export default async function QuestionsPage({
     ),
     api<{ attributes: Attribute[] }>('/audience/attributes').catch(() => ({ attributes: [] })),
   ]);
-  const SIZE = 50;
-  const pages = Math.max(1, Math.ceil(data.items.length / SIZE));
-  const page = Math.min(pages, Math.max(1, Number(sp.page) || 1));
-  const shown = data.items.slice((page - 1) * SIZE, page * SIZE);
+  const list = wholeList(data.items, sp);
   return (
     <>
       <PageHeader
@@ -119,6 +117,7 @@ export default async function QuestionsPage({
         <span className="ml-auto flex items-center gap-2 text-xs text-fg-3">
           {fmt(data.items.length)} questions
           <DownloadMenu
+            table="questions"
             screen="questions"
             title="Question registry"
             subtitle={scopeText(sp)}
@@ -184,6 +183,9 @@ export default async function QuestionsPage({
             </EmptyState>
           ) : (
             <Table
+              name="questions"
+              total={list.total}
+
               head={[
                 'Panel',
                 'Source question',
@@ -196,7 +198,7 @@ export default async function QuestionsPage({
                 '',
               ]}
             >
-              {shown.map((q) => (
+              {list.rows.map((q) => (
                 <tr key={`${q.panel}-${q.sourceQuestionId}`} className="align-top">
                   <td className="px-5 py-2.5">
                     <PanelChip panel={q.panel} />
@@ -245,7 +247,7 @@ export default async function QuestionsPage({
               ))}
             </Table>
           )}
-          <Pager total={data.items.length} page={page} size={SIZE} path="/questions" params={sp} />
+          {list.pager ? <Pager {...list.pager} path="/questions" params={sp} /> : null}
         </Card>
       )}
     </>

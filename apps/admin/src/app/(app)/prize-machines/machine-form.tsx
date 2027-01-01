@@ -87,9 +87,9 @@ export function MachineForm({ m }: { m: PrizeMachineView }) {
           />
         </label>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-left text-[12.5px]">
-          <thead className="text-[11px] uppercase tracking-wide text-fg-3">
+      <div className="dt-wrap">
+        <table className="dt dt-mini min-w-[520px]">
+          <thead>
             <tr>
               <th className="py-1 pr-2 font-medium">Prize</th>
               <th className="py-1 pr-2 font-medium">Kind</th>

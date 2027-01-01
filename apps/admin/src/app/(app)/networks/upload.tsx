@@ -3,7 +3,18 @@
 import { useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, GitMerge, Pencil, PlayCircle, Rocket, UploadCloud, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  GitMerge,
+  Pencil,
+  PlayCircle,
+  Rocket,
+  UploadCloud,
+  X,
+} from 'lucide-react';
 import { NETWORK_FILE_COLUMNS, type NetworkFileKind, type NetworkUploadResult } from '@madp/contracts';
 import { btn, input } from '@/components/ui';
 import { RequestDownloadButton } from '@/components/download-request';
@@ -13,7 +24,12 @@ import { uploadAction } from './actions';
 import { parseCsvText, toCsv, type Network } from './model';
 
 const KINDS: { key: NetworkFileKind; label: string; icon: string; hint: string }[] = [
-  { key: 'questions', label: 'Questions', icon: '❓', hint: 'Send these first, so answers have a question to belong to' },
+  {
+    key: 'questions',
+    label: 'Questions',
+    icon: '❓',
+    hint: 'Send these first, so answers have a question to belong to',
+  },
   { key: 'members', label: 'Members', icon: '👥', hint: 'One row per member' },
   { key: 'answers', label: 'Answers', icon: '✍️', hint: 'One row per member and question' },
 ];
@@ -100,7 +116,9 @@ export function Uploader({ n }: { n: Network }) {
       if (!file) return;
       try {
         setProgress({ phase: 'sending', p: 0.5 });
-        const data = override ? b64(new TextEncoder().encode(toCsv(override)).buffer as ArrayBuffer) : b64(await file.arrayBuffer());
+        const data = override
+          ? b64(new TextEncoder().encode(toCsv(override)).buffer as ArrayBuffer)
+          : b64(await file.arrayBuffer());
         const r = await unwrap(
           uploadAction(n.panel, {
             kind,
@@ -140,10 +158,12 @@ export function Uploader({ n }: { n: Network }) {
             <Rocket className="size-7" aria-hidden />
           </span>
           <div className="flex-1">
-            <p className="text-lg font-bold text-[#065f46]">{done.accepted.toLocaleString()} {done.kind} saved!</p>
+            <p className="text-lg font-bold text-[#065f46]">
+              {done.accepted.toLocaleString()} {done.kind} saved!
+            </p>
             <p className="text-[12.5px] text-[#047857]">
-              {done.rows.toLocaleString()} rows read, 0 problems. The next sync brings them into MADP, with duplicate matching, consent and
-              segments as for every panel.
+              {done.rows.toLocaleString()} rows read, 0 problems. The next sync brings them into MADP, with
+              duplicate matching, consent and segments as for every panel.
             </p>
           </div>
           {done.kind === 'questions' ? (
@@ -197,12 +217,24 @@ export function Uploader({ n }: { n: Network }) {
         onKeyDown={(e) => e.key === 'Enter' && picker.current?.click()}
         className={`grid cursor-pointer place-items-center rounded-3xl border-2 border-dashed p-6 text-center transition ${drag ? 'scale-[1.01] border-accent bg-accent/10' : 'border-border hover:border-accent/50 hover:bg-surface-2/50'}`}
       >
-        <input ref={picker} type="file" accept=".csv,.xlsx,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && void take(e.target.files[0])} />
+        <input
+          ref={picker}
+          type="file"
+          accept=".csv,.xlsx,text/csv"
+          className="hidden"
+          onChange={(e) => e.target.files?.[0] && void take(e.target.files[0])}
+        />
         <span className="float-icon grid size-14 place-items-center rounded-2xl bg-gradient-to-br from-[#38bdf8] to-[var(--v1)] text-white shadow-lg">
           <UploadCloud className="size-7" aria-hidden />
         </span>
-        <p className="mt-2 text-[14px] font-semibold text-fg">{file ? file.name : 'Drop a CSV or Excel file here'}</p>
-        <p className="text-[12px] text-fg-3">{file ? `${(file.size / 1024).toFixed(0)} KB` : 'or click to pick one · up to 24 MB · first sheet only'}</p>
+        <p className="mt-2 text-[14px] font-semibold text-fg">
+          {file ? file.name : 'Drop a CSV or Excel file here'}
+        </p>
+        <p className="text-[12px] text-fg-3">
+          {file
+            ? `${(file.size / 1024).toFixed(0)} KB`
+            : 'or click to pick one · up to 24 MB · first sheet only'}
+        </p>
         {progress ? (
           <div className="mt-3 h-2 w-64 overflow-hidden rounded-full bg-surface-2">
             <span
@@ -212,7 +244,13 @@ export function Uploader({ n }: { n: Network }) {
           </div>
         ) : null}
         {progress ? (
-          <p className="mt-1 text-[11px] text-fg-3">{progress.phase === 'reading' ? 'Reading…' : progress.phase === 'sending' ? 'Checking with MADP…' : 'Ready'}</p>
+          <p className="mt-1 text-[11px] text-fg-3">
+            {progress.phase === 'reading'
+              ? 'Reading…'
+              : progress.phase === 'sending'
+                ? 'Checking with MADP…'
+                : 'Ready'}
+          </p>
         ) : null}
         <RequestDownloadButton
           className="mt-2 inline-flex items-center gap-1 text-[12px] text-accent underline"
@@ -228,11 +266,16 @@ export function Uploader({ n }: { n: Network }) {
         <div className="rounded-2xl border border-border p-3">
           <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-fg">
             Match the columns
-            {n.savedMapping[kind] ? <span className="rounded-full bg-[#ede9fe] px-2 text-[11px] font-medium text-[var(--v2-ink)]">remembered from last time</span> : null}
+            {n.savedMapping[kind] ? (
+              <span className="rounded-full bg-[#ede9fe] px-2 text-[11px] font-medium text-[var(--v2-ink)]">
+                remembered from last time
+              </span>
+            ) : null}
           </p>
           {missing.length ? (
             <p className="mb-2 flex items-center gap-1.5 rounded-xl bg-[#fff1f2] px-2.5 py-1.5 text-[12px] text-[#be123c]">
-              <AlertTriangle className="size-3.5" aria-hidden /> Still needed: {missing.map((m) => m.help).join(', ')}
+              <AlertTriangle className="size-3.5" aria-hidden /> Still needed:{' '}
+              {missing.map((m) => m.help).join(', ')}
             </p>
           ) : (
             <p className="mb-2 flex items-center gap-1.5 text-[12px] text-[#047857]">
@@ -241,11 +284,18 @@ export function Uploader({ n }: { n: Network }) {
           )}
           <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
             {[...header]
-              .sort((a, b) => Number(!!cols.find((c) => c.field === mapping[b])?.required) - Number(!!cols.find((c) => c.field === mapping[a])?.required))
+              .sort(
+                (a, b) =>
+                  Number(!!cols.find((c) => c.field === mapping[b])?.required) -
+                  Number(!!cols.find((c) => c.field === mapping[a])?.required),
+              )
               .map((h) => {
                 const f = cols.find((c) => c.field === mapping[h]);
                 return (
-                  <label key={h} className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 text-[12px] ${f ? (f.required ? 'border-[var(--v1-pale)] bg-[var(--p1)]' : 'border-[#a7f3d0] bg-[#ecfdf5]') : 'border-border'}`}>
+                  <label
+                    key={h}
+                    className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 text-[12px] ${f ? (f.required ? 'border-[var(--v1-pale)] bg-[var(--p1)]' : 'border-[#a7f3d0] bg-[#ecfdf5]') : 'border-border'}`}
+                  >
                     <span className="min-w-0 flex-1 truncate font-mono" title={h}>
                       {h}
                     </span>
@@ -279,9 +329,20 @@ export function Uploader({ n }: { n: Network }) {
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-[16rem] flex-1 text-[12.5px]">
             Why are you sending this? (kept in the audit log)
-            <input className={input} value={reason} onChange={(e) => setReason(e.target.value)} minLength={5} maxLength={500} placeholder="e.g. Weekly members file from the partner" />
+            <input
+              className={input}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              minLength={5}
+              maxLength={500}
+              placeholder="e.g. Weekly members file from the partner"
+            />
           </label>
-          <button className={btn.secondary} disabled={pending || reason.trim().length < 5 || (isCsv && missing.length > 0)} onClick={() => send(true)}>
+          <button
+            className={btn.secondary}
+            disabled={pending || reason.trim().length < 5 || (isCsv && missing.length > 0)}
+            onClick={() => send(true)}
+          >
             <PlayCircle className="size-4" aria-hidden /> Check the file (dry run)
           </button>
           <button
@@ -290,7 +351,8 @@ export function Uploader({ n }: { n: Network }) {
             onClick={() => send(false, edited && table ? table : undefined)}
             title={report?.problems.length ? 'Fix every row first' : undefined}
           >
-            <Rocket className="size-4" aria-hidden /> Import {report && !report.problems.length ? `${report.accepted.toLocaleString()} rows` : ''}
+            <Rocket className="size-4" aria-hidden /> Import{' '}
+            {report && !report.problems.length ? `${report.accepted.toLocaleString()} rows` : ''}
           </button>
         </div>
       ) : null}
@@ -315,11 +377,13 @@ export function Uploader({ n }: { n: Network }) {
             </div>
           </div>
           <p className="text-[12px] text-fg-2">
-            {report.problems.length ? 'Nothing is saved while any row has a problem. Fix them below or in your file, then check again.' : 'Every row is fine. Nothing is saved until you press Import.'}
+            {report.problems.length
+              ? 'Nothing is saved while any row has a problem. Fix them below or in your file, then check again.'
+              : 'Every row is fine. Nothing is saved until you press Import.'}
           </p>
           {/* First 10 rows: values from your own file, verdict from MADP. */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-[11.5px]">
+          <div className="dt-wrap">
+            <table className="dt dt-mini">
               <thead>
                 <tr className="text-left text-fg-3">
                   <th className="px-1.5 py-1 font-medium">Row</th>
@@ -337,8 +401,20 @@ export function Uploader({ n }: { n: Network }) {
                 {report.preview.map((r) => (
                   <tr key={r.row} className={`border-t border-border ${r.ok ? '' : 'bg-[#fff1f2]'}`}>
                     <td className="px-1.5 py-1 font-mono">{r.row}</td>
-                    {table ? table[r.row - 1]?.map((v, j) => <td key={j} className="max-w-[10rem] truncate px-1.5 py-1">{v}</td>) : null}
-                    <td className="px-1.5 py-1">{r.ok ? <CheckCircle2 className="size-3.5 text-[#059669]" aria-label="ok" /> : <span className="text-[#be123c]">{r.message}</span>}</td>
+                    {table
+                      ? table[r.row - 1]?.map((v, j) => (
+                          <td key={j} className="max-w-[10rem] truncate px-1.5 py-1">
+                            {v}
+                          </td>
+                        ))
+                      : null}
+                    <td className="px-1.5 py-1">
+                      {r.ok ? (
+                        <CheckCircle2 className="size-3.5 text-[#059669]" aria-label="ok" />
+                      ) : (
+                        <span className="text-[#be123c]">{r.message}</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -445,4 +521,3 @@ function FixRows({
     </div>
   );
 }
-

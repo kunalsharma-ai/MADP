@@ -295,9 +295,9 @@ export function HelpImport() {
           </p>
           {plan.problem ? <p className="text-danger">{plan.problem}</p> : null}
           {plan.rows.length ? (
-            <div className="max-h-72 overflow-auto rounded-lg border border-border">
-              <table className="w-full text-left text-[12.5px]">
-                <thead className="sticky top-0 bg-surface-2 text-[11px] uppercase tracking-wider text-fg-3">
+            <div className="dt-wrap max-h-72 rounded-lg border border-border">
+              <table className="dt dt-mini">
+                <thead>
                   <tr>
                     <th className="px-3 py-1.5">Row</th>
                     <th className="px-3 py-1.5">Question</th>

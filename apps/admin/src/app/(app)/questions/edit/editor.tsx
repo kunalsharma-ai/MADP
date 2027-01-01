@@ -100,11 +100,30 @@ interface PanelLite {
   sensitive: boolean;
 }
 
-function Section({ n, title, hint, tint, icon: Icon, help, children }: { n: number; title: string; hint: string; tint: string; icon: LucideIcon; help: TopicHelp; children: ReactNode }) {
+function Section({
+  n,
+  title,
+  hint,
+  tint,
+  icon: Icon,
+  help,
+  children,
+}: {
+  n: number;
+  title: string;
+  hint: string;
+  tint: string;
+  icon: LucideIcon;
+  help: TopicHelp;
+  children: ReactNode;
+}) {
   return (
     <section className="rise relative rounded-2xl border border-border/80 bg-surface shadow-soft has-[[role=dialog]]:z-40">
       <header className="flex items-center gap-3 border-b border-border px-5 py-3.5">
-        <span className="grid size-9 place-items-center rounded-xl text-white shadow-soft" style={{ backgroundImage: `linear-gradient(135deg, ${mixIn(tint, 60)}, ${tint})` }}>
+        <span
+          className="grid size-9 place-items-center rounded-xl text-white shadow-soft"
+          style={{ backgroundImage: `linear-gradient(135deg, ${mixIn(tint, 60)}, ${tint})` }}
+        >
           <Icon className="size-[18px]" aria-hidden />
         </span>
         <div>
@@ -123,24 +142,43 @@ function Section({ n, title, hint, tint, icon: Icon, help, children }: { n: numb
   );
 }
 
-function Toggle({ checked, onChange, label, hint, help, align }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint: string; help: TopicHelp; align: 'left' | 'right' }) {
+function Toggle({
+  checked,
+  onChange,
+  label,
+  hint,
+  help,
+  align,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  hint: string;
+  help: TopicHelp;
+  align: 'left' | 'right';
+}) {
   // The "i" sits beside the label, not inside it, so opening it never flips the switch.
   return (
     <div className="relative has-[[role=dialog]]:z-30">
       <span className="absolute right-2.5 top-2.5 z-10">
         <TopicInfo title={label} help={help} align={align} />
       </span>
-    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface py-2.5 pl-3 pr-10 transition hover:border-accent/40">
-      <span className="relative mt-0.5 inline-flex shrink-0">
-        <input type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-        <span className="h-5 w-9 rounded-full bg-surface-2 ring-1 ring-border transition peer-checked:bg-gradient-to-r peer-checked:from-[var(--v1-ink)] peer-checked:to-[var(--v2)] peer-focus-visible:ring-2 peer-focus-visible:ring-accent" />
-        <span className="absolute left-0.5 top-0.5 size-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
-      </span>
-      <span>
-        <span className="block font-semibold text-fg">{label}</span>
-        <span className="block text-[12px] text-fg-3">{hint}</span>
-      </span>
-    </label>
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-surface py-2.5 pl-3 pr-10 transition hover:border-accent/40">
+        <span className="relative mt-0.5 inline-flex shrink-0">
+          <input
+            type="checkbox"
+            className="peer sr-only"
+            checked={checked}
+            onChange={(e) => onChange(e.target.checked)}
+          />
+          <span className="h-5 w-9 rounded-full bg-surface-2 ring-1 ring-border transition peer-checked:bg-gradient-to-r peer-checked:from-[var(--v1-ink)] peer-checked:to-[var(--v2)] peer-focus-visible:ring-2 peer-focus-visible:ring-accent" />
+          <span className="absolute left-0.5 top-0.5 size-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
+        </span>
+        <span>
+          <span className="block font-semibold text-fg">{label}</span>
+          <span className="block text-[12px] text-fg-3">{hint}</span>
+        </span>
+      </label>
     </div>
   );
 }
@@ -163,7 +201,10 @@ export function RegistryEditor({
   rules: SegmentRuleInfo[];
   attributes: Attribute[];
   copies: PanelCopy[];
-  mappings: Record<string, { id: string; status: string; attributeKey: string | null; suggestedAttributeKey: string | null }>;
+  mappings: Record<
+    string,
+    { id: string; status: string; attributeKey: string | null; suggestedAttributeKey: string | null }
+  >;
   /** Each panel's profiles, for the "Add to profile" buttons. */
   profiles?: Record<string, ProfileLite[]>;
 }) {
@@ -193,7 +234,8 @@ export function RegistryEditor({
     hasSkip: q?.hasSkip ?? DEFAULT_SETTINGS.hasSkip,
     isMoney: q?.isMoney ?? DEFAULT_SETTINGS.isMoney,
   });
-  const set = <K extends keyof SaveInput['fields']>(k: K, v: SaveInput['fields'][K]) => setF((x) => ({ ...x, [k]: v }));
+  const set = <K extends keyof SaveInput['fields']>(k: K, v: SaveInput['fields'][K]) =>
+    setF((x) => ({ ...x, [k]: v }));
 
   // ---- where: panels, segments and each panel's own category words ------------------------------------------------
   const usable = panels.filter((p) => copyOf(p.code)?.state !== 'error');
@@ -223,9 +265,19 @@ export function RegistryEditor({
       Object.fromEntries(
         panels.map((p) => {
           if (!picked.has(p.code)) return [p.code, prev[p.code] ?? []];
-          const owned = new Set(categoriesFor(p.code, segments.map((s) => s.key), segments, rules).categories);
+          const owned = new Set(
+            categoriesFor(
+              p.code,
+              segments.map((s) => s.key),
+              segments,
+              rules,
+            ).categories,
+          );
           const keep = (prev[p.code] ?? []).filter((c) => !owned.has(c));
-          return [p.code, [...new Set([...keep, ...categoriesFor(p.code, [...next], segments, rules).categories])]];
+          return [
+            p.code,
+            [...new Set([...keep, ...categoriesFor(p.code, [...next], segments, rules).categories])],
+          ];
         }),
       ),
     );
@@ -254,7 +306,8 @@ export function RegistryEditor({
     setOpts((o) => [...o, { value: v, label: l, isExclusive: false, parentValue: [] }]);
     setNewLabel('');
   };
-  const setOpt = (i: number, patch: Partial<Opt>) => setOpts((o) => o.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const setOpt = (i: number, patch: Partial<Opt>) =>
+    setOpts((o) => o.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   // ---- dependency ------------------------------------------------------------------------------------------------
   const dependencyPanel = [...picked][0] ?? base?.panel ?? panels[0]?.code ?? '';
@@ -296,9 +349,12 @@ export function RegistryEditor({
   if (!KEY_RE.test(key)) problems.push('Give the question a key (lower case, no spaces)');
   if (!f.label.trim()) problems.push('Write the question wording');
   if (!targets.length) problems.push('Tick at least one panel');
-  for (const t of targets) if (!t.category.length) problems.push(`Pick a segment that ${panelName(panels, t.panel)} has`);
+  for (const t of targets)
+    if (!t.category.length) problems.push(`Pick a segment that ${panelName(panels, t.panel)} has`);
   if (info.choice && opts.length < 2) problems.push('Add at least two answers');
-  const unshown = targets.filter((t) => !nativeType(typeKey, t.panel).known).map((t) => panelName(panels, t.panel));
+  const unshown = targets
+    .filter((t) => !nativeType(typeKey, t.panel).known)
+    .map((t) => panelName(panels, t.panel));
   if (unshown.length) problems.push(`${unshown.join(', ')} doesn’t show “${info.label}”: pick another kind`);
   if (f.parent && f.parent === key) problems.push('A question can’t depend on itself');
   const save = () =>
@@ -316,7 +372,10 @@ export function RegistryEditor({
       if (ok === r.length) toast.success(`Saved on ${ok} panel${ok === 1 ? '' : 's'}`);
       else toast.error(`${r.length - ok} of ${r.length} panels refused the change`);
       if (ok) {
-        if (isNew) router.replace(`/questions/edit?${new URLSearchParams({ name: key, panel: r.find((x) => x.ok)!.panel })}`);
+        if (isNew)
+          router.replace(
+            `/questions/edit?${new URLSearchParams({ name: key, panel: r.find((x) => x.ok)!.panel })}`,
+          );
         else router.refresh();
       }
     });
@@ -324,7 +383,14 @@ export function RegistryEditor({
   return (
     <div className="grid gap-4">
       {/* 1. Where */}
-      <Section n={1} title="Where it shows" hint="Tick the panels, then the segments. Each panel gets its own category words from the segment rules." tint="var(--v1)" icon={Layers} help={EDITOR_SECTION_HELP.where}>
+      <Section
+        n={1}
+        title="Where it shows"
+        hint="Tick the panels, then the segments. Each panel gets its own category words from the segment rules."
+        tint="var(--v1)"
+        icon={Layers}
+        help={EDITOR_SECTION_HELP.where}
+      >
         <div className="grid gap-3 sm:grid-cols-3">
           {panels.map((p) => {
             const c = copyOf(p.code);
@@ -352,13 +418,20 @@ export function RegistryEditor({
                       n.add(p.code);
                       // A panel that doesn't ask it yet takes the segments picked so far.
                       if (c?.state !== 'found')
-                        setCats((x) => ({ ...x, [p.code]: categoriesFor(p.code, [...segKeys], segments, rules).categories }));
+                        setCats((x) => ({
+                          ...x,
+                          [p.code]: categoriesFor(p.code, [...segKeys], segments, rules).categories,
+                        }));
                     } else n.delete(p.code);
                     setPicked(n);
                   }}
                 />
                 <span className="flex items-center gap-2 text-[15px] font-bold">
-                  {on ? <CheckCircle2 className="size-5" aria-hidden /> : <span className="size-5 rounded-full border-2 border-border" aria-hidden />}
+                  {on ? (
+                    <CheckCircle2 className="size-5" aria-hidden />
+                  ) : (
+                    <span className="size-5 rounded-full border-2 border-border" aria-hidden />
+                  )}
                   {p.name}
                 </span>
                 <span className={cn('text-[12px]', on ? 'text-white/90' : 'text-fg-3')}>
@@ -368,7 +441,11 @@ export function RegistryEditor({
                       ? `Can’t use: ${c.error}`
                       : 'Not asked here yet: saving adds it'}
                 </span>
-                {p.sensitive ? <span className={cn('text-[11px] font-semibold', on ? 'text-white' : 'text-[#be123c]')}>Health panel: answers are special category</span> : null}
+                {p.sensitive ? (
+                  <span className={cn('text-[11px] font-semibold', on ? 'text-white' : 'text-[#be123c]')}>
+                    Health panel: answers are special category
+                  </span>
+                ) : null}
               </label>
             );
           })}
@@ -377,7 +454,9 @@ export function RegistryEditor({
         <div className="flex flex-wrap gap-2">
           {segments.map((s) => {
             const on = segKeys.has(s.key);
-            const where = panels.filter((p) => !categoriesFor(p.code, [s.key], segments, rules).missing.length).map((p) => p.shortName);
+            const where = panels
+              .filter((p) => !categoriesFor(p.code, [s.key], segments, rules).missing.length)
+              .map((p) => p.shortName);
             return (
               <button
                 key={s.key}
@@ -386,13 +465,17 @@ export function RegistryEditor({
                 aria-pressed={on}
                 className={cn(
                   'rounded-full border px-3 py-1.5 text-[13px] font-semibold transition',
-                  on ? 'border-transparent bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft' : 'border-border bg-surface text-fg-2 hover:border-accent/50',
+                  on
+                    ? 'border-transparent bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft'
+                    : 'border-border bg-surface text-fg-2 hover:border-accent/50',
                 )}
                 title={where.length ? `On ${where.join(', ')}` : 'No panel has a rule for this segment yet'}
               >
                 {s.label}
                 {s.minors ? ' (under 18)' : ''}
-                <span className={cn('ml-1.5 text-[11px] font-normal', on ? 'text-white/80' : 'text-fg-3')}>{where.join(' · ') || 'no panel'}</span>
+                <span className={cn('ml-1.5 text-[11px] font-normal', on ? 'text-white/80' : 'text-fg-3')}>
+                  {where.join(' · ') || 'no panel'}
+                </span>
               </button>
             );
           })}
@@ -416,7 +499,11 @@ export function RegistryEditor({
                   )}
                 </span>
               ))}
-            <button type="button" className={cn(btn.ghost, 'ml-auto')} onClick={() => setWordsOpen((x) => !x)}>
+            <button
+              type="button"
+              className={cn(btn.ghost, 'ml-auto')}
+              onClick={() => setWordsOpen((x) => !x)}
+            >
               {wordsOpen ? 'Hide' : 'Change'} panel words
             </button>
             <TopicInfo title="Panel words" help={EXTRA_HELP.panelWords} align="right" />
@@ -441,30 +528,45 @@ export function RegistryEditor({
         {sensitivePicked.length ? (
           <p className="mt-3 flex items-start gap-2 rounded-xl bg-[#fff1f2] px-4 py-2.5 text-[12.5px] text-[#9f1239] dark:bg-[#4c0519]/40 dark:text-[#fda4af]">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-            Answers on {sensitivePicked.map((p) => p.name).join(', ')} are special category (health). They are only used with the member’s consent, and nothing about health is guessed from membership.
+            Answers on {sensitivePicked.map((p) => p.name).join(', ')} are special category (health). They are
+            only used with the member’s consent, and nothing about health is guessed from membership.
           </p>
         ) : null}
       </Section>
 
       {/* 2. Type */}
-      <Section n={2} title="Kind of question" hint="Every kind the three panels use, grouped. Each one shows the answer it expects." tint="var(--v3)" icon={ListChecks} help={EDITOR_SECTION_HELP.kind}>
+      <Section
+        n={2}
+        title="Kind of question"
+        hint="Every kind the three panels use, grouped. Each one shows the answer it expects."
+        tint="var(--v3)"
+        icon={ListChecks}
+        help={EDITOR_SECTION_HELP.kind}
+      >
         {q && !initialType ? (
           <p className="mb-3 rounded-xl bg-[#fffbeb] px-4 py-2 text-[12.5px] text-[#92400e]">
-            This question is stored as “{q.type}”, which isn’t one of the known kinds. Pick the closest kind below before you save.
+            This question is stored as “{q.type}”, which isn’t one of the known kinds. Pick the closest kind
+            below before you save.
           </p>
         ) : null}
         <div className="grid gap-4">
           {QUESTION_TYPE_GROUPS.map((g) => (
             <div key={g.key}>
-              <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: GROUP_TINT[g.key] }}>
-                {g.label} <span className="font-normal normal-case tracking-normal text-fg-3">· {g.hint}</span>
+              <p
+                className="mb-1.5 text-[12px] font-semibold uppercase tracking-wider"
+                style={{ color: GROUP_TINT[g.key] }}
+              >
+                {g.label}{' '}
+                <span className="font-normal normal-case tracking-normal text-fg-3">· {g.hint}</span>
               </p>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 {QUESTION_TYPES.filter((t) => t.group === g.key).map((t) => {
                   const Icon = ICONS[t.key] ?? Type;
                   const on = t.key === typeKey;
                   const tint = GROUP_TINT[g.key]!;
-                  const fresh = panels.filter((p) => picked.has(p.code) && !nativeType(t.key, p.code).known).map((p) => p.shortName);
+                  const fresh = panels
+                    .filter((p) => picked.has(p.code) && !nativeType(t.key, p.code).known)
+                    .map((p) => p.shortName);
                   return (
                     <button
                       key={t.key}
@@ -472,7 +574,11 @@ export function RegistryEditor({
                       onClick={() => setTypeKey(t.key)}
                       aria-pressed={on}
                       disabled={fresh.length > 0}
-                      title={fresh.length ? `The ${fresh.join(', ')} member site doesn’t show this kind of question, so it can’t be added there` : undefined}
+                      title={
+                        fresh.length
+                          ? `The ${fresh.join(', ')} member site doesn’t show this kind of question, so it can’t be added there`
+                          : undefined
+                      }
                       className={cn(
                         'flex items-start gap-3 rounded-xl border-2 p-3 text-left transition hover:-translate-y-0.5',
                         on ? 'shadow-soft' : 'border-border bg-surface',
@@ -480,13 +586,20 @@ export function RegistryEditor({
                       )}
                       style={on ? { borderColor: tint, background: `${mixIn(tint, 6)}` } : undefined}
                     >
-                      <span className="grid size-9 shrink-0 place-items-center rounded-lg text-white" style={{ backgroundImage: `linear-gradient(135deg, ${mixIn(tint, 53)}, ${tint})` }}>
+                      <span
+                        className="grid size-9 shrink-0 place-items-center rounded-lg text-white"
+                        style={{ backgroundImage: `linear-gradient(135deg, ${mixIn(tint, 53)}, ${tint})` }}
+                      >
                         <Icon className="size-[18px]" aria-hidden />
                       </span>
                       <span className="min-w-0">
                         <span className="block font-semibold text-fg">{t.label}</span>
                         <span className="block text-[12px] text-fg-3">{t.hint}</span>
-                        {fresh.length ? <span className="mt-0.5 block text-[11px] text-[#b45309]">Not shown on {fresh.join(', ')}</span> : null}
+                        {fresh.length ? (
+                          <span className="mt-0.5 block text-[11px] text-[#b45309]">
+                            Not shown on {fresh.join(', ')}
+                          </span>
+                        ) : null}
                       </span>
                     </button>
                   );
@@ -498,7 +611,14 @@ export function RegistryEditor({
       </Section>
 
       {/* 3. Wording */}
-      <Section n={3} title="Wording" hint="What the member reads. The key links answers, so it never changes once members have answered." tint="#f97316" icon={Type} help={EDITOR_SECTION_HELP.wording}>
+      <Section
+        n={3}
+        title="Wording"
+        hint="What the member reads. The key links answers, so it never changes once members have answered."
+        tint="#f97316"
+        icon={Type}
+        help={EDITOR_SECTION_HELP.wording}
+      >
         <div className="grid gap-3 md:grid-cols-2">
           <label>
             Key {isNew ? '(lower case, never changes)' : ''}
@@ -512,32 +632,54 @@ export function RegistryEditor({
           </label>
           <label>
             Admin label (only admins see it)
-            <input className={input} value={f.adminLabel} onChange={(e) => set('adminLabel', e.target.value)} />
+            <input
+              className={input}
+              value={f.adminLabel}
+              onChange={(e) => set('adminLabel', e.target.value)}
+            />
           </label>
           <label className="md:col-span-2">
             Question wording
-            <textarea className={input} rows={2} value={f.label} onChange={(e) => set('label', e.target.value)} placeholder="e.g. Which pets do you have at home?" />
+            <textarea
+              className={input}
+              rows={2}
+              value={f.label}
+              onChange={(e) => set('label', e.target.value)}
+              placeholder="e.g. Which pets do you have at home?"
+            />
           </label>
           <label className="md:col-span-2">
             Help text under the question (optional)
-            <textarea className={input} rows={2} value={f.description} onChange={(e) => set('description', e.target.value)} />
+            <textarea
+              className={input}
+              rows={2}
+              value={f.description}
+              onChange={(e) => set('description', e.target.value)}
+            />
           </label>
         </div>
       </Section>
 
       {/* 4. Answers */}
       {info.choice ? (
-        <Section n={4} title="Answers" hint="The list the member picks from. A removed answer is retired, not deleted, so old answers keep their meaning." tint="#10b981" icon={ListChecks} help={EDITOR_SECTION_HELP.answers}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[13px]">
+        <Section
+          n={4}
+          title="Answers"
+          hint="The list the member picks from. A removed answer is retired, not deleted, so old answers keep their meaning."
+          tint="#10b981"
+          icon={ListChecks}
+          help={EDITOR_SECTION_HELP.answers}
+        >
+          <div className="dt-wrap">
+            <table className="dt dt-mini">
               <thead>
                 <tr className="text-[11px] uppercase tracking-wider text-fg-3">
                   <th className="py-2 pr-3 font-semibold">Answer</th>
                   <th className="py-2 pr-3 font-semibold">Stored as</th>
-                  {info.multi ? (
-                    <th className="py-2 pr-3 font-semibold">Clears the others</th>
+                  {info.multi ? <th className="py-2 pr-3 font-semibold">Clears the others</th> : null}
+                  {f.parent && parentIsChoice ? (
+                    <th className="py-2 pr-3 font-semibold">Only when {f.parent} is</th>
                   ) : null}
-                  {f.parent && parentIsChoice ? <th className="py-2 pr-3 font-semibold">Only when {f.parent} is</th> : null}
                   <th className="py-2 pr-3 font-semibold">Only in countries</th>
                   <th />
                 </tr>
@@ -546,7 +688,12 @@ export function RegistryEditor({
                 {opts.map((o, i) => (
                   <tr key={`${o.value}-${i}`} className="align-top">
                     <td className="py-2 pr-3">
-                      <input className={input} value={o.label} onChange={(e) => setOpt(i, { label: e.target.value })} aria-label="Answer" />
+                      <input
+                        className={input}
+                        value={o.label}
+                        onChange={(e) => setOpt(i, { label: e.target.value })}
+                        aria-label="Answer"
+                      />
                     </td>
                     <td className="py-2 pr-3">
                       <input
@@ -560,7 +707,12 @@ export function RegistryEditor({
                     </td>
                     {info.multi ? (
                       <td className="py-2 pr-3">
-                        <input type="checkbox" checked={!!o.isExclusive} onChange={(e) => setOpt(i, { isExclusive: e.target.checked })} aria-label="Exclusive" />
+                        <input
+                          type="checkbox"
+                          checked={!!o.isExclusive}
+                          onChange={(e) => setOpt(i, { isExclusive: e.target.checked })}
+                          aria-label="Exclusive"
+                        />
                       </td>
                     ) : null}
                     {f.parent && parentIsChoice ? (
@@ -569,7 +721,9 @@ export function RegistryEditor({
                           multiple
                           className={`${input} h-20 text-[12px]`}
                           value={o.parentValue ?? []}
-                          onChange={(e) => setOpt(i, { parentValue: [...e.target.selectedOptions].map((x) => x.value) })}
+                          onChange={(e) =>
+                            setOpt(i, { parentValue: [...e.target.selectedOptions].map((x) => x.value) })
+                          }
                           aria-label="Shown for parent answers"
                         >
                           {parentQ!.options.map((p) => (
@@ -585,12 +739,19 @@ export function RegistryEditor({
                         className={`${input} font-mono text-[12px]`}
                         placeholder="all"
                         value={(o.countries ?? []).join(', ')}
-                        onChange={(e) => setOpt(i, { countries: words(e.target.value).map((c) => c.toUpperCase()) })}
+                        onChange={(e) =>
+                          setOpt(i, { countries: words(e.target.value).map((c) => c.toUpperCase()) })
+                        }
                         aria-label="Countries"
                       />
                     </td>
                     <td className="py-2">
-                      <button type="button" className={btn.ghost} onClick={() => setOpts((x) => x.filter((_, j) => j !== i))} aria-label={`Remove ${o.label}`}>
+                      <button
+                        type="button"
+                        className={btn.ghost}
+                        onClick={() => setOpts((x) => x.filter((_, j) => j !== i))}
+                        aria-label={`Remove ${o.label}`}
+                      >
                         <Trash2 className="size-4" aria-hidden />
                       </button>
                     </td>
@@ -606,7 +767,12 @@ export function RegistryEditor({
               addOption(newLabel);
             }}
           >
-            <input className={`${input} max-w-sm`} value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Type an answer and press Add" />
+            <input
+              className={`${input} max-w-sm`}
+              value={newLabel}
+              onChange={(e) => setNewLabel(e.target.value)}
+              placeholder="Type an answer and press Add"
+            />
             <button className={btn.secondary}>
               <Plus className="size-4" aria-hidden /> Add
             </button>
@@ -614,18 +780,27 @@ export function RegistryEditor({
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-fg-3">
             {info.multi ? (
               <span className="inline-flex items-center gap-1.5">
-                <TopicInfo title="Clears the others" help={EXTRA_HELP.exclusive} /> What “Clears the others” does
+                <TopicInfo title="Clears the others" help={EXTRA_HELP.exclusive} /> What “Clears the others”
+                does
               </span>
             ) : null}
             <span className="inline-flex items-center gap-1.5">
-              <TopicInfo title="Only in countries" help={EXTRA_HELP.countries} /> Countries are two-letter codes such as IN, US. Leave empty to show the answer everywhere.
+              <TopicInfo title="Only in countries" help={EXTRA_HELP.countries} /> Countries are two-letter
+              codes such as IN, US. Leave empty to show the answer everywhere.
             </span>
           </div>
         </Section>
       ) : null}
 
       {/* 5. Rules */}
-      <Section n={info.choice ? 5 : 4} title="Rules and checks" hint="Whether the answer is required, and the other rules this kind of question supports." tint="#0ea5e9" icon={ShieldCheck} help={EDITOR_SECTION_HELP.rules}>
+      <Section
+        n={info.choice ? 5 : 4}
+        title="Rules and checks"
+        hint="Whether the answer is required, and the other rules this kind of question supports."
+        tint="#0ea5e9"
+        icon={ShieldCheck}
+        help={EDITOR_SECTION_HELP.rules}
+      >
         <p className="mb-3 flex items-center gap-2 rounded-xl bg-[#ecfeff] px-4 py-2.5 text-[12.5px] text-[#155e75] dark:bg-[#083344]/50 dark:text-[#67e8f9]">
           <ShieldCheck className="size-4 shrink-0" aria-hidden />
           <span>
@@ -634,13 +809,22 @@ export function RegistryEditor({
         </p>
         <div className="grid gap-2 md:grid-cols-2">
           {info.settings.map((s, i) => (
-              <Toggle key={s} checked={!!f[s]} onChange={(v) => set(s, v)} label={QUESTION_SETTINGS[s].label} hint={QUESTION_SETTINGS[s].hint} help={SETTING_HELP[s]} align={i % 2 ? 'right' : 'left'} />
-            ))}
+            <Toggle
+              key={s}
+              checked={!!f[s]}
+              onChange={(v) => set(s, v)}
+              label={QUESTION_SETTINGS[s].label}
+              hint={QUESTION_SETTINGS[s].hint}
+              help={SETTING_HELP[s]}
+              align={i % 2 ? 'right' : 'left'}
+            />
+          ))}
         </div>
         {teen ? (
           <div className="mt-3 grid gap-3 rounded-xl bg-[#f5f3ff] p-3 md:grid-cols-2 dark:bg-[#2e1065]/40">
             <p className="text-[12.5px] text-[#5b21b6] md:col-span-2 dark:text-[var(--v2-soft)]">
-              <b>Teens are picked.</b> The panel refuses tobacco, nicotine, alcohol, health, cosmetic and vehicle questions for teens, so set the subject honestly.
+              <b>Teens are picked.</b> The panel refuses tobacco, nicotine, alcohol, health, cosmetic and
+              vehicle questions for teens, so set the subject honestly.
             </p>
             <label>
               Subject
@@ -653,7 +837,11 @@ export function RegistryEditor({
             </label>
             <label>
               Answered by
-              <select className={input} value={f.answeredBy} onChange={(e) => set('answeredBy', e.target.value as SaveInput['fields']['answeredBy'])}>
+              <select
+                className={input}
+                value={f.answeredBy}
+                onChange={(e) => set('answeredBy', e.target.value as SaveInput['fields']['answeredBy'])}
+              >
                 <option value="">Not set</option>
                 <option value="teen">The teen</option>
                 <option value="parent">A parent</option>
@@ -663,7 +851,8 @@ export function RegistryEditor({
           </div>
         ) : null}
         <p className="mt-3 text-[12px] text-fg-3">
-          Only content changes here. Each member site keeps its own design: the layout and width of a question aren’t changed, and only the kinds a site already shows can be picked for it.
+          Only content changes here. Each member site keeps its own design: the layout and width of a question
+          aren’t changed, and only the kinds a site already shows can be picked for it.
         </p>
       </Section>
 
@@ -689,7 +878,12 @@ export function RegistryEditor({
               placeholder="empty = always shown"
             />
           </label>
-          <button type="button" className={btn.secondary} disabled={!f.parent || pending} onClick={() => loadP(f.parent)}>
+          <button
+            type="button"
+            className={btn.secondary}
+            disabled={!f.parent || pending}
+            onClick={() => loadP(f.parent)}
+          >
             Load its answers
           </button>
           {f.parent ? (
@@ -738,19 +932,23 @@ export function RegistryEditor({
                 loadP(h.name);
               }}
             >
-              <span className="font-mono">{h.name}</span> <span className="text-fg-3">{h.label.slice(0, 50)}</span>
+              <span className="font-mono">{h.name}</span>{' '}
+              <span className="text-fg-3">{h.label.slice(0, 50)}</span>
             </button>
           ))}
         </div>
         {f.parent && parentQ ? (
           <div className="mt-3 rounded-xl bg-[#faf5ff] p-3 dark:bg-[#3b0764]/30">
             <p className="text-[13px] text-fg">
-              Shown after <b>{parentQ.label}</b> <span className="font-mono text-fg-3">({parentQ.name})</span> is answered.
+              Shown after <b>{parentQ.label}</b> <span className="font-mono text-fg-3">({parentQ.name})</span>{' '}
+              is answered.
             </p>
             {parentIsChoice && info.choice ? (
               <>
                 <p className="mt-2 text-[12.5px] text-fg-2">
-                  {shared ? 'Only when the answer is (none ticked = any answer):' : 'Each answer has its own condition (see the Answers table). Tick here to set one condition for all of them:'}
+                  {shared
+                    ? 'Only when the answer is (none ticked = any answer):'
+                    : 'Each answer has its own condition (see the Answers table). Tick here to set one condition for all of them:'}
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {parentQ.options.map((p) => {
@@ -760,10 +958,16 @@ export function RegistryEditor({
                         key={p.value}
                         type="button"
                         aria-pressed={on}
-                        onClick={() => setShared(on ? (shared ?? []).filter((v) => v !== p.value) : [...(shared ?? []), p.value])}
+                        onClick={() =>
+                          setShared(
+                            on ? (shared ?? []).filter((v) => v !== p.value) : [...(shared ?? []), p.value],
+                          )
+                        }
                         className={cn(
                           'rounded-full border px-2.5 py-1 text-[12px] font-semibold transition',
-                          on ? 'border-transparent bg-[var(--v2)] text-white' : 'border-border bg-surface text-fg-2',
+                          on
+                            ? 'border-transparent bg-[var(--v2)] text-white'
+                            : 'border-border bg-surface text-fg-2',
                         )}
                       >
                         {p.label}
@@ -774,15 +978,23 @@ export function RegistryEditor({
               </>
             ) : parentIsChoice ? (
               <p className="mt-2 text-[12.5px] text-fg-3">
-                A typed question can only wait for its parent to be answered: the panels keep answer conditions on answer lists.
+                A typed question can only wait for its parent to be answered: the panels keep answer
+                conditions on answer lists.
               </p>
             ) : null}
           </div>
         ) : f.parent ? (
-          <p className="mt-2 text-[12px] text-fg-3">Press “Load its answers” to check the question exists on {panelName(panels, dependencyPanel)} and pick conditions.</p>
+          <p className="mt-2 text-[12px] text-fg-3">
+            Press “Load its answers” to check the question exists on {panelName(panels, dependencyPanel)} and
+            pick conditions.
+          </p>
         ) : null}
         <p className="mt-3 text-[12px] text-fg-3">
-          The Question bank’s <Link className="text-accent hover:underline" href="/question-bank?tab=rules">Show-when rules</Link> tab lists any rule that points at a missing question or answer.
+          The Question bank’s{' '}
+          <Link className="text-accent hover:underline" href="/question-bank?tab=rules">
+            Show-when rules
+          </Link>{' '}
+          tab lists any rule that points at a missing question or answer.
         </p>
       </Section>
 
@@ -798,7 +1010,10 @@ export function RegistryEditor({
         {isNew ? (
           <p className="text-fg-2">
             A new question reaches the registry with the next sync. Then open it here again (or the{' '}
-            <Link href="/mappings" className="text-accent hover:underline">Mapping workbench</Link>) to link it to an attribute.
+            <Link href="/mappings" className="text-accent hover:underline">
+              Mapping workbench
+            </Link>
+            ) to link it to an attribute.
           </p>
         ) : (
           <div className="grid gap-2">
@@ -824,7 +1039,11 @@ export function RegistryEditor({
         {found.length ? (
           <AddToProfile
             name={name ?? ''}
-            copies={found.map((c) => ({ panel: c.panel, category: c.question.category, inProfiles: c.question.profiles }))}
+            copies={found.map((c) => ({
+              panel: c.panel,
+              category: c.question.category,
+              inProfiles: c.question.profiles,
+            }))}
             profiles={profiles}
             panelName={(code) => panelName(panels, code)}
           />
@@ -835,8 +1054,19 @@ export function RegistryEditor({
       <div className="sticky bottom-3 z-30 rounded-2xl border border-border bg-surface/95 px-4 py-3 shadow-[0_8px_30px_-12px_rgba(79,91,213,0.45)] backdrop-blur">
         <div className="flex flex-wrap items-center gap-3">
           <TopicInfo title="Saving" help={EDITOR_SECTION_HELP.save} up />
-          <input className={`${input} max-w-sm`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the change (kept in the audit log)" aria-label="Reason" />
-          <button type="button" className={btn.primary} disabled={pending || problems.length > 0} onClick={save}>
+          <input
+            className={`${input} max-w-sm`}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Reason for the change (kept in the audit log)"
+            aria-label="Reason"
+          />
+          <button
+            type="button"
+            className={btn.primary}
+            disabled={pending || problems.length > 0}
+            onClick={save}
+          >
             <Save className="size-4" aria-hidden />
             {isNew ? 'Add' : 'Save'} on {targets.length} panel{targets.length === 1 ? '' : 's'}
           </button>
@@ -844,8 +1074,15 @@ export function RegistryEditor({
           {results.length ? (
             <ul className="flex w-full flex-wrap gap-x-4 gap-y-1 text-[12px]">
               {results.map((r) => (
-                <li key={r.panel || 'all'} className={cn('inline-flex items-center gap-1', r.ok ? 'text-[#047857]' : 'text-[#b91c1c]')}>
-                  {r.ok ? <CheckCircle2 className="size-3.5" aria-hidden /> : <XCircle className="size-3.5" aria-hidden />}
+                <li
+                  key={r.panel || 'all'}
+                  className={cn('inline-flex items-center gap-1', r.ok ? 'text-[#047857]' : 'text-[#b91c1c]')}
+                >
+                  {r.ok ? (
+                    <CheckCircle2 className="size-3.5" aria-hidden />
+                  ) : (
+                    <XCircle className="size-3.5" aria-hidden />
+                  )}
                   <b>{r.panel ? panelName(panels, r.panel) : 'Not saved'}</b> {r.message}
                 </li>
               ))}
@@ -858,7 +1095,8 @@ export function RegistryEditor({
 }
 
 const KEY_RE = /^[a-z0-9][a-z0-9_.-]{0,79}$/;
-const panelName = (panels: PanelLite[], code: string) => panels.find((p) => p.code === code)?.shortName ?? code.toUpperCase();
+const panelName = (panels: PanelLite[], code: string) =>
+  panels.find((p) => p.code === code)?.shortName ?? code.toUpperCase();
 
 function AttributeLink({
   panel,
@@ -887,7 +1125,12 @@ function AttributeLink({
           ) : (
             <Badge>not linked</Badge>
           )}
-          <select className={`${input} max-w-xs`} value={pick} onChange={(e) => setPick(e.target.value)} aria-label={`Attribute for ${panel.shortName}`}>
+          <select
+            className={`${input} max-w-xs`}
+            value={pick}
+            onChange={(e) => setPick(e.target.value)}
+            aria-label={`Attribute for ${panel.shortName}`}
+          >
             <option value="">Choose an attribute</option>
             {attributes.map((a) => (
               <option key={a.key} value={a.key}>
@@ -952,7 +1195,9 @@ function AddToProfile({
   const go = (o: (typeof offers)[number]) =>
     start(async () => {
       await setBrand(o.panel);
-      router.push(`/questionnaires?${new URLSearchParams({ category: o.category, slug: o.slug, add: name })}`);
+      router.push(
+        `/questionnaires?${new URLSearchParams({ category: o.category, slug: o.slug, add: name })}`,
+      );
     });
   return (
     <div className="mt-3 rounded-xl bg-surface-2/60 px-3 py-2.5">
@@ -977,12 +1222,13 @@ function AddToProfile({
         </div>
       ) : (
         <p className="text-[12px] text-fg-3">
-          No other profile in this question’s segment. Change the segment in step 1 to offer it to another profile.
+          No other profile in this question’s segment. Change the segment in step 1 to offer it to another
+          profile.
         </p>
       )}
       <p className="mt-2 text-[11.5px] text-fg-3">
-        Opens a draft in the Questionnaire builder with the question on the last page. A second admin approves it before
-        the panel changes.
+        Opens a draft in the Questionnaire builder with the question on the last page. A second admin approves
+        it before the panel changes.
       </p>
     </div>
   );

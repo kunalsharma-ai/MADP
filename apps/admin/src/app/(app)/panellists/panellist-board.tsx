@@ -369,8 +369,7 @@ export function PanellistBoard({
             className={`${input} py-2.5 pl-10 pr-10 text-[14px]`}
           />
           {loading ? (
-            <MadpSpin
-              className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2" />
+            <MadpSpin className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2" />
           ) : text ? (
             <button
               type="button"
@@ -887,7 +886,7 @@ function PeopleTable({
           <button
             type="button"
             onClick={() => onSort(sort === s && alt ? alt : s)}
-            className={cn('inline-flex items-center gap-1 uppercase', on && 'text-accent')}
+            className={cn('inline-flex items-center gap-1 font-semibold', on && 'text-accent')}
           >
             {label} <ArrowDownUp className="size-3" aria-hidden />
           </button>
@@ -898,9 +897,9 @@ function PeopleTable({
     );
   };
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[860px] text-[13px]">
-        <thead className="bg-surface-2/60">
+    <div className="dt-wrap" data-cards="">
+      <table className="dt md:min-w-[860px]" data-cards="">
+        <thead>
           <tr>
             <th className="w-10 px-4" />
             <Head label="Person" s="newest" />
@@ -932,18 +931,20 @@ function PeopleTable({
                   </span>
                 </button>
               </td>
-              <td className="px-4 py-2">
+              <td data-l="Panels" className="px-4 py-2">
                 <PanelChips p={p} panels={panels} />
               </td>
-              <td className="px-4 py-2">
+              <td data-l="Segments" className="px-4 py-2">
                 <span className="flex flex-wrap gap-1">
                   {p.categories.map((c) => (
                     <Badge key={c}>{segLabel[c] ?? c}</Badge>
                   ))}
                 </span>
               </td>
-              <td className="num px-4 py-2">{ageOf(p) ?? '—'}</td>
-              <td className="px-4 py-2">
+              <td data-l="Age" className="num px-4 py-2">
+                {ageOf(p) ?? '—'}
+              </td>
+              <td data-l="Location" className="px-4 py-2">
                 {p.country || p.city ? (
                   <span className="inline-flex items-center gap-1.5">
                     <Flag code={p.country} />
@@ -955,13 +956,17 @@ function PeopleTable({
                   '—'
                 )}
               </td>
-              <td className="whitespace-nowrap px-4 py-2 font-mono text-[11.5px]">
+              <td
+                data-l="E-mail"
+                data-w="long"
+                className="whitespace-nowrap px-4 py-2 font-mono text-[11.5px]"
+              >
                 {p.emailMasked ?? '—'}{' '}
                 {p.emailVerified ? (
                   <BadgeCheck className="inline size-3.5 text-teal" aria-label="verified" />
                 ) : null}
               </td>
-              <td className="px-4 py-2">
+              <td data-l="Needs a look" className="px-4 py-2">
                 <IssueChips p={p} />
               </td>
             </tr>

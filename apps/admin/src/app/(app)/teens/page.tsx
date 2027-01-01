@@ -1,8 +1,20 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, fmt, fmtDate, pill } from '@/components/ui';
-import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  Table,
+  fmt,
+  fmtDate,
+  pill,
+  Pager,
+} from '@/components/ui';
+import { wholeList } from '@/lib/paging';
 import { ReasonAction } from '@/components/reason-action';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { Graduate } from './graduate';
@@ -80,8 +92,6 @@ export default async function TeensPage({
           source?: 'madp_copy';
         }>(`/panel/teens${VIEWS.find((x) => x.key === view)!.query}`);
         const copy = r.source === 'madp_copy';
-        const paging = readPaging(sp);
-        const pg = slicePage(r.items, paging.page, paging.size);
         const ages = [...new Set(r.items.map((t) => t.age).filter((a): a is number => a !== null))]
           .sort((a, b) => a - b)
           .map((a) => ({ label: `${a} yrs`, value: r.items.filter((t) => t.age === a).length }));
@@ -89,6 +99,7 @@ export default async function TeensPage({
           label: k.replaceAll('_', ' '),
           value: r.items.filter((t) => (t.adultMove?.stage ?? 'Not started') === k).length,
         }));
+        const list = wholeList(r.items, sp);
         return (
           <div className="grid gap-4">
             {copy ? (
@@ -138,6 +149,7 @@ export default async function TeensPage({
                 title="Teens"
                 action={
                   <DownloadMenu
+                    table="teens"
                     screen="teens"
                     title="Teens"
                     subtitle={`Showing: ${VIEWS.find((v) => v.key === view)?.label ?? 'All teens'}`}
@@ -175,8 +187,13 @@ export default async function TeensPage({
               {r.items.length === 0 ? (
                 <EmptyState title="No one to show" />
               ) : (
-                <Table head={['Teen', 'Age', '18th birthday', 'Adult terms', 'Registration', 'Guardian', '']}>
-                  {pg.rows.map((t) => (
+                <Table
+                  name="teens"
+                  total={list.total}
+                  graphs="none"
+                  head={['Teen', 'Age', '18th birthday', 'Adult terms', 'Registration', 'Guardian', '']}
+                >
+                  {list.rows.map((t) => (
                     <tr key={t.id}>
                       <td className="px-5 py-2.5 font-medium">
                         {teenName(t.name)}
@@ -243,7 +260,7 @@ export default async function TeensPage({
                   ))}
                 </Table>
               )}
-              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/teens" params={{ view: sp.view, size: sp.size }} />
+              {list.pager ? <Pager {...list.pager} path="/teens" params={{ view: sp.view }} /> : null}
             </Card>
           </div>
         );

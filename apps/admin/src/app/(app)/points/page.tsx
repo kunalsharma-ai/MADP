@@ -2,8 +2,20 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, btn, fmt, fmtDate } from '@/components/ui';
-import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  Table,
+  btn,
+  fmt,
+  fmtDate,
+  Pager,
+} from '@/components/ui';
+import { wholeList } from '@/lib/paging';
 import { Columns3D } from '@/components/dashboard/charts-kit';
 import { DecideButtons, ReleaseHold } from './points-actions';
 
@@ -54,10 +66,6 @@ export default async function PointsPage({
           api<Adjustment[]>(`/panel/points/approvals?status=${status}`),
           api<Hold[]>('/panel/points/holds'),
         ]);
-        const paging = readPaging(sp);
-        const pg = slicePage(rows, paging.page, paging.size);
-        const hp = readPaging(sp, { pageParam: 'hpage', sizeParam: 'hsize' });
-        const hpg = slicePage(holds, hp.page, hp.size);
         const net = rows.reduce((a, r) => a + r.points, 0);
         const reasons = [...new Set(rows.map((r) => r.reasonCode))]
           .map((k) => ({
@@ -66,6 +74,7 @@ export default async function PointsPage({
           }))
           .sort((a, b) => b.value - a.value)
           .slice(0, 8);
+        const list = wholeList(rows, sp);
         return (
           <div className="grid gap-4">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -106,6 +115,7 @@ export default async function PointsPage({
                 hint="You can't decide an adjustment you asked for."
                 action={
                   <DownloadMenu
+                    table="adjustments"
                     screen="points"
                     title="Points adjustments"
                     subtitle={`Status: ${status}`}
@@ -150,8 +160,13 @@ export default async function PointsPage({
               {rows.length === 0 ? (
                 <EmptyState title="Nothing here" />
               ) : (
-                <Table head={['Member', 'Points', 'Reason', 'Note', 'Status', 'Asked', 'Decided', '']}>
-                  {pg.rows.map((a) => (
+                <Table
+                  name="adjustments"
+                  total={list.total}
+                  graphs="graphs"
+                  head={['Member', 'Points', 'Reason', 'Note', 'Status', 'Asked', 'Decided', '']}
+                >
+                  {list.rows.map((a) => (
                     <tr key={a.id}>
                       <td className="px-5 py-2.5">
                         <Link href={`/members/${a.member}`} className="text-accent hover:underline">
@@ -176,7 +191,7 @@ export default async function PointsPage({
                   ))}
                 </Table>
               )}
-              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/points" params={sp} />
+              {list.pager ? <Pager {...list.pager} path="/points" params={sp} /> : null}
             </Card>
             <Card>
               <CardHeader
@@ -184,6 +199,7 @@ export default async function PointsPage({
                 hint="Points held while the quality team checks a survey or reward (Hold on a line of the member's Points ledger). They are out of the member's balance until released. Members see the note, not the reason."
                 action={
                   <DownloadMenu
+                    table="holds"
                     screen="points"
                     title="Points on hold"
                     columns={[
@@ -208,8 +224,12 @@ export default async function PointsPage({
               {holds.length === 0 ? (
                 <EmptyState title="No open holds" />
               ) : (
-                <Table head={['Member', 'Source', 'Reason', 'Member sees', 'Expected by', 'Held since', '']}>
-                  {hpg.rows.map((h) => (
+                <Table
+                  name="holds"
+                  graphs="none"
+                  head={['Member', 'Source', 'Reason', 'Member sees', 'Expected by', 'Held since', '']}
+                >
+                  {holds.map((h) => (
                     <tr key={h.id}>
                       <td className="px-5 py-2.5">
                         <Link
@@ -231,16 +251,6 @@ export default async function PointsPage({
                   ))}
                 </Table>
               )}
-              <Pager
-                total={hpg.total}
-                page={hpg.page}
-                size={hp.size}
-                sizes={PAGE_SIZES}
-                path="/points"
-                params={sp}
-                pageParam="hpage"
-                sizeParam="hsize"
-              />
             </Card>
           </div>
         );

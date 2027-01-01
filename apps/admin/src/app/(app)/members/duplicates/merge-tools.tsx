@@ -48,8 +48,8 @@ export function MergeGroup({
   return (
     <Card>
       <CardHeader title={`Group ${n}`} hint={`${members.length} accounts`} />
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-[13px]">
+      <div className="dt-wrap">
+        <table className="dt dt-mini">
           <thead>
             <tr className="border-b border-border text-[11px] uppercase tracking-wider text-fg-3">
               {[
@@ -127,7 +127,8 @@ export function MergeGroup({
       <div className="grid gap-3 px-5 py-4 text-[13px]">
         {done ? (
           <p className="font-medium">
-            Merged. The duplicate is closed; undo it from the Merges list if needed. {memberMailNote(done.memberMail)}
+            Merged. The duplicate is closed; undo it from the Merges list if needed.{' '}
+            {memberMailNote(done.memberMail)}
           </p>
         ) : (
           <>
@@ -389,9 +390,9 @@ export function BulkMerge({ groups, brand }: { groups: MemberRow[][]; brand: str
           )}
         </div>
         {pairs ? (
-          <div className="max-h-80 overflow-auto rounded-lg border border-border">
-            <table className="w-full text-left text-[12px]">
-              <thead className="sticky top-0 bg-surface">
+          <div className="dt-wrap max-h-80 rounded-lg border border-border">
+            <table className="dt dt-mini">
+              <thead>
                 <tr className="border-b border-border text-[11px] uppercase tracking-wider text-fg-3">
                   {['Group', 'Keep', 'Close', 'Result'].map((h) => (
                     <th key={h} scope="col" className="px-3 py-1.5 font-medium">

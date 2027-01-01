@@ -181,7 +181,11 @@ export default async function BenefitOrdersPage({
           </p>
         )}
         {list.items.length ? (
-          <Table head={['Person', 'Reward', 'Got by', 'Country', 'When', 'State', '']}>
+          <Table
+            name="reward orders"
+            total={list.total}
+            head={['Person', 'Reward', 'Got by', 'Country', 'When', 'State', '']}
+          >
             {list.items.map((o) => (
               <tr key={o.orderId}>
                 <td className="px-5 py-2.5">

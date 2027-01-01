@@ -33,20 +33,26 @@ export function BankImport() {
     if (/\.xlsx$/i.test(f.name)) {
       const bytes = new Uint8Array(await f.arrayBuffer());
       let bin = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      for (let i = 0; i < bytes.length; i += 0x8000)
+        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       return setFile({ name: f.name, xlsx: btoa(bin) });
     }
     try {
       const json = JSON.parse(await f.text()) as Record<string, unknown>;
       setFile({ name: f.name, json });
     } catch {
-      toast.error('That file is not JSON or an Excel workbook. Use the Profile / Question / Option export shape.');
+      toast.error(
+        'That file is not JSON or an Excel workbook. Use the Profile / Question / Option export shape.',
+      );
     }
   };
   const go = (write: boolean) =>
     start(async () => {
       if (!file) return;
-      const r = file.xlsx !== undefined ? await importXlsxAction(file.xlsx, write) : await importAction(file.json, write);
+      const r =
+        file.xlsx !== undefined
+          ? await importXlsxAction(file.xlsx, write)
+          : await importAction(file.json, write);
       if (!r.ok) return void toast.error(r.error);
       setReport(r.data as unknown as Report);
       toast.success(write ? 'Imported' : 'Dry run finished. Nothing was changed.');
@@ -68,10 +74,16 @@ export function BankImport() {
           hint="The whole bank of this brand, in today's Profile / Question / Option shape. The Excel workbook has one sheet per part and imports back unchanged."
         />
         <div className="flex flex-wrap gap-2 px-5 py-4">
-          <RequestDownloadButton payload={{ target: 'question-bank', format: 'xlsx' }} title="Whole question bank (Excel)">
+          <RequestDownloadButton
+            payload={{ target: 'question-bank', format: 'xlsx' }}
+            title="Whole question bank (Excel)"
+          >
             Download bank (Excel)
           </RequestDownloadButton>
-          <RequestDownloadButton payload={{ target: 'question-bank', format: 'json' }} title="Whole question bank (JSON)">
+          <RequestDownloadButton
+            payload={{ target: 'question-bank', format: 'json' }}
+            title="Whole question bank (JSON)"
+          >
             Download bank (JSON)
           </RequestDownloadButton>
         </div>
@@ -82,7 +94,11 @@ export function BankImport() {
           hint="An Excel workbook or a JSON file with Profile, Question and Option parts. Nothing is ever deleted; options left out of a question are retired."
         />
         <div className="flex flex-wrap items-center gap-2 px-5 py-4 text-[13px]">
-          <input type="file" accept="application/json,.json,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => load(e.target.files?.[0])} />
+          <input
+            type="file"
+            accept="application/json,.json,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onChange={(e) => load(e.target.files?.[0])}
+          />
           <button className={btn.secondary} disabled={pending || !file} onClick={() => go(false)}>
             Dry run
           </button>
@@ -105,8 +121,8 @@ export function BankImport() {
                   .join('')}
               </span>
             </div>
-            <table className="mx-5 text-left">
-              <thead className="text-[11px] uppercase tracking-wider text-fg-3">
+            <table className="dt dt-mini mx-5">
+              <thead>
                 <tr>
                   <th className="px-5 py-1.5" />
                   <th className="px-5 py-1.5">Adds</th>

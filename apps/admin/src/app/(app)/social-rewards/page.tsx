@@ -195,7 +195,11 @@ export default async function SocialRewardsPage({
                     : null}
                 </EmptyState>
               ) : (
-                <Table head={['Member', 'Activity', 'Proof', 'Points', 'Sent', 'Status']}>
+                <Table
+                  name="social rewards"
+                  total={r.total}
+                  head={['Member', 'Activity', 'Proof', 'Points', 'Sent', 'Status']}
+                >
                   {r.items.map((x) => (
                     <tr key={x.id} className={x.id === d?.id ? 'bg-accent-soft/40' : undefined}>
                       <td className="px-5 py-2.5">

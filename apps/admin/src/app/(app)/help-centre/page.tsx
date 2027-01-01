@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Table, fmtDate } from '@/components/ui';
-import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, fmtDate } from '@/components/ui';
 import { HelpEditor, HelpImport, HelpStatusButtons } from './help-forms';
 
 export const metadata: Metadata = { title: 'Help centre' };
@@ -37,8 +36,6 @@ export default async function HelpCentrePage({
       />
       {await withPanel(async () => {
         const rows = await api<Entry[]>('/panel/help');
-        const paging = readPaging(sp);
-        const pg = slicePage(rows, paging.page, paging.size);
         return (
           <div className="grid gap-4">
             <HelpEditor />
@@ -48,6 +45,7 @@ export default async function HelpCentrePage({
                 title={`${rows.length} entries`}
                 action={
                   <DownloadMenu
+                    table="entries"
                     screen="help_centre"
                     title="Help centre"
                     columns={[
@@ -84,8 +82,12 @@ export default async function HelpCentrePage({
                   The member Help centre shows its built-in content until you publish one.
                 </EmptyState>
               ) : (
-                <Table head={['Question', 'Topic', 'Shown to', 'Status', 'Updated', '']}>
-                  {pg.rows.map((e) => (
+                <Table
+                  name="entries"
+                  graphs="all"
+                  head={['Question', 'Topic', 'Shown to', 'Status', 'Updated', '']}
+                >
+                  {rows.map((e) => (
                     <tr key={e.id}>
                       <td className="px-5 py-2.5">
                         <p className="font-medium">{e.title}</p>
@@ -109,7 +111,6 @@ export default async function HelpCentrePage({
                   ))}
                 </Table>
               )}
-              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/help-centre" params={sp} />
             </Card>
           </div>
         );

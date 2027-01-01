@@ -81,8 +81,8 @@ export function RulesForm({ view, canEdit }: { view: CoinRulesView; canEdit: boo
             title="A win pays: the level × how well it was played"
             hint="Losing, leaving and skipping never pay"
           />
-          <div className="overflow-x-auto px-5 py-4">
-            <table className="w-full min-w-[640px] text-[13px]">
+          <div className="dt-wrap px-5 py-4">
+            <table className="dt dt-mini min-w-[640px]">
               <thead>
                 <tr className="text-left text-fg-3">
                   <th className="pb-2 pr-3 font-medium">SampCoins</th>

@@ -25,7 +25,8 @@ import {
   ticketUpdateAction,
   type TicketDetail,
 } from '@/app/panel-actions';
-import { Badge, btn, fmtDate, input } from '@/components/ui';
+import { Badge, Table, btn, fmtDate, input } from '@/components/ui';
+import type { RemoteTable } from '@/components/data-table';
 import { PlaceholderWarning, unfilled } from '@/components/placeholder-warning';
 import { DeleteMember } from '../members/delete-tools';
 import { AssignSelect } from './assign-picker';
@@ -122,7 +123,12 @@ export function TicketBoard({
   canReply,
   canUnmask,
   assignees = [],
+  total,
+  remote,
 }: {
+  total: number;
+  /** Search and filters run on the panel, for the whole list. */
+  remote: RemoteTable;
   items: TicketRow[];
   me: string;
   canReply: boolean;
@@ -222,179 +228,171 @@ export function TicketBoard({
           </button>
         </div>
       ) : null}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-[13px]">
-          <thead>
-            <tr className="border-b border-border bg-surface-2/50 text-[11px] uppercase tracking-wider text-fg-3">
-              <th scope="col" className="w-8 px-4 py-2.5">
-                <input
-                  type="checkbox"
-                  aria-label="Tick every ticket on this page"
-                  checked={all}
-                  onChange={(e) => setTicked(e.target.checked ? items.map((t) => t.id) : [])}
-                  className="size-4 accent-[var(--accent)]"
-                />
-              </th>
-              {['Ticket', 'From', 'Status', 'Age', 'Quick actions'].map((h) => (
-                <th key={h} scope="col" className="px-3 py-2.5 font-medium">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((t) => (
-              <tr
-                key={t.id}
-                className={`border-b border-border/60 align-top transition hover:bg-surface-2/60 ${openId === t.id ? 'bg-accent-soft/40' : ''}`}
+      <Table
+        name="tickets"
+        detail={false}
+        pin={false}
+        total={total}
+        remote={remote}
+        head={[
+          <input
+            key="all"
+            type="checkbox"
+            aria-label="Tick every ticket on this page"
+            checked={all}
+            onChange={(e) => setTicked(e.target.checked ? items.map((t) => t.id) : [])}
+            className="size-4 accent-[var(--accent)]"
+          />,
+          'Ticket',
+          'From',
+          'Status',
+          'Age',
+          'Quick actions',
+        ]}
+      >
+        {items.map((t) => (
+          <tr
+            key={t.id}
+            className={`border-b border-border/60 align-top transition hover:bg-surface-2/60 ${openId === t.id ? 'bg-accent-soft/40' : ''}`}
+          >
+            <td className="px-4 py-3">
+              <input
+                type="checkbox"
+                aria-label={`Tick ${t.no}`}
+                checked={ticked.includes(t.id)}
+                onChange={(e) =>
+                  setTicked((cur) => (e.target.checked ? [...cur, t.id] : cur.filter((x) => x !== t.id)))
+                }
+                className="size-4 accent-[var(--accent)]"
+              />
+            </td>
+            <td className="min-w-[18rem] max-w-[30rem] px-3 py-3">
+              <button
+                className="line-clamp-2 text-left font-semibold text-accent hover:underline"
+                onClick={() => setOpenId(t.id)}
               >
-                <td className="px-4 py-3">
-                  <input
-                    type="checkbox"
-                    aria-label={`Tick ${t.no}`}
-                    checked={ticked.includes(t.id)}
-                    onChange={(e) =>
-                      setTicked((cur) => (e.target.checked ? [...cur, t.id] : cur.filter((x) => x !== t.id)))
+                {t.subject || '(no subject)'}
+              </button>
+              {t.preview ? <p className="mt-0.5 line-clamp-1 text-[12px] text-fg-3">{t.preview}</p> : null}
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[11px] text-fg-3">{t.no}</span>
+                {t.priority !== 'normal' ? (
+                  <Badge tone={PRIORITY_TONE[t.priority] ?? 'neutral'}>{t.priority}</Badge>
+                ) : null}
+                {(t.tags ?? []).map((g) => (
+                  <Badge key={g} tone={TAG[g]?.tone ?? 'warn'}>
+                    {TAG[g]?.label ?? g}
+                    {g === 'duplicate' && t.duplicateOf ? ` of ${t.duplicateOf}` : ''}
+                  </Badge>
+                ))}
+              </div>
+            </td>
+            <td className="min-w-[14rem] px-3 py-3">
+              <p className="font-medium">{t.from.name || '—'}</p>
+              <MaskedValue
+                className="flex font-mono text-[11px] text-fg-2"
+                value={t.from.email}
+                label="e-mail"
+                target={{ type: 'ticket', id: t.id, field: 'email' }}
+                canReveal={canUnmask}
+              />
+              {t.from.phone ? (
+                <MaskedValue
+                  className="flex font-mono text-[11px] text-fg-2"
+                  value={t.from.phone}
+                  label="phone number"
+                  target={{ type: 'ticket', id: t.id, field: 'phone' }}
+                  canReveal={canUnmask}
+                />
+              ) : null}
+              <p className="text-[11px] text-fg-3">{t.member?.segment ?? 'not a member'}</p>
+            </td>
+            <td data-t={t.status} className="px-3 py-3">
+              <Badge tone={STATUS_TONE[t.status] ?? 'neutral'}>{t.status}</Badge>
+              {canReply ? (
+                <div className="mt-1">
+                  <AssignSelect
+                    value={t.assignedTo}
+                    assignees={assignees}
+                    me={me}
+                    disabled={pending}
+                    label={`Assign ${t.no} to`}
+                    className="max-w-[11rem] rounded-lg border border-border bg-surface px-1.5 py-0.5 text-[11px] text-fg-2"
+                    onAssign={(to, name) =>
+                      act(
+                        () => ticketUpdateAction(t.id, { assignedTo: to }),
+                        to ? `${t.no} assigned to ${name}` : `${t.no} unassigned`,
+                      )
                     }
-                    className="size-4 accent-[var(--accent)]"
                   />
-                </td>
-                <td className="min-w-[18rem] max-w-[30rem] px-3 py-3">
-                  <button
-                    className="line-clamp-2 text-left font-semibold text-accent hover:underline"
-                    onClick={() => setOpenId(t.id)}
-                  >
-                    {t.subject || '(no subject)'}
+                </div>
+              ) : (
+                <p className="mt-1 max-w-[10rem] truncate text-[11px] text-fg-3" title={t.assignedTo ?? ''}>
+                  {t.assignedTo ? `→ ${assigneeLabel(t.assignedTo, assignees, me)}` : 'unassigned'}
+                </p>
+              )}
+            </td>
+            <td className="px-3 py-3 whitespace-nowrap">
+              <span className={t.overdue ? 'font-semibold text-danger' : t.ageHours >= 24 ? 'text-warn' : ''}>
+                {age(t.ageHours)}
+              </span>
+              <p className="text-[11px] text-fg-3">{fmtDate(t.createdAt).split(',')[0]}</p>
+            </td>
+            <td className="px-3 py-3">
+              {canReply ? (
+                <div className="flex flex-wrap gap-1">
+                  <button className={btn.ghost} onClick={() => setOpenId(t.id)} title="Open and reply">
+                    <MessageSquareReply className="size-3.5" aria-hidden /> Reply
                   </button>
-                  {t.preview ? (
-                    <p className="mt-0.5 line-clamp-1 text-[12px] text-fg-3">{t.preview}</p>
-                  ) : null}
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[11px] text-fg-3">{t.no}</span>
-                    {t.priority !== 'normal' ? (
-                      <Badge tone={PRIORITY_TONE[t.priority] ?? 'neutral'}>{t.priority}</Badge>
-                    ) : null}
-                    {(t.tags ?? []).map((g) => (
-                      <Badge key={g} tone={TAG[g]?.tone ?? 'warn'}>
-                        {TAG[g]?.label ?? g}
-                        {g === 'duplicate' && t.duplicateOf ? ` of ${t.duplicateOf}` : ''}
-                      </Badge>
-                    ))}
-                  </div>
-                </td>
-                <td className="min-w-[14rem] px-3 py-3">
-                  <p className="font-medium">{t.from.name || '—'}</p>
-                  <MaskedValue
-                    className="flex font-mono text-[11px] text-fg-2"
-                    value={t.from.email}
-                    label="e-mail"
-                    target={{ type: 'ticket', id: t.id, field: 'email' }}
-                    canReveal={canUnmask}
-                  />
-                  {t.from.phone ? (
-                    <MaskedValue
-                      className="flex font-mono text-[11px] text-fg-2"
-                      value={t.from.phone}
-                      label="phone number"
-                      target={{ type: 'ticket', id: t.id, field: 'phone' }}
-                      canReveal={canUnmask}
-                    />
-                  ) : null}
-                  <p className="text-[11px] text-fg-3">{t.member?.segment ?? 'not a member'}</p>
-                </td>
-                <td className="px-3 py-3">
-                  <Badge tone={STATUS_TONE[t.status] ?? 'neutral'}>{t.status}</Badge>
-                  {canReply ? (
-                    <div className="mt-1">
-                      <AssignSelect
-                        value={t.assignedTo}
-                        assignees={assignees}
-                        me={me}
-                        disabled={pending}
-                        label={`Assign ${t.no} to`}
-                        className="max-w-[11rem] rounded-lg border border-border bg-surface px-1.5 py-0.5 text-[11px] text-fg-2"
-                        onAssign={(to, name) =>
-                          act(
-                            () => ticketUpdateAction(t.id, { assignedTo: to }),
-                            to ? `${t.no} assigned to ${name}` : `${t.no} unassigned`,
-                          )
-                        }
-                      />
-                    </div>
-                  ) : (
-                    <p
-                      className="mt-1 max-w-[10rem] truncate text-[11px] text-fg-3"
-                      title={t.assignedTo ?? ''}
+                  {(t.assignedTo ?? '').toLowerCase() !== me ? (
+                    <button
+                      className={btn.ghost}
+                      disabled={pending}
+                      onClick={() =>
+                        act(() => ticketUpdateAction(t.id, { assignedTo: me }), `${t.no} assigned to you`)
+                      }
                     >
-                      {t.assignedTo ? `→ ${assigneeLabel(t.assignedTo, assignees, me)}` : 'unassigned'}
-                    </p>
-                  )}
-                </td>
-                <td className="px-3 py-3 whitespace-nowrap">
-                  <span
-                    className={t.overdue ? 'font-semibold text-danger' : t.ageHours >= 24 ? 'text-warn' : ''}
-                  >
-                    {age(t.ageHours)}
-                  </span>
-                  <p className="text-[11px] text-fg-3">{fmtDate(t.createdAt).split(',')[0]}</p>
-                </td>
-                <td className="px-3 py-3">
-                  {canReply ? (
-                    <div className="flex flex-wrap gap-1">
-                      <button className={btn.ghost} onClick={() => setOpenId(t.id)} title="Open and reply">
-                        <MessageSquareReply className="size-3.5" aria-hidden /> Reply
-                      </button>
-                      {(t.assignedTo ?? '').toLowerCase() !== me ? (
-                        <button
-                          className={btn.ghost}
-                          disabled={pending}
-                          onClick={() =>
-                            act(() => ticketUpdateAction(t.id, { assignedTo: me }), `${t.no} assigned to you`)
-                          }
-                        >
-                          <Hand className="size-3.5" aria-hidden /> Take
-                        </button>
-                      ) : null}
-                      {t.status !== 'resolved' && t.status !== 'closed' ? (
-                        <button
-                          className={btn.ghost}
-                          disabled={pending}
-                          onClick={() => act(() => ticketStatusAction(t.id, 'resolved'), `${t.no} resolved`)}
-                        >
-                          <CheckCheck className="size-3.5" aria-hidden /> Resolve
-                        </button>
-                      ) : null}
-                      {t.tags?.includes('duplicate') ? (
-                        <button
-                          className={`${btn.ghost} text-warn`}
-                          disabled={pending}
-                          onClick={() =>
-                            act(async () => {
-                              const n = await ticketReplyAction(
-                                t.id,
-                                `Duplicate of ${t.duplicateOf}; closed from the desk.`,
-                                true,
-                              );
-                              if (!n.ok) return n;
-                              return ticketStatusAction(t.id, 'closed');
-                            }, `${t.no} closed as a duplicate`)
-                          }
-                        >
-                          <X className="size-3.5" aria-hidden /> Close duplicate
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <button className={btn.ghost} onClick={() => setOpenId(t.id)}>
-                      Open
+                      <Hand className="size-3.5" aria-hidden /> Take
                     </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  ) : null}
+                  {t.status !== 'resolved' && t.status !== 'closed' ? (
+                    <button
+                      className={btn.ghost}
+                      disabled={pending}
+                      onClick={() => act(() => ticketStatusAction(t.id, 'resolved'), `${t.no} resolved`)}
+                    >
+                      <CheckCheck className="size-3.5" aria-hidden /> Resolve
+                    </button>
+                  ) : null}
+                  {t.tags?.includes('duplicate') ? (
+                    <button
+                      className={`${btn.ghost} text-warn`}
+                      disabled={pending}
+                      onClick={() =>
+                        act(async () => {
+                          const n = await ticketReplyAction(
+                            t.id,
+                            `Duplicate of ${t.duplicateOf}; closed from the desk.`,
+                            true,
+                          );
+                          if (!n.ok) return n;
+                          return ticketStatusAction(t.id, 'closed');
+                        }, `${t.no} closed as a duplicate`)
+                      }
+                    >
+                      <X className="size-3.5" aria-hidden /> Close duplicate
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+                <button className={btn.ghost} onClick={() => setOpenId(t.id)}>
+                  Open
+                </button>
+              )}
+            </td>
+          </tr>
+        ))}
+      </Table>
       {openId ? (
         <TicketPanel
           id={openId}

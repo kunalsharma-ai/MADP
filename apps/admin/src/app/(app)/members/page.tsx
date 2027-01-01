@@ -4,17 +4,35 @@ import { api } from '@/lib/api';
 import { Country } from '@/components/country';
 import { MaskedValue } from '@/components/masked-value';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, btn, fmt, input } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Pager,
+  Table,
+  btn,
+  fmt,
+  input,
+} from '@/components/ui';
 import { NewMembersStrip } from '@/components/new-members';
 import { TopicInfo } from '@/components/screen-info';
 import { ArchiveCheck } from './archive-check';
-import { SortHead, sortPage, SORT_COLUMNS, type SortDir } from './sort';
+import { sortPage, SORT_COLUMNS, type SortDir } from './sort';
 import { SavedViews } from './saved-views';
 import { TypeColumns } from './type-columns';
 import { BulkBar } from './bulk-bar';
 import { HealthBadge } from './health-badge';
 import { MemberViewParams, type MemberTypeRule, type MemberView, type SessionUser } from '@madp/contracts';
-import { GENDER_TONE, STATUS_TONE, marketingLabel, tagTint, type MemberRow, type PanelCategory } from './shared';
+import {
+  GENDER_TONE,
+  STATUS_TONE,
+  marketingLabel,
+  tagTint,
+  type MemberRow,
+  type PanelCategory,
+} from './shared';
 
 export const metadata: Metadata = { title: 'Members' };
 
@@ -44,7 +62,6 @@ const FILTERS = [
 ] as const;
 /** Column filters on Member, E-mail and Phone all feed the panel's one search box. */
 const SEARCH_COLUMNS = ['qName', 'qEmail', 'qPhone'] as const;
-const FORM = 'member-filters';
 
 export default async function MembersPage({
   searchParams,
@@ -82,44 +99,51 @@ export default async function MembersPage({
         }
       />
       {await withPanel(async (brand) => {
-        const [data, { views }, types, me, tagList] = await Promise.all([api<{
-          items: MemberRow[];
-          total: number;
-          page: number;
-          pageSize: number;
-          teensHidden: boolean;
-          /** Type answers left out because they are health data and the admin has no health access. */
-          typesHidden?: number;
-          /** The admin may open masked values (pii.view), one at a time with a reason. */
-          canUnmask?: boolean;
-          /** Present when the panel sorted the whole list (panel build with column sorting). */
-          sort?: { by: string; dir: SortDir };
-        }>(`/panel/members?${qs}`),
+        const [data, { views }, types, me, tagList] = await Promise.all([
+          api<{
+            items: MemberRow[];
+            total: number;
+            page: number;
+            pageSize: number;
+            teensHidden: boolean;
+            /** Type answers left out because they are health data and the admin has no health access. */
+            typesHidden?: number;
+            /** The admin may open masked values (pii.view), one at a time with a reason. */
+            canUnmask?: boolean;
+            /** Present when the panel sorted the whole list (panel build with column sorting). */
+            sort?: { by: string; dir: SortDir };
+          }>(`/panel/members?${qs}`),
           api<{ views: MemberView[] }>('/member-views').catch(() => ({ views: [] as MemberView[] })),
-          api<{ rules: MemberTypeRule[]; saved: boolean; sensitivePanel: boolean; categories: PanelCategory[] }>(
-            '/panel/members/type-columns',
-          ).catch(() => ({ rules: [] as MemberTypeRule[], saved: false, sensitivePanel: false, categories: [] as PanelCategory[] })),
+          api<{
+            rules: MemberTypeRule[];
+            saved: boolean;
+            sensitivePanel: boolean;
+            categories: PanelCategory[];
+          }>('/panel/members/type-columns').catch(() => ({
+            rules: [] as MemberTypeRule[],
+            saved: false,
+            sensitivePanel: false,
+            categories: [] as PanelCategory[],
+          })),
           api<SessionUser>('/auth/me').catch(() => null),
           api<{ tags: { tag: string; members: number }[] }>('/member-tags').catch(() => ({ tags: [] })),
         ]);
         const categories = types.categories.filter((c) => !c.minor || !data.teensHidden);
-        const segmentName = (v: string) => types.categories.find((c) => c.value === v)?.segments.join(', ') || v;
+        const segmentName = (v: string) =>
+          types.categories.find((c) => c.value === v)?.segments.join(', ') || v;
         const page = data.page;
         const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
         const wholeList = !!sortKey && data.sort?.by === sortKey;
         const items = sortKey && !wholeList ? sortPage(data.items, sortKey, dir) : data.items;
         const keep: Record<string, string> = {};
-        for (const [k, v] of Object.entries(sp)) if (v && k !== 'page' && k !== 'sort' && k !== 'dir') keep[k] = v;
+        for (const [k, v] of Object.entries(sp))
+          if (v && k !== 'page' && k !== 'sort' && k !== 'dir') keep[k] = v;
         const link = (p: number) => {
           const n = new URLSearchParams(qs);
           for (const k of SEARCH_COLUMNS) if (sp[k]) n.set(k, sp[k]!);
           n.set('page', String(p));
           return `/members?${n}`;
         };
-        const f = (cls = '') => `${input} !px-2 !py-1 !text-[12px] font-normal normal-case tracking-normal ${cls}`;
-        const head = (key: (typeof SORT_COLUMNS)[number], label: string) => (
-          <SortHead key={key} col={key} label={label} active={sortKey} dir={dir} keep={keep} />
-        );
         return (
           <div className="grid gap-4">
             <NewMembersStrip only={brand} />
@@ -134,16 +158,12 @@ export default async function MembersPage({
               canEdit={!!me?.permissions.includes('segments.manage')}
             />
             <Card>
-              <form id={FORM} className="grid gap-3 px-5 py-4 text-[13px] md:grid-cols-6" method="get">
-                <label className="md:col-span-2">
-                  Search
-                  <input
-                    name="q"
-                    defaultValue={sp.q}
-                    placeholder="E-mail, phone, member ID or name"
-                    className={input}
-                  />
-                </label>
+              <form className="grid gap-3 px-5 py-4 text-[13px] md:grid-cols-6" method="get">
+                {Object.entries(keep)
+                  .filter(([k]) => !['tag', 'dueBefore', 'inactiveSince'].includes(k))
+                  .map(([k, v]) => (
+                    <input key={k} type="hidden" name={k} value={v} />
+                  ))}
                 <label>
                   Tag
                   <select name="tag" defaultValue={sp.tag ?? ''} className={input}>
@@ -159,11 +179,14 @@ export default async function MembersPage({
                   Due for 6-month check by
                   <input name="dueBefore" type="date" defaultValue={sp.dueBefore} className={input} />
                 </label>
-                {sp.lastDays && !sp.from ? <input type="hidden" name="lastDays" value={sp.lastDays} /> : null}
+                <label>
+                  No activity since
+                  <input name="inactiveSince" type="date" defaultValue={sp.inactiveSince} className={input} />
+                </label>
                 {sortKey ? <input type="hidden" name="sort" value={sortKey} /> : null}
                 {sortKey ? <input type="hidden" name="dir" value={dir} /> : null}
                 <div className="flex flex-wrap items-end gap-2 md:col-span-2">
-                  <button className={btn.primary}>Search</button>
+                  <button className={btn.primary}>Show</button>
                   <Link href="/members" className={btn.ghost}>
                     Clear
                   </Link>
@@ -171,10 +194,6 @@ export default async function MembersPage({
                     Archived
                   </Link>
                 </div>
-                <p className="text-[12px] text-fg-3 md:col-span-6">
-                  Every column below has its own filter (the row under the headings) and sorts when you click its name.
-                  Press Enter or Search to apply the filters.
-                </p>
               </form>
             </Card>
             <BulkBar
@@ -182,9 +201,13 @@ export default async function MembersPage({
               categories={types.categories}
               tags={tagList.tags.map((t) => t.tag)}
               canEdit={!!me?.permissions.includes('members.edit')}
-              canSegment={!!me?.permissions.includes('members.edit') && !!me?.permissions.includes('segments.manage')}
+              canSegment={
+                !!me?.permissions.includes('members.edit') && !!me?.permissions.includes('segments.manage')
+              }
               canExport={!!me?.permissions.includes('export.read') && me.permissions.includes('export.pii')}
-              canDelete={!!me?.permissions.includes('members.edit') && !!me?.permissions.includes('members.status')}
+              canDelete={
+                !!me?.permissions.includes('members.edit') && !!me?.permissions.includes('members.status')
+              }
               total={data.total}
             />
             <Card>
@@ -196,11 +219,12 @@ export default async function MembersPage({
                       title="Sort and filter"
                       help={{
                         why: 'Find the members you need fast, on T2O, MFR and MHO alike.',
-                        where: 'The panel itself, through its admin API: the panel sorts and filters the whole list, not only the page you see.',
+                        where:
+                          'The panel itself, through its admin API: the panel sorts and filters the whole list, not only the page you see.',
                         how: [
                           'Click a column name to sort by it. Click again to flip the order (the arrow shows which way).',
-                          'Type or pick in the row under the headings, then press Enter or Search. Filters on several columns work together.',
-                          'Clear removes every filter and sort.',
+                          'Press the small filter sign beside a name to filter by that column, or the calendar for the sign-up date. Filters work together.',
+                          'Clear all removes the filters.',
                         ],
                       }}
                     />
@@ -217,206 +241,219 @@ export default async function MembersPage({
                   </>
                 }
               />
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-border bg-surface-2/50 text-[11px] uppercase tracking-wider text-fg-3">
-                      <th scope="col" className="w-8 py-3 pl-4 pr-0">
-                        <input type="checkbox" data-bulk-all aria-label="Tick every member on this page" className="size-4 accent-[var(--accent)]" />
-                      </th>
-                      {head('name', 'Member')}
-                      {head('email', 'E-mail')}
-                      {head('phone', 'Phone')}
-                      {head('segment', 'Segment')}
-                      <th scope="col" className="px-5 py-3 font-semibold">
-                        Type
-                      </th>
-                      {head('country', 'Country')}
-                      {head('gender', 'Gender')}
-                      {head('age', 'Age')}
-                      {head('quality', 'Quality')}
-                      <th scope="col" className="px-5 py-3 font-semibold" title="Member health score, 0 to 100: recent activity 40, answer quality 30, verified e-mail and phone 15, account standing 15. Hover a score for its parts.">
-                        Health
-                      </th>
-                      {head('status', 'Status')}
-                      {head('marketing', 'Marketing')}
-                      {head('signedUp', 'Signed up')}
-                      {head('lastActivity', 'Last activity')}
-                    </tr>
-                    <tr className="border-b border-border bg-surface-2/30 align-top">
-                      <th />
-                      <th className="px-3 py-2">
-                        <input form={FORM} name="qName" defaultValue={sp.qName} placeholder="Name or ID" aria-label="Filter by member name or ID" className={f('min-w-28')} />
-                      </th>
-                      <th className="px-3 py-2">
-                        <input form={FORM} name="qEmail" type="email" defaultValue={sp.qEmail} placeholder="Full e-mail" aria-label="Filter by e-mail" className={f('min-w-32')} />
-                      </th>
-                      <th className="px-3 py-2">
-                        <input form={FORM} name="qPhone" defaultValue={sp.qPhone} placeholder="Phone" aria-label="Filter by phone" className={f('min-w-24')} />
-                      </th>
-                      <th className="px-3 py-2">
-                        <select form={FORM} name="category" defaultValue={sp.category ?? ''} aria-label="Filter by segment" className={f('min-w-28')}>
-                          <option value="">Any</option>
-                          {categories.map((c) => (
-                            <option key={c.value} value={c.value}>
-                              {c.segments.join(', ')} ({c.value})
-                            </option>
+              <Table
+                name="members"
+                total={data.total}
+                graphs="all"
+                empty={<EmptyState title="No members match">Change the filters or clear them.</EmptyState>}
+                remote={{
+                  path: '/members',
+                  params: { ...keep, sort: sortKey, dir: sortKey ? dir : undefined },
+                  sort: { by: sortKey, dir },
+                  search: { param: 'q', placeholder: 'Name, e-mail, phone or member ID' },
+                  cols: {
+                    1: { sort: 'name' },
+                    2: { sort: 'email' },
+                    3: { sort: 'phone' },
+                    4: {
+                      sort: 'segment',
+                      filter: {
+                        kind: 'choice',
+                        param: 'category',
+                        options: categories.map((c) => ({
+                          value: c.value,
+                          label: c.segments.join(', ') || c.value,
+                        })),
+                      },
+                    },
+                    6: {
+                      sort: 'country',
+                      filter: { kind: 'text', param: 'country', placeholder: 'Two letters, e.g. IN' },
+                    },
+                    7: {
+                      sort: 'gender',
+                      filter: {
+                        kind: 'choice',
+                        param: 'gender',
+                        options: ['Female', 'Male', 'Other'].map((value) => ({ value, label: value })),
+                      },
+                    },
+                    8: { sort: 'age', filter: { kind: 'num', min: 'ageMin', max: 'ageMax' } },
+                    9: {
+                      sort: 'quality',
+                      desc: true,
+                      filter: { kind: 'num', min: 'qualityMin', max: 'qualityMax' },
+                    },
+                    11: {
+                      sort: 'status',
+                      filter: {
+                        kind: 'choice',
+                        param: 'status',
+                        options: ['active', 'suspended', 'banned', 'archived'].map((value) => ({
+                          value,
+                          label: value,
+                        })),
+                      },
+                    },
+                    12: {
+                      sort: 'marketing',
+                      desc: true,
+                      filter: {
+                        kind: 'choice',
+                        param: 'marketing',
+                        options: [
+                          { value: 'granted', label: 'Opted in' },
+                          { value: 'withdrawn', label: 'Declined or withdrawn' },
+                          { value: 'unset', label: 'Never asked' },
+                        ],
+                      },
+                    },
+                    13: { sort: 'signedUp', desc: true, filter: { kind: 'date', from: 'from', to: 'to' } },
+                    14: { sort: 'lastActivity', desc: true },
+                  },
+                }}
+                head={[
+                  <input
+                    key="all"
+                    type="checkbox"
+                    data-bulk-all
+                    aria-label="Tick every member on this page"
+                    className="size-4 accent-[var(--accent)]"
+                  />,
+                  'Member',
+                  'E-mail',
+                  'Phone',
+                  'Segment',
+                  'Type',
+                  'Country',
+                  'Gender',
+                  'Age',
+                  'Quality',
+                  'Health',
+                  'Status',
+                  'Marketing',
+                  'Signed up',
+                  'Last activity',
+                ]}
+              >
+                {items.map((m) => (
+                  <tr key={m.id} className="hover:bg-surface-2 has-[input:checked]:bg-accent-soft/50">
+                    <td className="w-8 py-2.5 pl-4 pr-0">
+                      <input
+                        type="checkbox"
+                        data-bulk-member
+                        value={m.id}
+                        aria-label={`Tick ${m.name || m.id}`}
+                        className="size-4 accent-[var(--accent)]"
+                      />
+                    </td>
+                    <td className="px-5 py-2.5">
+                      <Link href={`/members/${m.id}`} className="font-medium text-accent hover:underline">
+                        {m.name || '(no name)'}
+                      </Link>
+                      <div className="font-mono text-[11px] text-fg-3">{m.memberId ?? m.id}</div>
+                      {m.tags?.length ? (
+                        <div className="mt-1 flex max-w-48 flex-wrap gap-1">
+                          {m.tags.map((t) => (
+                            <Link
+                              key={t}
+                              href={`/members?tag=${encodeURIComponent(t)}`}
+                              className="rounded-full px-1.5 py-px text-[10px] font-semibold text-white"
+                              style={{ background: tagTint(t) }}
+                            >
+                              {t}
+                            </Link>
                           ))}
-                          {sp.category && !categories.some((c) => c.value === sp.category) ? <option value={sp.category}>{sp.category}</option> : null}
-                        </select>
-                      </th>
-                      <th className="px-3 py-2">
-                        <span className="block min-w-28 text-[10px] font-normal normal-case tracking-normal text-fg-3">Answers from the question bank</span>
-                      </th>
-                      <th className="px-3 py-2">
-                        <input form={FORM} name="country" defaultValue={sp.country} placeholder="us" maxLength={2} aria-label="Filter by country code" className={f('!w-16')} />
-                      </th>
-                      <th className="px-3 py-2">
-                        <select form={FORM} name="gender" defaultValue={sp.gender ?? ''} aria-label="Filter by gender" className={f('min-w-20')}>
-                          <option value="">Any</option>
-                          <option value="Female">Female</option>
-                          <option value="Male">Male</option>
-                          <option value="Other">Other</option>
-                        </select>
-                      </th>
-                      <th className="px-3 py-2">
-                        <div className="flex gap-1">
-                          <input form={FORM} name="ageMin" inputMode="numeric" pattern="[0-9]{1,3}" defaultValue={sp.ageMin} placeholder="min" aria-label="Age from (years)" className={f('!w-14')} />
-                          <input form={FORM} name="ageMax" inputMode="numeric" pattern="[0-9]{1,3}" defaultValue={sp.ageMax} placeholder="max" aria-label="Age up to (years)" className={f('!w-14')} />
                         </div>
-                        {sp.bornFrom ? <input form={FORM} type="hidden" name="bornFrom" value={sp.bornFrom} /> : null}
-                        {sp.bornTo ? <input form={FORM} type="hidden" name="bornTo" value={sp.bornTo} /> : null}
-                      </th>
-                      <th className="px-3 py-2">
-                        <div className="flex gap-1">
-                          <input form={FORM} name="qualityMin" inputMode="numeric" pattern="[0-9]{1,3}" defaultValue={sp.qualityMin} placeholder="min" aria-label="Quality from" className={f('!w-14')} />
-                          <input form={FORM} name="qualityMax" inputMode="numeric" pattern="[0-9]{1,3}" defaultValue={sp.qualityMax} placeholder="max" aria-label="Quality up to" className={f('!w-14')} />
+                      ) : null}
+                    </td>
+                    <td className="px-5 py-2.5 font-mono text-[12px]">
+                      <MaskedValue
+                        value={m.email}
+                        label="e-mail"
+                        target={{ type: 'member', id: m.id, field: 'email' }}
+                        canReveal={data.canUnmask ?? false}
+                      />
+                    </td>
+                    <td className="px-5 py-2.5 font-mono text-[12px]">
+                      <MaskedValue
+                        value={m.phone}
+                        label="phone number"
+                        target={{ type: 'member', id: m.id, field: 'phone' }}
+                        canReveal={data.canUnmask ?? false}
+                      />
+                    </td>
+                    <td className="px-5 py-2.5">
+                      <Badge tone={m.segment === 'teen' ? 'accent' : 'neutral'}>
+                        <span className="capitalize" title={`Panel category: ${m.category}`}>
+                          {segmentName(m.category)}
+                        </span>
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-2.5">
+                      {m.typeValues?.length ? (
+                        <div className="grid min-w-44 max-w-64 gap-1">
+                          {m.typeValues.map((t) => (
+                            <div
+                              key={t.label}
+                              className="text-[12px] leading-tight"
+                              title={`${t.label}: ${t.values.join(', ')}`}
+                            >
+                              <span className="block text-[10px] font-semibold uppercase tracking-wide text-fg-3">
+                                {t.label}
+                              </span>
+                              <span className="font-medium text-fg">{t.values.join(', ')}</span>
+                            </div>
+                          ))}
                         </div>
-                      </th>
-                      <th />
-                      <th className="px-3 py-2">
-                        <select form={FORM} name="status" defaultValue={sp.status ?? ''} aria-label="Filter by status" className={f('min-w-24')}>
-                          <option value="">Any</option>
-                          <option value="active">Active</option>
-                          <option value="suspended">Suspended</option>
-                          <option value="banned">Banned</option>
-                          <option value="archived">Archived</option>
-                        </select>
-                      </th>
-                      <th className="px-3 py-2">
-                        <select form={FORM} name="marketing" defaultValue={sp.marketing ?? ''} aria-label="Filter by marketing e-mails" className={f('min-w-28')}>
-                          <option value="">Any</option>
-                          <option value="granted">Opted in</option>
-                          <option value="withdrawn">Declined or withdrawn</option>
-                          <option value="unset">Never asked</option>
-                        </select>
-                      </th>
-                      <th className="px-3 py-2">
-                        <div className="grid gap-1">
-                          <input form={FORM} name="from" type="date" defaultValue={sp.from} aria-label="Signed up from" className={f('min-w-32')} />
-                          <input form={FORM} name="to" type="date" defaultValue={sp.to} aria-label="Signed up up to" className={f('min-w-32')} />
-                        </div>
-                      </th>
-                      <th className="px-3 py-2">
-                        <input form={FORM} name="inactiveSince" type="date" defaultValue={sp.inactiveSince} aria-label="No activity since" title="No activity since" className={f('min-w-32')} />
-                        <span className="mt-1 block text-[10px] font-normal normal-case tracking-normal text-fg-3">none since</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border [&>tr]:transition-colors [&>tr:hover]:bg-accent-soft/40">
-                    {items.length === 0 ? (
-                      <tr>
-                        <td colSpan={15}>
-                          <EmptyState title="No members match">Change the filters or clear them.</EmptyState>
-                        </td>
-                      </tr>
-                    ) : null}
-                    {items.map((m) => (
-                    <tr key={m.id} className="hover:bg-surface-2 has-[input:checked]:bg-accent-soft/50">
-                      <td className="w-8 py-2.5 pl-4 pr-0">
-                        <input type="checkbox" data-bulk-member value={m.id} aria-label={`Tick ${m.name || m.id}`} className="size-4 accent-[var(--accent)]" />
-                      </td>
-                      <td className="px-5 py-2.5">
-                        <Link href={`/members/${m.id}`} className="font-medium text-accent hover:underline">
-                          {m.name || '(no name)'}
-                        </Link>
-                        <div className="font-mono text-[11px] text-fg-3">{m.memberId ?? m.id}</div>
-                        {m.tags?.length ? (
-                          <div className="mt-1 flex max-w-48 flex-wrap gap-1">
-                            {m.tags.map((t) => (
-                              <Link key={t} href={`/members?tag=${encodeURIComponent(t)}`} className="rounded-full px-1.5 py-px text-[10px] font-semibold text-white" style={{ background: tagTint(t) }}>
-                                {t}
-                              </Link>
-                            ))}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="px-5 py-2.5 font-mono text-[12px]">
-                        <MaskedValue
-                          value={m.email}
-                          label="e-mail"
-                          target={{ type: 'member', id: m.id, field: 'email' }}
-                          canReveal={data.canUnmask ?? false}
-                        />
-                      </td>
-                      <td className="px-5 py-2.5 font-mono text-[12px]">
-                        <MaskedValue
-                          value={m.phone}
-                          label="phone number"
-                          target={{ type: 'member', id: m.id, field: 'phone' }}
-                          canReveal={data.canUnmask ?? false}
-                        />
-                      </td>
-                      <td className="px-5 py-2.5">
-                        <Badge tone={m.segment === 'teen' ? 'accent' : 'neutral'}>
-                          <span className="capitalize" title={`Panel category: ${m.category}`}>{segmentName(m.category)}</span>
-                        </Badge>
-                      </td>
-                      <td className="px-5 py-2.5">
-                        {m.typeValues?.length ? (
-                          <div className="grid min-w-44 max-w-64 gap-1">
-                            {m.typeValues.map((t) => (
-                              <div key={t.label} className="text-[12px] leading-tight" title={`${t.label}: ${t.values.join(', ')}`}>
-                                <span className="block text-[10px] font-semibold uppercase tracking-wide text-fg-3">{t.label}</span>
-                                <span className="font-medium text-fg">{t.values.join(', ')}</span>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-fg-3">—</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-2.5">{m.country ? <Country code={m.country} compact /> : '—'}</td>
-                      <td className="px-5 py-2.5">
-                        {m.gender ? (
-                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-medium">
-                            <span className="size-2 rounded-full" style={{ background: GENDER_TONE[m.gender] }} aria-hidden />
-                            {m.gender}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-2.5" title={m.birthYear ? `Born ${m.birthYear}` : undefined}>
-                        {m.age != null ? <span className="font-semibold">{m.age} yr</span> : m.birthYear ? <span className="text-fg-3">b. {m.birthYear}</span> : '—'}
-                      </td>
-                      <td className="num px-5 py-2.5">{m.qualityScore}</td>
-                      <td className="px-5 py-2.5">
-                        <HealthBadge member={m} />
-                      </td>
-                      <td className="px-5 py-2.5">
-                        <Badge tone={STATUS_TONE[m.status]}>{m.status}</Badge>
-                      </td>
-                      <td className="px-5 py-2.5">
-                        <Badge tone={marketingLabel(m.marketingOptIn).tone}>{marketingLabel(m.marketingOptIn).text}</Badge>
-                      </td>
-                      <td className="px-5 py-2.5">{day(m.signedUpAt)}</td>
-                      <td className="px-5 py-2.5">{day(m.lastActivityAt)}</td>
-                    </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                      ) : (
+                        <span className="text-fg-3">—</span>
+                      )}
+                    </td>
+                    <td className="px-5 py-2.5">{m.country ? <Country code={m.country} compact /> : '—'}</td>
+                    <td className="px-5 py-2.5">
+                      {m.gender ? (
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-medium">
+                          <span
+                            className="size-2 rounded-full"
+                            style={{ background: GENDER_TONE[m.gender] }}
+                            aria-hidden
+                          />
+                          {m.gender}
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td
+                      className="whitespace-nowrap px-5 py-2.5"
+                      title={m.birthYear ? `Born ${m.birthYear}` : undefined}
+                    >
+                      {m.age != null ? (
+                        <span className="font-semibold">{m.age} yr</span>
+                      ) : m.birthYear ? (
+                        <span className="text-fg-3">b. {m.birthYear}</span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className="num px-5 py-2.5">{m.qualityScore}</td>
+                    <td className="px-5 py-2.5">
+                      <HealthBadge member={m} />
+                    </td>
+                    <td className="px-5 py-2.5">
+                      <Badge tone={STATUS_TONE[m.status]}>{m.status}</Badge>
+                    </td>
+                    <td className="px-5 py-2.5">
+                      <Badge tone={marketingLabel(m.marketingOptIn).tone}>
+                        {marketingLabel(m.marketingOptIn).text}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-2.5">{day(m.signedUpAt)}</td>
+                    <td className="px-5 py-2.5">{day(m.lastActivityAt)}</td>
+                  </tr>
+                ))}
+              </Table>
               <Pager
                 total={data.total}
                 page={page}

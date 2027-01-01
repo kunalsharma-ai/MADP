@@ -15,6 +15,7 @@ import {
   fmt,
   fmtDate,
   input,
+  EmptyState,
 } from '@/components/ui';
 import { RequestDownloadButton } from '@/components/download-request';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
@@ -139,7 +140,31 @@ export default async function AuditPage({
         </form>
       </Card>
       <Card>
-        <Table head={['When (UTC)', 'Brand', 'Action', 'Outcome', 'Admin', 'Target', 'Change', 'Reason']}>
+        <Table
+          name="entries"
+          partial={!!data.nextBefore || !!sp.before}
+          graphs="none"
+          empty={<EmptyState title="Nothing matches">Try a wider date, or clear the filters.</EmptyState>}
+          remote={{
+            path: '/audit',
+            params: Object.fromEntries(FILTERS.map((k) => [k, sp[k]])),
+            pageParam: 'before',
+            cols: {
+              0: { filter: { kind: 'date', from: 'from', to: 'to' } },
+              2: { filter: { kind: 'text', param: 'action', placeholder: 'points. or members.updated' } },
+              3: {
+                filter: {
+                  kind: 'choice',
+                  param: 'outcome',
+                  options: ['success', 'denied', 'failure'].map((value) => ({ value, label: value })),
+                },
+              },
+              4: { filter: { kind: 'text', param: 'actorId', placeholder: 'Admin id' } },
+              5: { filter: { kind: 'text', param: 'targetId', placeholder: 'Target id' } },
+            },
+          }}
+          head={['When (UTC)', 'Brand', 'Action', 'Outcome', 'Admin', 'Target', 'Change', 'Reason']}
+        >
           {data.items.map((e) => (
             <tr key={e.id} className="align-top">
               <td className="px-5 py-2.5 whitespace-nowrap">{fmtDate(e.at)}</td>

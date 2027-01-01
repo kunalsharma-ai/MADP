@@ -7,6 +7,7 @@ import { Providers } from '@/components/providers';
 import { LOOK_COOKIE, lookVars } from '@/lib/look';
 import 'flag-icons/css/flag-icons.min.css';
 import './globals.css';
+import '@/components/data-table.css';
 
 export const metadata: Metadata = {
   title: { default: 'MADP', template: '%s · MADP' },

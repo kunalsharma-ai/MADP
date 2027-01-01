@@ -64,7 +64,7 @@ const SIZE = 50;
 export default async function ParticipationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ panel?: string; status?: string; survey?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const panelList = await getPanels();
   const sp = await searchParams;
@@ -75,8 +75,21 @@ export default async function ParticipationPage({
   const base = new URLSearchParams();
   if (panel) base.set('panel', panel);
   if (survey) base.set('survey', survey);
+  const isDay = (v?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : undefined);
+  const from = isDay(sp.from);
+  const to = isDay(sp.to);
+  if (from) base.set('from', from);
+  if (to) base.set('to', to);
+  const SORTS = ['when', 'panel', 'survey', 'result', 'points', 'loi'];
+  const sort = SORTS.includes(sp.sort ?? '') ? sp.sort : undefined;
+  const dir = sp.dir === 'asc' ? 'asc' : 'desc';
+  const params = { panel, status, survey, from, to, sort, dir: sort ? dir : undefined };
   const listQs = new URLSearchParams(base);
   if (status) listQs.set('status', status);
+  if (sort) {
+    listQs.set('sort', sort);
+    listQs.set('dir', dir);
+  }
   listQs.set('page', String(page));
   listQs.set('size', String(SIZE));
   const [sum, list] = await Promise.all([
@@ -180,22 +193,9 @@ export default async function ParticipationPage({
         <PanelPills
           path="/participation"
           current={panel ?? ''}
-          params={{ status, survey }}
+          params={{ ...params, panel: undefined }}
           panels={panelList}
         />
-        <form method="get" className="flex items-center gap-2">
-          {panel ? <input type="hidden" name="panel" value={panel} /> : null}
-          {status ? <input type="hidden" name="status" value={status} /> : null}
-          <input
-            name="survey"
-            defaultValue={survey ?? ''}
-            placeholder="Survey name"
-            aria-label="Survey name"
-            className={input}
-            style={{ width: '12rem' }}
-          />
-          <button className={btn.secondary}>Find</button>
-        </form>
         <TopicInfo title="Filters" help={HELP.filters} align="right" />
       </div>
 
@@ -203,7 +203,7 @@ export default async function ParticipationPage({
         <Card>
           <CardHeader
             title={<Titled title="Survey records" help={HELP.records} />}
-            hint={`${fmt(list.total)} records, newest first`}
+            hint={`${fmt(list.total)} records`}
             action={
               <DownloadMenu
                 screen="participation"
@@ -239,45 +239,71 @@ export default async function ParticipationPage({
               />
             }
           />
-          {list.items.length === 0 ? (
-            <EmptyState title="Nothing matches">Try another panel, result or survey name.</EmptyState>
-          ) : (
-            <Table head={['When', 'Panel', 'Member', 'Survey', 'Result', 'Points', 'Length']}>
-              {list.items.map((r) => (
-                <tr key={r.id}>
-                  <td className="whitespace-nowrap px-5 py-2.5 text-fg-2">
-                    {fmtDate(r.endedAt ?? r.startedAt)}
-                  </td>
-                  <td className="px-5 py-2.5">
-                    <PanelChip panel={r.panel} />
-                  </td>
-                  <td className="px-5 py-2.5">
-                    <Link
-                      href={`/panellists/${r.personId}`}
-                      className="whitespace-nowrap font-mono text-[12px] text-accent hover:underline"
-                    >
-                      {r.memberRef ?? r.personId.slice(0, 8)}
-                    </Link>
-                  </td>
-                  <td className="whitespace-nowrap px-5 py-2.5">{r.surveySlug ?? '—'}</td>
-                  <td className="px-5 py-2.5">
-                    <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{statusLabel(r.status)}</Badge>
-                  </td>
-                  <td className="num px-5 py-2.5">{r.points ? `+${fmt(r.points)}` : '0'}</td>
-                  <td className="num whitespace-nowrap px-5 py-2.5 text-fg-2">
-                    {r.loi ? `${r.loi} min` : '—'}
-                  </td>
-                </tr>
-              ))}
-            </Table>
-          )}
-          <Pager
+          <Table
+            name="survey records"
             total={list.total}
-            page={page}
-            size={SIZE}
-            path="/participation"
-            params={{ panel, status, survey }}
-          />
+            graphs="none"
+            empty={
+              <EmptyState title="Nothing matches">Try another panel, result, date or survey name.</EmptyState>
+            }
+            remote={{
+              path: '/participation',
+              params,
+              sort: { by: sort ?? 'when', dir },
+              search: { param: 'survey', placeholder: 'Search by survey name' },
+              cols: {
+                0: { sort: 'when', desc: true, filter: { kind: 'date', from: 'from', to: 'to' } },
+                1: {
+                  sort: 'panel',
+                  filter: {
+                    kind: 'choice',
+                    param: 'panel',
+                    options: panelList.map((p) => ({ value: p.code, label: p.shortName })),
+                  },
+                },
+                3: { sort: 'survey' },
+                4: {
+                  sort: 'result',
+                  filter: {
+                    kind: 'choice',
+                    param: 'status',
+                    options: Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })),
+                  },
+                },
+                5: { sort: 'points', desc: true },
+                6: { sort: 'loi', desc: true },
+              },
+            }}
+            head={['When', 'Panel', 'Member', 'Survey', 'Result', 'Points', 'Length']}
+          >
+            {list.items.map((r) => (
+              <tr key={r.id}>
+                <td className="whitespace-nowrap px-5 py-2.5 text-fg-2">
+                  {fmtDate(r.endedAt ?? r.startedAt)}
+                </td>
+                <td className="px-5 py-2.5">
+                  <PanelChip panel={r.panel} />
+                </td>
+                <td className="px-5 py-2.5">
+                  <Link
+                    href={`/panellists/${r.personId}`}
+                    className="whitespace-nowrap font-mono text-[12px] text-accent hover:underline"
+                  >
+                    {r.memberRef ?? r.personId.slice(0, 8)}
+                  </Link>
+                </td>
+                <td className="whitespace-nowrap px-5 py-2.5">{r.surveySlug ?? '—'}</td>
+                <td className="px-5 py-2.5">
+                  <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{statusLabel(r.status)}</Badge>
+                </td>
+                <td className="num px-5 py-2.5">{r.points ? `+${fmt(r.points)}` : '0'}</td>
+                <td className="num whitespace-nowrap px-5 py-2.5 text-fg-2">
+                  {r.loi ? `${r.loi} min` : '—'}
+                </td>
+              </tr>
+            ))}
+          </Table>
+          <Pager total={list.total} page={page} size={SIZE} path="/participation" params={params} />
         </Card>
         <div className="grid content-start gap-4">
           <Card>

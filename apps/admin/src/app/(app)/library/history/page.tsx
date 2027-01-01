@@ -39,7 +39,7 @@ export default async function HistoryPage({
           <button className={btn.secondary}>Search</button>
         </form>
         {log.items.length ? (
-          <Table head={['When', 'Who', 'What', 'Book', 'Details']}>
+          <Table name="library history" total={log.total} head={['When', 'Who', 'What', 'Book', 'Details']}>
             {log.items.map((l) => (
               <tr key={l.id} className="align-top">
                 <td className="px-5 py-3 text-fg-3">{fmtDate(l.at)}</td>

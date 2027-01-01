@@ -96,8 +96,8 @@ export function ParallelView({
           Only rows with a gap
         </label>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse text-[13px]">
+      <div className="dt-wrap">
+        <table className="dt dt-mini min-w-[760px]">
           <thead>
             <tr className="bg-surface-2/60 text-left text-[11px] font-semibold tracking-wide text-fg-3 uppercase">
               <th className="w-[26%] px-4 py-2.5">Common question</th>
@@ -287,7 +287,7 @@ function OptionGrid({
     );
   return (
     <div className="pop-in mt-1 overflow-hidden rounded-xl border border-border bg-surface">
-      <table className="w-full text-[12px]">
+      <table className="dt dt-mini">
         <thead>
           <tr className="bg-surface-2/60 text-left text-[10.5px] font-semibold tracking-wide text-fg-3 uppercase">
             <th className="px-3 py-2">Shared value</th>

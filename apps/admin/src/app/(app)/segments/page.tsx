@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Table, fmt, fmtDate } from '@/components/ui';
-import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, fmt, fmtDate } from '@/components/ui';
 import { AudienceBuilder, SegmentEditor, type Segment } from './segment-forms';
 import { DownloadMenu } from '@/components/files';
 import { DeleteContent } from '@/app/(app)/members/delete-tools';
@@ -44,10 +43,6 @@ export default async function SegmentsPage({
           api<Segment[]>('/panel/segments'),
           api<Audience[]>('/panel/audiences'),
         ]);
-        const paging = readPaging(sp);
-        const pg = slicePage(segments, paging.page, paging.size);
-        const ap = readPaging(sp, { pageParam: 'apage', sizeParam: 'asize' });
-        const apg = slicePage(audiences, ap.page, ap.size);
         return (
           <div className="grid gap-4">
             <Card>
@@ -56,6 +51,7 @@ export default async function SegmentsPage({
                 hint="Member counts by status. Changing a rule needs a reason and is audited."
                 action={
                   <DownloadMenu
+                    table="segments"
                     screen="segments"
                     title="Segments"
                     columns={[
@@ -89,6 +85,8 @@ export default async function SegmentsPage({
                 <EmptyState title="No segments" />
               ) : (
                 <Table
+                  name="segments"
+                  graphs="none"
                   head={[
                     'Segment',
                     'Sign-up',
@@ -101,7 +99,7 @@ export default async function SegmentsPage({
                     'Archived',
                   ]}
                 >
-                  {pg.rows.map((s) => (
+                  {segments.map((s) => (
                     <tr key={s.id}>
                       <td className="px-5 py-2.5 font-medium">{s.name}</td>
                       <td className="px-5 py-2.5">
@@ -124,7 +122,6 @@ export default async function SegmentsPage({
                   ))}
                 </Table>
               )}
-              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/segments" params={sp} />
             </Card>
             <SegmentEditor segments={segments} />
             <AudienceBuilder segments={segments.map((s) => s.name)} />
@@ -134,6 +131,7 @@ export default async function SegmentsPage({
                 hint="Use one when inviting members to a survey."
                 action={
                   <DownloadMenu
+                    table="audiences"
                     screen="segments"
                     title="Saved audiences"
                     columns={[
@@ -158,8 +156,8 @@ export default async function SegmentsPage({
                   Build a filter above, check the count, then save it.
                 </EmptyState>
               ) : (
-                <Table head={['Audience', 'Filter', 'Members', 'Counted', '']}>
-                  {apg.rows.map((a) => (
+                <Table name="audiences" graphs="none" head={['Audience', 'Filter', 'Members', 'Counted', '']}>
+                  {audiences.map((a) => (
                     <tr key={a.id}>
                       <td className="px-5 py-2.5">
                         <p className="font-medium">{a.name}</p>
@@ -175,16 +173,6 @@ export default async function SegmentsPage({
                   ))}
                 </Table>
               )}
-              <Pager
-                total={apg.total}
-                page={apg.page}
-                size={ap.size}
-                sizes={PAGE_SIZES}
-                path="/segments"
-                params={sp}
-                pageParam="apage"
-                sizeParam="asize"
-              />
             </Card>
           </div>
         );

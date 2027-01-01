@@ -94,8 +94,8 @@ export function BigOptionList({ name, total }: { name: string; total: number }) 
       </label>
       {error ? <p className="text-[13px] text-danger">{error}</p> : null}
       <div className="overflow-hidden rounded-xl border border-border">
-        <table className="w-full text-[13px]">
-          <thead className="bg-surface-2 text-left text-fg-3">
+        <table className="dt dt-mini">
+          <thead>
             <tr>
               <th className="px-3 py-2 font-medium">Value</th>
               <th className="px-3 py-2 font-medium">Wording</th>

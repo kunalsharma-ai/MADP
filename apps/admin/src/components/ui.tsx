@@ -12,6 +12,7 @@ import { ScreenInfo } from './screen-info';
 import { PageHero, ScreenIcon, ShortDescription } from './page-header-parts';
 import { CountUp, TiltCard } from './dashboard/fx';
 import { mixIn } from '@/lib/look';
+import { DataTable, type TableProps } from './data-table';
 
 export function Card({ className, children, id }: { className?: string; children: ReactNode; id?: string }) {
   return (
@@ -283,25 +284,9 @@ export const fmtDate = (d: string | null | undefined) =>
         .replaceAll(' ', '\u00a0')
     : '—';
 
-export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-[13px]">
-        <thead>
-          <tr className="table-head border-b border-border text-[11px] uppercase tracking-wider text-fg-3">
-            {head.map((h, i) => (
-              <th key={i} scope="col" className="px-5 py-3 font-semibold">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border [&>tr]:transition-colors [&>tr:hover]:bg-accent-soft/40">
-          {children}
-        </tbody>
-      </table>
-    </div>
-  );
+/** Every table of the console. Sorting, search, filters, graphs and the phone cards come from components/data-table. */
+export function Table(props: TableProps) {
+  return <DataTable {...props} />;
 }
 
 /**
@@ -365,8 +350,11 @@ export function Pager({
           'Nothing to show'
         ) : (
           <>
-            Showing <b className="text-fg-2">{fmt((shown - 1) * size + 1)}–{fmt(Math.min(total, shown * size))}</b> of{' '}
-            <b className="text-fg-2">{fmt(total)}</b>
+            Showing{' '}
+            <b className="text-fg-2">
+              {fmt((shown - 1) * size + 1)}–{fmt(Math.min(total, shown * size))}
+            </b>{' '}
+            of <b className="text-fg-2">{fmt(total)}</b>
             {pages > 1 ? (
               <span className="whitespace-nowrap">
                 {' '}
@@ -378,7 +366,11 @@ export function Pager({
       </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {sizes?.length ? (
-          <div className="flex items-center gap-1.5 text-[12px] text-fg-3" role="group" aria-label="Rows per page">
+          <div
+            className="flex items-center gap-1.5 text-[12px] text-fg-3"
+            role="group"
+            aria-label="Rows per page"
+          >
             <span className="whitespace-nowrap">Rows per page</span>
             {sizes.map((s) => (
               <a
@@ -417,7 +409,9 @@ export function Pager({
                   aria-label={`Page ${n}`}
                   className={cn(
                     cell,
-                    n === shown ? 'bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft' : plain,
+                    n === shown
+                      ? 'bg-gradient-to-r from-[var(--v1-ink)] to-[var(--v2)] text-white shadow-soft'
+                      : plain,
                   )}
                 >
                   {n}

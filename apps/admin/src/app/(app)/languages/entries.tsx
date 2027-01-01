@@ -121,6 +121,7 @@ export async function Entries({
         </form>
         {list.items.length ? (
           <EntryTable
+            total={list.total}
             path={path}
             rows={list.items}
             can={{ ...can, check: check.manage }}

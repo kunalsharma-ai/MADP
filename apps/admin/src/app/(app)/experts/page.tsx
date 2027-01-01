@@ -2,8 +2,18 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, fmt, fmtDate, pill } from '@/components/ui';
-import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  EmptyState,
+  PageHeader,
+  Stat,
+  Table,
+  fmt,
+  fmtDate,
+  pill,
+} from '@/components/ui';
 import { Donut3D } from '@/components/dashboard/charts-kit';
 import { ExpertDecision } from '@/components/expert-decision';
 
@@ -62,8 +72,6 @@ export default async function ExpertsPage({
         const r = await api<{ total: number; counts: Record<string, number>; items: Item[] }>(
           `/panel/experts?status=${status}`,
         );
-        const paging = readPaging(sp);
-        const pg = slicePage(r.items, paging.page, paging.size);
         const detail =
           sp.id && /^[a-f0-9]{24}$/i.test(sp.id) ? await api<Detail>(`/panel/experts/${sp.id}`) : null;
         return (
@@ -172,6 +180,7 @@ export default async function ExpertsPage({
                 title={`${r.total} ${status === 'all' ? 'requests' : TABS.find(([k]) => k === status)![1].toLowerCase()}`}
                 action={
                   <DownloadMenu
+                    table="expert requests"
                     screen="experts"
                     title="Expert verification"
                     subtitle={`Showing: ${TABS.find(([k]) => k === status)?.[1] ?? status}`}
@@ -201,8 +210,12 @@ export default async function ExpertsPage({
               {r.items.length === 0 ? (
                 <EmptyState title={status === 'requested' ? 'No one is waiting' : 'Nothing here'} />
               ) : (
-                <Table head={['Member', 'Evidence', 'Asked', 'Status', '']}>
-                  {pg.rows.map((x) => (
+                <Table
+                  name="expert requests"
+                  graphs="graphs"
+                  head={['Member', 'Evidence', 'Asked', 'Status', '']}
+                >
+                  {r.items.map((x) => (
                     <tr key={x.id}>
                       <td className="px-5 py-2.5">
                         <Link
@@ -239,14 +252,6 @@ export default async function ExpertsPage({
                   ))}
                 </Table>
               )}
-              <Pager
-                total={pg.total}
-                page={pg.page}
-                size={paging.size}
-                sizes={PAGE_SIZES}
-                path="/experts"
-                params={{ status: sp.status, size: sp.size }}
-              />
             </Card>
           </div>
         );

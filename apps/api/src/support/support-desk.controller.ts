@@ -180,12 +180,23 @@ export class SupportDeskController {
     }
     const where = and(...w);
     const page = q.page ?? 1;
+    const by =
+      q.sort &&
+      {
+        ticket: supportTickets.ticketNo,
+        panel: supportTickets.panel,
+        topic: supportTickets.intentCode,
+        status: supportTickets.status,
+        due: supportTickets.slaDueAt,
+        updated: supportTickets.updatedAt,
+      }[q.sort];
     const [rows, [{ n }]] = await Promise.all([
       this.store.db
         .select()
         .from(supportTickets)
         .where(where)
         .orderBy(
+          ...(by ? [q.dir === 'asc' ? sql`${by} asc nulls last` : sql`${by} desc nulls last`] : []),
           // Tickets waiting for a person first, by priority and how soon the reply is due.
           sql`case when ${supportTickets.automationMode} = 'HUMAN' and ${supportTickets.status} in ${OPEN_LIST} then 0 else 1 end`,
           asc(supportTickets.priority),

@@ -3,7 +3,18 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { BellRing, CheckCircle2, Clock, Eye, Lightbulb, ShieldCheck, Target, Users, Wand2, X } from 'lucide-react';
+import {
+  BellRing,
+  CheckCircle2,
+  Clock,
+  Eye,
+  Lightbulb,
+  ShieldCheck,
+  Target,
+  Users,
+  Wand2,
+  X,
+} from 'lucide-react';
 import { btn } from '@/components/ui';
 import { draftFix, draftQualityReminder, loadDuplicates, previewFix } from './actions';
 import { CHECK_HELP, type Overview, type PanelQuality, type QualityAdvice } from './model';
@@ -35,12 +46,18 @@ export function TodayFixes({
   onShowMembers: (check: string) => void;
 }) {
   const { pending, run } = useRun();
-  const [fix, setFix] = useState<{ affected: number; sample: { sourceMember: string; country: string; timezone: string }[] } | null>(null);
+  const [fix, setFix] = useState<{
+    affected: number;
+    sample: { sourceMember: string; country: string; timezone: string }[];
+  } | null>(null);
   const [dups, setDups] = useState<Awaited<ReturnType<typeof loadDuplicates>> | null>(null);
   const passing = data.checks.filter((c) => !(p.checks[c.key] ?? 0));
   const fixWaiting = data.fixes.some((f) => f.panel === p.panel && f.status === 'draft');
   const remind = () =>
-    run(() => draftQualityReminder(p.panel), (d) => d.note);
+    run(
+      () => draftQualityReminder(p.panel),
+      (d) => d.note,
+    );
   return (
     <Box
       id="today"
@@ -52,14 +69,30 @@ export function TodayFixes({
     >
       <ul className="space-y-2">
         {p.advice.map((a, i) => (
-          <li key={`${a.id}-${i}`} className={`rise rounded-2xl border p-3 ${TONE[a.tone]}`} style={{ animationDelay: `${i * 60}ms` }}>
+          <li
+            key={`${a.id}-${i}`}
+            className={`rise rounded-2xl border p-3 ${TONE[a.tone]}`}
+            style={{ animationDelay: `${i * 60}ms` }}
+          >
             <div className="flex items-start gap-2.5">
               <span className="mt-0.5 text-lg leading-none" aria-hidden>
-                {a.check ? (CHECK_HELP[a.check]?.icon ?? '•') : a.action === 'review' ? '🧑‍⚖️' : a.action === 'expiring' ? '⏳' : a.action === 'goal' ? '🎯' : '✅'}
+                {a.check
+                  ? (CHECK_HELP[a.check]?.icon ?? '•')
+                  : a.action === 'review'
+                    ? '🧑‍⚖️'
+                    : a.action === 'expiring'
+                      ? '⏳'
+                      : a.action === 'goal'
+                        ? '🎯'
+                        : '✅'}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-[13.5px] font-semibold text-fg">
-                  <span className="size-2 shrink-0 rounded-full" style={{ background: DOT[a.tone] }} aria-hidden />
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ background: DOT[a.tone] }}
+                    aria-hidden
+                  />
                   {a.title}
                 </p>
                 <p className="text-[12px] text-fg-2">{a.detail}</p>
@@ -70,13 +103,27 @@ export function TodayFixes({
                         <Clock className="size-3.5" aria-hidden /> Fix waiting for a second admin
                       </span>
                     ) : (
-                      <button className={btn.primary} disabled={pending} onClick={() => run(() => previewFix(p.panel), undefined, setFix)}>
+                      <button
+                        className={btn.primary}
+                        disabled={pending}
+                        onClick={() => run(() => previewFix(p.panel), undefined, setFix)}
+                      >
                         <Wand2 className="size-4" aria-hidden /> Preview the fix
                       </button>
                     )
                   ) : null}
                   {a.action === 'duplicates' && canDrill ? (
-                    <button className={btn.primary} disabled={pending} onClick={() => run(() => loadDuplicates(p.panel), undefined, (d) => setDups({ ok: true, data: d }))}>
+                    <button
+                      className={btn.primary}
+                      disabled={pending}
+                      onClick={() =>
+                        run(
+                          () => loadDuplicates(p.panel),
+                          undefined,
+                          (d) => setDups({ ok: true, data: d }),
+                        )
+                      }
+                    >
                       <Users className="size-4" aria-hidden /> Show the duplicates
                     </button>
                   ) : null}
@@ -113,7 +160,10 @@ export function TodayFixes({
           </summary>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {passing.map((c) => (
-              <li key={c.key} className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[11.5px] text-[#047857] shadow-soft">
+              <li
+                key={c.key}
+                className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[11.5px] text-[#047857] shadow-soft"
+              >
                 <CheckCircle2 className="size-3" aria-hidden /> {CHECK_HELP[c.key]?.short ?? c.label}
               </li>
             ))}
@@ -123,11 +173,11 @@ export function TodayFixes({
       {fix ? (
         <Modal title="Fill in the time zone from the country" onClose={() => setFix(null)}>
           <p className="text-[13px] text-fg-2">
-            <b className="text-fg">{fix.affected}</b> members of {panelName(p.panel)} have no time zone but live in a country with only one. This is
-            what would change (first 10, masked ids):
+            <b className="text-fg">{fix.affected}</b> members of {panelName(p.panel)} have no time zone but
+            live in a country with only one. This is what would change (first 10, masked ids):
           </p>
-          <table className="mt-3 w-full text-[12.5px]">
-            <thead className="text-left text-fg-3">
+          <table className="dt dt-mini mt-3">
+            <thead>
               <tr>
                 <th className="py-1 font-medium">Member</th>
                 <th className="py-1 font-medium">Country</th>
@@ -145,7 +195,8 @@ export function TodayFixes({
             </tbody>
           </table>
           <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-[12px] text-fg-2">
-            Nothing changes yet. A second admin approves it under “Waiting for approval”. It changes MADP’s copy only; the panel keeps its own record.
+            Nothing changes yet. A second admin approves it under “Waiting for approval”. It changes MADP’s
+            copy only; the panel keeps its own record.
           </p>
           <div className="mt-3 flex justify-end gap-2">
             <button className={btn.ghost} onClick={() => setFix(null)}>
@@ -154,7 +205,13 @@ export function TodayFixes({
             <button
               className={btn.primary}
               disabled={pending || !fix.affected}
-              onClick={() => run(() => draftFix(p.panel), 'Saved. A second admin has to approve it.', () => setFix(null))}
+              onClick={() =>
+                run(
+                  () => draftFix(p.panel),
+                  'Saved. A second admin has to approve it.',
+                  () => setFix(null),
+                )
+              }
             >
               <Wand2 className="size-4" aria-hidden /> Ask for approval
             </button>
@@ -164,8 +221,8 @@ export function TodayFixes({
       {dups?.ok ? (
         <Modal title="Accounts sharing one e-mail" onClose={() => setDups(null)}>
           <p className="text-[12.5px] text-fg-2">
-            Each group is one e-mail address used by two or more {panelName(p.panel)} accounts. The address itself is never shown. Open a member, or
-            decide matches in Identity review.
+            Each group is one e-mail address used by two or more {panelName(p.panel)} accounts. The address
+            itself is never shown. Open a member, or decide matches in Identity review.
           </p>
           <ul className="mt-3 max-h-[50vh] space-y-2 overflow-y-auto">
             {dups.data.groups.map((g) => (
@@ -173,16 +230,26 @@ export function TodayFixes({
                 <p className="mb-1 text-[11.5px] font-semibold text-fg-3">E-mail #{g.group}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {g.members.map((m) => (
-                    <Link key={m.personId} href={`/panellists/${m.personId}`} className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[12px] hover:border-accent">
+                    <Link
+                      key={m.personId}
+                      href={`/panellists/${m.personId}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[12px] hover:border-accent"
+                    >
                       <span className="font-mono">{m.sourceMember}</span>
                       <span className="text-fg-3">score {m.qualityScore ?? '—'}</span>
-                      {m.inReview ? <span className="rounded-full bg-[#ede9fe] px-1.5 text-[10.5px] text-[var(--v2-ink)]">in review</span> : null}
+                      {m.inReview ? (
+                        <span className="rounded-full bg-[#ede9fe] px-1.5 text-[10.5px] text-[var(--v2-ink)]">
+                          in review
+                        </span>
+                      ) : null}
                     </Link>
                   ))}
                 </div>
               </li>
             ))}
-            {!dups.data.groups.length ? <li className="text-[12.5px] text-fg-3">No shared e-mails right now.</li> : null}
+            {!dups.data.groups.length ? (
+              <li className="text-[12.5px] text-fg-3">No shared e-mails right now.</li>
+            ) : null}
           </ul>
           <div className="mt-3 flex justify-end">
             <Link className={btn.primary} href="/identity">
@@ -195,11 +262,30 @@ export function TodayFixes({
   );
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Modal({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
   if (typeof document === 'undefined') return null;
   return createPortal(
-    <div className="fixed inset-0 z-[80] grid place-items-center p-4" role="dialog" aria-modal aria-label={title} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-      <button className="absolute inset-0" style={{ background: 'rgba(15,23,42,0.45)' }} aria-label="Close" onClick={onClose} />
+    <div
+      className="fixed inset-0 z-[80] grid place-items-center p-4"
+      role="dialog"
+      aria-modal
+      aria-label={title}
+      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+    >
+      <button
+        className="absolute inset-0"
+        style={{ background: 'rgba(15,23,42,0.45)' }}
+        aria-label="Close"
+        onClick={onClose}
+      />
       <div className="pop-in relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-border bg-surface p-5 shadow-2xl">
         <div className="mb-3 flex items-start gap-2">
           <h2 className="flex-1 text-[16px] font-bold text-fg">{title}</h2>
