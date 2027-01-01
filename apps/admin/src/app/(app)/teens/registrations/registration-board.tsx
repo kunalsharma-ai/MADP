@@ -9,7 +9,8 @@ import { Ban, BellRing, Check, ExternalLink, Mail, PencilLine, RefreshCw, UserRo
 import type { GuardianReminderPlan } from '@madp/contracts';
 import type { TeenGuardianEmailResult, TeenRegistrationStatus } from '@madp/contracts';
 import { reasonAction } from '@/app/step4-actions';
-import { Badge, btn, fmtDate, input } from '@/components/ui';
+import { Badge, Table, btn, fmtDate, input } from '@/components/ui';
+import { onScreen } from '@/lib/table-view';
 import { LABEL } from './labels';
 import { changeGuardianEmail, guardianSendNow } from './guardian-actions';
 import { PlanResult } from './guardian-reminders';
@@ -232,6 +233,7 @@ function ReasonBox({
  */
 export function RegistrationBoard({
   items,
+  total,
   canReview,
   canOpenMember,
   canUnmask,
@@ -239,6 +241,7 @@ export function RegistrationBoard({
   guardianEmailOffered = false,
 }: {
   items: Registration[];
+  total?: number;
   canReview: boolean;
   canOpenMember: boolean;
   canUnmask: boolean;
@@ -317,7 +320,7 @@ export function RegistrationBoard({
       setTicked([]);
       router.refresh();
     });
-  const all = items.length > 0 && ticked.length === items.length;
+  const all = ticked.length > 0;
   const possible = (a: Action) =>
     ticked.filter((id) => items.find((i) => i.id === id)?.actions.includes(a)).length;
 
@@ -401,25 +404,25 @@ export function RegistrationBoard({
           </button>
         </div>
       ) : null}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-[13px]">
-          <thead className="border-y border-border bg-surface-2/60 text-[11px] uppercase tracking-wide text-fg-3">
-            <tr>
-              <th className="w-10 px-5 py-2.5">
-                <input
-                  type="checkbox"
-                  aria-label="Tick all"
-                  checked={all}
-                  onChange={(e) => setTicked(e.target.checked ? items.map((i) => i.id) : [])}
-                />
-              </th>
-              <th className="px-3 py-2.5 font-semibold">Teen</th>
-              <th className="px-3 py-2.5 font-semibold">Where it is</th>
-              <th className="px-3 py-2.5 font-semibold">Guardian</th>
-              <th className="px-3 py-2.5 font-semibold">Quick actions</th>
-            </tr>
-          </thead>
-          <tbody>
+      <Table
+        name="registrations"
+        total={total}
+        detail={false}
+        pin={false}
+        head={[
+          <input
+            key="all"
+            type="checkbox"
+            aria-label="Tick all on screen"
+            checked={all}
+            onChange={(e) => setTicked(e.target.checked ? onScreen('registrations', items).map((i) => i.id) : [])}
+          />,
+          'Teen',
+          'Where it is',
+          'Guardian',
+          'Quick actions',
+        ]}
+      >
             {items.map((r) => {
               const ex = expiry(r);
               const days = r.daysWaiting ?? 0;
@@ -547,9 +550,7 @@ export function RegistrationBoard({
                 </tr>
               );
             })}
-          </tbody>
-        </table>
-      </div>
+      </Table>
       {open ? (
         <TimelinePanel
           r={open}

@@ -327,59 +327,6 @@ export default async function TicketsPage({
                   </Link>
                 ))}
               </div>
-              <form className="flex flex-wrap items-end gap-3 px-5 py-4 text-[13px]" method="get">
-                <input type="hidden" name="status" value={status} />
-                {tag ? <input type="hidden" name="tag" value={tag} /> : null}
-                <label className="grow">
-                  <span className="sr-only">Search</span>
-                  <input
-                    name="q"
-                    defaultValue={sp.q}
-                    className={`${input} w-full`}
-                    placeholder="Search subject, ticket no., name or e-mail"
-                  />
-                </label>
-                <label>
-                  <span className="sr-only">Priority</span>
-                  <select
-                    name="priority"
-                    defaultValue={sp.priority ?? ''}
-                    className={input}
-                    aria-label="Priority"
-                  >
-                    <option value="">Any priority</option>
-                    {['urgent', 'high', 'normal', 'low'].map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <span className="sr-only">Assigned to</span>
-                  <select
-                    name="assignedTo"
-                    defaultValue={sp.assignedTo ?? ''}
-                    className={input}
-                    aria-label="Assigned to"
-                  >
-                    <option value="">Anyone</option>
-                    <option value="none">Unassigned</option>
-                    {assignees.map((a) => (
-                      <option key={a.email} value={a.email}>
-                        {a.name}
-                        {a.email === d.me ? ' (you)' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button className={btn.primary}>Search</button>
-                {sp.q || sp.priority || sp.assignedTo || tag ? (
-                  <Link href={link({ status })} className={btn.ghost}>
-                    Clear
-                  </Link>
-                ) : null}
-              </form>
             </Card>
             <Card>
               <CardHeader
@@ -432,7 +379,7 @@ export default async function TicketsPage({
                     : 'Click a subject to open it here. Tick rows for bulk actions.'
                 }
               />
-              {d.items.length === 0 ? (
+              {d.items.length === 0 && !sp.q && !sp.priority && !sp.assignedTo ? (
                 <EmptyState title="No tickets here">
                   {status === 'overdue'
                     ? 'Nothing is waiting too long. Well done.'
@@ -445,6 +392,36 @@ export default async function TicketsPage({
                   canReply={d.canReply}
                   canUnmask={d.canUnmask ?? false}
                   assignees={assignees}
+                  total={d.total}
+                  remote={{
+                    path: '/tickets',
+                    params: { status, tag, q: sp.q, priority: sp.priority, assignedTo: sp.assignedTo },
+                    search: { param: 'q', placeholder: 'Search subject, ticket no., name or e-mail' },
+                    cols: {
+                      1: {
+                        label: 'Priority',
+                        filter: {
+                          kind: 'choice',
+                          param: 'priority',
+                          options: ['urgent', 'high', 'normal', 'low'].map((value) => ({ value, label: value })),
+                        },
+                      },
+                      3: {
+                        label: 'Assigned to',
+                        filter: {
+                          kind: 'choice',
+                          param: 'assignedTo',
+                          options: [
+                            { value: 'none', label: 'Unassigned' },
+                            ...assignees.map((a) => ({
+                              value: a.email,
+                              label: a.email === d.me ? `${a.name} (you)` : a.name,
+                            })),
+                          ],
+                        },
+                      },
+                    },
+                  }}
                 />
               )}
               <Pager

@@ -1,0 +1,376 @@
+/* Every table of the console: one look, sticky heading and first column, cards on a phone. See data-table.tsx. */
+.dt-wrap {
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.dt-wrap[data-tall] {
+  max-height: min(720px, 78vh);
+}
+.dt {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.dt [hidden],
+.dt [data-off] {
+  display: none !important;
+}
+.dt > thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 46px;
+  padding: 0 14px;
+  white-space: nowrap;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--v1) 5%, var(--surface-2));
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dt > tbody > tr > td,
+.dt > tbody > tr > th {
+  height: 54px;
+  padding: 9px 14px;
+  vertical-align: middle;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 72%, transparent);
+}
+.dt > tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+.dt[data-dense] > tbody > tr > td {
+  height: 38px;
+  padding-block: 4px;
+}
+.dt > tbody > tr {
+  transition: background-color 0.15s;
+}
+.dt > tbody > tr:hover {
+  background: color-mix(in oklab, var(--accent) 5%, var(--surface));
+}
+.dt > tbody > tr:has(> td > input[type='checkbox']:checked) {
+  background: color-mix(in oklab, var(--accent) 9%, var(--surface));
+}
+.dt[data-open] > tbody > tr {
+  cursor: pointer;
+}
+.dt [data-k='num'] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dt [data-k='date'] {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dt [data-k='num'] .dt-h {
+  justify-content: flex-end;
+}
+.dt-h {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  margin-inline: -6px;
+}
+.dt-h button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  padding: 5px 6px;
+  font-weight: 600;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.dt-h button:hover {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  color: var(--text);
+}
+.dt-h svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.4;
+}
+.dt-h .on,
+.dt-h .on:hover {
+  color: var(--accent);
+}
+.dt-h .on svg {
+  opacity: 1;
+}
+.dt-h .dt-f.on {
+  background: var(--accent);
+  color: var(--surface);
+}
+@media (min-width: 701px) {
+  .dt[data-pin] > thead > tr > th:first-child {
+    left: 0;
+    z-index: 3;
+  }
+  .dt[data-pin] > tbody > tr > td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    max-width: 340px;
+    background: var(--surface);
+    box-shadow: 8px 0 10px -10px color-mix(in oklab, var(--v1-ink) 45%, transparent);
+  }
+  .dt[data-pin] > tbody > tr:hover > td:first-child {
+    background: color-mix(in oklab, var(--accent) 5%, var(--surface));
+  }
+}
+/* Before the browser has read the table: show one page, so a long list does not jump. */
+.dt[data-cut] > tbody > tr:nth-child(n + 26) {
+  display: none;
+}
+@media (max-width: 700px) {
+  .dt-wrap[data-cards] {
+    max-height: none;
+    overflow: visible;
+  }
+  .dt[data-cards],
+  .dt[data-cards] > tbody {
+    display: block;
+  }
+  .dt[data-cards] > thead {
+    display: none;
+  }
+  .dt[data-cards] > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 14px;
+    padding: 16px;
+    border-bottom: 8px solid var(--bg);
+  }
+  .dt[data-cards] > tbody > tr > td {
+    display: block;
+    height: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .dt[data-cards] > tbody > tr > td[data-l]::before {
+    content: attr(data-l);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-3);
+  }
+  .dt[data-cards] > tbody > tr > td:first-child,
+  .dt[data-cards] > tbody > tr > td:not([data-l]),
+  .dt[data-cards] > tbody > tr > td[colspan] {
+    grid-column: 1 / -1;
+  }
+  .dt[data-cards] > tbody > tr > td:first-child::before {
+    display: none;
+  }
+  .dt[data-cards] > tbody > tr > td:empty {
+    display: none;
+  }
+}
+
+.dt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.dt-btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.dt-btn.on {
+  border-color: color-mix(in oklab, var(--accent) 40%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.dt-btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.dt-pop {
+  position: fixed;
+  z-index: 70;
+  width: 288px;
+  max-height: 80vh;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  box-shadow: 0 24px 60px -18px rgba(20, 28, 70, 0.45);
+  animation: dt-in 0.16s ease-out;
+}
+.dt-pop[data-wide] {
+  width: 470px;
+}
+.dt-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.dt-opt:hover {
+  background: var(--surface-2);
+}
+.dt-opt input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: var(--accent);
+}
+.dt-day {
+  height: 38px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.dt-day:hover {
+  background: var(--surface-2);
+}
+.dt-day[data-in] {
+  border-radius: 0;
+  background: var(--accent-soft);
+}
+.dt-day[data-end] {
+  background: var(--accent);
+  color: var(--surface);
+  font-weight: 600;
+}
+.dt-day[data-today] {
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+@media (max-width: 700px) {
+  .dt-pop,
+  .dt-pop[data-wide] {
+    inset: auto 0 0 0 !important;
+    width: 100%;
+    border-radius: 22px 22px 0 0;
+    padding: 18px;
+  }
+  .dt-day {
+    height: 42px;
+  }
+}
+
+/* Graphs: drawn from the rows already on screen, moved by CSS once, never in a loop. */
+.dt-tile {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 2px 10px;
+  padding: 13px 15px;
+  border: 1.5px solid transparent;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--c) 9%, var(--surface));
+  text-align: left;
+  transition:
+    transform 0.2s,
+    border-color 0.2s;
+}
+.dt-tile:hover {
+  transform: translateY(-2px);
+}
+.dt-tile[aria-pressed='true'] {
+  border-color: var(--c);
+}
+.dt-bar {
+  transform-origin: bottom;
+  animation: dt-up 0.65s cubic-bezier(0.2, 0.85, 0.25, 1) backwards;
+  transition: opacity 0.2s;
+}
+.dt-hit:hover .dt-bar,
+.dt-hit:focus-visible .dt-bar {
+  filter: brightness(1.12);
+}
+.dt-grow {
+  transform-origin: left;
+  animation: dt-right 0.7s cubic-bezier(0.2, 0.85, 0.25, 1) backwards;
+}
+.dt-arc {
+  animation: dt-sweep 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  transition: stroke-width 0.2s;
+}
+.dt-arc:hover {
+  stroke-width: 17;
+}
+@keyframes dt-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes dt-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes dt-right {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes dt-sweep {
+  from {
+    stroke-dasharray: 0 400;
+  }
+}
+@keyframes dt-side {
+  from {
+    translate: 40px 0;
+    opacity: 0;
+  }
+}
+.dt-side {
+  animation: dt-side 0.22s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dt-bar,
+  .dt-grow,
+  .dt-arc,
+  .dt-pop,
+  .dt-side {
+    animation: none;
+  }
+  .dt-tile,
+  .dt-tile:hover {
+    transition: none;
+    transform: none;
+  }
+}
+@media print {
+  .dt-wrap {
+    max-height: none !important;
+    overflow: visible;
+  }
+}

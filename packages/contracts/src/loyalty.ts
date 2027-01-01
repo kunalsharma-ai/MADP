@@ -30,6 +30,11 @@ export const ParticipationQuery = z.object({
   status: z.string().trim().regex(/^[a-z_]{1,40}$/).optional(),
   survey: z.string().trim().min(1).max(200).optional(),
   personId: z.string().uuid().optional(),
+  /** First and last day (India time) the attempt ended, or started when it has not ended. */
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  sort: z.enum(['when', 'panel', 'survey', 'result', 'points', 'loi']).default('when'),
+  dir: z.enum(['asc', 'desc']).default('desc'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   size: z.coerce.number().int().min(10).max(100).default(50),
 });

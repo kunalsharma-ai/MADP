@@ -95,8 +95,6 @@ export async function DuplicatePanel({
   const paging = readPaging(sp);
   const size = preview ?? paging.size;
   const groups = slicePage(found?.items ?? [], preview ? 1 : paging.page, size);
-  const hp = readPaging(sp, { pageParam: 'hpage', sizeParam: 'hsize' });
-  const hpg = slicePage(history.items, hp.page, hp.size);
   return (
     <div className="grid gap-4">
       {found ? (
@@ -156,6 +154,7 @@ export async function DuplicatePanel({
             hint="Newest first. Undo puts every moved row back and reopens the duplicate."
             action={
               <DownloadMenu
+                    table="merges"
                 screen="duplicates"
                 title="Member merges"
                 columns={[
@@ -186,8 +185,8 @@ export async function DuplicatePanel({
           {history.items.length === 0 ? (
             <EmptyState title="No merges yet" />
           ) : (
-            <Table head={['When', 'Kept', 'Closed', 'Moved', 'Reason', '']}>
-              {hpg.rows.map((m) => (
+            <Table name="merges" graphs="none" head={['When', 'Kept', 'Closed', 'Moved', 'Reason', '']}>
+              {history.items.map((m) => (
                 <tr key={m.id}>
                   <td className="px-5 py-2">{fmtDate(m.createdAt)}</td>
                   <td className="px-5 py-2">
@@ -213,16 +212,6 @@ export async function DuplicatePanel({
               ))}
             </Table>
           )}
-          <Pager
-            total={hpg.total}
-            page={hpg.page}
-            size={hp.size}
-            sizes={PAGE_SIZES}
-            path={path}
-            params={sp}
-            pageParam="hpage"
-            sizeParam="hsize"
-          />
         </Card>
       )}
     </div>

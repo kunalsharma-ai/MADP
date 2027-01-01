@@ -25,7 +25,8 @@ import {
   ticketUpdateAction,
   type TicketDetail,
 } from '@/app/panel-actions';
-import { Badge, btn, fmtDate, input } from '@/components/ui';
+import { Badge, Table, btn, fmtDate, input } from '@/components/ui';
+import type { RemoteTable } from '@/components/data-table';
 import { PlaceholderWarning, unfilled } from '@/components/placeholder-warning';
 import { DeleteMember } from '../members/delete-tools';
 import { AssignSelect } from './assign-picker';
@@ -122,7 +123,12 @@ export function TicketBoard({
   canReply,
   canUnmask,
   assignees = [],
+  total,
+  remote,
 }: {
+  total: number;
+  /** Search and filters run on the panel, for the whole list. */
+  remote: RemoteTable;
   items: TicketRow[];
   me: string;
   canReply: boolean;
@@ -222,27 +228,28 @@ export function TicketBoard({
           </button>
         </div>
       ) : null}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-[13px]">
-          <thead>
-            <tr className="border-b border-border bg-surface-2/50 text-[11px] uppercase tracking-wider text-fg-3">
-              <th scope="col" className="w-8 px-4 py-2.5">
-                <input
-                  type="checkbox"
-                  aria-label="Tick every ticket on this page"
-                  checked={all}
-                  onChange={(e) => setTicked(e.target.checked ? items.map((t) => t.id) : [])}
-                  className="size-4 accent-[var(--accent)]"
-                />
-              </th>
-              {['Ticket', 'From', 'Status', 'Age', 'Quick actions'].map((h) => (
-                <th key={h} scope="col" className="px-3 py-2.5 font-medium">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
+      <Table
+        name="tickets"
+        detail={false}
+        pin={false}
+        total={total}
+        remote={remote}
+        head={[
+          <input
+            key="all"
+            type="checkbox"
+            aria-label="Tick every ticket on this page"
+            checked={all}
+            onChange={(e) => setTicked(e.target.checked ? items.map((t) => t.id) : [])}
+            className="size-4 accent-[var(--accent)]"
+          />,
+          'Ticket',
+          'From',
+          'Status',
+          'Age',
+          'Quick actions',
+        ]}
+      >
             {items.map((t) => (
               <tr
                 key={t.id}
@@ -392,9 +399,7 @@ export function TicketBoard({
                 </td>
               </tr>
             ))}
-          </tbody>
-        </table>
-      </div>
+      </Table>
       {openId ? (
         <TicketPanel
           id={openId}

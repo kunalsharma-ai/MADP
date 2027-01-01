@@ -12,6 +12,7 @@ import { ScreenInfo } from './screen-info';
 import { PageHero, ScreenIcon, ShortDescription } from './page-header-parts';
 import { CountUp, TiltCard } from './dashboard/fx';
 import { mixIn } from '@/lib/look';
+import { DataTable, type TableProps } from './data-table';
 
 export function Card({ className, children, id }: { className?: string; children: ReactNode; id?: string }) {
   return (
@@ -283,25 +284,9 @@ export const fmtDate = (d: string | null | undefined) =>
         .replaceAll(' ', '\u00a0')
     : '—';
 
-export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-[13px]">
-        <thead>
-          <tr className="table-head border-b border-border text-[11px] uppercase tracking-wider text-fg-3">
-            {head.map((h, i) => (
-              <th key={i} scope="col" className="px-5 py-3 font-semibold">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border [&>tr]:transition-colors [&>tr:hover]:bg-accent-soft/40">
-          {children}
-        </tbody>
-      </table>
-    </div>
-  );
+/** Every table of the console. Sorting, search, filters, graphs and the phone cards come from components/data-table. */
+export function Table(props: TableProps) {
+  return <DataTable {...props} />;
 }
 
 /**

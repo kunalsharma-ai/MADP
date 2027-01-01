@@ -32,3 +32,20 @@ export function slicePage<T>(
   const p = Math.min(Math.max(1, page), last);
   return { rows: items.slice((p - 1) * size, p * size), page: p, total };
 }
+
+/** The most rows a screen hands to one table. Sorting, filters and graphs then cover the whole list in the browser. */
+export const WHOLE_LIST = 1000;
+
+/**
+ * All rows of a list for one table, so search, sort and graphs cover all of it. A list longer than WHOLE_LIST is cut
+ * into pages instead (`pager` is set then), so the screen stays fast however big it grows.
+ */
+export function wholeList<T>(
+  items: readonly T[],
+  sp: Record<string, string | string[] | undefined>,
+): { rows: T[]; total: number; pager: { total: number; page: number; size: number } | null } {
+  if (items.length <= WHOLE_LIST) return { rows: [...items], total: items.length, pager: null };
+  const { page } = readPaging(sp);
+  const cut = slicePage(items, page, 100);
+  return { rows: cut.rows, total: cut.total, pager: { total: cut.total, page: cut.page, size: 100 } };
+}

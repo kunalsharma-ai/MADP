@@ -27,12 +27,22 @@ const STATUSES = ['queued', 'held', 'sent', 'failed', 'cancelled', 'skipped', 'p
 const STATUS_LABEL: Record<string, string> = { held: 'held', panel_sent: 'sent by panel', panel_failed: 'panel did not send' };
 const statusLabel = (s: string) => STATUS_LABEL[s] ?? s;
 
-export default async function SendingPage({ searchParams }: { searchParams: Promise<{ status?: string; page?: string; size?: string }> }) {
+export default async function SendingPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const status = STATUSES.includes(sp.status as (typeof STATUSES)[number]) ? sp.status : undefined;
   const paging = readPaging(sp);
   const queueQs = new URLSearchParams({ limit: String(paging.size), page: String(paging.page) });
   if (status) queueQs.set('status', status);
+  const isDay = (v?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : undefined);
+  const sort = ['panel', 'to', 'subject', 'status', 'when'].includes(sp.sort ?? '') ? sp.sort : undefined;
+  const find = {
+    q: sp.q?.trim().slice(0, 80) || undefined,
+    from: isDay(sp.from),
+    to: isDay(sp.to),
+    sort,
+    dir: sort ? (sp.dir === 'asc' ? 'asc' : 'desc') : undefined,
+  };
+  for (const [k, v] of Object.entries(find)) if (v) queueQs.set(k, v);
   const [view, queue, tpl] = await Promise.all([
     api<MailControlView>('/communications/sending'),
     api<MailQueuePage>(`/communications/sending/queue?${queueQs}`),
@@ -52,7 +62,11 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
   );
   const anyBrandLive = view.panels.some((p) => p.live);
   // a picked page size stays when the status filter changes; the page goes back to 1
-  const sizeQs = paging.size !== PAGE_SIZES[0] ? `size=${paging.size}` : '';
+  const sizeQs = new URLSearchParams(
+    Object.entries({ ...find, size: paging.size !== PAGE_SIZES[0] ? String(paging.size) : undefined }).filter(
+      (e): e is [string, string] => !!e[1],
+    ),
+  ).toString();
   return (
     <>
       <PageHeader
@@ -179,10 +193,33 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
             </span>
           }
         />
-        {queue.items.length === 0 ? (
-          <EmptyState title="Nothing here yet">Mails appear here when they are queued.</EmptyState>
-        ) : (
-          <Table head={['Brand', 'From', 'To', 'Subject', 'Status', 'When', '']}>
+          <Table
+            name="mails"
+            total={queue.total}
+            graphs="none"
+            empty={<EmptyState title="No mails here">Mails appear here when they are queued. With a filter on, clear it to see the rest.</EmptyState>}
+            remote={{
+              path: '/communications/sending',
+              params: { status, ...find, size: sp.size },
+              sort: { by: sort ?? '', dir: find.dir },
+              search: { param: 'q', placeholder: 'Search subject or masked address' },
+              cols: {
+                0: { sort: 'panel' },
+                2: { sort: 'to' },
+                3: { sort: 'subject' },
+                4: {
+                  sort: 'status',
+                  filter: {
+                    kind: 'choice',
+                    param: 'status',
+                    options: STATUSES.map((s) => ({ value: s, label: statusLabel(s) })),
+                  },
+                },
+                5: { sort: 'when', desc: true, filter: { kind: 'date', from: 'from', to: 'to' } },
+              },
+            }}
+            head={['Brand', 'From', 'To', 'Subject', 'Status', 'When', '']}
+          >
             {queue.items.map((m) => (
               <tr key={m.id}>
                 <td className="px-5 py-2.5">
@@ -218,14 +255,13 @@ export default async function SendingPage({ searchParams }: { searchParams: Prom
               </tr>
             ))}
           </Table>
-        )}
         <Pager
           total={queue.total}
           page={queue.page}
           size={queue.size}
           sizes={PAGE_SIZES}
           path="/communications/sending"
-          params={{ status, size: sp.size }}
+          params={{ status, ...find, size: sp.size }}
           anchor="queue"
         />
       </Card>

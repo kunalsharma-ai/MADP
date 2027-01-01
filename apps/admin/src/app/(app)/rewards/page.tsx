@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { FromCopy, NotServed, notServed, withPanel } from '@/lib/panel';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, fmt, fmtDate } from '@/components/ui';
-import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate, Pager } from '@/components/ui';
+import { wholeList } from '@/lib/paging';
 import { ReasonAction } from '@/components/reason-action';
 import { CatalogueForm, OfferForm } from './forms';
 
@@ -128,9 +128,8 @@ export default async function RewardsPage({
           api<Offer[]>('/panel/offers').catch(notServed),
         ]);
         const copy = q.source === 'madp_copy';
-        const paging = readPaging(sp);
-        const pg = slicePage(q.items, paging.page, paging.size);
         const c = (s: string) => q.counts[s]?.n ?? 0;
+        const list = wholeList(q.items, sp);
         return (
           <div className="grid gap-4">
             {copy ? (
@@ -204,6 +203,7 @@ export default async function RewardsPage({
                 }
                 action={
                   <DownloadMenu
+                    table="withdrawals"
                     screen="rewards"
                     title="Redemption queue"
                     columns={[
@@ -242,8 +242,10 @@ export default async function RewardsPage({
                     : 'Requests appear here once members can redeem (the redemptions switch).'}
                 </EmptyState>
               ) : (
-                <Table head={['Request', 'Member', 'Reward', 'Points', 'Payout to', 'Status', '']}>
-                  {pg.rows.map((r) => (
+                <Table name="withdrawals"
+                  total={list.total}
+                  graphs="graphs" head={['Request', 'Member', 'Reward', 'Points', 'Payout to', 'Status', '']}>
+                  {list.rows.map((r) => (
                     <tr key={r.id}>
                       <td className="px-5 py-2.5">
                         <p className="font-mono text-[12px]">{r.reference}</p>
@@ -268,7 +270,7 @@ export default async function RewardsPage({
                   ))}
                 </Table>
               )}
-              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/rewards" params={sp} />
+              {list.pager ? <Pager {...list.pager} path="/rewards" params={sp} /> : null}
             </Card>
             {items === null ? (
               <NotServed brand={brand} what="reward catalogue" />

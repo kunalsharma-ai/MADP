@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, lte, or, sql } from 'drizzle-orm';
 import type { Transporter } from 'nodemailer';
 import type { ApiEnv } from '@madp/config';
 import {
@@ -257,10 +257,16 @@ export class MailSender {
   }
 
   async queue(q: MailQueueQuery): Promise<MailQueuePage> {
+    const like = `%${(q.q ?? '').replace(/[%_\\]/g, '\\$&')}%`;
+    const when = sql`coalesce(${mailOutbox.sentAt}, ${mailOutbox.notBefore})`;
     const where = and(
       q.panel ? eq(mailOutbox.panel, q.panel) : sql`true`,
       q.status ? eq(mailOutbox.status, q.status) : sql`true`,
+      q.q ? or(ilike(mailOutbox.subject, like), ilike(mailOutbox.toMasked, like)) : sql`true`,
+      q.from ? sql`${when} >= ${`${q.from}T00:00:00+05:30`}::timestamptz` : sql`true`,
+      q.to ? sql`${when} < ${`${q.to}T00:00:00+05:30`}::timestamptz + interval '1 day'` : sql`true`,
     );
+    const by = q.sort && { panel: mailOutbox.panel, to: mailOutbox.toMasked, subject: mailOutbox.subject, status: mailOutbox.status, when }[q.sort];
     const [{ n } = { n: 0 }] = await this.db.select({ n: sql<number>`count(*)::int` }).from(mailOutbox).where(where);
     const total = Number(n);
     const last = Math.max(1, Math.ceil(total / q.limit));
@@ -275,7 +281,11 @@ export class MailSender {
       .leftJoin(automations, eq(automations.id, mailOutbox.automationId))
       .leftJoin(campaigns, eq(campaigns.id, mailOutbox.campaignId))
       .where(where)
-      .orderBy(desc(mailOutbox.createdAt), desc(mailOutbox.id))
+      .orderBy(
+        ...(by ? [q.dir === 'asc' ? sql`${by} asc nulls last` : sql`${by} desc nulls last`] : []),
+        desc(mailOutbox.createdAt),
+        desc(mailOutbox.id),
+      )
       .limit(q.limit)
       .offset((page - 1) * q.limit);
     const ctx = await this.reasonContext([...new Set(rows.map((r) => r.o.panel))]);

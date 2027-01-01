@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 import type { MessageStyle } from '@madp/contracts';
 import { api } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Table, fmt, fmtDate } from '@/components/ui';
-import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, fmt, fmtDate } from '@/components/ui';
 import { panelSegments } from '@/lib/panel-segments';
 import { STYLE_LABEL } from '@/lib/message-style';
 import { MessageComposer, MessagePreview, MessageRowActions } from './message-forms';
@@ -50,8 +49,6 @@ export default async function MessagesPage({
           panelSegments(brand),
           api<{ styles: boolean }>('/panel/messages/options'),
         ]);
-        const paging = readPaging(sp);
-        const pg = slicePage(rows, paging.page, paging.size);
         return (
           <div className="grid gap-4">
             <MessageComposer
@@ -65,6 +62,7 @@ export default async function MessagesPage({
                 title={`${fmt(rows.length)} messages`}
                 action={
                   <DownloadMenu
+                    table="messages"
                     screen="messages"
                     title="Portal messages"
                     columns={[
@@ -97,8 +95,8 @@ export default async function MessagesPage({
               {rows.length === 0 ? (
                 <EmptyState title="No messages yet" />
               ) : (
-                <Table head={['Message', 'Status', 'Recipients', 'Read', 'Sent', '']}>
-                  {pg.rows.map((m) => (
+                <Table name="messages" graphs="all" head={['Message', 'Status', 'Recipients', 'Read', 'Sent', '']}>
+                  {rows.map((m) => (
                     <tr key={m.id}>
                       <td className="px-5 py-2.5">
                         <p className="flex flex-wrap items-center gap-1.5 font-medium">
@@ -132,14 +130,6 @@ export default async function MessagesPage({
                   ))}
                 </Table>
               )}
-              <Pager
-                total={pg.total}
-                page={pg.page}
-                size={paging.size}
-                sizes={PAGE_SIZES}
-                path="/messages"
-                params={sp}
-              />
             </Card>
           </div>
         );

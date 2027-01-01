@@ -111,6 +111,14 @@ export type MailStatus = (typeof MAIL_STATUSES)[number];
 export const MailQueueQuery = z.object({
   panel: PanelCode.optional(),
   status: z.enum(MAIL_STATUSES).optional(),
+  /** Part of the subject, or of the masked address as the list shows it. */
+  q: z.string().trim().min(1).max(80).optional(),
+  /** First and last day (India time) the mail went, or is due to go. */
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  /** Without one the newest mail comes first. */
+  sort: z.enum(['panel', 'to', 'subject', 'status', 'when']).optional(),
+  dir: z.enum(['asc', 'desc']).default('desc'),
   /** Page size. */
   limit: z.coerce.number().int().min(1).max(200).default(50),
   /** 1-based page (Queue and log pages, 11 Dec 2026). */

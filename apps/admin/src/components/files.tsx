@@ -7,6 +7,7 @@ import type { ExportScreen, FileFormat, ParsedBlock, ParsedDocument, ParsedTable
 import { parseFileAction } from '@/app/file-actions';
 import { ReasonDialog, requestDownload } from './download-request';
 import { TopicInfo, type TopicHelp } from './screen-info';
+import { asShown } from '@/lib/table-view';
 import { MadpSpin } from '@/components/madp-logo';
 
 export type DlColumn = { key: string; label: string; type?: 'text' | 'number' | 'date' | 'money' };
@@ -192,6 +193,7 @@ export function DownloadMenu({
   label = 'Download',
   info = true,
   load,
+  table,
 }: {
   screen: ExportScreen;
   title: string;
@@ -205,12 +207,14 @@ export function DownloadMenu({
   label?: string;
   /** Show the Why / Where / How "i" beside the button. */
   info?: boolean;
+  /** The name of the table beside it: the file then has the rows, filters and order on screen. */
+  table?: string;
 }) {
   const [busy, setBusy] = useState<FileFormat | null>(null);
   const pick = async (format: FileFormat, reason: string) => {
     setBusy(format);
     try {
-      let all = rows;
+      let all = asShown(table, rows);
       if (load) {
         const r = await load();
         if (!r.ok) {

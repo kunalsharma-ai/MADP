@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import Link from 'next/link';
 import { FromCopy, withPanel } from '@/lib/panel';
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, fmt, fmtDate } from '@/components/ui';
-import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat, Table, fmt, fmtDate } from '@/components/ui';
 import { Donut3D } from '@/components/dashboard/charts-kit';
 import { ReasonAction } from '@/components/reason-action';
 import { AccountCarryOut } from '@/components/account-carry-out';
@@ -52,7 +51,6 @@ export default async function DataRequestsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const paging = readPaging(sp);
   return (
     <>
       <PageHeader
@@ -65,7 +63,6 @@ export default async function DataRequestsPage({
           '/panel/data-requests?status=open',
         );
         const copy = r.source === 'madp_copy';
-        const pg = slicePage(r.items, paging.page, paging.size);
         const byStatus = [...new Set(r.items.map((x) => x.status))].map((k) => ({
           label: k.replaceAll('_', ' '),
           value: r.items.filter((x) => x.status === k).length,
@@ -114,6 +111,7 @@ export default async function DataRequestsPage({
                 title={`${r.total} open`}
                 action={
                   <DownloadMenu
+                    table="requests"
                     screen="data_requests"
                     title="Data requests (open)"
                     columns={[
@@ -142,8 +140,8 @@ export default async function DataRequestsPage({
               {r.items.length === 0 ? (
                 <EmptyState title="No open requests" />
               ) : (
-                <Table head={['Member', 'Request', 'Waiting', 'Status', '']}>
-                  {pg.rows.map((d) => (
+                <Table name="requests" graphs="graphs" head={['Member', 'Request', 'Waiting', 'Status', '']}>
+                  {r.items.map((d) => (
                     <tr key={d.id}>
                       <td className="px-5 py-2.5">
                         {d.member?.name ?? '—'} {d.member?.teen ? <Badge tone="warn">Teen</Badge> : null}
@@ -184,7 +182,6 @@ export default async function DataRequestsPage({
                   ))}
                 </Table>
               )}
-              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/data-requests" params={sp} />
             </Card>
             {copy ? null : <AccountActionsCard sp={sp} />}
           </div>
@@ -197,16 +194,14 @@ export default async function DataRequestsPage({
 /** Holds, deactivations and deletes carried out from this page that are still running, soonest end first. */
 async function AccountActionsCard({ sp }: { sp: Record<string, string | undefined> }) {
   const r = await api<{ total: number; items: AccountAction[] }>('/panel/account-actions?state=active');
-  const paging = readPaging(sp, { pageParam: 'apage', sizeParam: 'asize' });
-  const pg = slicePage(r.items, paging.page, paging.size);
   return (
     <Card>
       <CardHeader title={`Accounts on hold, deactivated or deleted (${r.total})`} />
       {r.items.length === 0 ? (
         <EmptyState title="Nothing running" />
       ) : (
-        <Table head={['Member', 'Action', 'Ends', '']}>
-          {pg.rows.map((a) => {
+        <Table name="holds and deletions" graphs="none" head={['Member', 'Action', 'Ends', '']}>
+          {r.items.map((a) => {
             const restorable =
               a.action === 'delete' && !!a.restoreUntil && new Date(a.restoreUntil) > new Date();
             return (
@@ -264,16 +259,6 @@ async function AccountActionsCard({ sp }: { sp: Record<string, string | undefine
           })}
         </Table>
       )}
-      <Pager
-        total={pg.total}
-        page={pg.page}
-        size={paging.size}
-        sizes={PAGE_SIZES}
-        path="/data-requests"
-        params={sp}
-        pageParam="apage"
-        sizeParam="asize"
-      />
     </Card>
   );
 }

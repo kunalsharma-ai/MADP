@@ -278,6 +278,9 @@ export const SupportInboxQuery = z.object({
   q: z.string().max(80).optional(),
   from: z.string().max(10).optional(),
   to: z.string().max(10).optional(),
+  /** Without one, tickets waiting for a person come first, by priority and how soon the reply is due. */
+  sort: z.enum(['ticket', 'panel', 'topic', 'status', 'due', 'updated']).optional(),
+  dir: z.enum(['asc', 'desc']).default('desc'),
   page: z.coerce.number().int().min(1).max(10_000).optional(),
 });
 export const SupportAgentReply = z.object({

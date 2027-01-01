@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api, currentBrand } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
-import { Card, CardHeader, EmptyState, PageHeader, Pager, Stat, Table, btn, fmt, input } from '@/components/ui';
-import { PAGE_SIZES, readPaging, slicePage } from '@/lib/paging';
+import { Card, CardHeader, EmptyState, PageHeader, Stat, Table, btn, fmt, input } from '@/components/ui';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
 import { NewSurvey } from './new-survey';
 import { madpQualityNumbers } from '@/lib/quality-thresholds';
@@ -25,7 +24,6 @@ export default async function SurveysPage({
   const sp = await searchParams;
   const qs = new URLSearchParams();
   for (const k of ['status', 'category', 'q'] as const) if (sp[k]) qs.set(k, sp[k]!);
-  const paging = readPaging(sp);
   const brand = await currentBrand();
   return (
     <>
@@ -37,7 +35,6 @@ export default async function SurveysPage({
       {brand && brand !== 'all' ? <Supply360Surveys brand={brand} q={sp.q} /> : null}
       {await withPanel(async () => {
         const rows = await api<SurveyRow[]>(`/panel/surveys?${qs}`);
-        const pg = slicePage(rows, paging.page, paging.size);
         const sum = (f: (c: Record<string, number>) => number) =>
           rows.reduce((a, r) => a + f(r.counts ?? {}), 0);
         const invited = sum((c) => Object.values(c).reduce((a, b) => a + b, 0));
@@ -119,6 +116,7 @@ export default async function SurveysPage({
                 title={`${fmt(rows.length)} surveys`}
                 action={
                   <DownloadMenu
+                    table="surveys"
                     screen="surveys"
                     title="Surveys"
                     subtitle={scopeText({ search: sp.q, status: sp.status, segment: sp.category })}
@@ -159,7 +157,7 @@ export default async function SurveysPage({
               {rows.length === 0 ? (
                 <EmptyState title="No surveys yet">Create the first one below.</EmptyState>
               ) : (
-                <Table
+                <Table name="surveys" graphs="graphs"
                   head={[
                     'Survey',
                     'Segment',
@@ -174,7 +172,7 @@ export default async function SurveysPage({
                     '',
                   ]}
                 >
-                  {pg.rows.map((s) => {
+                  {rows.map((s) => {
                     const c = s.counts ?? {};
                     const invited = Object.values(c).reduce((a, b) => a + b, 0);
                     return (
@@ -206,7 +204,6 @@ export default async function SurveysPage({
                   })}
                 </Table>
               )}
-              <Pager total={pg.total} page={pg.page} size={paging.size} sizes={PAGE_SIZES} path="/surveys" params={sp} />
             </Card>
             <NewSurvey segments={await panelSegments()} minQualityDefault={(await madpQualityNumbers()).surveyMinDefault} />
           </div>
