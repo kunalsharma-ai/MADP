@@ -389,7 +389,7 @@ export function ProfileRows({
                       type="button"
                       onClick={() => press(col.key)}
                       title={col.title}
-                      className={`inline-flex items-center gap-1 text-left font-semibold uppercase tracking-wide hover:text-fg ${on ? 'text-accent' : ''}`}
+                      className={`inline-flex items-center gap-1 text-left font-semibold hover:text-fg ${on ? 'text-accent' : ''}`}
                     >
                       {col.label}
                       <Arrow className={`size-3 shrink-0 ${on ? '' : 'opacity-40'}`} aria-hidden />
@@ -450,7 +450,7 @@ export function ProfileRows({
                     </div>
                   </td>
                   <td className="px-3 py-2.5">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 md:min-w-60">
                       <span className="num w-5 text-right text-[11px] text-fg-3">{idx + 1}</span>
                       <ProfileIcon p={p} />
                       <div className="min-w-0">

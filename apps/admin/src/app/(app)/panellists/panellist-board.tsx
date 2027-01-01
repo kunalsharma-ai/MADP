@@ -886,7 +886,7 @@ function PeopleTable({
           <button
             type="button"
             onClick={() => onSort(sort === s && alt ? alt : s)}
-            className={cn('inline-flex items-center gap-1 uppercase', on && 'text-accent')}
+            className={cn('inline-flex items-center gap-1 font-semibold', on && 'text-accent')}
           >
             {label} <ArrowDownUp className="size-3" aria-hidden />
           </button>
@@ -956,7 +956,11 @@ function PeopleTable({
                   '—'
                 )}
               </td>
-              <td data-l="E-mail" className="whitespace-nowrap px-4 py-2 font-mono text-[11.5px]">
+              <td
+                data-l="E-mail"
+                data-w="long"
+                className="whitespace-nowrap px-4 py-2 font-mono text-[11.5px]"
+              >
                 {p.emailMasked ?? '—'}{' '}
                 {p.emailVerified ? (
                   <BadgeCheck className="inline size-3.5 text-teal" aria-label="verified" />
