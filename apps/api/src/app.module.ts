@@ -134,6 +134,8 @@ import { ConnectDuplicates } from './connect/connect-duplicates.service.js';
 import { ConnectSecurityController } from './connect/connect-security.controller.js';
 import { ConnectNewsController } from './connect/connect-news.controller.js';
 import { ConnectNews } from './connect/connect-news.service.js';
+import { ConnectLegalController } from './connect/connect-legal.controller.js';
+import { ConnectLegal } from './connect/connect-legal.service.js';
 import { ConnectReadyController } from './connect/connect-ready.controller.js';
 import { ConnectReady } from './connect/connect-ready.service.js';
 import { ConnectPostsController } from './connect/connect-posts.controller.js';
@@ -250,6 +252,7 @@ export class AppModule {
         ConnectDuplicatesController,
         ConnectPostsController,
         ConnectNewsController,
+        ConnectLegalController,
         ConnectReadyController,
         ConnectSupportController,
         ConnectBroadcastController,
@@ -294,6 +297,7 @@ export class AppModule {
         Connect,
         ConnectPosts,
         ConnectNews,
+        ConnectLegal,
         ConnectReady,
         ConnectSupport,
         ConnectAccessControl,

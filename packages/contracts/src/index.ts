@@ -38,6 +38,7 @@ export * from './users.js';
 export * from './connect.js';
 export * from './connect-posts.js';
 export * from './connect-news.js';
+export * from './connect-legal.js';
 export * from './connect-ready.js';
 export * from './connect-access.js';
 export * from './connect-notifications.js';

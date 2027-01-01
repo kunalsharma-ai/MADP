@@ -592,6 +592,14 @@ const DEFS = [
     actions: { view: ['connect.read'], manage: ['connect.manage'] },
   },
   {
+    key: 'connect_legal',
+    group: 'SampConnect',
+    label: 'SampConnect terms and privacy',
+    paths: ['/connect/legal'],
+    scope: 'all',
+    actions: { view: ['connect.read'], manage: ['connect.manage'] },
+  },
+  {
     key: 'connect_profiles',
     group: 'SampConnect',
     label: 'SampConnect profiles',

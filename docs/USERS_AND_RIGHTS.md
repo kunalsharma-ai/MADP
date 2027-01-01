@@ -23,8 +23,8 @@ to use the same permission. The console hides menus and buttons from the same da
 "SampConnect control" was one section. Each of its screens now has rights of its own (`connect`, `connect_people`,
 `connect_panels`, `connect_posts`, `connect_profiles`, `connect_jobs`, `connect_games`, `connect_reports`,
 `connect_settings`, `connect_log`). Migration 0066 gave whoever had the old section the same rights on every part.
-`connect_news` (Daily News) and `connect_ready` (ready-made messages) came later: only a Super Admin has them until they
-are ticked for others.
+`connect_news` (Daily News), `connect_ready` (ready-made messages) and `connect_legal` (terms and privacy) came later: only a
+Super Admin has them until they are ticked for others.
 
 Every SampConnect screen is in the one menu section SampConnect (`nav.ts`) and in the group `SampConnect` of
 `sections.ts`; `nav.test.ts` fails for one that is anywhere else.

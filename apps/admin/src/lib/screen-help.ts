@@ -360,6 +360,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     where: 'Straight from the memory of SampConnect. Nothing here is saved, in MADP or in SampConnect.',
     how: ['Hide a story that does not belong there.', 'Pin one to keep it at the top.'],
   },
+  '/connect/legal': {
+    why: 'Terms, Network offers, privacy policy and the words beside the sign-up box, in English and Hinglish, without a developer.',
+    where:
+      'The sign-up, sign-in and terms pages of SampConnect, and the register and sign-in pages of SampTrek. Kept by SampConnect; every change is in the audit log. Survey panel members have terms of their own, which are not changed here.',
+    how: [
+      'Pick a part and a language, change the words and look at the preview.',
+      'Save the draft. Nobody outside MADP sees it.',
+      'Publish it with a line on what changed. It becomes the next version.',
+      'To go back, look at an older version, put it in the editor, save and publish it.',
+    ],
+  },
   '/connect/ready-messages': {
     why: 'Greetings and conversation starters, so nobody has to begin with an empty box. People pick one and press send; nothing is ever sent by itself.',
     where:
