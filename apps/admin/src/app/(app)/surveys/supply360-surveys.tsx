@@ -39,7 +39,7 @@ export async function Supply360Surveys({ brand, q }: { brand: string; q?: string
       />
       {rows.length === 0 ? (
         <EmptyState title={find ? 'No Supply360 survey with that name' : 'No Supply360 surveys yet'}>
-          {find ? 'Clear the search to see them all.' : `One shows here once Supply360 picks ${panelShort(brand)} members for it.`}
+          {find ? 'Clear the search to see them all.' : `One shows here once Supply360 sends it to ${panelShort(brand)} members.`}
         </EmptyState>
       ) : (
         <Table head={['Survey', 'Members', 'Invited', 'Completed', 'Where they stand', 'Last activity']}>

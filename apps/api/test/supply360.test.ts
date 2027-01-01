@@ -305,6 +305,24 @@ describe('reservations, invitations, participation and consent', () => {
     await call(other, 'GET', `/reservations/${reservationId}`).expect(404);
   });
 
+  it('lets another project have members who were picked or invited already', async () => {
+    const m = await call(main, 'POST', '/match', { projectRef: 'PRJ-OLD', panels: ['mfr'], limit: 5 }).expect(200);
+    const mine = m.body.members.map((x: { ref: string }) => x.ref) as string[];
+    const hold = (projectRef: string) => call(main, 'POST', '/reservations', { projectRef, refs: mine, expiresAt: expires() }).expect(201);
+    const old = (await hold('PRJ-OLD')).body.reservationId as string;
+    await call(main, 'POST', '/invitations/authorize', { reservationId: old, refs: [mine[0]!] }).expect(200);
+
+    const next = (await hold('PRJ-NEW')).body;
+    expect(next).toMatchObject({ held: 5, refused: [] });
+    for (const id of [next.reservationId, old]) {
+      const a = await call(main, 'POST', '/invitations/authorize', { reservationId: id, refs: mine }).expect(200);
+      expect(a.body.authorized).toHaveLength(5);
+      expect(a.body.refused).toEqual([]);
+    }
+    for (const id of [old, next.reservationId]) await call(main, 'DELETE', `/reservations/${id}`).expect(200);
+    for (const id of [old, next.reservationId]) await q(sql`delete from survey_invitation where reservation_id = ${id}`);
+  });
+
   it('authorises invitations only for reserved members who still pass the contact rules', async () => {
     // One member opts out after the hold.
     const [opt] = await q<{ person: string }>(sql`
@@ -387,7 +405,7 @@ describe('reservations, invitations, participation and consent', () => {
   it('shows each client’s activity to admins as counts only', async () => {
     const list = await request(t.server).get('/api/v1/service-clients').set(as('platform_admin')).expect(200);
     const m = list.body.find((c: { id: string }) => c.id === main.id);
-    expect(m.activity).toMatchObject({ activeReservations: 1, membersHeld: 2, invitations: 5, clicked: 2 });
+    expect(m.activity).toMatchObject({ invitations: 5, clicked: 2 });
     expect(m.activity.rejectedLast7Days).toBeGreaterThan(0);
   });
 

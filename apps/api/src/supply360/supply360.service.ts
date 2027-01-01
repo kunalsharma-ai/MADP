@@ -109,11 +109,8 @@ export class Supply360Service {
   async listClients() {
     const rows = await this.db.select().from(serviceClients).orderBy(desc(serviceClients.createdAt));
     // Activity per client, as counts only.
-    const stats = await this.db.execute<{ id: string; reservations: string; held: string; invitations: string; clicked: string; rejected7d: string }>(sql`
+    const stats = await this.db.execute<{ id: string; invitations: string; clicked: string; rejected7d: string }>(sql`
       select sc.id,
-        (select count(*) from audience_reservation ar where ar.client_id = sc.id and ar.status = 'active' and ar.expires_at > now()) as reservations,
-        (select count(*) from reservation_member rm join audience_reservation ar on ar.id = rm.reservation_id
-          where ar.client_id = sc.id and ar.status = 'active' and ar.expires_at > now()) as held,
         (select count(*) from survey_invitation si where si.client_id = sc.id) as invitations,
         (select count(*) from survey_invitation si where si.client_id = sc.id and si.clicked_at is not null) as clicked,
         (select count(*) from audit_event ae where ae.action = 'service.rejected' and ae.actor_id = sc.id
@@ -125,8 +122,6 @@ export class Supply360Service {
       return {
         ...this.publicClient(r),
         activity: {
-          activeReservations: Number(x?.reservations ?? 0),
-          membersHeld: Number(x?.held ?? 0),
           invitations: Number(x?.invitations ?? 0),
           clicked: Number(x?.clicked ?? 0),
           rejectedLast7Days: Number(x?.rejected7d ?? 0),

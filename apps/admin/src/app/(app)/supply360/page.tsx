@@ -34,8 +34,6 @@ interface ServiceClient {
   lastUsedAt: string | null;
   createdAt: string;
   activity: {
-    activeReservations: number;
-    membersHeld: number;
     invitations: number;
     clicked: number;
     rejectedLast7Days: number;
@@ -64,7 +62,7 @@ export default async function Supply360Page() {
       <Card className="mb-4" id="projects">
         <CardHeader
           title="Survey projects"
-          hint="Every Supply360 project that held members, newest activity first. Open one to see who got the survey, who opened it, who completed it, and who did not get it and why."
+          hint="Every Supply360 project that sent its survey, newest activity first. Open one to see who got the survey, who opened it, who completed it, and who did not get it and why."
           action={
             <Link className="text-[13px] font-semibold text-accent hover:underline" href="/communications/sending#supply360">
               Invite switch
@@ -72,7 +70,7 @@ export default async function Supply360Page() {
           }
         />
         {projects.length === 0 ? (
-          <EmptyState title="No projects yet">A project shows here once Supply360 holds members for it.</EmptyState>
+          <EmptyState title="No projects yet">A project shows here once Supply360 sends its survey.</EmptyState>
         ) : (
           <Table head={['Project', 'Panels', 'Members', 'Where they stand', 'Last activity', '']}>
             {projects.map((p) => (
@@ -153,8 +151,6 @@ export default async function Supply360Page() {
                 { key: 'scopes', label: 'Scopes' },
                 { key: 'status', label: 'Status' },
                 { key: 'rate', label: 'Requests a minute', type: 'number' },
-                { key: 'reservations', label: 'Active reservations', type: 'number' },
-                { key: 'held', label: 'Members held', type: 'number' },
                 { key: 'invitations', label: 'Invitations', type: 'number' },
                 { key: 'clicked', label: 'Clicked', type: 'number' },
                 { key: 'rejected', label: 'Refused (7 days)', type: 'number' },
@@ -169,8 +165,6 @@ export default async function Supply360Page() {
                 scopes: c.scopes.join(', '),
                 status: c.status,
                 rate: c.rateLimitPerMinute,
-                reservations: c.activity.activeReservations,
-                held: c.activity.membersHeld,
                 invitations: c.activity.invitations,
                 clicked: c.activity.clicked,
                 rejected: c.activity.rejectedLast7Days,
@@ -206,8 +200,6 @@ export default async function Supply360Page() {
                   <div className="text-fg-3">{fmt(c.rateLimitPerMinute)} requests a minute</div>
                 </td>
                 <td className="px-5 py-3 text-[12px] text-fg-2">
-                  {fmt(c.activity.activeReservations)} active holds on {fmt(c.activity.membersHeld)} members
-                  <br />
                   {fmt(c.activity.invitations)} invitations authorised, {fmt(c.activity.clicked)} clicked
                   <br />
                   {fmt(c.activity.rejectedLast7Days)} refused requests in 7 days

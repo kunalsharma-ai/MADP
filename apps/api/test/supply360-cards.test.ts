@@ -368,7 +368,7 @@ describe('Supply360 surveys on the Surveys page', () => {
     expect((await mail.sendDue()).sent).toBe(0);
     expect((await page('s360:old')).onPanel.heldMails).toBe(2);
     const queue = await request(t.server).get('/api/v1/communications/sending/queue?status=held').set(as('super_admin')).expect(200);
-    expect(queue.body.items[0].why.title).toBe('Held by an old project setting');
+    expect(queue.body.items[0].why.title).toBe('Kept back by an old project setting');
     // The new Supply360: only the members it sends to now.
     await send('s360:old', h.ids.slice(2));
     expect((await mail.sendDue()).sent).toBe(h.ids.length - 2);
