@@ -62,8 +62,10 @@ const switches = async (o: { master?: boolean; s360?: boolean; brands?: Record<s
 
 /** Holds and authorises members of a project. */
 async function hold(projectRef: string, panels: string[], limit: number) {
-  const m = await call(client, 'POST', '/match', { projectRef, panels, limit }).expect(200);
-  const refs = m.body.members.map((x: { ref: string }) => x.ref) as string[];
+  // Members of no other project: a member can be in several, and then the contact rules of one test reach the next.
+  const m = await call(client, 'POST', '/match', { projectRef, panels, limit: 5000 }).expect(200);
+  const used = new Set((await q<{ ref: string }>(sql`select distinct ref from reservation_member`)).map((x) => x.ref));
+  const refs = (m.body.members.map((x: { ref: string }) => x.ref) as string[]).filter((ref) => !used.has(ref)).slice(0, limit);
   const r = await call(client, 'POST', '/reservations', { projectRef, refs, expiresAt: new Date(Date.now() + 10 * 86_400_000).toISOString() }).expect(201);
   const a = await call(client, 'POST', '/invitations/authorize', { reservationId: r.body.reservationId, refs }).expect(200);
   return { reservationId: r.body.reservationId as string, refs, ids: a.body.authorized.map((x: { invitationId: string }) => x.invitationId) as string[] };
