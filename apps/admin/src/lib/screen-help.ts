@@ -1101,7 +1101,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   '/supply360/projects': {
     why: 'See who a Supply360 survey went to, who opened and completed it, and who did not get it and why.',
     where:
-      'MADP’s own record of holds, mails and the clicks and results Supply360 reports back. Supply360 never sees names or addresses.',
+      'MADP’s own record of mails and the clicks and results Supply360 reports back. Supply360 never sees names or addresses.',
     how: [
       'Only watch here: Supply360 decides who gets the survey, its name and its points. The mail and the card on the Surveys page follow by themselves.',
       'When the client approves a complete in Supply360, the points are added by themselves. Points waiting shows who is not approved yet.',

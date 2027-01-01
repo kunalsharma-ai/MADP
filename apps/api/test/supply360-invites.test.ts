@@ -307,7 +307,9 @@ describe('Supply360 survey invitations', () => {
     // A refused reminder does not hide that a was invited.
     await invites.syncStatuses();
     const list = await page(ref).expect(200);
-    expect(list.body.project.counts).toMatchObject({ invited: 2, completed: 1, held: h.ids.length - 3 });
+    // The others were picked but never mailed, so they are not listed.
+    expect(list.body.project).toMatchObject({ members: 3, counts: { invited: 2, completed: 1 } });
+    expect(list.body.total).toBe(3);
     at(0);
   });
 

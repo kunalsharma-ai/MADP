@@ -48,6 +48,14 @@ const MAX_RESERVATION_DAYS = 14;
 /** Longer lists are not sent: nobody can pick from them, and the reply would grow without limit. */
 const MAX_ATTRIBUTE_OPTIONS = 200;
 type Reason = SuppressionReason | 'reserved_elsewhere' | 'same_person';
+
+/** How long a member who was picked but not invited is kept from other projects. Covers a night of quiet hours. */
+const PICK_HOURS = 24;
+
+/** Whether a hold (`rm` with its `ar`) keeps its member from other projects: until it ends once invited, else for a day. */
+const keeps = (now: Date) => sql`ar.status = 'active' and ar.expires_at > ${now}
+  and (ar.created_at > ${new Date(now.getTime() - PICK_HOURS * 3_600_000)} or exists (select 1 from survey_invitation ki
+    where ki.reservation_id = ar.id and ki.panel_membership_id = rm.panel_membership_id))`;
 type Row = GateRow & Record<string, unknown> & { membership: string; person: string; panel: PanelCode; country: string | null; categories: string[] | null; reserved: boolean };
 
 const newRef = () => `ref_${randomBytes(16).toString('base64url')}`;
@@ -109,11 +117,8 @@ export class Supply360Service {
   async listClients() {
     const rows = await this.db.select().from(serviceClients).orderBy(desc(serviceClients.createdAt));
     // Activity per client, as counts only.
-    const stats = await this.db.execute<{ id: string; reservations: string; held: string; invitations: string; clicked: string; rejected7d: string }>(sql`
+    const stats = await this.db.execute<{ id: string; invitations: string; clicked: string; rejected7d: string }>(sql`
       select sc.id,
-        (select count(*) from audience_reservation ar where ar.client_id = sc.id and ar.status = 'active' and ar.expires_at > now()) as reservations,
-        (select count(*) from reservation_member rm join audience_reservation ar on ar.id = rm.reservation_id
-          where ar.client_id = sc.id and ar.status = 'active' and ar.expires_at > now()) as held,
         (select count(*) from survey_invitation si where si.client_id = sc.id) as invitations,
         (select count(*) from survey_invitation si where si.client_id = sc.id and si.clicked_at is not null) as clicked,
         (select count(*) from audit_event ae where ae.action = 'service.rejected' and ae.actor_id = sc.id
@@ -125,8 +130,6 @@ export class Supply360Service {
       return {
         ...this.publicClient(r),
         activity: {
-          activeReservations: Number(x?.reservations ?? 0),
-          membersHeld: Number(x?.held ?? 0),
           invitations: Number(x?.invitations ?? 0),
           clicked: Number(x?.clicked ?? 0),
           rejectedLast7Days: Number(x?.rejected7d ?? 0),
@@ -389,7 +392,7 @@ export class Supply360Service {
         (select array_agg(distinct cm.category::text) from category_membership cm
           where cm.master_person_id = pm.master_person_id and cm.panel = pm.panel) as categories,
         exists (select 1 from reservation_member rm join audience_reservation ar on ar.id = rm.reservation_id
-          where rm.panel_membership_id = pm.id and ar.status = 'active' and ar.expires_at > ${now}
+          where rm.panel_membership_id = pm.id and ${keeps(now)}
             and not (ar.client_id = ${svc.id} and ar.project_ref = ${projectRef})) as reserved
       from panel_membership pm
       join master_person mp on mp.id = pm.master_person_id
@@ -452,7 +455,7 @@ export class Supply360Service {
           await this.db.execute<{ m: string }>(sql`
           select distinct rm.panel_membership_id as m from reservation_member rm
           join audience_reservation ar on ar.id = rm.reservation_id
-          where rm.panel_membership_id = any(${arr(ids)}::uuid[]) and ar.status = 'active' and ar.expires_at > now()
+          where rm.panel_membership_id = any(${arr(ids)}::uuid[]) and ${keeps(new Date())}
             and not (ar.client_id = ${svc.id} and ar.project_ref = ${body.projectRef})`)
         ).rows.map((r) => r.m)
       : [];
@@ -536,7 +539,8 @@ export class Supply360Service {
     const policies = new Map<PanelCode, { maxPerWeek: number; maxPerMonth: number }>();
     for (const row of rows) {
       if (!policies.has(row.panel)) policies.set(row.panel, await this.engagement.policy(row.panel));
-      const reason = gate(row, 'onboarding', 'terms', policies.get(row.panel)!);
+      // Free for others after a day without an invitation: another project may have them by now.
+      const reason = gate(row, 'onboarding', 'terms', policies.get(row.panel)!) ?? (row.reserved ? 'reserved_elsewhere' : null);
       if (reason) refused.push({ ref: inRes.get(row.membership)!, reason });
       else ok.push(row);
     }
