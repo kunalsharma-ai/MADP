@@ -138,9 +138,8 @@ export const ServiceClientDelivery = z
   .refine((b) => !b.send || !!b.callbackUrl, 'Paste the Delivery reports URL from Supply360 first');
 export type ServiceClientDelivery = z.infer<typeof ServiceClientDelivery>;
 
-/** Where one member of a Supply360 project stands, for the console. */
+/** Where one member of a Supply360 project stands, for the console. Members only picked and never mailed are left out. */
 export const SURVEY_MEMBER_STATUSES = [
-  'held',
   'waiting',
   'invited',
   'opened',
@@ -149,7 +148,6 @@ export const SURVEY_MEMBER_STATUSES = [
   'ended',
   'bounced',
   'not_sent',
-  'released',
 ] as const;
 export type SurveyMemberStatus = (typeof SURVEY_MEMBER_STATUSES)[number];
 
@@ -286,7 +284,6 @@ export interface Supply360Member {
   status: SurveyMemberStatus;
   /** Reason code behind `not_sent`, `bounced` and `ended`, or null. */
   reason: string | null;
-  heldAt: string;
   sentAt: string | null;
   clickedAt: string | null;
   reminders: number;

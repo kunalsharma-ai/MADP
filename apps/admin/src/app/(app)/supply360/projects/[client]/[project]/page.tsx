@@ -72,7 +72,7 @@ export default async function ProjectMembersPage({
       />
       <DemoBanner mode={data.project.dataMode} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat label="Members" value={fmt(members)} hint="Held for this project" />
+        <Stat label="Members" value={fmt(members)} hint="The survey was sent or tried" />
         <Stat label="Got the survey" value={fmt(mailed)} hint="Mail sent or survey opened" />
         <Stat label="Opened survey" value={fmt(counts.opened + counts.started + counts.completed + counts.ended)} hint="Opened the survey link" />
         <Stat label="Completed" value={fmt(counts.completed)} hint="Reported by Supply360" />
@@ -201,7 +201,6 @@ export default async function ProjectMembersPage({
               'Panel',
               'Status',
               ...(view ? ['Surveys page'] : []),
-              'Held',
               'Mail sent',
               'Opened survey',
               'Last change',
@@ -235,7 +234,6 @@ export default async function ProjectMembersPage({
                     <SurveysPageCell card={m.card} />
                   </td>
                 ) : null}
-                <td className="px-5 py-3 text-[12px] text-fg-2">{fmtDate(m.heldAt)}</td>
                 <td className="px-5 py-3 text-[12px] text-fg-2">{fmtDate(m.sentAt)}</td>
                 <td className="px-5 py-3 text-[12px] text-fg-2">{fmtDate(m.clickedAt)}</td>
                 <td className="px-5 py-3 text-[12px] text-fg-3">{fmtDate(m.updatedAt)}</td>

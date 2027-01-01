@@ -201,7 +201,7 @@ export function mailStatusReason(o: MailReasonRow, c: MailReasonContext): MailSt
           at: null,
         };
       return {
-        title: 'Held by an old project setting',
+        title: 'Kept back by an old project setting',
         detail:
           'This Supply360 project was once set to chosen members only. Open the project on the Supply360 screen and press Let these mails go.',
         error: null,
