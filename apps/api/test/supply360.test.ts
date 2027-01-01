@@ -276,7 +276,7 @@ describe('reservations, invitations, participation and consent', () => {
   let invitations: string[] = [];
   const expires = () => new Date(Date.now() + 3 * 86_400_000).toISOString();
 
-  it('holds members for one project, refuses holds by others, and is idempotent', async () => {
+  it('holds members for a project, lets other projects hold them too, and is idempotent', async () => {
     const m = await call(main, 'POST', '/match', { projectRef: 'PRJ-2001', panels: ['t2o'], limit: 6 }).expect(200);
     refs = m.body.members.map((x: { ref: string }) => x.ref);
     expect(refs.length).toBe(6);
@@ -290,11 +290,15 @@ describe('reservations, invitations, participation and consent', () => {
     await call(main, 'POST', '/reservations', { ...body, projectRef: 'PRJ-2002' }, { key: 'res-PRJ-2001-a' }).expect(409);
     expect((await q<{ n: string }>(sql`select count(*) as n from audience_reservation where project_ref = 'PRJ-2001'`))[0]!.n).toBe('1');
 
-    // Another project's match leaves the held members out, and its hold on them is refused.
+    // The same members can be matched and held for another project: one person can get several surveys.
     const elsewhere = await call(main, 'POST', '/match', { projectRef: 'PRJ-2002', panels: ['t2o'], limit: 5000 }).expect(200);
-    expect(elsewhere.body.excluded.reserved_elsewhere).toBe(6);
-    const clash = await call(main, 'POST', '/reservations', { projectRef: 'PRJ-2002', refs: refs.slice(0, 2), expiresAt: expires() }).expect(201);
-    expect(clash.body).toMatchObject({ held: 0, refused: [{ reason: 'reserved_elsewhere' }, { reason: 'reserved_elsewhere' }] });
+    expect(elsewhere.body.excluded.reserved_elsewhere).toBeUndefined();
+    const found = elsewhere.body.members.map((x: { ref: string }) => x.ref);
+    expect(refs.every((ref) => found.includes(ref))).toBe(true);
+    const second = await call(main, 'POST', '/reservations', { projectRef: 'PRJ-2002', refs: refs.slice(0, 2), expiresAt: expires() }).expect(201);
+    expect(second.body).toMatchObject({ held: 2, refused: [] });
+    // Letting go of it leaves the first project's hold alone.
+    await call(main, 'DELETE', `/reservations/${second.body.reservationId}`).expect(200);
 
     const got = await call(main, 'GET', `/reservations/${reservationId}`).expect(200);
     expect(got.body).toMatchObject({ status: 'active', held: 6, projectRef: 'PRJ-2001' });
@@ -372,7 +376,7 @@ describe('reservations, invitations, participation and consent', () => {
     }
   });
 
-  it('releases a reservation once, which frees its members for other projects', async () => {
+  it('releases a reservation once, and its members can be held again', async () => {
     await call(main, 'DELETE', `/reservations/${reservationId}`).expect(200);
     await call(main, 'DELETE', `/reservations/${reservationId}`).expect(409);
     await call(main, 'POST', '/invitations/authorize', { reservationId, refs }).expect(409);
@@ -383,7 +387,7 @@ describe('reservations, invitations, participation and consent', () => {
   it('shows each client’s activity to admins as counts only', async () => {
     const list = await request(t.server).get('/api/v1/service-clients').set(as('platform_admin')).expect(200);
     const m = list.body.find((c: { id: string }) => c.id === main.id);
-    expect(m.activity).toMatchObject({ activeReservations: 2, membersHeld: 2, invitations: 5, clicked: 2 });
+    expect(m.activity).toMatchObject({ activeReservations: 1, membersHeld: 2, invitations: 5, clicked: 2 });
     expect(m.activity.rejectedLast7Days).toBeGreaterThan(0);
   });
 

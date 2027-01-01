@@ -969,7 +969,8 @@ Staff accounts are now skipped (`isStaff`, kunalsharma-ai/turn2opinion#21, merge
 - Counts, a catalogue, and match: eligible members as random pseudonymous refs per client, with panel, categories
   and country for quotas. No names, addresses, answers or health data. Below the minimum cell no refs are returned,
   and match refuses health criteria. Health counts need a separate scope and the study feasibility purpose.
-- Reservations hold members for one project for up to 14 days, and other projects cannot hold or match them.
+- Reservations hold members for a project for up to 14 days. Until 2027-01-01 other projects could not hold or match
+  them; since then one member can be in several surveys at once (Kunal), within the weekly and monthly mail caps.
 - Invitation authorisation checks consent and the contact rules again and records invitations. Nothing is sent.
 - Participation events are idempotent by event id, mark the invitation's status and first click, and credit no
   rewards. A consent check answers per ref and purpose.

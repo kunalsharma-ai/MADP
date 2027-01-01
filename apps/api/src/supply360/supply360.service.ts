@@ -47,8 +47,8 @@ import type { ServicePrincipal } from './service-auth.guard.js';
 const MAX_RESERVATION_DAYS = 14;
 /** Longer lists are not sent: nobody can pick from them, and the reply would grow without limit. */
 const MAX_ATTRIBUTE_OPTIONS = 200;
-type Reason = SuppressionReason | 'reserved_elsewhere' | 'same_person';
-type Row = GateRow & Record<string, unknown> & { membership: string; person: string; panel: PanelCode; country: string | null; categories: string[] | null; reserved: boolean };
+type Reason = SuppressionReason | 'same_person';
+type Row = GateRow & Record<string, unknown> & { membership: string; person: string; panel: PanelCode; country: string | null; categories: string[] | null };
 
 const newRef = () => `ref_${randomBytes(16).toString('base64url')}`;
 const arr = (xs: string[]) => `{${xs.map((x) => `"${x.replace(/["\\]/g, '')}"`).join(',')}}`;
@@ -319,7 +319,8 @@ export class Supply360Service {
   /**
    * Eligible members for a project as pseudonymous references, with panel, categories and country for quotas.
    * Eligible means an active adult membership with the panel's terms, a usable address, no opt-out or bounce,
-   * room under the panel's contact caps, and no hold by another active reservation. Fewer eligible members than
+   * and room under the panel's contact caps. A member held or invited for another project stays eligible: one person can
+   * get several surveys (Kunal, 2027-01-01), and the contact caps limit the mails. Fewer eligible members than
    * the minimum cell returns no references. Health (special-category) criteria are refused here.
    */
   async match(svc: ServicePrincipal, body: MatchRequest) {
@@ -387,10 +388,7 @@ export class Supply360Service {
       await this.db.execute<Row>(sql`
       select pm.id as membership, pm.master_person_id as person, pm.panel, mp.country, ${contactColumns('terms', now)},
         (select array_agg(distinct cm.category::text) from category_membership cm
-          where cm.master_person_id = pm.master_person_id and cm.panel = pm.panel) as categories,
-        exists (select 1 from reservation_member rm join audience_reservation ar on ar.id = rm.reservation_id
-          where rm.panel_membership_id = pm.id and ar.status = 'active' and ar.expires_at > ${now}
-            and not (ar.client_id = ${svc.id} and ar.project_ref = ${projectRef})) as reserved
+          where cm.master_person_id = pm.master_person_id and cm.panel = pm.panel) as categories
       from panel_membership pm
       join master_person mp on mp.id = pm.master_person_id
       join source_identity si on si.id = pm.source_identity_id
@@ -405,7 +403,7 @@ export class Supply360Service {
     const reasons: Partial<Record<Reason, number>> = {};
     for (const r of rows) {
       if (!policies.has(r.panel)) policies.set(r.panel, await this.engagement.policy(r.panel));
-      const reason: Reason | null = gate(r, 'onboarding', 'terms', policies.get(r.panel)!) ?? (r.reserved ? 'reserved_elsewhere' : null);
+      const reason: Reason | null = gate(r, 'onboarding', 'terms', policies.get(r.panel)!);
       if (reason) reasons[reason] = (reasons[reason] ?? 0) + 1;
       else eligible.push(r);
     }
@@ -446,18 +444,8 @@ export class Supply360Service {
     if (expiresAt.getTime() <= Date.now() || expiresAt.getTime() > Date.now() + MAX_RESERVATION_DAYS * 86_400_000)
       throw new BadRequestException(`expiresAt must be in the future and at most ${MAX_RESERVATION_DAYS} days ahead`);
     const { known, unknown } = await this.resolve(svc, [...new Set(body.refs)]);
-    const ids = [...known.values()].map((k) => k.membership);
-    const held = ids.length
-      ? (
-          await this.db.execute<{ m: string }>(sql`
-          select distinct rm.panel_membership_id as m from reservation_member rm
-          join audience_reservation ar on ar.id = rm.reservation_id
-          where rm.panel_membership_id = any(${arr(ids)}::uuid[]) and ar.status = 'active' and ar.expires_at > now()
-            and not (ar.client_id = ${svc.id} and ar.project_ref = ${body.projectRef})`)
-        ).rows.map((r) => r.m)
-      : [];
-    const heldSet = new Set(held);
-    let free = [...known.entries()].filter(([, k]) => !heldSet.has(k.membership));
+    // Holds of other projects do not matter: a member can be in several surveys at once.
+    let free = [...known.entries()];
     let samePerson: string[] = [];
     if (body.onePerPerson) {
       const rows = free.map(([ref, k]) => ({ ref, person: k.person, membership: k.membership }));
@@ -482,7 +470,6 @@ export class Supply360Service {
       held: free.length,
       refused: [
         ...unknown.map((ref) => ({ ref, reason: 'unknown_ref' })),
-        ...[...known.entries()].filter(([, k]) => heldSet.has(k.membership)).map(([ref]) => ({ ref, reason: 'reserved_elsewhere' })),
         ...samePerson.map((ref) => ({ ref, reason: 'same_person' })),
       ],
     };
