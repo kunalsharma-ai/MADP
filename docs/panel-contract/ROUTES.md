@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.25.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.26.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -51,7 +51,15 @@ The panel shows one Connect entry in its dashboards and opens SampConnect for th
 |---|---|---|---|---|---|
 | GET | `/api/v1/admin/connect/settings` | either |  | yes | What the panel runs with: {live, url, keySet, listing (join|notice), noticeDays, notice {title, message}, categories (its own values that see Connect), access (since 1.21.0, null when none was sent; its members as two counts), guardianMails (the panel may ask a parent when a teen asks for their yes), news {adults, teens} (since 1.22.0), counts {noticed, optedOut, guardianYes, guardianNo}, updatedBy, updatedAt, reason}. The key is never answered. Not live until MADP switches it on |
 | PUT | `/api/v1/admin/connect/settings` | either | yes | yes | Save everything: body {live, url, key?, listing, noticeDays, notice {title, message}, categories, access?, guardianMails, news?, reason}. A left-out key stays; live without a key answers 400 `no_key`. While live, the dashboards show one Connect entry to these categories. access (since 1.21.0) says who else may not or may: {types (the category values that may have it at all; those of teens only while MADP has teens on), countriesOff [ISO codes], noCountry (members without a country), rules [{allow, countries, categories}] in the order they are asked, an empty list meaning all, members {on [], off []}}. The panel decides for each member: members.off, then types, then members.on, then the first rule that fits, then categories with countriesOff. A member under 18 only gets in by a teen category named in categories or in the rule, never by members.on, a wider rule or a call without access, and opens it after a parent’s yes. Who may not gets no entry, no bell, no terms and no way in by the address; their panel account is not touched. news (since 1.22.0) is {adults, teens}, both false until MADP switches them on; left out, it stays. While on, the panel tells its own members, in its own bell and in the SampConnect frame of its dashboard, that a survey or profile came after the switch: only the kind, how many and when, never a name, topic or link, and nothing to SampConnect’s server. Teens also need their parent’s yes to the panel. And the panel’s backend asks `<url>/api/v1/panel-network/launch` with the key to open it. Answers the same shape as GET |
-| GET | `/api/v1/admin/connect/members` | either |  | yes | Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, askedAt (since 1.23.0: when a teen last had their parent asked), guardianConsentAt, guardianDeclinedAt, changedAt}]}. since gives those changed at or after that moment. No names or contact details |
+| GET | `/api/v1/admin/connect/members` | either |  | yes | Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, askedAt (since 1.23.0: when a teen last had their parent asked), guardianConsentAt, guardianDeclinedAt, parentJoinAt (since 1.26.0: when the parent chose SampConnect for themselves on the same page), changedAt}]}. since gives those changed at or after that moment. No names or contact details |
+
+## `admin.connect.guardian_asks` Ask parents about SampConnect
+
+The team asks the parents of teens for their yes to SampConnect from MADP, without waiting for the teen’s button, and offers the parents SampConnect of their own. The panel sends the e-mail and keeps the link, so nobody can answer for a parent. At most three e-mails, a week apart.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| POST | `/api/v1/admin/connect/guardian-mails` | either | yes | yes | Ask the parents of these teens: body {members (1 to 50 member ids), dryRun, reason (needed to send)}. The panel sends its own e-mail, one per teen, to the parent whose permission for the teen is active: never the address or the link to MADP. Answers {dryRun, items [{id, result}], sample {subject, html} (dryRun only: the e-mail with made-up names and no link)}. result: ready (dryRun), sent, failed (the mail service refused; not counted), yes or no (the parent answered; never asked again), wait (asked in the last 7 days, by the teen or the team), limit (3 e-mails from the team), no_parent, no_permission (no active permission for the panel), closed (SampConnect is not open to this teen, or settings.guardianMails is off), unknown (no teen of this panel) |
 
 ## `admin.content` Content and legal pages
 

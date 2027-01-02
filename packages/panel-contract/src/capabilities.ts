@@ -399,6 +399,13 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  'admin.connect.guardian_asks': {
+    title: 'Ask parents about SampConnect',
+    purpose:
+      'The team asks the parents of teens for their yes to SampConnect from MADP, without waiting for the teen’s button, and offers the parents SampConnect of their own. The panel sends the e-mail and keeps the link, so nobody can answer for a parent. At most three e-mails, a week apart.',
+    surface: 'admin',
+    personal: true,
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -441,6 +448,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.social_rewards',
   'admin.event_themes',
   'admin.connect',
+  'admin.connect.guardian_asks',
   'admin.teens.parents',
   'admin.partner_surveys.teens',
   'admin.members.device',

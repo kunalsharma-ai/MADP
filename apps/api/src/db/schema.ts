@@ -2260,6 +2260,8 @@ export const connectAnswers = pgTable(
     askedAt: timestamp('asked_at', { withTimezone: true }),
     guardianConsentAt: timestamp('guardian_consent_at', { withTimezone: true }),
     guardianDeclinedAt: timestamp('guardian_declined_at', { withTimezone: true }),
+    /** When the parent chose SampConnect for themselves. */
+    parentJoinAt: timestamp('parent_join_at', { withTimezone: true }),
     changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.dataMode, t.panel, t.memberId] })],
@@ -3167,6 +3169,9 @@ export const guardianTeens = pgTable(
       .references(() => panelMemberships.id),
     relation: text('relation'),
     permissionAt: timestamp('permission_at', { withTimezone: true }),
+    /** How often MADP had the panel ask this parent about SampConnect, and when last. */
+    connectAsks: integer('connect_asks').notNull().default(0),
+    connectAskedAt: timestamp('connect_asked_at', { withTimezone: true }),
     active: boolean('active').notNull().default(true),
     createdAt: created(),
     updatedAt: updated(),

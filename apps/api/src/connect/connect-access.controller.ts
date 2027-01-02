@@ -6,13 +6,17 @@ import {
   ConnectExceptionEnd,
   ConnectExceptionQuery,
   ConnectExceptionSave,
+  ConnectInvite,
   ConnectParentQuery,
+  ParentAutoUpdate,
 } from '@madp/contracts';
 import type { Request } from 'express';
 import { AuditService } from '../audit/audit.service.js';
 import type { Principal } from '../auth/auth.types.js';
 import { CurrentPrincipal, RequirePermissions } from '../auth/decorators.js';
 import { ZodPipe } from '../common/zod.pipe.js';
+import { hasOn } from '../auth/access.js';
+import { ConnectParentInvites } from './connect-parents.service.js';
 import { ConnectAccessControl, pack } from './connect-access.service.js';
 
 const Discard = z.object({ version: z.number().int().min(0) });
@@ -28,6 +32,7 @@ export const problemOf = (panels: Record<string, string | null>) => {
 export class ConnectAccessController {
   constructor(
     private readonly control: ConnectAccessControl,
+    private readonly invites: ConnectParentInvites,
     private readonly audit: AuditService,
   ) {}
   private log(req: Request, action: string, extra: Partial<Parameters<AuditService['record']>[0]> = {}) {
@@ -141,6 +146,37 @@ export class ConnectAccessController {
     const r = await this.control.parents(q);
     await this.log(req, 'parents', { metadata: { state: q.state ?? null, page: q.page } });
     return r;
+  }
+
+  /** Teens whose parent has not answered about SampConnect yet, and the automation per panel. */
+  @RequirePermissions('connect.read')
+  @Get('invites')
+  async inviteList(@CurrentPrincipal() p: Principal, @Req() req: Request) {
+    const r = await this.invites.view(hasOn(p, 'all', ['panellists.pii.read']));
+    await this.log(req, 'invites', { metadata: { rows: r.items.length, pii: r.namesShown } });
+    return r;
+  }
+
+  @RequirePermissions('connect.manage')
+  @Post('invites')
+  @HttpCode(200)
+  invite(
+    @Body(new ZodPipe(ConnectInvite)) b: ConnectInvite,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    return this.invites.ask(b, { id: p.id, ip: req.ip ?? null });
+  }
+
+  /** Whether MADP has the panel ask the parents of new teens by itself. */
+  @RequirePermissions('connect.manage')
+  @Put('invites/auto')
+  auto(
+    @Body(new ZodPipe(ParentAutoUpdate)) b: ParentAutoUpdate,
+    @CurrentPrincipal() p: Principal,
+    @Req() req: Request,
+  ) {
+    return this.invites.setAuto(b, { id: p.id, ip: req.ip ?? null });
   }
 
   @RequirePermissions('connect.read')

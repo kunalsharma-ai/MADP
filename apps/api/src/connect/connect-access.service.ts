@@ -389,6 +389,7 @@ export class ConnectAccessControl {
           askedAt: a.askedAt,
           yes: a.guardianConsentAt,
           no: a.guardianDeclinedAt,
+          join: a.parentJoinAt,
         })
         .from(a)
         .where(and(asked, q.state ? sql`${state} = ${q.state}` : undefined))
@@ -411,6 +412,7 @@ export class ConnectAccessControl {
         state: r.state,
         askedAt: r.askedAt?.toISOString() ?? null,
         answeredAt: (r.state === 'no' ? r.no : r.state === 'yes' ? r.yes : null)?.toISOString() ?? null,
+        joinAt: r.join?.toISOString() ?? null,
       })),
     };
   }

@@ -2,7 +2,12 @@ import { panelName, panelShort } from '@/lib/panel-names';
 import { getPanels } from '@/lib/panels';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { type AudienceCategory, type OverlapResponse, type PanelCode, type SessionUser } from '@madp/contracts';
+import {
+  type AudienceCategory,
+  type OverlapResponse,
+  type PanelCode,
+  type SessionUser,
+} from '@madp/contracts';
 import { getSegments } from '@/lib/segments';
 import { api } from '@/lib/api';
 import { parentsSummary } from '@/lib/parents';
@@ -133,7 +138,7 @@ export default async function Dashboard() {
               <span>
                 <Greeting name={me.displayName} />
               </span>
-              <ScreenInfo />
+              <ScreenInfo what="Your executive dashboard: every unique person, and how they spread over panels and segments." />
             </h1>
             <p className="mt-2 max-w-2xl text-[15px] text-fg-2">
               Your executive dashboard. Unique people are counted once across all panels. Panel and segment
@@ -150,7 +155,13 @@ export default async function Dashboard() {
                 from="var(--v1)"
                 to="var(--v2)"
               />
-              <QuickLink href="/reports" Icon={FileSpreadsheet} label="Reports" from="var(--v3)" to="#f43f5e" />
+              <QuickLink
+                href="/reports"
+                Icon={FileSpreadsheet}
+                label="Reports"
+                from="var(--v3)"
+                to="#f43f5e"
+              />
               <QuickLink
                 href="/question-bank"
                 Icon={ListChecks}
@@ -306,7 +317,8 @@ export default async function Dashboard() {
         <CardHeader title="By panel" hint="Unique people per panel, and each panel's share of everyone" />
         <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
           {panelCells.map(({ panel, i, cell, conn }) => {
-            const [from, to] = PANEL_TONES[panel.code] ?? (['var(--v2-soft)', 'var(--v2-ink)'] as [string, string]);
+            const [from, to] =
+              PANEL_TONES[panel.code] ?? (['var(--v2-soft)', 'var(--v2-ink)'] as [string, string]);
             const v = cell?.value ?? 0;
             return (
               <TiltCard

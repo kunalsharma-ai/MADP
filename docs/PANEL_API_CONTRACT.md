@@ -209,6 +209,11 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.26.0** (2027-01-02): additive. `admin.connect.guardian_asks`: `POST /connect/guardian-mails` asks the parents of
+  given teens about SampConnect from MADP, at most three times and a week apart; the panel sends the e-mail and keeps the
+  link, MADP only learns what became of each. The page behind it also offers the parents SampConnect of their own, a
+  separate and optional choice: `GET /connect/members` carries it as `parentJoinAt`. A parent who has just filled in the
+  panel's consent form is led to the same page without an e-mail.
 - **1.25.0** (2027-01-02): additive, in `admin.teens.parents`. Each row also carries `surveys` (`{answer: yes|no, at}` or
   null): what the parent chose on the consent page when asked whether they want surveys of their own. It is a separate,
   optional question with nothing chosen beforehand, and the teen's permission never depends on it. MADP keeps the newest

@@ -484,6 +484,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Single members: always on or always off for people you name, alone or as a group. It works at once.',
       'Country check shows who opened SampConnect from another country than their profile says. It closes nobody.',
       'Teens are off and see nothing of SampConnect. To open it for them, switch Teens on under “Panels & member types”, or add a rule that names Teens and a country. Before it goes live you confirm a warning, and each teen needs a parent’s yes. “Teens & parents” shows who still waits, who said yes and who said no.',
+      'Parents who gave their permission before SampConnect was there: on “Teens & parents” tick them or filter by panel and country, press “Check who can be asked”, read the mail, then send. New parents see the same question right after the consent form, and the automation there can remind those who left it open. It is off until you switch it on.',
     ],
   },
   '/benefits': {

@@ -1,5 +1,6 @@
 'use client';
 
+import { FEATURE_HELP } from '@/lib/feature-help';
 import { createContext, useContext, useState, useTransition, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
@@ -18,7 +19,7 @@ import { CountryPicks, type CountryOption } from './country-picks';
 import { parentsHref, type ParentFilter } from './parents-href';
 
 /** The ticked parents, shared by the table and the card that asks them. */
-const Picks = createContext<{ ids: string[]; set: (f: (v: string[]) => string[]) => void }>({
+export const Picks = createContext<{ ids: string[]; set: (f: (v: string[]) => string[]) => void }>({
   ids: [],
   set: () => {},
 });
@@ -40,7 +41,13 @@ export function TickParent({ id, name }: { id: string; name: string }) {
   );
 }
 /** `all`: the rows of the table, in order. Ticks those on screen that can still be asked. */
-export function TickAllParents({ all }: { all: { id: string; open: boolean }[] }) {
+export function TickAllParents({
+  all,
+  table = 'parents',
+}: {
+  all: { id: string; open: boolean }[];
+  table?: string;
+}) {
   const { ids, set } = useContext(Picks);
   return (
     <input
@@ -52,7 +59,7 @@ export function TickAllParents({ all }: { all: { id: string; open: boolean }[] }
       onChange={(e) =>
         set(() =>
           e.target.checked
-            ? onScreen('parents', all)
+            ? onScreen(table, all)
                 .filter((x) => x.open)
                 .map((x) => x.id)
             : [],
@@ -141,6 +148,7 @@ export function AskParents({
     <Card>
       <CardHeader
         title="Invite parents to say yes to surveys"
+        info={FEATURE_HELP.parentInvite}
         hint={`Tick parents in the list, or use its filters. Only those who have not answered get the mail, at most ${PARENT_MAX_ASKS} times, ${PARENT_ASK_GAP_DAYS} days apart. After their yes they can also open a free account.`}
       />
       <div className="grid gap-3 px-5 py-4">

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.25.0",
+    "version": "1.26.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -268,6 +268,10 @@
     {
       "name": "admin.connect",
       "description": "Connect in the member dashboards. The panel shows one Connect entry in its dashboards and opens SampConnect for the signed-in member, without another sign-up. MADP sets the switch, the address, the launch key, the segments and the notice, and reads which members saw the notice, opted out, or have a parent’s yes."
+    },
+    {
+      "name": "admin.connect.guardian_asks",
+      "description": "Ask parents about SampConnect. The team asks the parents of teens for their yes to SampConnect from MADP, without waiting for the teen’s button, and offers the parents SampConnect of their own. The panel sends the e-mail and keeps the link, so nobody can answer for a parent. At most three e-mails, a week apart."
     },
     {
       "name": "admin.question_bank.option",
@@ -20126,7 +20130,7 @@
     "/api/v1/admin/connect/members": {
       "get": {
         "operationId": "admin.connectMembers.get",
-        "summary": "Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, askedAt (since 1.23.0: when a teen last had their parent asked), guardianConsentAt, guardianDeclinedAt, changedAt}]}. since gives those changed at or after that moment. No names or contact details",
+        "summary": "Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, askedAt (since 1.23.0: when a teen last had their parent asked), guardianConsentAt, guardianDeclinedAt, parentJoinAt (since 1.26.0: when the parent chose SampConnect for themselves on the same page), changedAt}]}. since gives those changed at or after that moment. No names or contact details",
         "tags": [
           "admin.connect"
         ],
@@ -20208,6 +20212,98 @@
                           }
                         }
                       ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/connect/guardian-mails": {
+      "post": {
+        "operationId": "admin.connectGuardianMails.post",
+        "summary": "Ask the parents of these teens: body {members (1 to 50 member ids), dryRun, reason (needed to send)}. The panel sends its own e-mail, one per teen, to the parent whose permission for the teen is active: never the address or the link to MADP. Answers {dryRun, items [{id, result}], sample {subject, html} (dryRun only: the e-mail with made-up names and no link)}. result: ready (dryRun), sent, failed (the mail service refused; not counted), yes or no (the parent answered; never asked again), wait (asked in the last 7 days, by the teen or the team), limit (3 e-mails from the team), no_parent, no_permission (no active permission for the panel), closed (SampConnect is not open to this teen, or settings.guardianMails is off), unknown (no teen of this panel)",
+        "tags": [
+          "admin.connect.guardian_asks"
+        ],
+        "x-madp-capability": "admin.connect.guardian_asks",
+        "x-madp-writes": true,
+        "x-madp-personal-data": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
                     }
                   }
                 }

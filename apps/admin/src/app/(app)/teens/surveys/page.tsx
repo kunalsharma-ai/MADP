@@ -1,3 +1,4 @@
+import { FEATURE_HELP } from '@/lib/feature-help';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { SessionUser, TeenSurveyRow, TeenSurveyStatus, TeensView } from '@madp/contracts';
@@ -76,6 +77,7 @@ export default async function TeenSurveysPage({
         <FamilyStatus panels={data.panels} />
         <Card>
           <CardHeader
+            info={FEATURE_HELP.teenSurveys}
             title={`Surveys for teens · ${fmt(reviews.items.length)}`}
             hint="Read each survey in Supply360 before you approve it. Surveys about health are never for teens."
           />

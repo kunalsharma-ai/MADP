@@ -1522,6 +1522,7 @@ describe('Connect, run from MADP', () => {
         state: 'yes',
         askedAt: null,
         answeredAt: at,
+        joinAt: null,
       });
       const only = (await call('get', '/access/parents?state=waiting').expect(200)).body;
       expect(only.items.map((x: { memberId: string }) => x.memberId)).toEqual(['demo-w']);
