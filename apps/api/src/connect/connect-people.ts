@@ -182,7 +182,7 @@ export async function readPeople(
   const { rows } = await database.db.execute<Row>(sql`
     with p as (
       select m.id from master_person m
-      where m.data_mode = ${scope.dataMode} ${typeof after === 'string' ? sql`and m.id > ${after}::uuid` : sql``}
+      where m.data_mode = ${scope.dataMode} and m.status <> 'guardian' ${typeof after === 'string' ? sql`and m.id > ${after}::uuid` : sql``}
         ${only ? sql`and m.id in (${sql.join(only.length ? only.map((i) => sql`${i}::uuid`) : [sql`null`], sql`, `)})` : sql``}
         and exists (select 1 from source_identity s where s.master_person_id = m.id)
       order by m.id limit ${limit}
@@ -265,7 +265,7 @@ export async function readPopulation(
     >;
     const { rows } = await database.db.execute<Lean & Record<string, unknown>>(sql`
       with p as (
-        select m.id from master_person m where m.data_mode = ${dataMode} and m.id > ${after}::uuid
+        select m.id from master_person m where m.data_mode = ${dataMode} and m.status <> 'guardian' and m.id > ${after}::uuid
           and exists (select 1 from source_identity s where s.master_person_id = m.id)
         order by m.id limit 2000)
       select ${WHEN}, s.master_person_id as "personId", s.panel, s.source_active as active, s.date_of_birth_enc as dob,

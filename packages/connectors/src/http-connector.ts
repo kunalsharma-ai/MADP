@@ -609,6 +609,8 @@ export const PANEL_ADMIN_ROUTES = {
     adm('teenRegistrationAction', { id, action }),
   // the guardian's e-mail typed wrong by the teen (contract 1.14.0, admin.teens.guardian_address)
   teenGuardianEmail: (id: string) => adm('teenGuardianEmail', { id }),
+  // the parents of teens with an active permission (contract 1.24.0, admin.teens.parents)
+  teenParents: adm('teenParents'),
   // partner surveys with a personal link per member (contract 1.15.0, admin.partner_surveys)
   partnerSurveys: adm('partnerSurveys'),
   // "please complete your profile" pop-up (contract 1.16.0, admin.profile_prompt)

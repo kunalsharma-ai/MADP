@@ -65,7 +65,7 @@ export class NewMembersController {
         from panel_membership pm
         join source_identity si on si.id = pm.source_identity_id`;
       const where = sql`
-        where pm.data_mode = ${mode} and pm.panel = ${panel} and pm.status <> 'deleted'
+        where pm.data_mode = ${mode} and pm.panel = ${panel} and pm.status not in ('deleted', 'guardian')
           and pm.created_at > ${since.toISOString()}
           and coalesce(si.source_created_at, pm.created_at) > now() - ${RECENT_SIGNUP}${noTeens}`;
       const [total, bySeg, items] = await Promise.all([

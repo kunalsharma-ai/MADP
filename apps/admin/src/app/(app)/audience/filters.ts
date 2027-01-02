@@ -1,10 +1,14 @@
 import {
   AGE_BANDS,
   AUDIENCE_GENDERS,
+  DEVICE_KINDS,
+  DEVICE_SYSTEMS,
   HealthAccessPurpose,
   type AgeBand,
   type AudienceGender,
   type CountsRequest,
+  type DeviceKind,
+  type DeviceOs,
 } from '@madp/contracts';
 
 /** Shared by the page (reading the address) and the explorer (writing it back), so a link opens the same search. */
@@ -37,6 +41,10 @@ export function readFilters(sp: SP, panelCodes: string[], segmentKeys: string[])
     genders: arr(sp.gender).filter((g): g is AudienceGender =>
       (AUDIENCE_GENDERS as readonly string[]).includes(g),
     ),
+    devices: arr(sp.device).filter((d): d is DeviceKind => (DEVICE_KINDS as readonly string[]).includes(d)),
+    operatingSystems: arr(sp.os).filter((o): o is DeviceOs =>
+      (DEVICE_SYSTEMS as readonly string[]).includes(o),
+    ),
     verifiedEmailOnly: sp.verified === '1',
     attributes: attrKey && values.length ? [{ key: attrKey, values }] : [],
     purpose,
@@ -51,6 +59,8 @@ export function clean(f: CountsRequest): CountsRequest {
   if (f.countries?.length) out.countries = f.countries;
   if (f.ageBands?.length) out.ageBands = f.ageBands;
   if (f.genders?.length) out.genders = f.genders;
+  if (f.devices?.length) out.devices = f.devices;
+  if (f.operatingSystems?.length) out.operatingSystems = f.operatingSystems;
   if (f.verifiedEmailOnly) out.verifiedEmailOnly = true;
   if (f.attributes?.length) out.attributes = f.attributes;
   if (f.purpose && f.attributes?.length) out.purpose = f.purpose;
@@ -64,6 +74,8 @@ export function toQuery(f: CountsRequest): string {
   for (const c of f.countries ?? []) q.append('country', c);
   for (const a of f.ageBands ?? []) q.append('age', a);
   for (const g of f.genders ?? []) q.append('gender', g);
+  for (const d of f.devices ?? []) q.append('device', d);
+  for (const o of f.operatingSystems ?? []) q.append('os', o);
   if (f.verifiedEmailOnly) q.set('verified', '1');
   const a = f.attributes?.[0];
   if (a) {

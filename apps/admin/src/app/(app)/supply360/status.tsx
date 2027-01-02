@@ -1,4 +1,10 @@
-import { SURVEY_MEMBER_STATUSES, type ProjectState, type SurveyMemberStatus } from '@madp/contracts';
+import {
+  SURVEY_AUDIENCE_LABELS,
+  SURVEY_MEMBER_STATUSES,
+  type ProjectState,
+  type Supply360Project,
+  type SurveyMemberStatus,
+} from '@madp/contracts';
 import { Badge, fmt } from '@/components/ui';
 
 type Tone = 'teal' | 'warn' | 'danger' | 'neutral';
@@ -30,9 +36,14 @@ const REASONS: Record<string, string> = {
   not_chosen: 'Kept back by an old project setting',
   points_over_limit: 'Points at or above the brand’s second-admin limit',
   opted_out: 'Opted out of e-mails',
-  no_consent: 'Has not accepted the terms',
+  no_consent: 'Has not accepted the terms, or the parent has not said yes to surveys',
   no_email: 'No usable e-mail address',
-  minor_excluded: 'Teens are never invited',
+  minor_excluded: 'A teen in a project for adults',
+  parent_not_listed: 'No teen of this parent is on the panel any more',
+  teen_permission_missing: 'The parent’s permission is not active',
+  teen_age: 'Not 13 to 17 years old',
+  teen_survey_rejected: 'You rejected this survey for teens',
+  points_needed: 'Supply360 set no points, and a teen’s dashboard card needs them',
   membership_not_active: 'Account is not active',
   bounced_or_complained: 'Earlier mail bounced or was reported',
   frequency_cap_week: 'Weekly mail limit reached',
@@ -73,6 +84,26 @@ export const projectHref = (p: { clientId: string; projectRef: string }) =>
 export function StateBadge({ state }: { state: ProjectState }) {
   if (state === 'open') return null;
   return <Badge tone={state === 'hold' ? 'warn' : 'neutral'}>{state === 'hold' ? 'On hold' : 'Closed'}</Badge>;
+}
+
+/** Parents or teens, and whether a survey for teens still waits for an admin. Adults need no badge. */
+export function AudienceBadges({ project }: { project: Pick<Supply360Project, 'audiences' | 'teenApproval'> }) {
+  const family = project.audiences.filter((a) => a !== 'adults');
+  if (!family.length) return null;
+  return (
+    <>
+      {family.map((a) => (
+        <Badge key={a} tone="accent">
+          {SURVEY_AUDIENCE_LABELS[a]}
+        </Badge>
+      ))}
+      {family.includes('teens') && project.teenApproval !== 'approved' ? (
+        <Badge tone={project.teenApproval === 'rejected' ? 'danger' : 'warn'}>
+          {project.teenApproval === 'rejected' ? 'Rejected for teens' : 'Needs your approval'}
+        </Badge>
+      ) : null}
+    </>
+  );
 }
 
 export function StatusCounts({ counts }: { counts: Record<SurveyMemberStatus, number> }) {

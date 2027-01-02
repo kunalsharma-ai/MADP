@@ -202,6 +202,20 @@ export const NAV: NavGroup[] = [
       },
       { href: '/teens', label: 'Teen Panel', icon: 'Sprout', permission: 'teen.read', brandScoped: true },
       {
+        href: '/parents',
+        label: 'Parents',
+        icon: 'HeartHandshake',
+        permission: 'teen.read',
+        brandScoped: true,
+      },
+      {
+        href: '/teens/surveys',
+        label: 'Teens & surveys',
+        icon: 'ClipboardCheck',
+        permission: 'teen.read',
+        brandScoped: true,
+      },
+      {
         href: '/teens/registrations',
         label: 'Teen registrations',
         icon: 'UserRoundCheck',

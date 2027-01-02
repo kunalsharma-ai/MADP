@@ -7,6 +7,9 @@ import { toast } from 'sonner';
 import {
   AGE_BANDS,
   AUDIENCE_GENDERS,
+  DEVICE_KINDS,
+  DEVICE_LABELS,
+  DEVICE_SYSTEMS,
   HEALTH_ACCESS_PURPOSE_LABELS,
   HealthAccessPurpose,
   type AgeBand,
@@ -14,6 +17,8 @@ import {
   type AudienceGender,
   type CountCell,
   type CountsRequest,
+  type DeviceKind,
+  type DeviceOs,
   type PanelCode,
   type PanelInfo,
   type SavedAudienceInfo,
@@ -68,6 +73,8 @@ export interface TemplateOption {
 }
 
 const RECENT_KEY = 'madp.audience.recent';
+const deviceLabel = (k: string) => DEVICE_LABELS[k as DeviceKind] ?? k;
+const systemLabel = (k: string) => (k === 'unknown' ? DEVICE_LABELS.unknown : k);
 const nf = new Intl.NumberFormat('en-IN');
 
 const toggle = <T,>(list: T[] | undefined, v: T) =>
@@ -158,6 +165,8 @@ export function AudienceExplorer({
       x.countries?.map((c) => countryName(c)).join(', '),
       x.ageBands?.map((a) => AGE_LABEL[a]).join(', '),
       x.genders?.map((g) => GENDER_LABEL[g]).join(', '),
+      x.devices?.map((d) => DEVICE_LABELS[d]).join(', '),
+      x.operatingSystems?.join(', '),
       x.verifiedEmailOnly ? 'Verified e-mail' : '',
       x.attributes?.[0] ? `${x.attributes[0].key}: ${x.attributes[0].values.join(', ')}` : '',
     ].filter(Boolean);
@@ -234,6 +243,16 @@ export function AudienceExplorer({
       label: GENDER_LABEL[k],
       remove: () => set({ genders: toggle(f.genders, k) }),
     })),
+    ...(f.devices ?? []).map((k) => ({
+      key: `d-${k}`,
+      label: DEVICE_LABELS[k],
+      remove: () => set({ devices: toggle(f.devices, k) }),
+    })),
+    ...(f.operatingSystems ?? []).map((k) => ({
+      key: `o-${k}`,
+      label: k,
+      remove: () => set({ operatingSystems: toggle(f.operatingSystems, k) }),
+    })),
     ...(f.verifiedEmailOnly
       ? [{ key: 'v', label: 'Verified e-mail', remove: () => set({ verifiedEmailOnly: false }) }]
       : []),
@@ -261,6 +280,8 @@ export function AudienceExplorer({
       name: GENDER_LABEL[x.key as AudienceGender] ?? x.key,
       people: x.value,
     })),
+    ...(c.byDevice ?? []).map((x) => ({ group: 'Device', name: deviceLabel(x.key), people: x.value })),
+    ...(c.bySystem ?? []).map((x) => ({ group: 'Operating system', name: systemLabel(x.key), people: x.value })),
     ...c.byCountry.map((x) => ({ group: 'Country', name: countryName(x.key), people: x.value })),
   ];
 
@@ -434,6 +455,28 @@ export function AudienceExplorer({
                 </Pill>
               ))}
             </Group>
+            <Group title="Device">
+              {DEVICE_KINDS.map((d) => (
+                <Pill
+                  key={d}
+                  on={!!f.devices?.includes(d)}
+                  onClick={() => set({ devices: toggle(f.devices, d) })}
+                >
+                  {DEVICE_LABELS[d]}
+                </Pill>
+              ))}
+            </Group>
+            <Group title="Operating system">
+              {DEVICE_SYSTEMS.map((o) => (
+                <Pill
+                  key={o}
+                  on={!!f.operatingSystems?.includes(o)}
+                  onClick={() => set({ operatingSystems: toggle(f.operatingSystems, o) })}
+                >
+                  {o}
+                </Pill>
+              ))}
+            </Group>
             <Group title="Contact">
               <Pill
                 on={!!f.verifiedEmailOnly}
@@ -494,6 +537,26 @@ export function AudienceExplorer({
               rows={c.byGender ?? []}
               active={f.genders ?? []}
               onPick={(k) => set({ genders: toggle(f.genders, k as AudienceGender) })}
+            />
+          </Panel>
+          <Panel title="By device" hint="What people last used. Known after their next visit to the panel">
+            <Bars
+              rows={c.byDevice ?? []}
+              label={deviceLabel}
+              color={(_, i) => TINTS[(i + 2) % TINTS.length]!}
+              active={f.devices ?? []}
+              onPick={(k) => k !== 'unknown' && set({ devices: toggle(f.devices, k as DeviceKind) })}
+            />
+          </Panel>
+          <Panel title="By operating system">
+            <Bars
+              rows={c.bySystem ?? []}
+              label={systemLabel}
+              color={(_, i) => TINTS[(i + 4) % TINTS.length]!}
+              active={f.operatingSystems ?? []}
+              onPick={(k) =>
+                k !== 'unknown' && set({ operatingSystems: toggle(f.operatingSystems, k as DeviceOs) })
+              }
             />
           </Panel>
           <Panel

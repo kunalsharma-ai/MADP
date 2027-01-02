@@ -11,7 +11,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { tokenExpiry } from './token-expiry.js';
-import { and, count, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, count, desc, eq, lt, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PANELS, PanelCode, isBuiltInPanel } from '@madp/contracts';
 import { PanelDirectory } from '../panels/panel-directory.js';
@@ -439,11 +439,23 @@ export class ConnectorsController {
         db
           .select({ n: count() })
           .from(sourceIdentities)
-          .where(and(eq(sourceIdentities.dataMode, scope.dataMode), eq(sourceIdentities.panel, scope.panel))),
+          .where(
+            and(
+              eq(sourceIdentities.dataMode, scope.dataMode),
+              eq(sourceIdentities.panel, scope.panel),
+              ne(sourceIdentities.sourceCategory, 'guardian'),
+            ),
+          ),
         db
           .select({ n: count() })
           .from(panelMemberships)
-          .where(and(eq(panelMemberships.dataMode, scope.dataMode), eq(panelMemberships.panel, scope.panel))),
+          .where(
+            and(
+              eq(panelMemberships.dataMode, scope.dataMode),
+              eq(panelMemberships.panel, scope.panel),
+              ne(panelMemberships.status, 'guardian'),
+            ),
+          ),
         db
           .select({ n: count() })
           .from(deadLetters)

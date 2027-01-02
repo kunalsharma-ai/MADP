@@ -16,7 +16,7 @@ import {
   fmtDate,
 } from '@/components/ui';
 import { ConnectGuide, CreateClient, InviteSetup, RevokeClient, type Supply360Setup } from './supply360-forms';
-import { StatusCounts, projectHref, projectLabel, StateBadge } from './status';
+import { AudienceBadges, StatusCounts, projectHref, projectLabel, StateBadge } from './status';
 import { DownloadMenu } from '@/components/files';
 
 export const metadata: Metadata = { title: 'Supply360 console' };
@@ -83,6 +83,7 @@ export default async function Supply360Page() {
                     {p.clientName}
                     {p.dataMode === 'demo' ? <Badge tone="demo">DEMO</Badge> : null}
                     <StateBadge state={p.state} />
+                    <AudienceBadges project={p} />
                   </div>
                 </td>
                 <td className="px-5 py-3">

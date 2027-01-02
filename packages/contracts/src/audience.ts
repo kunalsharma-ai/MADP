@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DeviceKind, DeviceOs } from './devices.js';
 import { AudienceCategory, PanelCode } from './panels.js';
 
 /** Every count MADP returns says whether it came from DEMO fixtures or live, authorised source data. */
@@ -31,6 +32,9 @@ export const CountsRequest = z.object({
   verifiedEmailOnly: z.boolean().optional(),
   ageBands: z.array(AgeBand).max(AGE_BANDS.length).optional(),
   genders: z.array(AudienceGender).max(AUDIENCE_GENDERS.length).optional(),
+  /** The device members last used, and its operating system (Panel API Contract 1.24.0). */
+  devices: z.array(DeviceKind).max(4).optional(),
+  operatingSystems: z.array(DeviceOs).max(7).optional(),
   /** AND across filters, OR within one filter's values. Special-category attributes need health.sensitive.read. */
   attributes: z.array(AttributeFilter).max(10).optional(),
   /** Required when any attribute filter is special-category. */
@@ -60,6 +64,9 @@ export const CountsResponse = z.object({
   /** Unique people per age group and per gender (optional so older callers still parse). */
   byAge: z.array(CountCell).optional(),
   byGender: z.array(CountCell).optional(),
+  /** Unique people per device and per operating system; `unknown` until a member's next visit. */
+  byDevice: z.array(CountCell).optional(),
+  bySystem: z.array(CountCell).optional(),
   minimumCellSize: z.number().int(),
   computedAt: z.string().datetime(),
   /** Oldest successful sync among panels that contributed, so stale counts are visible. */

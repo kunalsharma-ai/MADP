@@ -328,6 +328,9 @@ export function TestSend({ versions, addresses }: { versions: VersionOption[]; a
 const STOP_LABELS: Record<string, string> = {
   membership_not_active: 'membership not active',
   minor_excluded: 'a minor (teens are never e-mailed)',
+  parent_not_listed: 'parent of no teen on the panel',
+  teen_permission_missing: 'no active permission from a parent',
+  teen_age: 'not 13 to 17 years old',
   no_consent: 'no consent on record (marketing mail needs the opt-in)',
   no_email: 'no usable e-mail',
   opted_out: 'opted out',

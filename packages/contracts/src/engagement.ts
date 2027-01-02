@@ -65,6 +65,10 @@ export const SUPPRESSION_REASONS = [
   'already_sent',
   'frequency_cap_week',
   'frequency_cap_month',
+  // parents and teens (2 Jan 2027)
+  'parent_not_listed',
+  'teen_permission_missing',
+  'teen_age',
 ] as const;
 export type SuppressionReason = (typeof SUPPRESSION_REASONS)[number];
 

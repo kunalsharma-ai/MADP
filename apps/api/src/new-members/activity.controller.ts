@@ -55,7 +55,7 @@ export class ActivityController {
                (select array_agg(c.category order by c.category) from category_membership c
                  where c.master_person_id = pm.master_person_id and c.panel = pm.panel) as segments
         from panel_membership pm join source_identity si on si.id = pm.source_identity_id
-        where pm.data_mode = ${mode} and pm.panel = any(${arr(members)}::text[]) and pm.status <> 'deleted'
+        where pm.data_mode = ${mode} and pm.panel = any(${arr(members)}::text[]) and pm.status not in ('deleted', 'guardian')
           and coalesce(si.source_created_at, pm.created_at) > now() - ${LOOKBACK} and ${notHiddenTeen('pm', 'pm.panel')}
         order by at desc limit ${q.limit}`);
       for (const r of signups.rows)

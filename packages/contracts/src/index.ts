@@ -1,4 +1,6 @@
 export * from './panels.js';
+export * from './devices.js';
+export * from './family.js';
 export * from './source.js';
 export * from './connector.js';
 export * from './audience.js';

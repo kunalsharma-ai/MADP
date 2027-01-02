@@ -230,7 +230,7 @@ export class PanellistsController {
   }
 
   private conditions(q: ListQuery, mode: string) {
-    const conds = [sql`mp.data_mode = ${mode}`, sql`mp.status <> 'merged'`];
+    const conds = [sql`mp.data_mode = ${mode}`, sql`mp.status not in ('merged', 'guardian')`];
     if (q.country) {
       const wanted = [q.country.toLowerCase(), ...countryAliases(q.country)];
       conds.push(

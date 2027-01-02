@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DeviceKind, DeviceOs } from './devices.js';
 import { PanelCode } from './panels.js';
 
 /**
@@ -96,6 +97,8 @@ export const SourceRespondent = z.object({
   isDeleted: z.boolean().optional(),
   /** An admin or integration account on the panel (T2O `isStaff`, turn2opinion#21). Never imported as a member. */
   isStaff: z.boolean().optional(),
+  /** The device the member last used; left out when the panel does not know it. */
+  device: z.object({ kind: DeviceKind, os: DeviceOs, at: z.string().datetime().nullable() }).optional(),
   sourceCreatedAt: z.string().datetime().nullable(),
   sourceUpdatedAt: z.string().datetime().nullable(),
   consents: z.array(SourceConsent).default([]),

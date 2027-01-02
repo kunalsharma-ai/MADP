@@ -79,6 +79,9 @@ interface Automation {
 const REASON_LABELS: Record<string, string> = {
   membership_not_active: 'Membership not active',
   minor_excluded: 'Minor (excluded)',
+  parent_not_listed: 'parent of no teen on the panel',
+  teen_permission_missing: 'no active permission from a parent',
+  teen_age: 'not 13 to 17 years old',
   no_consent: 'No consent on record',
   no_email: 'No usable e-mail',
   opted_out: 'Opted out',

@@ -59,8 +59,9 @@ describe('operations table', () => {
 
   it('gives every capability at least one route, except push-only ones and fields', () => {
     for (const c of CAPABILITY_IDS) {
-      // admin.messages.styles is a field on the admin.messages routes
-      if (['webhooks.push', 'special_category', 'admin.messages.styles'].includes(c)) continue;
+      // Fields on existing routes: message styles, a survey card for teens, and a member's device with its filters.
+      const fields = ['admin.messages.styles', 'admin.partner_surveys.teens', 'admin.members.device'];
+      if (['webhooks.push', 'special_category', ...fields].includes(c)) continue;
       expect(
         OPERATIONS.some((o) => o.capability === c),
         c,

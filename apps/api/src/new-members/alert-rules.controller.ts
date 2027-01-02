@@ -67,7 +67,7 @@ export class AlertRulesController {
         : sql``;
       const x = await db.execute<{ n: string }>(sql`
         select count(*) as n from panel_membership pm join source_identity si on si.id = pm.source_identity_id
-        where pm.data_mode = ${mode} and pm.panel = ${panel} and pm.status <> 'deleted'
+        where pm.data_mode = ${mode} and pm.panel = ${panel} and pm.status not in ('deleted', 'guardian')
           and coalesce(si.source_created_at, pm.created_at) > ${since}${seg}${noTeens}`);
       return Number(x.rows[0]?.n ?? 0);
     }

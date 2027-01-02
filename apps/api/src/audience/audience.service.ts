@@ -4,6 +4,8 @@ import type { ApiEnv } from '@madp/config';
 import {
   AGE_BANDS,
   AUDIENCE_GENDERS,
+  DEVICE_KINDS,
+  DEVICE_SYSTEMS,
   countryAliases,
   normaliseCountry,
   TZ_ALIASES,
@@ -15,12 +17,17 @@ import {
   type GeoRequest,
   type GeoResponse,
   type OverlapResponse,
+  type SurveyAudience,
+  TEEN_AGE_MAX,
+  TEEN_AGE_MIN,
 } from '@madp/contracts';
 import { API_ENV } from '../common/tokens.js';
 import { Database } from '../db/database.js';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { attributeDefinitions, sourceQuestionMappings } from '../db/schema.js';
 import { Mongo } from '../mongo/mongo.js';
+import { FieldCrypto } from '../crypto/field-crypto.js';
+import { ageFrom } from '../engagement/gate.js';
 
 /** Age this calendar year from the person's birth year, as one of AGE_BANDS. */
 export const AGE_BAND_SQL = sql.raw(`(case
@@ -95,6 +102,7 @@ export class AudienceService {
     private readonly database: Database,
     private readonly registry: ConnectorRegistry,
     private readonly mongo: Mongo,
+    private readonly crypto: FieldCrypto,
   ) {}
 
   /**
@@ -176,8 +184,46 @@ export class AudienceService {
     return this.registry.all().some((s) => s.dataMode === 'live') ? 'live' : 'demo';
   }
 
-  where(mode: DataMode, f: CountsRequest, personIds: string[] | null = null): SQL {
-    const parts: SQL[] = [sql`pm.data_mode = ${mode}`, sql`pm.status = 'active'`];
+  /**
+   * The memberships of one family audience: parents with an active permission for a teen of 13 to 17, or those teens,
+   * narrowed to the teens' ages. Null for adults, who need no list. Ages come from the encrypted birth dates, so they
+   * are worked out here and not in SQL.
+   */
+  async family(
+    mode: DataMode,
+    audience: SurveyAudience | undefined,
+    ages?: number[],
+    now = new Date(),
+  ): Promise<string[] | null> {
+    if (!audience || audience === 'adults') return null;
+    const { rows } = await this.database.db.execute<{ parent: string; teen: string; dob: string | null }>(sql`
+      select g.panel_membership_id as parent, gt.teen_membership_id as teen, si.date_of_birth_enc as dob
+      from guardian_teen gt join guardian g on g.id = gt.guardian_id
+        join panel_membership tm on tm.id = gt.teen_membership_id join source_identity si on si.id = tm.source_identity_id
+      where g.data_mode = ${mode} and g.active and gt.active and tm.status = 'active'`);
+    const out = new Set<string>();
+    for (const r of rows) {
+      const age = ageFrom(this.crypto.decrypt(r.dob), now);
+      if (age === null || age < TEEN_AGE_MIN || age > TEEN_AGE_MAX || (ages?.length && !ages.includes(age)))
+        continue;
+      out.add(audience === 'parents' ? r.parent : r.teen);
+    }
+    return [...out];
+  }
+
+  /** `memberships`: the family audience from `family()`; parents without an account of their own count there. */
+  where(
+    mode: DataMode,
+    f: CountsRequest,
+    personIds: string[] | null = null,
+    memberships: string[] | null = null,
+  ): SQL {
+    const parts: SQL[] = [
+      sql`pm.data_mode = ${mode}`,
+      memberships
+        ? sql`pm.status in ('active', 'guardian') and pm.id = any(${`{${memberships.join(',')}}`}::uuid[])`
+        : sql`pm.status = 'active'`,
+    ];
     // Passed as one array literal parameter (drizzle would expand a JS array into a value list).
     if (personIds) parts.push(sql`pm.master_person_id = any(${`{${personIds.join(',')}}`}::uuid[])`);
     if (f.panels?.length)
@@ -212,6 +258,13 @@ export class AudienceService {
           sql`, `,
         )})`,
       );
+    const oneOf = (column: SQL, values: readonly string[]) =>
+      sql`${column} in (${sql.join(
+        values.map((v) => sql`${v}`),
+        sql`, `,
+      )})`;
+    if (f.devices?.length) parts.push(oneOf(sql`si.device_kind`, f.devices));
+    if (f.operatingSystems?.length) parts.push(oneOf(sql`si.device_os`, f.operatingSystems));
     if (f.categories?.length) {
       parts.push(sql`exists (select 1 from category_membership cm2 where cm2.master_person_id = pm.master_person_id and cm2.panel = pm.panel
         and cm2.category::text in (${sql.join(
@@ -223,18 +276,21 @@ export class AudienceService {
   }
 
   async counts(
-    f: CountsRequest,
+    f: CountsRequest & { audience?: SurveyAudience; teenAges?: number[] },
     mode: DataMode = this.defaultMode(),
     minimumCellSize = this.env.MIN_CELL_SIZE,
     caller?: CountsCaller,
   ): Promise<CountsResponse> {
     const db = this.database.db;
+    const family = await this.family(mode, f.audience, f.teenAges);
     const attr = await this.resolveAttributes(mode, f.attributes ?? [], caller, f.purpose);
     const ids = attr?.personIds ?? null;
+    if (f.audience === 'teens' && attr?.resolved.some((r) => r.sensitivity === 'special_category'))
+      throw new ForbiddenException('Teens are never counted by health or other special-category answers');
     // Counts narrowed by health or other special-category answers use a larger minimum cell.
     if (attr?.resolved.some((r) => r.sensitivity === 'special_category'))
       minimumCellSize = Math.max(minimumCellSize, this.env.SENSITIVE_MIN_CELL_SIZE);
-    const base = sql`from panel_membership pm join master_person mp on mp.id = pm.master_person_id join source_identity si on si.id = pm.source_identity_id where ${this.where(mode, f, ids)}`;
+    const base = sql`from panel_membership pm join master_person mp on mp.id = pm.master_person_id join source_identity si on si.id = pm.source_identity_id where ${this.where(mode, f, ids, family)}`;
     const catFilter = f.categories?.length
       ? sql`and cm.category::text in (${sql.join(
           f.categories.map((c) => sql`${c}`),
@@ -246,7 +302,8 @@ export class AudienceService {
       await db.execute<{ kind: string; key: string; n: string }>(sql`
         with hit as materialized (
           select pm.master_person_id as person, pm.panel, coalesce(mp.country, 'unknown') as country,
-            ${AGE_BAND_SQL} as age, ${GENDER_SQL} as gender ${base}),
+            ${AGE_BAND_SQL} as age, ${GENDER_SQL} as gender,
+            coalesce(si.device_kind, 'unknown') as device, coalesce(si.device_os, 'unknown') as os ${base}),
         cat as (
           select distinct cm.master_person_id as person, cm.category::text as category
           from category_membership cm join hit on hit.person = cm.master_person_id and hit.panel = cm.panel
@@ -258,7 +315,9 @@ export class AudienceService {
         union all (select 'country', country, count(distinct person) from hit group by 2)
         union all (select 'category', category, count(distinct person) from cat group by 2)
         union all (select 'age', age, count(distinct person) from hit group by 2)
-        union all (select 'gender', gender, count(distinct person) from hit group by 2)`)
+        union all (select 'gender', gender, count(distinct person) from hit group by 2)
+        union all (select 'device', device, count(distinct person) from hit group by 2)
+        union all (select 'os', os, count(distinct person) from hit group by 2)`)
     ).rows;
     const total = (key: string) => Number(rows.find((r) => r.kind === 'total' && r.key === key)?.n ?? 0);
     const part = (kind: string) => rows.filter((r) => r.kind === kind);
@@ -297,6 +356,8 @@ export class AudienceService {
       byCountry: cell(byCountry),
       byAge: cell(byAge),
       byGender: cell(byGender),
+      byDevice: cell(part('device').sort(order([...DEVICE_KINDS, 'unknown']))),
+      bySystem: cell(part('os').sort(order([...DEVICE_SYSTEMS, 'unknown']))),
       minimumCellSize,
       computedAt: new Date().toISOString(),
       freshestSourceSyncAt: iso(sync.rows[0]?.max),

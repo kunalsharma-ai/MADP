@@ -25,7 +25,15 @@ import {
   fmtDate,
   pill,
 } from '@/components/ui';
-import { CARD, STATUS, StateBadge, projectHref, projectLabel, reasonText } from '../../../status';
+import {
+  AudienceBadges,
+  CARD,
+  STATUS,
+  StateBadge,
+  projectHref,
+  projectLabel,
+  reasonText,
+} from '../../../status';
 import { HeldMails } from './survey-card';
 
 export const metadata: Metadata = { title: 'Survey members' };
@@ -99,6 +107,7 @@ export default async function ProjectMembersPage({
         description="Who got this survey and where each member stands. Supply360 decides who gets it and the points; MADP sends the mail and shows the result here."
         actions={
           <>
+            <AudienceBadges project={data.project} />
             <StateBadge state={data.project.state} />
             <DataModeBadge mode={data.project.dataMode} />
             <Link
@@ -126,6 +135,18 @@ export default async function ProjectMembersPage({
           hint="Not sent or bounced"
         />
       </div>
+      {data.project.audiences.includes('teens') ? (
+        <p className="mb-4 rounded-2xl border border-border bg-accent-soft px-4 py-3 text-[13px] text-fg-2">
+          {data.project.teenApproval === 'approved'
+            ? 'For teens: the survey shows on each teen’s own Surveys page, and the mails go to their parents.'
+            : data.project.teenApproval === 'rejected'
+              ? 'This survey was rejected for teens, so nothing is sent.'
+              : 'This survey is for teens and waits for an approval. Nothing is sent before that.'}{' '}
+          <Link className="font-semibold text-accent hover:underline" href="/teens/surveys">
+            Teens &amp; surveys
+          </Link>
+        </p>
+      ) : null}
       <Card className="mb-4">
         <CardHeader
           title="On the panels' Surveys page"
@@ -284,6 +305,11 @@ export default async function ProjectMembersPage({
                     {m.name ?? 'Member'}
                   </Link>
                   <div className="font-mono text-[12px] text-fg-3">{m.email ?? 'no e-mail'}</div>
+                  {m.audience !== 'adults' ? (
+                    <div className="mt-1">
+                      <Badge tone="accent">{m.audience === 'teens' ? 'Teen' : 'Parent'}</Badge>
+                    </div>
+                  ) : null}
                 </td>
                 <td className="px-5 py-3 font-mono text-[13px] font-semibold whitespace-nowrap">
                   {m.code ?? '—'}

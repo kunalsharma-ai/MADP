@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEVICE_KINDS, DeviceOs } from './devices.js';
 import type { PanelCode } from './panels.js';
 
 /**
@@ -64,6 +65,9 @@ export const MemberSearch = z.object({
   gender: z.enum(['Male', 'Female', 'Other']).optional(),
   ageMin: z.coerce.number().int().min(0).max(120).optional(),
   ageMax: z.coerce.number().int().min(0).max(120).optional(),
+  /** The device the member last used, and its operating system (panel build 1.24.0 and later). */
+  device: z.enum([...DEVICE_KINDS, 'unknown']).optional(),
+  os: DeviceOs.optional(),
   /** Column to sort the whole list by. Older panel builds ignore it and keep newest sign-ups first. */
   sort: MemberSortKey.optional(),
   dir: z.enum(['asc', 'desc']).optional(),

@@ -42,6 +42,7 @@ export const DEFAULT_SURVEY_NAME = 'New survey';
 /** The actor MADP names on the panel calls that send cards (no admin involved). */
 const CARD_ACTOR = '00000000-0000-0000-0000-000000000003';
 const CAPABILITY = 'admin.partner_surveys' as const;
+const TEEN_CAPABILITY = 'admin.partner_surveys.teens' as const;
 /** The panel takes at most this many cards in one call. */
 const PER_CALL = 200;
 const PER_RUN = 1000;
@@ -55,6 +56,8 @@ const REFUSALS: Record<string, string> = {
   unknown_member: 'The panel does not know this member',
   member_not_active: "The member's account is not active on the panel",
   bad_link: 'The survey link is not an https address',
+  teen_not_allowed: "The teen's permission from a parent is not active any more",
+  not_a_teen: 'The member is not a teen of 13 to 17 any more',
 };
 
 /** What Supply360's last event means on the panel; null while the member may still take the survey. */
@@ -147,6 +150,7 @@ type PushRow = {
   project_points: number;
   live: boolean;
   audience: string;
+  teen: boolean;
   stopped: boolean;
   event: string;
   holding: boolean;
@@ -540,6 +544,11 @@ export class SurveyCards {
     return { mailsReleased: release.length, mailsDropped: late.length + unheld.length };
   }
 
+  /** Whether the panel can show a survey to a teen. */
+  takesTeens(panel: PanelCode): boolean {
+    return this.panel.offers(panel, CAPABILITY) && this.panel.offers(panel, TEEN_CAPABILITY);
+  }
+
   // --- to the panels ----------------------------------------------------------------------------------------------
 
   /** Sends every changed card to its panel. DEMO members never reach a panel. */
@@ -548,7 +557,10 @@ export class SurveyCards {
     const { rows } = await this.db.execute<PushRow>(sql`
       select c.id, c.rev, c.attempts, c.project_ref, c.panel, id.source_member_id as member, c.link_enc, c.loi_minutes, c.closes_at,
         c.chosen_at is not null as chosen, c.offered_points, c.points, c.decision, c.panel_state, c.pushed_hash, sp.name, sp.minutes, sp.points as project_points,
-        sp.live, sp.audience, coalesce(st.state, 'open') <> 'open' as stopped, ci.status as event, ar.status = 'active' as holding, ar.expires_at as hold_ends
+        sp.live, sp.audience,
+        (coalesce(st.state, 'open') <> 'open' or (ar.audience = 'teens' and (
+          not exists (select 1 from teen_survey_review t where t.client_id = c.client_id and t.project_ref = c.project_ref and t.status = 'approved')
+          or not exists (select 1 from guardian_teen gt where gt.teen_membership_id = c.panel_membership_id and gt.active)))) as stopped, ci.status as event, ar.status = 'active' as holding, ar.expires_at as hold_ends, ar.audience = 'teens' as teen
       from survey_card c
       join survey_project sp on sp.client_id = c.client_id and sp.project_ref = c.project_ref
       left join survey_project_state st on st.client_id = c.client_id and st.project_ref = c.project_ref
@@ -594,6 +606,8 @@ export class SurveyCards {
         points,
         closesAt: until?.toISOString() ?? null,
         status,
+        // The panel gives a teen a card only when MADP says it is meant for one.
+        ...(row.teen ? { teen: true } : {}),
       };
       const hash = createHash('sha256').update(JSON.stringify(item)).digest('hex');
       if (hash === row.pushed_hash) {
@@ -610,6 +624,7 @@ export class SurveyCards {
         let answers = new Map<string, { ok: boolean; status?: string; reason?: string }>();
         let failure: string | null = null;
         if (!this.panel.offers(panel, CAPABILITY)) failure = `${panel.toUpperCase()} needs its new version first, then Check contract on Panel connections`;
+        else if (part.some((p) => p.row.teen) && !this.takesTeens(panel)) failure = `${panel.toUpperCase()} needs its new version first for teens, then Check contract on Panel connections`;
         else
           try {
             const r = await this.panel.call<{ results: { key: string; ok: boolean; status?: string; reason?: string }[] }>(

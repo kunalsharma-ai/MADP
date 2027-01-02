@@ -334,6 +334,26 @@ const DEFS = [
     actions: { view: ['teen.read'], manage: ['segments.manage', 'teen.review'], export: ['export.read'] },
   },
   {
+    key: 'parents',
+    group: 'Panel',
+    label: 'Parents',
+    paths: ['/parents'],
+    scope: 'brand',
+    actions: {
+      view: ['teen.read'],
+      manage: ['communications.approve', 'teen.review'],
+      export: ['export.read'],
+    },
+  },
+  {
+    key: 'teen_surveys',
+    group: 'Panel',
+    label: 'Teens & surveys',
+    paths: ['/teens/surveys'],
+    scope: 'brand',
+    actions: { view: ['teen.read'], manage: ['teen.review'], export: ['export.read'] },
+  },
+  {
     key: 'teen_registrations',
     group: 'Panel',
     label: 'Teen registrations',

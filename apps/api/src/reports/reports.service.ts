@@ -183,7 +183,7 @@ export class ReportsService {
             and coalesce(si.source_created_at, pm.joined_at, pm.created_at) < ${c.toExclusive})::int as new_in_period,
           count(*) filter (where pm.status = 'archived')::int as archived
         from panel_membership pm join source_identity si on si.id = pm.source_identity_id
-        where pm.data_mode = ${c.mode} and pm.panel = ${panel} and pm.status <> 'deleted'
+        where pm.data_mode = ${c.mode} and pm.panel = ${panel} and pm.status not in ('deleted', 'guardian')
         group by 1, 2 order by total desc limit 500`);
       return rows.map((r) => ({
         segmentLabel: segmentLabel(r.segment),
@@ -254,7 +254,7 @@ export class ReportsService {
           count(*) filter (where coalesce(si.quality_score, 100) >= 150)::int as b3,
           count(*) filter (where coalesce(si.quality_score, 100) < ${flagBelow})::int as flagged
         from panel_membership pm join source_identity si on si.id = pm.source_identity_id
-        where pm.data_mode = ${c.mode} and pm.panel = ${panel} and pm.status <> 'deleted'
+        where pm.data_mode = ${c.mode} and pm.panel = ${panel} and pm.status not in ('deleted', 'guardian')
         group by 1, 2 order by members desc limit 500`);
       return rows.map((r) => ({
         segmentLabel: segmentLabel(r.segment),
