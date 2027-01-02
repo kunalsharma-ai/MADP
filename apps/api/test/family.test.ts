@@ -3,9 +3,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import type { Transporter } from 'nodemailer';
-import { FieldCrypto } from '../src/crypto/field-crypto.js';
+import { FieldCrypto, maskEmail } from '../src/crypto/field-crypto.js';
 import { ConnectParentInvites } from '../src/connect/connect-parents.service.js';
 import { Database } from '../src/db/database.js';
+import { SentMails } from '../src/engagement/sent-mails.service.js';
 import { MailSender } from '../src/engagement/mail-sender.js';
 import { FamilyService } from '../src/family/family.service.js';
 import { PanelAdminService } from '../src/panel-admin/panel-admin.service.js';
@@ -874,6 +875,9 @@ describe('surveys for teens', () => {
     await t.app.get(SurveyCards).push();
     expect(items).toHaveLength(h.ids.length);
     expect(items.every((i) => i.teen === true && i.status === 'open')).toBe(true);
+    expect(
+      await q(sql`select 1 from survey_card where project_ref = 's360:teens' and reached_at is not null`),
+    ).toHaveLength(h.ids.length);
   });
 
   it('reminds and reinvites through the parent, counts per teen, and a parent can stop it', async () => {
@@ -997,5 +1001,114 @@ describe('device filters', () => {
     expect(new Set(m.body.members.map((x: { panel: string }) => x.panel))).toEqual(new Set(['t2o']));
     const none = await call('/counts', { devices: ['mobile'], operatingSystems: ['Windows'] }).expect(200);
     expect(none.body.uniquePeople).toBe(0);
+  });
+});
+
+describe('what one member was sent', () => {
+  it('lists MADP mails, panel mails and surveys on every panel, and opens them without links, codes or addresses', async () => {
+    await live();
+    const sentMails = t.app.get(SentMails);
+    const panel = t.app.get(PanelAdminService);
+    const spies = [
+      vi.spyOn(sentMails as unknown as { mode: () => string }, 'mode').mockReturnValue('live'),
+      vi.spyOn(panel, 'offers').mockImplementation(((p: string) => p !== 'mho') as never),
+    ];
+    const id = 'ab'.repeat(12);
+    spies.push(
+      vi.spyOn(panel, 'call').mockImplementation((async (...a: unknown[]) => {
+        const path = a[3] as string;
+        if (path.endsWith('/mails'))
+          return {
+            items: [{ id, subject: 'Confirm your e-mail', ok: true, at: new Date(0).toISOString() }],
+            total: 1,
+            to: 'de***@ex***.invalid',
+          };
+        return {
+          id,
+          subject: 'Confirm your e-mail',
+          ok: true,
+          at: new Date(0).toISOString(),
+          to: null,
+          html: '<p>Hi</p><a href="https://x.invalid/?otp=s3cretTokenValue">Go</a>',
+        };
+      }) as never) as never,
+    );
+    const get = (path: string, who = 'super_admin') => api('get', `/sent-mails${path}`, who);
+    const html =
+      '<p>Hello, your code is 482913. Write to asha.rao@example.invalid or support@turn2opinion.com</p><a href="https://x.invalid/stop?t=abcdefghijklmnop1234">Stop</a><img src="https://x.invalid/o.gif" width="1" height="1"><script>x()</script>';
+    for (const p of PANELS) {
+      const [m] = await q<{ id: string; person: string; parent: string; email: string; source: string }>(sql`
+        select pm.id, pm.master_person_id as person, g.panel_membership_id as parent, gi.email_enc as email, si.source_member_id as source
+        from guardian_teen gt join guardian g on g.id = gt.guardian_id join panel_membership pm on pm.id = gt.teen_membership_id
+        join source_identity si on si.id = pm.source_identity_id join panel_membership gm on gm.id = g.panel_membership_id
+        join source_identity gi on gi.id = gm.source_identity_id where pm.panel = ${p} and gt.active order by pm.id limit 1`);
+      const parentMail = crypto.decrypt(m!.email)!;
+      // An account mail names no person: it is found by the address. One to a look-alike address is not theirs.
+      const put = (to: string, subject: string, person: string | null) =>
+        q(sql`insert into mail_outbox (data_mode, panel, source, master_person_id, to_enc, to_masked, subject, body_html, body_text, status, sent_at)
+          values ('live', ${p}, 'account', ${person}, ${crypto.encrypt(to)}, ${maskEmail(to)}, ${subject}, ${html}, '', 'sent', now()) returning id`);
+      await put(parentMail, `Sent preview ${p}`, null);
+      await put(`${parentMail.slice(0, 2)}someone-else@${parentMail.split('@')[1]}`, 'Look-alike', null);
+      await put(parentMail, `About the teen ${p}`, m!.person);
+
+      // The demo ids are not panel ids, so the panel part needs one that is.
+      await q(
+        sql`update source_identity set source_member_id = ${id.slice(0, 21) + `00${PANELS.indexOf(p)}`} where source_member_id = ${m!.source}`,
+      );
+      const parent = (await get(`?member=${m!.id}&who=parent`).expect(200)).body;
+      const names = parent.mails.map((x: { subject: string }) => x.subject);
+      expect(names).toEqual(expect.arrayContaining([`Sent preview ${p}`, `About the teen ${p}`]));
+      expect(names).not.toContain('Look-alike');
+      expect(parent.missing).toEqual(p === 'mho' ? [{ panel: 'mho', why: 'update' }] : []);
+      expect(names.includes('Confirm your e-mail')).toBe(p !== 'mho');
+      expect(JSON.stringify(parent)).not.toContain(parentMail);
+      const teen = (await get(`?person=${m!.person}`).expect(200)).body;
+      expect(teen.mails.find((x: { subject: string }) => x.subject === `About the teen ${p}`)).toMatchObject({
+        toParent: true,
+        via: 'madp',
+      });
+      expect(teen.mails.map((x: { subject: string }) => x.subject)).not.toContain(`Sent preview ${p}`);
+
+      const key = parent.mails.find((x: { subject: string }) => x.subject === `Sent preview ${p}`).key;
+      const one = (await get(`/open?key=${key}`).expect(200)).body;
+      expect(one.html).toContain('support@turn2opinion.com');
+      for (const gone of ['482913', 'asha.rao@example.invalid', 'abcdefghijklmnop1234', 'o.gif', '<script'])
+        expect(one.html).not.toContain(gone);
+      if (p !== 'mho') {
+        const theirs = parent.mails.find((x: { via: string }) => x.via === 'panel');
+        const opened = (await get(`/open?key=${theirs.key}`).expect(200)).body;
+        expect(opened.html).toBe('<p>Hi</p><a href="#">Go</a>');
+      }
+      // Teens need teen access, a health panel's mails health access.
+      await get(`?member=${m!.id}`, 'analyst').expect(403);
+      await q(
+        sql`update source_identity set source_member_id = ${m!.source} where source_member_id = ${id.slice(0, 21) + `00${PANELS.indexOf(p)}`}`,
+      );
+    }
+
+    const [card] = await q<{ m: string; project: string; id: string }>(
+      sql`select c.panel_membership_id as m, c.project_ref as project, c.id from survey_card c where c.invitation_id is not null limit 1`,
+    );
+    const survey = async () =>
+      (await get(`?member=${card!.m}`).expect(200)).body.surveys.find(
+        (x: { project: string }) => x.project === card!.project,
+      );
+    const set = (state: string | null, error: string | null, next: boolean) =>
+      q(
+        sql`update survey_card set panel_state = ${state}, push_error = ${error}, next_push_at = ${next ? sql`now()` : sql`null`} where id = ${card!.id}`,
+      );
+    await q(sql`update survey_project set live = true where project_ref = ${card!.project}`);
+    await set('open', null, false);
+    expect(await survey()).toMatchObject({ reached: 'yes', state: 'open' });
+    await set(null, null, true);
+    expect(await survey()).toMatchObject({ reached: 'sending' });
+    await set(null, 'The panel refused', true);
+    expect(await survey()).toMatchObject({ reached: 'problem', error: 'The panel refused' });
+
+    await get('').expect(400);
+    await get('/open?key=madp:1').expect(400);
+    await get(`?person=${'0'.repeat(8)}-0000-4000-8000-${'0'.repeat(12)}`).expect(404);
+    for (const s of spies) s.mockRestore();
+    await live(false);
   });
 });

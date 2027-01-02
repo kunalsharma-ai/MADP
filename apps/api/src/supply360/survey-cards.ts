@@ -668,7 +668,9 @@ export class SurveyCards {
   private async settle(done: Outcome[]) {
     if (!done.length) return;
     await this.db.execute(sql`
-      update survey_card c set panel_state = coalesce(x.state, c.panel_state), pushed_hash = coalesce(x.hash, c.pushed_hash),
+      update survey_card c set panel_state = coalesce(x.state, c.panel_state),
+        reached_at = case when x.state is not null and c.panel_state is null then ${this.mail.clock()} else c.reached_at end,
+        pushed_hash = coalesce(x.hash, c.pushed_hash),
         points = case when c.decision is null then coalesce(x.points, c.points) else c.points end, push_error = x.error,
         attempts = case when c.rev = x.rev then x.attempts else c.attempts end,
         next_push_at = case when c.rev = x.rev then x.next else c.next_push_at end

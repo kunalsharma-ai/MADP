@@ -450,6 +450,8 @@ const adm = (resource: string, params?: Record<string, string | number>) => path
 export const PANEL_ADMIN_ROUTES = {
   members: adm('members'),
   member: (id: string) => adm('member', { id }),
+  memberMails: (id: string) => adm('memberMails', { id }),
+  memberMail: (id: string, mailId: string) => adm('memberMail', { id, mailId }),
   memberLedger: (id: string) => adm('memberLedger', { id }),
   memberStatus: (id: string) => adm('memberStatus', { id }),
   memberSegment: (id: string) => adm('memberSegment', { id }),

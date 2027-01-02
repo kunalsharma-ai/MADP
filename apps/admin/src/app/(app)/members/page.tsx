@@ -16,6 +16,7 @@ import {
   fmt,
   input,
 } from '@/components/ui';
+import { SentPreview } from '@/components/sent-preview';
 import { NewMembersStrip } from '@/components/new-members';
 import { TopicInfo } from '@/components/screen-info';
 import { ArchiveCheck } from './archive-check';
@@ -380,6 +381,7 @@ export default async function MembersPage({
                   'Last activity',
                   'Device',
                   'Operating system',
+                  'Mails & surveys',
                 ]}
               >
                 {items.map((m) => (
@@ -502,6 +504,9 @@ export default async function MembersPage({
                     </td>
                     <td className="whitespace-nowrap px-5 py-2.5">
                       {m.device?.os ?? <span className="text-fg-3">—</span>}
+                    </td>
+                    <td className="px-5 py-2.5">
+                      <SentPreview target={{ member: m.id, panel: brand }} name={m.name} />
                     </td>
                   </tr>
                 ))}

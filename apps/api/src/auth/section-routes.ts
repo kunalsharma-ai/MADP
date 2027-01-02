@@ -701,6 +701,8 @@ export const SECTION_ROUTES: Record<string, RouteRule> = {
   'GET /special-events/console': '*',
   'PUT /special-events/settings': 'special_events:manage',
   'POST /special-events/sync': 'special_events:manage',
+  'GET /sent-mails': 'panellists:view sending:view',
+  'GET /sent-mails/open': 'panellists:view sending:view',
   'GET /supply360-projects': 'supply360:view',
   'GET /supply360-projects/members': 'supply360:view',
   'POST /supply360-projects/release': 'supply360:manage',

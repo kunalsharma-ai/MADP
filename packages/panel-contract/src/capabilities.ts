@@ -406,6 +406,13 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  'admin.members.outbox': {
+    title: 'Show the e-mails the panel sent to a member',
+    purpose:
+      'An admin opens what one member, or a teen’s parent, got from the panel itself: confirmations, consent requests, ticket answers. The panel keeps each e-mail without its links and codes, for 180 days; after that only the line with subject and time stays.',
+    surface: 'admin',
+    personal: true,
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -449,6 +456,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.event_themes',
   'admin.connect',
   'admin.connect.guardian_asks',
+  'admin.members.outbox',
   'admin.teens.parents',
   'admin.partner_surveys.teens',
   'admin.members.device',

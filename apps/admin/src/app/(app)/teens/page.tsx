@@ -16,6 +16,7 @@ import {
   pill,
   Pager,
 } from '@/components/ui';
+import { SentPreview } from '@/components/sent-preview';
 import { wholeList } from '@/lib/paging';
 import { ReasonAction } from '@/components/reason-action';
 import { Columns3D, Donut3D } from '@/components/dashboard/charts-kit';
@@ -86,7 +87,7 @@ export default async function TeensPage({
         ))}
       </nav>
       <ParentsStrip />
-      {await withPanel(async () => {
+      {await withPanel(async (brand) => {
         const r = await api<{
           total: number;
           due: number;
@@ -195,7 +196,16 @@ export default async function TeensPage({
                   name="teens"
                   total={list.total}
                   graphs="none"
-                  head={['Teen', 'Age', '18th birthday', 'Adult terms', 'Registration', 'Guardian', '']}
+                  head={[
+                    'Teen',
+                    'Age',
+                    '18th birthday',
+                    'Adult terms',
+                    'Registration',
+                    'Guardian',
+                    'Mails & surveys',
+                    '',
+                  ]}
                 >
                   {list.rows.map((t) => (
                     <tr key={t.id}>
@@ -232,6 +242,9 @@ export default async function TeensPage({
                         {t.registration ? `${t.registration.reference} · ${t.registration.status}` : '—'}
                       </td>
                       <td className="px-5 py-2.5 text-[12px]">{guardianLine(t.guardian)}</td>
+                      <td className="px-5 py-2.5">
+                        <SentPreview target={{ member: t.id, panel: brand }} name={teenName(t.name)} />
+                      </td>
                       <td className="px-5 py-2.5">
                         <div className="flex flex-wrap gap-1">
                           {copy ? null : t.age !== null && t.age >= 18 ? <Graduate id={t.id} /> : null}

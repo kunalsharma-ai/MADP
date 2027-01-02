@@ -1425,6 +1425,8 @@ export const surveyCards = pgTable(
     decisionReason: text('decision_reason'),
     /** The status the panel last confirmed; null when the card was never there. */
     panelState: text('panel_state'),
+    /** When the panel first confirmed the card. Null for cards confirmed before 2 Jan 2027. */
+    reachedAt: timestamp('reached_at', { withTimezone: true }),
     /** What the panel last took, so an unchanged card is not sent again. */
     pushedHash: text('pushed_hash'),
     /** Set while a change waits to go to the panel; `rev` tells a change made during a push. */
@@ -2830,6 +2832,11 @@ export const mailOutbox = pgTable(
     index('mail_outbox_due_idx').on(t.status, t.notBefore),
     index('mail_outbox_panel_idx').on(t.panel, t.status, t.sentAt),
     index('mail_outbox_automation_idx').on(t.automationId, t.status),
+    // every mail of one member (sent-mails.service.ts)
+    index('mail_outbox_person_idx').on(t.masterPersonId, t.createdAt),
+    index('mail_outbox_to_idx')
+      .on(t.panel, t.toMasked, t.createdAt)
+      .where(sql`master_person_id is null`),
   ],
 );
 

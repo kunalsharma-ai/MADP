@@ -71,7 +71,7 @@ export function StopParent({ id }: { id: string }) {
   const [pending, start] = useTransition();
   if (!open)
     return (
-      <button className={btn.ghost} onClick={() => setOpen(true)}>
+      <button className={`${btn.ghost} whitespace-nowrap`} onClick={() => setOpen(true)}>
         Mark as no
       </button>
     );

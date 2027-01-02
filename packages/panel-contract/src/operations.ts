@@ -154,6 +154,23 @@ const ADMIN: Record<string, ResourceSpec> = {
     query: ['full'],
     methods: { GET: 'One member (masked)', PUT: 'Change member fields' },
   },
+  // the e-mails the panel itself sent (since 1.27.0)
+  memberMails: {
+    path: `${A}/members/{id}/mails`,
+    capability: 'admin.members.outbox',
+    query: ['who', 'page'],
+    methods: {
+      GET: 'E-mails the panel sent to this member or, with who=parent, to the parent whose permission for the teen is active, newest first: {items [{id, subject, ok (the mail service took it), at}], total, page, pageSize, to (masked address, null without one)}. Only e-mails sent since the panel runs 1.27.0',
+    },
+  },
+  memberMail: {
+    path: `${A}/members/{id}/mails/{mailId}`,
+    capability: 'admin.members.outbox',
+    query: ['who'],
+    methods: {
+      GET: 'One of them: {id, subject, ok, at, to (masked), html}. The panel takes links, scripts, codes and tokens out before it saves an e-mail. html is null once the content is older than 180 days',
+    },
+  },
   // contact details on the member's request (since 1.9.0)
   memberContact: {
     path: `${A}/members/{id}/contact`,

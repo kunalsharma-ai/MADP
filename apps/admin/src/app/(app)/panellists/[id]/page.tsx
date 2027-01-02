@@ -26,6 +26,7 @@ import {
   fmt,
   fmtDate,
 } from '@/components/ui';
+import { SentPreview } from '@/components/sent-preview';
 import { MaskedValue } from '@/components/masked-value';
 
 export const metadata: Metadata = { title: 'Panellist profile' };
@@ -154,6 +155,7 @@ export default async function PanellistPage({
           .join(', ')}
         actions={
           <>
+            <SentPreview target={{ person: d.person.id }} label="Mails & surveys sent" />
             <DataModeBadge mode={d.dataMode} />
             {!d.access.pii ? (
               <Badge>PII masked</Badge>

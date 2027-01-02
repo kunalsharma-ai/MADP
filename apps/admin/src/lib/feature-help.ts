@@ -4,6 +4,17 @@ import type { TopicHelp } from '@/components/screen-info';
 const help = (title: string, h: Required<TopicHelp>) => ({ title, help: h });
 
 export const FEATURE_HELP = {
+  sentPreview: help('What a member was sent', {
+    what: 'Every mail this person got, from MADP or from the panel itself, and every Supply360 survey with its card.',
+    why: 'You see what the member saw, and whether a survey really reached their Surveys page.',
+    how: [
+      'Pick a mail on the left. It opens as it was sent, with links, codes and addresses taken out.',
+      'Open Supply360 surveys for the card, whether it reached the page, where it stands now, and its mails.',
+      'For a teen, switch between the teen and the parent: most mails go to the parent.',
+    ],
+    where:
+      'MADP’s mails come from its Queue and log. The panel’s own mails (confirm e-mail, password, consent) come from the panel, from its update on; their content stays 180 days. Every look is in the audit log.',
+  }),
   connectInvite: help('Invite parents to SampConnect', {
     what: 'A mail to parents of teens. Its page asks two separate things: may my teen use SampConnect, and do I want to join it myself.',
     why: 'Parents who gave their permission earlier were never asked about SampConnect, so their teens cannot open it.',

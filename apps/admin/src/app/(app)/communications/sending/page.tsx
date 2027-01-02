@@ -17,6 +17,7 @@ import {
   fmtDate,
   pill,
 } from '@/components/ui';
+import { MailPreview } from '@/components/sent-preview';
 import { StatusReason } from '@/components/status-reason';
 import { PAGE_SIZES, readPaging } from '@/lib/paging';
 import { StepGuide } from '@/components/step-guide';
@@ -368,7 +369,8 @@ export default async function SendingPage({
                 ) : null}
               </td>
               <td className="px-5 py-2.5 text-[12px] text-fg-2">{fmtDate(m.sentAt ?? m.notBefore)}</td>
-              <td className="px-5 py-2.5">
+              <td className="px-5 py-2.5 whitespace-nowrap">
+                <MailPreview id={m.id} subject={m.subject} />
                 {m.status === 'queued' && view.canSend ? <CancelMail id={m.id} /> : null}
               </td>
             </tr>
