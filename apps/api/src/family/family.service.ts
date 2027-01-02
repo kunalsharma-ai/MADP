@@ -72,6 +72,15 @@ export interface PanelParent {
   country: string | null;
   timezone: string | null;
   permissionAt: string | null;
+  /** The parent's own answer on the consent page about surveys for themselves (contract 1.25.0), null when left open. */
+  surveys?: { answer: string; at: string } | null;
+}
+
+/** That answer, when it is a clear yes or no with a moment that can be true. */
+function ownAnswer(s: PanelParent['surveys'], now: Date): { yes: boolean; at: Date } | null {
+  const at = new Date(s?.at ?? NaN);
+  if ((s?.answer !== 'yes' && s?.answer !== 'no') || Number.isNaN(at.getTime())) return null;
+  return { yes: s.answer === 'yes', at: at > now ? now : at };
 }
 
 /** Surveys of one audience: mails that left (or wait), opened, completed. Sees `pm` (the person's membership). */
@@ -224,7 +233,7 @@ export class FamilyService {
   /** Brings MADP in line with the panel's full list. */
   private async apply(panel: PanelCode, mode: DataMode, items: PanelParent[]) {
     const now = this.mail.clock();
-    const { stopped, ...out } = await this.db.transaction(async (tx) => {
+    const { stopped, answered, ...out } = await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`madp.family.${mode}.${panel}`}))`);
       const memberships = new Map<
         string,
@@ -252,6 +261,7 @@ export class FamilyService {
         {
           first: PanelParent;
           own: string | null;
+          answer: { yes: boolean; at: Date } | null;
           teens: { m: string; relation: string | null; at: string | null }[];
         }
       >();
@@ -263,10 +273,13 @@ export class FamilyService {
         const age = ageFrom(this.crypto.decrypt(teen.dob), now);
         if (age === null || age < TEEN_AGE_MIN || age > TEEN_AGE_MAX) continue;
         const own = i.memberId ? memberships.get(String(i.memberId)) : undefined;
-        const p = parents.get(hash) ?? { first: i, own: null, teens: [] };
+        const p = parents.get(hash) ?? { first: i, own: null, answer: null, teens: [] };
         // Only an adult account counts as the parent's own.
         if (own && own.status === 'active' && !own.minor) p.own = own.m;
         p.teens.push({ m: teen.m, relation: i.relation, at: i.permissionAt });
+        // A parent of two teens may have answered twice: the last word counts.
+        const answer = ownAnswer(i.surveys, now);
+        if (answer && (!p.answer || answer.at > p.answer.at)) p.answer = answer;
         parents.set(hash, p);
       }
 
@@ -275,8 +288,14 @@ export class FamilyService {
         await tx.execute<{ m: string }>(sql`update guardian_teen gt set active = false from guardian g
           where g.id = gt.guardian_id and g.data_mode = ${mode} and g.panel = ${panel} and gt.active returning gt.teen_membership_id as m`)
       ).rows.map((x) => x.m);
+      const answered: { m: string; yes: boolean }[] = [];
       for (const [hash, p] of parents) {
-        const id = await this.saveParent(tx, panel, mode, hash, p.first, p.own);
+        const { id, m } = await this.saveParent(tx, panel, mode, hash, p.first, p.own);
+        if (
+          p.answer &&
+          (await this.write(tx, 'parent', m, p.answer.yes, 'panel_consent_page', p.answer.at, true))
+        )
+          answered.push({ m, yes: p.answer.yes });
         for (const t of p.teens)
           await tx.execute(sql`
             insert into guardian_teen (data_mode, guardian_id, teen_membership_id, relation, permission_at, active)
@@ -294,6 +313,7 @@ export class FamilyService {
         parents: parents.size,
         teens: still.size,
         ended: ended.length,
+        answered,
         stopped: [...ended.map(url('parent')), ...before.filter((m) => !still.has(m)).map(url('teen'))],
       };
     });
@@ -302,6 +322,7 @@ export class FamilyService {
         sql`unsubscribe_url = any(${arr(stopped.slice(k, k + 1000))}::text[])`,
         'Dropped: the permission for the teen ended',
       );
+    for (const a of answered) await this.dropMails('parent', a.m, a.yes);
     return out;
   }
 
@@ -316,7 +337,7 @@ export class FamilyService {
     hash: string,
     i: PanelParent,
     own: string | null,
-  ): Promise<string> {
+  ): Promise<{ id: string; m: string }> {
     const [old] = (
       await tx.execute<{ id: string; m: string; own_account: boolean; person: string; identity: string }>(sql`
         select g.id, g.panel_membership_id as m, g.own_account, pm.master_person_id as person, pm.source_identity_id as identity
@@ -377,7 +398,7 @@ export class FamilyService {
           own_account = excluded.own_account, active = true, updated_at = now()
         returning id`)
     ).rows;
-    return row!.id;
+    return { id: row!.id, m: membership! };
   }
 
   /** Parents whose last teen left the list: MADP forgets who they were and sends them nothing more. */
@@ -732,16 +753,35 @@ export class FamilyService {
   }
 
   private async record(kind: FamilyLinkKind, membership: string, yes: boolean, source: string) {
+    await this.write(this.db, kind, membership, yes, source, this.mail.clock());
+    await this.dropMails(kind, membership, yes);
+  }
+
+  /** Keeps an answer; with `newerOnly` a later one already on file stays. Says whether anything was written. */
+  private async write(
+    db: Pick<Tx, 'execute'>,
+    kind: FamilyLinkKind,
+    membership: string,
+    yes: boolean,
+    source: string,
+    at: Date,
+    newerOnly = false,
+  ): Promise<boolean> {
     const purpose = kind === 'parent' ? PARENT_SURVEYS_PURPOSE : TEEN_MAILS_PURPOSE;
-    const now = this.mail.clock();
-    await this.db.execute(sql`
+    const { rows } = await db.execute(sql`
       insert into consent_record (data_mode, master_person_id, panel, purpose, channel, status, evidence, captured_at)
       select pm.data_mode, pm.master_person_id, pm.panel, ${purpose}, 'email', ${yes ? 'granted' : 'denied'}::consent_status,
-        ${JSON.stringify({ source, field: kind === 'parent' ? 'parent.surveys' : 'parent.teen_survey_mails', value: yes ? 'yes' : 'no', version: 'parent-surveys-v1' })}::jsonb, ${now}
+        ${JSON.stringify({ source, field: kind === 'parent' ? 'parent.surveys' : 'parent.teen_survey_mails', value: yes ? 'yes' : 'no', version: 'parent-surveys-v1' })}::jsonb, ${at}
       from panel_membership pm where pm.id = ${membership}
       on conflict (data_mode, master_person_id, panel, purpose) do update set evidence = excluded.evidence, captured_at = excluded.captured_at,
-        status = case when excluded.status = 'denied' and consent_record.status in ('granted', 'withdrawn') then 'withdrawn'::consent_status else excluded.status end`);
-    // A no drops every waiting mail with this link; a yes only the question that is now answered.
+        status = case when excluded.status = 'denied' and consent_record.status in ('granted', 'withdrawn') then 'withdrawn'::consent_status else excluded.status end
+        ${newerOnly ? sql`where consent_record.captured_at < excluded.captured_at` : sql``}
+      returning 1`);
+    return rows.length > 0;
+  }
+
+  /** A no drops every waiting mail with this link; a yes only the question that is now answered. */
+  private async dropMails(kind: FamilyLinkKind, membership: string, yes: boolean) {
     await this.mail.cancelWhere(
       sql`unsubscribe_url = ${this.link(kind, membership)} ${yes ? sql`and source = 'guardian'` : sql``}`,
       yes ? 'Dropped: the parent already answered' : 'Dropped: the parent said no to these surveys',

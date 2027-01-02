@@ -263,6 +263,89 @@ describe('the lists', () => {
   });
 });
 
+describe('the answer a parent gave on the consent page', () => {
+  it('is kept without a mail, on every panel; the newest word counts and nothing unclear does', async () => {
+    const panel = t.app.get(PanelAdminService);
+    const offers = vi.spyOn(panel, 'offers').mockReturnValue(true);
+    const modes = [
+      vi.spyOn(family, 'dataMode').mockReturnValue('live'),
+      vi.spyOn(family as unknown as { mode: (p: string) => string }, 'mode').mockReturnValue('live'),
+    ];
+    const call1 = vi.spyOn(panel, 'call');
+    await live();
+    await q(sql`update source_identity set data_mode = 'live'`);
+    const answerOf = async (p: string, email: string) => {
+      const hash = crypto.emailHash(email);
+      return (
+        await q<{ status: string; source: string }>(sql`
+        select cr.status::text as status, cr.evidence->>'source' as source from guardian g join panel_membership pm on pm.id = g.panel_membership_id
+        join consent_record cr on cr.master_person_id = pm.master_person_id and cr.panel = g.panel and cr.purpose = 'parent_surveys'
+        where g.panel = ${p} and g.email_hash = ${hash}`)
+      )[0];
+    };
+    for (const p of PANELS) {
+      const teens = await q<{ member: string }>(sql`select si.source_member_id as member from guardian_teen gt
+        join panel_membership pm on pm.id = gt.teen_membership_id join source_identity si on si.id = pm.source_identity_id
+        where pm.panel = ${p} and gt.active order by pm.id limit 5`);
+      const sync = (answers: unknown[]) => {
+        const items = teens.map((x, i) => ({
+          teenId: x.member,
+          // The first two teens have the same parent.
+          email: `own${Math.max(i, 1)}.${p}@example.invalid`,
+          memberId: null,
+          relation: 'mother',
+          firstName: 'Nina',
+          lastName: 'Kaur',
+          country: 'IN',
+          timezone: 'UTC',
+          permissionAt: null,
+          ...(answers[i] === undefined ? {} : { surveys: answers[i] }),
+        }));
+        call1.mockResolvedValue({ total: items.length, items });
+        return family.sync(p);
+      };
+      expect(teens.length).toBeGreaterThanOrEqual(4);
+      const day = (d: number) => `2026-12-${String(d).padStart(2, '0')}T10:00:00.000Z`;
+      await sync([
+        { answer: 'no', at: day(1) },
+        { answer: 'yes', at: day(2) },
+        { answer: 'no', at: day(2) },
+        { answer: 'maybe', at: day(2) },
+      ]);
+      const [yes, no, unclear, open] = [1, 2, 3, 4].map((i) => `own${i}.${p}@example.invalid`) as [
+        string,
+        string,
+        string,
+        string,
+      ];
+      expect(await answerOf(p, yes)).toEqual({ status: 'granted', source: 'panel_consent_page' });
+      expect(await answerOf(p, no)).toMatchObject({ status: 'denied' });
+      expect(await answerOf(p, unclear)).toBeUndefined();
+      expect(await answerOf(p, open)).toBeUndefined();
+
+      // Nobody who answered is asked again: only those who did not.
+      const dry = await api('post', '/family/parents/ask', 'super_admin', p).send({}).expect(200);
+      expect(dry.body.skipped.answered).toBe(2);
+      const list = await api('get', '/family/parents', 'super_admin', p).expect(200);
+      expect(list.body.counts).toEqual({ yes: 1, no: 1, waiting: 0, not_asked: teens.length - 3 });
+
+      // The team stops one later: the older yes from the panel never brings it back.
+      const row = list.body.items.find((x: { answer: string }) => x.answer === 'yes');
+      await family.stop(row.id, [p], 'Parent called', {
+        id: '00000000-0000-0000-0000-000000000004',
+        ip: null,
+      });
+      await sync([undefined, { answer: 'yes', at: day(2) }, { answer: 'no', at: day(2) }]);
+      expect(await answerOf(p, yes)).toMatchObject({ status: 'withdrawn', source: 'madp_admin' });
+    }
+    for (const s of [offers, call1, ...modes]) s.mockRestore();
+    await live(false);
+    await q(sql`update source_identity set data_mode = 'demo'`);
+    await q(sql`delete from consent_record where purpose = 'parent_surveys'`);
+    for (const p of PANELS) await family.sync(p);
+  });
+});
+
 describe('the question to parents', () => {
   it('asks nobody on DEMO or while mails are off, and needs a reason', async () => {
     const dry = await api('post', '/family/parents/ask').send({}).expect(200);

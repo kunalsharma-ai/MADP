@@ -861,7 +861,7 @@ const ADMIN: Record<string, ResourceSpec> = {
     path: `${A}/teens/parents`,
     capability: 'admin.teens.parents',
     methods: {
-      GET: 'One row per teen of 13 to 17 with an active permission: {total, page, pageSize, items [{teenId, relation (mother|father|guardian|other or null), firstName, lastName, email (in full), memberId (the parent’s own member account, or null), country, timezone, permissionAt}]}. Nobody who declined, withdrew or never answered',
+      GET: 'One row per teen of 13 to 17 with an active permission: {total, page, pageSize, items [{teenId, relation (mother|father|guardian|other or null), firstName, lastName, email (in full), memberId (the parent’s own member account, or null), country, timezone, permissionAt, surveys (since 1.25.0: the parent’s own answer on the consent page about surveys for themselves, {answer yes|no, at}, or null when they left it open)}]}. Nobody who declined, withdrew or never answered',
     },
     query: ['page', 'limit'],
   },
