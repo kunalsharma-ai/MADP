@@ -184,6 +184,21 @@ describe('the lists', () => {
     });
   });
 
+  it('counts parents for the dashboard with the same numbers as the list, per panel and together', async () => {
+    const all = (await api('get', '/family/parents').expect(200)).body;
+    const sum = (await api('get', '/family/summary').expect(200)).body;
+    expect(sum).toMatchObject({ dataMode: 'demo', parents: all.items.length, counts: all.counts });
+    expect(sum.byPanel.map((x: { panel: string }) => x.panel).sort()).toEqual([...PANELS].sort());
+    expect(sum.weekly).toHaveLength(12);
+    expect(JSON.stringify(sum)).not.toContain('example.invalid');
+    for (const p of PANELS) {
+      const one = (await api('get', '/family/summary', 'super_admin', p).expect(200)).body;
+      const n = all.items.filter((x: { panel: string }) => x.panel === p).length;
+      expect(one).toMatchObject({ parents: n, byPanel: [{ panel: p, parents: n }] });
+    }
+    await api('get', '/family/summary', 'analyst').expect(403);
+  });
+
   it('is the same after a second refresh, and hides names without the right to see them', async () => {
     const one = await q(sql`select id, panel_membership_id from guardian order by id`);
     await family.sync('t2o');

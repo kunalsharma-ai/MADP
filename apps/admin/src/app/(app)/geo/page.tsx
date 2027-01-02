@@ -3,6 +3,7 @@ import type { AudienceCategory, GeoResponse, OverlapResponse, PanelCode } from '
 import { getPanels } from '@/lib/panels';
 import { getSegments } from '@/lib/segments';
 import { AudienceTabs } from '@/components/audience-tabs';
+import { ParentsStrip } from '@/components/parents-strip';
 import { api } from '@/lib/api';
 import { DataModeBadge, DemoBanner, PageHeader } from '@/components/ui';
 import { GeoBoard } from './geo-board';
@@ -53,6 +54,7 @@ export default async function GeoPage({ searchParams }: { searchParams: SP }) {
         actions={<DataModeBadge mode={world.dataMode} />}
       />
       <AudienceTabs current="geo" />
+      <ParentsStrip brand="all" />
       <DemoBanner mode={world.dataMode} />
       <GeoBoard
         panels={panelList}

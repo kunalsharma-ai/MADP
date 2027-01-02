@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
+import { ParentsStrip } from '@/components/parents-strip';
 import { withPanel } from '@/lib/panel';
 import {
   Badge,
@@ -83,6 +84,7 @@ export default async function TeensPage({
           </a>
         ))}
       </nav>
+      <ParentsStrip />
       {await withPanel(async () => {
         const r = await api<{
           total: number;

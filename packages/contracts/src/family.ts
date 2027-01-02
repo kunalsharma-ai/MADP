@@ -135,6 +135,16 @@ export interface ParentsView {
   counts: Record<ParentAnswer, number>;
   items: ParentRow[];
 }
+/** How many parents there are and what they answered, per panel: numbers only, for the dashboard and Audience. */
+export interface ParentsSummary {
+  dataMode: 'demo' | 'live';
+  parents: number;
+  counts: Record<ParentAnswer, number>;
+  byPanel: { panel: string; parents: number; yes: number }[];
+  /** Parents whose first permission came in each of the last 12 weeks, oldest first. */
+  weekly: number[];
+  joinedLast30Days: number;
+}
 export interface TeensView {
   dataMode: 'demo' | 'live';
   namesShown: boolean;

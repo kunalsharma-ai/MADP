@@ -16,6 +16,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'MADP’s own database, filled by each panel’s sync. People are counted once across all panels; DEMO data is never mixed into live counts.',
     how: [
       'Read the unique-people total first; panel and segment memberships are shown beside it, not added to it.',
+      'Who is on your panels shows parents, teens, consumers, professionals, patients and the rest, each with its own number. Click one to open it.',
       'Use the brand switcher at the top to look at one panel.',
       'Open Audience explorer or Geography to dig into a number.',
     ],
@@ -75,6 +76,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     how: [
       'Add a segment, then add a rule linking a panel’s category value (for example “b2c”) to it.',
       'Rename or reorder with Edit. Archive to hide a segment and stop new members joining; Restore brings it back.',
+      'The Parents card opens the Parents list. Parents are not members, so they have no rule and are not in the segment numbers.',
       'Delete works only while a segment has no members. Built-in segments can’t be deleted, and Teens always stays a minors segment.',
     ],
   },
@@ -208,10 +210,11 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     ],
   },
   '/surveys': {
-    why: 'See the brand’s surveys and invite members to one.',
+    why: 'See one brand’s surveys, or all panels together, and invite members to one.',
     where:
       'The panel’s surveys, through its admin API. Inviting never sends e-mail while the e-mail switch is off. Surveys sent from Supply360 are in their own list, to look at only: Supply360 runs them.',
     how: [
+      'With All brands at the top, pick a panel, or All panels to see every panel’s surveys in one list.',
       'Open a survey.',
       'Count invitations in a dry run first, then invite.',
       'Open a Supply360 survey to see which members got it, opened it and completed it.',

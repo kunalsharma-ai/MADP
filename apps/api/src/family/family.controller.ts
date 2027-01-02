@@ -57,6 +57,13 @@ export class FamilyController {
     });
   }
 
+  /** Numbers only: no names, so it is not audited as a read of personal data. */
+  @RequirePermissions('teen.read')
+  @Get('summary')
+  summary(@CurrentBrand() b: BrandSelection) {
+    return this.family.summary(this.panels(b));
+  }
+
   @RequirePermissions('teen.read')
   @Get('teens')
   teens(@CurrentBrand() b: BrandSelection, @CurrentPrincipal() p: Principal, @Req() req: Request) {

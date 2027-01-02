@@ -22,6 +22,7 @@ import {
   type ParentAskResult,
   type ParentAskSkip,
   type ParentRow,
+  type ParentsSummary,
   type ParentsView,
   type SurveyAudience,
   type TeenRow,
@@ -510,6 +511,45 @@ export class FamilyService {
       panels: await this.states(panels),
       counts,
       items,
+    };
+  }
+
+  /** The same parents and answers as parents(), counted only. */
+  async summary(panels: PanelCode[]): Promise<ParentsSummary> {
+    const now = this.mail.clock();
+    const { rows } = await this.db.execute<{
+      panel: string;
+      answer: string | null;
+      asked: boolean;
+      days: number;
+      n: number;
+    }>(sql`
+      select g.panel, cr.status::text as answer, g.asked_count > 0 as asked,
+        floor(extract(epoch from (${now.toISOString()}::timestamptz - coalesce(
+          (select min(gt.permission_at) from guardian_teen gt where gt.guardian_id = g.id and gt.active), g.created_at))) / 86400)::int as days,
+        count(*)::int as n
+      from guardian g join panel_membership pm on pm.id = g.panel_membership_id
+      left join consent_record cr on cr.data_mode = g.data_mode and cr.master_person_id = pm.master_person_id and cr.panel = g.panel and cr.purpose = ${PARENT_SURVEYS_PURPOSE}
+      where ${this.scope(panels, 'g')} and g.active
+      group by 1, 2, 3, 4`);
+    const total = (f: (r: (typeof rows)[number]) => boolean) =>
+      rows.reduce((a, r) => a + (f(r) ? r.n : 0), 0);
+    const answer = (r: (typeof rows)[number]) => this.answer(r.answer, r.asked ? 1 : 0);
+    return {
+      dataMode: this.dataMode(),
+      parents: total(() => true),
+      counts: Object.fromEntries(
+        PARENT_ANSWERS.map((a) => [a, total((r) => answer(r) === a)]),
+      ) as Record<ParentAnswer, number>,
+      byPanel: panels
+        .map((panel) => ({
+          panel,
+          parents: total((r) => r.panel === panel),
+          yes: total((r) => r.panel === panel && answer(r) === 'yes'),
+        }))
+        .filter((x) => x.parents > 0),
+      weekly: Array.from({ length: 12 }, (_, i) => total((r) => Math.floor(r.days / 7) === 11 - i)),
+      joinedLast30Days: total((r) => r.days < 30),
     };
   }
 

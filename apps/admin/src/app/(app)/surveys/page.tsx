@@ -11,6 +11,7 @@ import { panelSegments } from '@/lib/panel-segments';
 import type { SurveyRow } from './shared';
 import { DownloadMenu } from '@/components/files';
 import { scopeText } from '@/lib/export-scope';
+import { AllSurveys } from './all-surveys';
 import { Supply360Surveys } from './supply360-surveys';
 import { DeleteContent } from '@/app/(app)/members/delete-tools';
 
@@ -30,10 +31,11 @@ export default async function SurveysPage({
       <PageHeader
         eyebrow="Panel"
         title="Surveys & invitations"
-        description="Surveys of the brand picked at the top. Invitations are always counted in a dry run first. Inviting never sends an e-mail: members see the survey on their dashboard, and e-mail waits for the e-mail switch."
+        description="Surveys of the brand picked at the top, or of all panels together. Invitations are always counted in a dry run first. Inviting never sends an e-mail: members see the survey on their dashboard, and e-mail waits for the e-mail switch."
       />
+      {brand === 'all' && sp.view === 'all' ? <AllSurveys /> : null}
       {brand && brand !== 'all' ? <Supply360Surveys brand={brand} q={sp.q} /> : null}
-      {await withPanel(async () => {
+      {brand === 'all' && sp.view === 'all' ? null : await withPanel(async () => {
         const rows = await api<SurveyRow[]>(`/panel/surveys?${qs}`);
         const sum = (f: (c: Record<string, number>) => number) =>
           rows.reduce((a, r) => a + f(r.counts ?? {}), 0);
@@ -200,7 +202,7 @@ export default async function SurveysPage({
             />
           </div>
         );
-      })}
+      }, { allHref: '/surveys?view=all' })}
     </>
   );
 }

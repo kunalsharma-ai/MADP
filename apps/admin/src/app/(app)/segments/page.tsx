@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
+import { ParentsStrip } from '@/components/parents-strip';
 import { withPanel } from '@/lib/panel';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, fmt, fmtDate } from '@/components/ui';
 import { AudienceBuilder, SegmentEditor, type Segment } from './segment-forms';
@@ -38,6 +39,7 @@ export default async function SegmentsPage({
         title="Segments & audiences"
         description="Segments are the panel categories members join (consumer, professional, teen). Their sign-up rules apply to new sign-ups only. Audiences are saved filters; only active members count, and only counts leave the panel."
       />
+      <ParentsStrip />
       {await withPanel(async () => {
         const [segments, audiences] = await Promise.all([
           api<Segment[]>('/panel/segments'),

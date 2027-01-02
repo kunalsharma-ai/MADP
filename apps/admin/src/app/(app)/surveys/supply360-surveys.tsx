@@ -8,14 +8,14 @@ import { StateBadge, StatusCounts, projectHref, projectLabel } from '../supply36
 const SHOWN = 10;
 
 /**
- * The surveys Supply360 sent to this brand's members, beside the panel's own. To look at only: Supply360 runs them,
+ * The surveys Supply360 sent to this brand's members (or to every panel's, without a brand), beside the panel's own. To look at only: Supply360 runs them,
  * and the member list is on the project's page. MADP keeps these itself, so they show even when the panel does not
  * answer. An admin without the Supply360 section sees the panel's surveys only.
  */
-export async function Supply360Surveys({ brand, q }: { brand: string; q?: string }) {
+export async function Supply360Surveys({ brand, q }: { brand?: string; q?: string }) {
   let all: Supply360Project[];
   try {
-    all = await api<Supply360Project[]>(`/supply360-projects?panel=${encodeURIComponent(brand)}`);
+    all = await api<Supply360Project[]>(brand ? `/supply360-projects?panel=${encodeURIComponent(brand)}` : '/supply360-projects');
   } catch (e) {
     if (e instanceof ApiError && e.status === 403) return null;
     return (
@@ -24,13 +24,14 @@ export async function Supply360Surveys({ brand, q }: { brand: string; q?: string
       </Card>
     );
   }
+  const whose = brand ? `${panelShort(brand)} members` : 'members of any panel';
   const find = q?.trim().toLowerCase();
   const rows = find ? all.filter((p) => (p.name ?? projectLabel(p.projectRef)).toLowerCase().includes(find)) : all;
   return (
     <Card className="mb-4" id="supply360">
       <CardHeader
         title={`Supply360 surveys (${fmt(rows.length)})`}
-        hint={`Surveys sent from Supply360 to ${panelShort(brand)} members, newest first. Supply360 runs them; here you only follow them.`}
+        hint={`Surveys sent from Supply360 to ${whose}, newest first. Supply360 runs them; here you only follow them.`}
         action={
           <Link href="/supply360#projects" className="text-[13px] font-semibold text-accent hover:underline">
             {rows.length > SHOWN ? `See all ${fmt(rows.length)}` : 'Supply360 console'}
@@ -39,7 +40,7 @@ export async function Supply360Surveys({ brand, q }: { brand: string; q?: string
       />
       {rows.length === 0 ? (
         <EmptyState title={find ? 'No Supply360 survey with that name' : 'No Supply360 surveys yet'}>
-          {find ? 'Clear the search to see them all.' : `One shows here once Supply360 sends it to ${panelShort(brand)} members.`}
+          {find ? 'Clear the search to see them all.' : `One shows here once Supply360 sends it to ${whose}.`}
         </EmptyState>
       ) : (
         <Table head={['Survey', 'Members', 'Invited', 'Completed', 'Where they stand', 'Last activity']}>
