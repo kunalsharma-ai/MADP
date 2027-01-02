@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleD
 import type { ApiEnv } from '@madp/config';
 import { API_ENV } from '../common/tokens.js';
 import { SupportStore } from '../support/support-store.js';
+import { FamilyService } from '../family/family.service.js';
 import { GuardianReminders } from '../panel-admin/guardian-reminders.js';
 import { SurveyCards } from '../supply360/survey-cards.js';
 import { SurveyQuestions } from '../supply360/survey-questions.js';
@@ -40,6 +41,7 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly invites: SurveyInvites,
     private readonly cards: SurveyCards,
     private readonly questions: SurveyQuestions,
+    private readonly family: FamilyService,
   ) {}
 
   onApplicationBootstrap() {
@@ -120,6 +122,12 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
       queued += (await this.guardians.runLive()).queued;
     } catch (e) {
       this.log.warn(`Guardian reminders: ${(e as Error).message}`);
+    }
+    // New parents who left the question about surveys open: only panels whose own switch is on.
+    try {
+      queued += await this.family.askNewParents();
+    } catch (e) {
+      this.log.warn(`Question to new parents: ${(e as Error).message}`);
     }
     return { automations: ids.length, queued };
   }

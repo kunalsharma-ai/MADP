@@ -93,3 +93,17 @@ Every change asks for a reason and goes to the audit log (`mail.*`, `automation.
 3. Master on, one brand on, daily limit low (for example 50). Switch on one automation, or send one campaign.
 4. Watch Queue and log. Then raise the limit and add the other brands.
 5. Anything wrong: Stop all.
+
+## The question to parents (2 Jan 2027)
+
+Panel → Parents asks parents and guardians whether they want surveys of their own. An admin ticks parents or filters by
+panel, country and answer, checks who can be asked, and sends. Each parent is asked at most three times, seven days
+apart, and never after a yes or a no; the three mails have their own words.
+
+**Automation**, one switch per panel, off until a Super Admin turns it on (`mail_control` scope `parents:<panel>`): the
+hourly run asks parents whose permission for the teen came after the switch went on and who left the question open. Its
+options are the days before the first mail, how many mails, the gap and the countries. The master and brand switches, the
+daily limit and quiet hours apply as for every other mail.
+
+The mail names no points and no membership. Only after the parent's own yes does their page (and the surveys they get)
+offer a free account, with a link to the panel's own sign-up page.

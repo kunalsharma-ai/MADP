@@ -815,7 +815,9 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'T2O, MFR and MHO tell MADP which parent stands behind each active permission, with every sync. Survey counts come from Supply360.',
     how: [
       'New parents are asked on the consent page for their teen, and their answer shows here by itself.',
-      'For parents who gave the permission earlier, or left the question open: press Check who can be asked, then Send. They answer with the button in the mail.',
+      'For parents who gave the permission earlier, or left the question open: tick them, or filter by panel, country and answer. Then press Check who can be asked, and Send. They answer with the button in the mail.',
+      'Automation asks new parents by itself. Turn it on per panel, then pick after how many days, how often and for which countries. It stays off until you turn it on.',
+      'After a yes, the parent’s page offers a free account on that panel. “Also members” counts parents who have one.',
       'In Supply360 pick the audience Parents: only those who said yes are matched. Reminders work as for adults.',
       'Mark as no when a parent tells the team they want none. Only the parent can say yes.',
       'When the permission ends or the teen turns 18, the parent leaves this list.',

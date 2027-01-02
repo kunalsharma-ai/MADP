@@ -19,6 +19,8 @@ export interface SurveyMailInput {
   minutes: number | null;
   closesAt: Date | null;
   unsubscribeUrl: string;
+  /** Parents without an account on the panel, after their yes: where they can open one. */
+  signUpUrl?: string | null;
 }
 
 const ART: Record<string, string> = {
@@ -44,6 +46,12 @@ interface MailShell {
   facts: [string, string][];
   link: string;
   note: string;
+  /** Three short promises under the text, each with a small picture where the panel has one. */
+  points?: [title: string, text: string][];
+  /** Another picture than the survey one. */
+  art?: Record<string, string>;
+  /** A second, quiet link under the button. */
+  extra?: { text: string; label: string; url: string };
   why: string;
   stop: { label: string; url: string };
 }
@@ -154,6 +162,15 @@ export function renderSurveyMail(brand: SupportMailBrand, m: SurveyMailInput) {
       ...(m.closesAt ? ([['Open until', mailDate(m.closesAt)]] as [string, string][]) : []),
     ],
     link: m.link,
+    ...(audience === 'parents' && m.signUpUrl
+      ? {
+          extra: {
+            text: 'Want to collect points with our regular surveys as well?',
+            label: 'Create your free account',
+            url: m.signUpUrl,
+          },
+        }
+      : {}),
     note: audience === 'teens' ? 'Taking part is always up to your teen and to you. Surveys can close early once enough people have answered.' : personal,
     why:
       audience === 'teens'
@@ -168,21 +185,65 @@ export function renderSurveyMail(brand: SupportMailBrand, m: SurveyMailInput) {
   });
 }
 
+/** The pictures of the question to parents; T2O's is its own one for a parent who approved. */
+const ASK_ART: Record<string, string> = {
+  t2o: '/mailers/t2o/heroes/09-minor-permitted-parent.png',
+  mfr: '/mailers/mfr-system/heroes/d-survey.png',
+  mho: '/mailers/mho-patient/discs/chat.png',
+};
+const POINT_ART: Record<string, string[]> = {
+  t2o: ['d-user', 'd-check', 'd-shield'].map((x) => `/mailers/mfr-system/heroes/${x}.png`),
+  mfr: ['d-user', 'd-check', 'd-shield'].map((x) => `/mailers/mfr-system/heroes/${x}.png`),
+  mho: ['survey', 'badge', 'shield'].map((x) => `/mailers/mho-patient/discs/${x}.png`),
+};
+
+/** First, second and third time. It says what it is about and promises no points: the parent has not said yes yet. */
+function askWords(name: string, time: 1 | 2 | 3): MailWords {
+  const button = 'Yes, tell me more';
+  const how = 'We only send them to you if you say yes, and you can stop at any time.';
+  if (time === 1)
+    return {
+      subject: `Would you like ${name} surveys too?`,
+      eyebrow: 'A question for parents',
+      heading: ['Your opinion ', 'counts too'],
+      intro: `You gave permission for your teen to take part in ${name}. We would love to hear from you as well: sometimes we have surveys just for parents and guardians. ${how}`,
+      button,
+    };
+  if (time === 2)
+    return {
+      subject: `Parents have a say at ${name} too`,
+      eyebrow: 'For parents and guardians',
+      heading: ['There is a place ', 'for you as well'],
+      intro: `Last time we asked whether you would like ${name} surveys of your own, and we have not heard from you yet. ${how}`,
+      button,
+    };
+  return {
+    subject: `Last question: ${name} surveys for you?`,
+    eyebrow: 'A last friendly question',
+    heading: ['Shall we ', 'count you in'],
+    intro: `This is the last time we ask: would you like ${name} surveys for parents and guardians? ${how}`,
+    button,
+  };
+}
+
 /** Asks a parent, once their teen has permission, whether they would like surveys of their own. Nothing is sent without a yes. */
-export function renderParentAskMail(brand: SupportMailBrand, m: { firstName?: string | null; answerUrl: string }) {
+export function renderParentAskMail(
+  brand: SupportMailBrand,
+  m: { firstName?: string | null; answerUrl: string; time?: 1 | 2 | 3; last?: boolean },
+) {
   const first = memberFirst(m.firstName);
   return shell(brand, {
-    words: {
-      subject: `Would you like ${brand.name} surveys too?`,
-      eyebrow: 'A question for parents',
-      heading: ['Would you like ', 'surveys too'],
-      intro: `You gave permission for your teen to take part in ${brand.name}. Sometimes we also have surveys for parents and guardians. We only send them to you if you say yes, and you can stop at any time.`,
-      button: 'Choose yes or no',
-    },
+    words: askWords(brand.name, m.time ?? 1),
     greeting: first ? `Hi ${first},` : 'Hello,',
     facts: [],
     link: m.answerUrl,
-    note: "Nothing changes for your teen, whatever you choose. If you don't answer, we send you no surveys.",
+    points: [
+      ['Made for parents', 'Surveys for parents and guardians, in your own name. Your teen sees none of them.'],
+      ['You choose every time', 'Answer the ones that suit you and skip the rest.'],
+      ['Stop whenever you like', 'Every mail has a link that ends it at once.'],
+    ],
+    art: ASK_ART,
+    note: `Nothing changes for your teen, whatever you choose. If you don't answer, we send you no surveys${m.last ? ', and this is the last time we ask' : ''}.`,
     why: `You get this e-mail because you gave permission for your teen's ${brand.name} account.`,
     stop: { label: 'No, thank you', url: m.answerUrl },
   });
@@ -196,7 +257,9 @@ function shell(brand: SupportMailBrand, m: MailShell) {
     greeting,
     w.intro,
     ...(facts.length ? [facts.map(([k, v]) => `${k}: ${v}`).join('\n')] : []),
+    ...(m.points ? [m.points.map(([t, x]) => `- ${t}: ${x}`).join('\n')] : []),
     `${w.button}: ${m.link}`,
+    m.extra ? `${m.extra.text} ${m.extra.label}: ${m.extra.url}` : '',
     note,
     `Thank you,\n${brand.signature}`,
     '--',
@@ -210,7 +273,8 @@ function shell(brand: SupportMailBrand, m: MailShell) {
 
   const font = (size: number, color: string, extra = '') =>
     `font-family:${FONT};font-size:${size}px;line-height:1.6;color:${color};${extra}`;
-  const artPath = brand.code ? ART[brand.code] : undefined;
+  const artPath = brand.code ? (m.art ?? ART)[brand.code] : undefined;
+  const pointArt = (brand.code && brand.assetOrigin && POINT_ART[brand.code]) || null;
   const art = artPath && brand.assetOrigin ? `${brand.assetOrigin}${artPath}` : null;
   const logo = brand.logoUrl
     ? `<img src="${esc(brand.logoUrl)}" width="${th.logoWidth}" alt="${esc(brand.name)}" style="display:block;border:0;width:${th.logoWidth}px;max-width:100%;height:auto">`
@@ -247,12 +311,22 @@ ${
         .map(([k, v]) => `<tr><td width="45%" style="padding:6px 0;${font(14, th.muted)}">${esc(k)}</td><td style="padding:6px 0;${font(15, th.ink, 'font-weight:700')}">${esc(v)}</td></tr>`)
         .join('')}</table></td></tr></table>`
     : ''
+}${
+  m.points
+    ? `<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="${th.soft}" style="margin-top:6px;background-color:${th.soft};border:1px solid ${th.softBorder};border-radius:18px"><tr><td style="padding:10px 20px"><table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">${m.points
+        .map(
+          ([t, x], i) =>
+            `<tr>${pointArt ? `<td width="58" valign="middle" style="padding:10px 0;width:58px"><img src="${esc(`${brand.assetOrigin}${pointArt[i]}`)}" width="44" height="44" alt="" style="display:block;border:0"></td>` : ''}<td valign="middle" style="padding:10px 0;${font(14, th.text)}"><strong style="color:${th.ink};font-size:15px">${esc(t)}</strong><br>${esc(x)}</td></tr>`,
+        )
+        .join('')}</table></td></tr></table>`
+    : ''
 }
 <table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="margin:24px auto 20px"><tr><td align="center">
 <!--[if mso]><v:roundrect href="${href}" style="height:50px;v-text-anchor:middle;width:280px" arcsize="50%" stroke="f" fillcolor="${th.button}"><center style="color:#FFFFFF;font-family:Arial,sans-serif;font-size:16px;font-weight:bold">${esc(w.button)}</center></v:roundrect><![endif]-->
 <!--[if !mso]><!--><a href="${href}" style="background-color:${th.button};background-image:${th.buttonGradient};border-radius:999px;padding:15px 38px;display:inline-block;${font(16, '#FFFFFF', 'font-weight:700;text-decoration:none;line-height:1.2')}">${esc(w.button)} &#8594;</a><!--<![endif]-->
 </td></tr></table>
 <p style="margin:0 0 16px;${font(13, th.muted)}">${esc(note)}</p>
+${m.extra ? `<p style="margin:0 0 16px;${font(14, th.text)}">${esc(m.extra.text)} <a href="${esc(m.extra.url)}" style="color:${th.accent};font-weight:700">${esc(m.extra.label)}</a></p>` : ''}
 <p style="margin:0;${font(15, th.ink, 'font-weight:600')}">Thank you,<br>${esc(brand.signature)}</p>
 </td></tr>
 <tr><td class="px" align="center" style="padding:26px 32px 28px;text-align:center;${font(12, th.muted)}">${esc(why)}${

@@ -21,6 +21,9 @@ import {
   type ParentAsk,
   type ParentAskResult,
   type ParentAskSkip,
+  type ParentAutoOptions,
+  type ParentAutoState,
+  type ParentAutoUpdate,
   type ParentRow,
   type ParentsSummary,
   type ParentsView,
@@ -41,16 +44,20 @@ import { FieldCrypto, maskEmail, normaliseEmail } from '../crypto/field-crypto.j
 import { Database } from '../db/database.js';
 import { ageFrom, optedOut, PARENT_SURVEYS_PURPOSE, TEEN_MAILS_PURPOSE } from '../engagement/gate.js';
 import { EngagementService } from '../engagement/engagement.service.js';
+import { parentAutoOptions, parentAutoSince } from '../engagement/mail-control.js';
 import { MailSender } from '../engagement/mail-sender.js';
 import { nextSendTime } from '../engagement/schedule.js';
 import { PanelDirectory } from '../panels/panel-directory.js';
 import { PanelAdminService } from '../panel-admin/panel-admin.service.js';
 import { renderParentAskMail } from '../supply360/survey-mail.js';
+import { supportMailTheme } from '../support/support-mail-template.js';
 import { SupportMailer } from '../support/support-mailer.js';
+import { isMember, signUpUrl } from './parent-join.js';
 import { familyUrl, readFamilyToken, type FamilyLinkKind } from './family-link.js';
 
 /** Who reads the parents in the panels' own audit logs: MADP itself. */
 const FAMILY_ACTOR = '00000000-0000-0000-0000-000000000004';
+const AUTO_REASON = 'Question to a new parent, sent by itself';
 const CAPABILITY = 'admin.teens.parents' as const;
 const STREAM = 'parents';
 const PAGE = 200;
@@ -463,7 +470,7 @@ export class FamilyService {
     const { rows } = await this.db.execute<Record<string, never> & ParentSql>(sql`
       select g.id, g.panel, g.own_account, g.asked_count, g.last_asked_at, g.created_at, pm.master_person_id as person,
         si.first_name_enc, si.last_name_enc, si.email_enc, si.country, cr.status::text as answer, cr.captured_at as answered_at,
-        sv.sent, sv.opened, sv.completed, sv.last_sent,
+        sv.sent, sv.opened, sv.completed, sv.last_sent, ${isMember} as member,
         (select json_agg(json_build_object('m', tm.id, 'person', tm.master_person_id, 'first', ti.first_name_enc, 'last', ti.last_name_enc,
             'dob', ti.date_of_birth_enc, 'relation', gt.relation) order by gt.created_at, tm.id)
           from guardian_teen gt join panel_membership tm on tm.id = gt.teen_membership_id join source_identity ti on ti.id = tm.source_identity_id
@@ -494,6 +501,7 @@ export class FamilyService {
         askedCount: r.asked_count,
         lastAskedAt: iso(r.last_asked_at),
         ownAccount: r.own_account,
+        member: r.member,
         since: iso(r.created_at),
         sent: r.sent,
         opened: r.opened,
@@ -509,6 +517,7 @@ export class FamilyService {
       dataMode: this.dataMode(),
       namesShown: admin.pii,
       panels: await this.states(panels),
+      auto: await this.autoStates(panels),
       counts,
       items,
     };
@@ -614,8 +623,29 @@ export class FamilyService {
    * Mails the question "Would you like surveys too?" to parents who did not answer yet: at most three times, a week
    * apart, through Sending control like every other mail. A dry run only counts.
    */
-  async ask(panels: PanelCode[], b: ParentAsk, actor: Actor): Promise<ParentAskResult> {
+  async ask(
+    panels: PanelCode[],
+    b: ParentAsk,
+    actor: Actor | null,
+    /** The automation of one panel: only parents whose permission came after it was turned on, by its options. */
+    auto?: ParentAutoOptions & { since: Date },
+  ): Promise<ParentAskResult> {
     const now = this.mail.clock();
+    if (b.panel) panels = panels.filter((p) => p === b.panel);
+    const most = auto?.times ?? PARENT_MAX_ASKS;
+    const gap = auto?.gapDays ?? PARENT_ASK_GAP_DAYS;
+    const countries = b.countries ?? (auto?.countries.length ? auto.countries : null);
+    const permission = sql`(select min(gt.permission_at) from guardian_teen gt where gt.guardian_id = g.id and gt.active)`;
+    const only = [
+      b.ids ? sql`and g.id = any(${arr(b.ids)}::uuid[])` : sql``,
+      countries
+        ? sql`and coalesce(lower(si.country), 'none') = any(${arr(countries)}::text[])`
+        : sql``,
+      b.answer ? sql`and g.asked_count ${b.answer === 'not_asked' ? sql`= 0` : sql`> 0`}` : sql``,
+      auto
+        ? sql`and ${permission} >= ${auto.since} and ${permission} <= ${new Date(now.getTime() - auto.afterDays * DAY)}`
+        : sql``,
+    ];
     const skipped: Partial<Record<ParentAskSkip, number>> = {};
     const skip = (why: ParentAskSkip) => void (skipped[why] = (skipped[why] ?? 0) + 1);
     const ctl = await this.mail.control();
@@ -647,14 +677,14 @@ export class FamilyService {
           (select cr.status::text from consent_record cr where cr.data_mode = g.data_mode and cr.master_person_id = pm.master_person_id and cr.panel = g.panel
             and cr.purpose = ${PARENT_SURVEYS_PURPOSE}) as answer
         from guardian g join panel_membership pm on pm.id = g.panel_membership_id join source_identity si on si.id = pm.source_identity_id
-        where ${this.scope(panels, 'g')} and g.active ${b.ids ? sql`and g.id = any(${arr(b.ids)}::uuid[])` : sql``}
+        where ${this.scope(panels, 'g')} and g.active ${sql.join(only, sql` `)}
         order by g.asked_count, g.created_at, g.id ${b.dryRun ? sql`` : sql`for update of g`}`);
       for (const r of rows) {
         if (r.answer) skip('answered');
-        else if (r.asked_count >= PARENT_MAX_ASKS) skip('limit');
+        else if (r.asked_count >= most) skip('limit');
         else if (
           r.last_asked_at &&
-          now.getTime() - new Date(r.last_asked_at).getTime() < PARENT_ASK_GAP_DAYS * DAY
+          now.getTime() - new Date(r.last_asked_at).getTime() < gap * DAY
         )
           skip('too_soon');
         else if (r.opted_out) skip('opted_out');
@@ -674,6 +704,8 @@ export class FamilyService {
           const mail = renderParentAskMail(looks.get(r.panel)!, {
             firstName: this.crypto.decrypt(r.first_name_enc),
             answerUrl: url,
+            time: Math.min(r.asked_count + 1, 3) as 1 | 2 | 3,
+            last: r.asked_count + 1 >= most,
           });
           await this.mail.enqueueGuardian(
             {
@@ -685,8 +717,10 @@ export class FamilyService {
               text: mail.text,
               stopUrl: url,
               notBefore: nextSendTime(now, r.timezone, policy.quietStartHour, policy.quietEndHour),
-              reason: 'Question to a parent: surveys of their own',
-              actor,
+              reason: actor
+                ? 'Question to a parent: surveys of their own'
+                : AUTO_REASON,
+              actor: actor ?? { id: null, ip: null, system: true },
             },
             tx,
           );
@@ -696,23 +730,84 @@ export class FamilyService {
         }
       }
     });
-    await this.audit.record({
-      actorId: actor.id,
-      actorType: 'admin',
+    // The automation leaves a line only when it asked somebody.
+    if (actor || (asked > 0 && !b.dryRun)) await this.audit.record({
+      actorId: actor?.id ?? null,
+      actorType: actor ? 'admin' : 'system',
       action: b.dryRun ? 'family.ask_previewed' : 'family.parents_asked',
       targetType: 'panel',
       targetId: panels.join(','),
       reason: b.reason ?? null,
-      metadata: { asked, skipped },
-      ip: actor.ip,
+      metadata: {
+        asked,
+        skipped,
+        ...(b.ids ? { picked: b.ids.length } : {}),
+        ...(b.countries ? { countries: b.countries } : {}),
+        ...(b.answer ? { answer: b.answer } : {}),
+      },
+      ip: actor?.ip ?? null,
     });
     return { dryRun: b.dryRun, asked, skipped };
   }
 
+  /** The hourly run: asks new parents who left the question open, on panels whose switch is on. */
+  async askNewParents(): Promise<number> {
+    const ctl = await this.mail.control();
+    let asked = 0;
+    for (const { code } of this.names.all()) {
+      const row = ctl.parentAuto(code);
+      const since = parentAutoSince(row);
+      if (!since || !ctl.isLive(code)) continue;
+      const r = await this.ask(
+        [code],
+        { dryRun: false, reason: 'New parents, asked by itself' },
+        null,
+        { ...parentAutoOptions(row), since },
+      );
+      asked += r.asked;
+    }
+    return asked;
+  }
+
+  async setAuto(panels: PanelCode[], b: ParentAutoUpdate, actor: Actor) {
+    if (!panels.includes(b.panel)) throw new NotFoundException('Unknown panel');
+    const options = b.options ?? parentAutoOptions((await this.mail.control()).parentAuto(b.panel));
+    return this.mail.setParentAuto(b.panel, { live: b.live, options }, b.reason, actor);
+  }
+
+  private async autoStates(panels: PanelCode[]): Promise<ParentAutoState[]> {
+    const ctl = await this.mail.control();
+    const { rows } = await this.db.execute<{ panel: string; n: number }>(sql`
+      select panel, count(*)::int as n from mail_outbox where source = 'guardian' and reason = ${AUTO_REASON} and status <> 'cancelled' group by 1`);
+    return Promise.all(
+      panels.map(async (panel) => {
+        const a = ctl.parentAuto(panel);
+        const since = parentAutoSince(a);
+        const options = parentAutoOptions(a);
+        const due = since ? (await this.ask([panel], { dryRun: true }, null, { ...options, since })).asked : 0;
+        return {
+          panel,
+          live: a.live,
+          since: iso(since),
+          reason: a.reason,
+          options,
+          due,
+          asked: rows.find((r) => r.panel === panel)?.n ?? 0,
+          sending: (await this.mail.brandRoom(panel)).open,
+        };
+      }),
+    );
+  }
+
   /** The mail as a parent of this panel would get it. */
-  async preview(panel: PanelCode) {
+  async preview(panel: PanelCode, time: 1 | 2 | 3 = 1) {
     const url = this.link('parent', randomUUID());
-    const m = renderParentAskMail(await this.mailer.brand(panel), { firstName: 'Asha', answerUrl: url });
+    const m = renderParentAskMail(await this.mailer.brand(panel), {
+      firstName: 'Asha',
+      answerUrl: url,
+      time,
+      last: time >= PARENT_MAX_ASKS,
+    });
     return { subject: m.subject, html: m.html };
   }
 
@@ -751,20 +846,26 @@ export class FamilyService {
         data_mode: DataMode;
         status: string | null;
         teen_first: string | null;
+        member: boolean;
       }>(
         t.kind === 'parent'
-          ? sql`select g.panel, pm.master_person_id as person, g.data_mode, null::text as teen_first,
+          ? sql`select g.panel, pm.master_person_id as person, g.data_mode, null::text as teen_first, ${isMember} as member,
               (select cr.status::text from consent_record cr where cr.data_mode = g.data_mode and cr.master_person_id = pm.master_person_id and cr.panel = g.panel and cr.purpose = ${PARENT_SURVEYS_PURPOSE}) as status
             from guardian g join panel_membership pm on pm.id = g.panel_membership_id where g.panel_membership_id = ${t.membership} and g.active limit 1`
-          : sql`select pm.panel, pm.master_person_id as person, pm.data_mode, si.first_name_enc as teen_first,
+          : sql`select pm.panel, pm.master_person_id as person, pm.data_mode, si.first_name_enc as teen_first, false as member,
               (select cr.status::text from consent_record cr where cr.data_mode = pm.data_mode and cr.master_person_id = pm.master_person_id and cr.panel = pm.panel and cr.purpose = ${TEEN_MAILS_PURPOSE}) as status
             from panel_membership pm join source_identity si on si.id = pm.source_identity_id
             where pm.id = ${t.membership} and exists (select 1 from guardian_teen gt where gt.teen_membership_id = pm.id and gt.active)`,
       )
     ).rows;
     if (!r) return null;
+    const look = await this.mailer.brand(r.panel);
+    const theme = supportMailTheme(r.panel);
     return {
       ...t,
+      look: { logo: look.logoUrl, button: theme.button, stage: theme.stage, soft: theme.soft },
+      /** Only for a parent without an account on this panel. */
+      signUp: t.kind === 'parent' && !r.member ? signUpUrl(r.panel, this.names.get(r.panel)?.siteUrl) : null,
       panel: r.panel,
       person: r.person,
       dataMode: r.data_mode,
@@ -932,6 +1033,7 @@ interface ParentSql extends SurveySql {
   last_name_enc: string | null;
   email_enc: string | null;
   country: string | null;
+  member: boolean;
   answer: string | null;
   answered_at: string | null;
   teens:

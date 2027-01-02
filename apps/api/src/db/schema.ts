@@ -2781,6 +2781,8 @@ export const mailControls = pgTable('mail_control', {
     .array()
     .notNull()
     .default(sql`'{}'::text[]`),
+  /** Rows of an automation: its options, and when it was turned on. */
+  settings: jsonb('settings'),
   reason: text('reason'),
   updatedBy: uuid('updated_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }),
