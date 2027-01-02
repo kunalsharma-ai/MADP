@@ -346,6 +346,19 @@ const DEFS = [
     },
   },
   {
+    key: 'students',
+    group: 'Panel',
+    label: 'Students',
+    paths: ['/students'],
+    scope: 'brand',
+    actions: {
+      view: ['members.read'],
+      edit: ['qb.edit'],
+      manage: ['qb.publish'],
+      export: ['export.read'],
+    },
+  },
+  {
     key: 'teen_surveys',
     group: 'Panel',
     label: 'Teens & surveys',

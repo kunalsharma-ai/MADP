@@ -30,6 +30,7 @@ import {
   ChevronDown,
   Clock,
   Filter,
+  GraduationCap,
   Mail,
   MousePointerClick,
   Search,
@@ -168,6 +169,7 @@ export function AudienceExplorer({
       x.devices?.map((d) => DEVICE_LABELS[d]).join(', '),
       x.operatingSystems?.join(', '),
       x.verifiedEmailOnly ? 'Verified e-mail' : '',
+      x.students ? 'Students' : '',
       x.attributes?.[0] ? `${x.attributes[0].key}: ${x.attributes[0].values.join(', ')}` : '',
     ].filter(Boolean);
     return parts.length ? parts.join(' · ') : 'Everyone, every panel';
@@ -255,6 +257,9 @@ export function AudienceExplorer({
     })),
     ...(f.verifiedEmailOnly
       ? [{ key: 'v', label: 'Verified e-mail', remove: () => set({ verifiedEmailOnly: false }) }]
+      : []),
+    ...(f.students
+      ? [{ key: 's', label: 'Students', remove: () => set({ students: false }) }]
       : []),
     ...(f.attributes?.[0]
       ? [
@@ -476,6 +481,11 @@ export function AudienceExplorer({
                   {o}
                 </Pill>
               ))}
+            </Group>
+            <Group title="Work or study">
+              <Pill on={!!f.students} onClick={() => set({ students: !f.students })}>
+                <GraduationCap className="size-3.5" aria-hidden /> Students only
+              </Pill>
             </Group>
             <Group title="Contact">
               <Pill

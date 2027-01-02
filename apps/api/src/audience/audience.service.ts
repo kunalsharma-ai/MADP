@@ -17,7 +17,12 @@ import {
   type GeoRequest,
   type GeoResponse,
   type OverlapResponse,
+  type PanelCode,
   type SurveyAudience,
+  STUDENT_ATTRIBUTES,
+  STUDENT_OTHER,
+  STUDENT_QUESTIONS,
+  studentAttribute,
   TEEN_AGE_MAX,
   TEEN_AGE_MIN,
 } from '@madp/contracts';
@@ -28,6 +33,7 @@ import { attributeDefinitions, sourceQuestionMappings } from '../db/schema.js';
 import { Mongo } from '../mongo/mongo.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { ageFrom } from '../engagement/gate.js';
+import { memberKey, studentMembers } from '../students/student-members.js';
 
 /** Age this calendar year from the person's birth year, as one of AGE_BANDS. */
 export const AGE_BAND_SQL = sql.raw(`(case
@@ -128,9 +134,19 @@ export class AudienceService {
       ),
     });
     const defByKey = new Map(defs.map((d) => [d.key, d]));
+    const study = filters.filter((f) => studentAttribute(f.key));
+    const now = study.length ? new Set((await studentMembers(this.database, this.mongo, mode, this.codes())).map(memberKey)) : null;
     let people: Set<string> | null = null;
     const resolved: ResolvedFilter[] = [];
     for (const f of filters) {
+      const own = studentAttribute(f.key);
+      if (own) {
+        const matched = await this.studentsWith(mode, own.question, f.values, now!);
+        resolved.push({ key: f.key, sensitivity: 'standard', approvedMappings: matched.panels.length, panels: matched.panels });
+        const before: Set<string> = people ?? matched.people;
+        people = new Set([...before].filter((id) => matched.people.has(id)));
+        continue;
+      }
       const def = defByKey.get(f.key);
       if (!def) throw new NotFoundException(`Unknown attribute ${f.key}`);
       if (def.sensitivity === 'special_category' && !caller?.permissions.includes('health.sensitive.read')) {
@@ -179,6 +195,56 @@ export class AudienceService {
     return { personIds: [...(people ?? [])], resolved };
   }
 
+  private codes(): PanelCode[] {
+    return this.registry.all().map((s) => s.connector.panel);
+  }
+
+  /** People who are students now and gave one of these answers to a student question. */
+  private async studentsWith(dataMode: DataMode, question: string, values: string[], now: Set<string>) {
+    const people = new Set<string>();
+    const panels = new Set<PanelCode>();
+    const answers = this.mongo.profileAnswers.find(
+      { dataMode, panel: { $in: this.codes() }, sourceQuestionId: question, values: { $in: values } },
+      { projection: { panel: 1, sourceMemberId: 1, personId: 1 } },
+    );
+    for await (const a of answers)
+      if (now.has(memberKey(a))) {
+        people.add(a.personId);
+        panels.add(a.panel);
+      }
+    return { people, panels: [...panels].sort() };
+  }
+
+  private readonly studentLists = new Map<string, { at: number; lists: Map<string, { value: string; label: string }[]> }>();
+  /**
+   * What each student attribute can be filtered on: the list of its question, then what students on these panels
+   * answered (schools, degrees, branches ... and names added in MADP), the most common first. Kept for five minutes.
+   */
+  async studentOptions(dataMode: DataMode, panels: readonly PanelCode[], max: number) {
+    const key = `${dataMode}|${[...panels].sort().join('+')}|${max}`;
+    const kept = this.studentLists.get(key);
+    if (kept && Date.now() - kept.at < 300_000) return kept.lists;
+    const seen = await this.mongo.profileAnswers
+      .aggregate<{ _id: { q: string; v: string }; n: number }>([
+        { $match: { dataMode, panel: { $in: [...panels] }, sourceQuestionId: { $in: STUDENT_ATTRIBUTES.map((a) => a.question) } } },
+        { $unwind: '$values' },
+        { $group: { _id: { q: '$sourceQuestionId', v: '$values' }, n: { $sum: 1 } } },
+        { $sort: { n: -1, '_id.v': 1 } },
+      ])
+      .toArray();
+    const lists = new Map(
+      STUDENT_ATTRIBUTES.map((a) => {
+        const q = STUDENT_QUESTIONS.find((x) => x.name === a.question)!;
+        const mine = seen.filter((s) => s._id.q === a.question && s._id.v !== STUDENT_OTHER && s._id.v.length <= 200);
+        const all = [...new Set([...q.list, ...mine.map((s) => s._id.v)])].slice(0, max - 1);
+        const options = all.map((value) => ({ value, label: value }));
+        return [a.key, q.other && all.length ? [...options, { value: STUDENT_OTHER, label: 'Other' }] : options];
+      }),
+    );
+    this.studentLists.set(key, { at: Date.now(), lists });
+    return lists;
+  }
+
   /** LIVE as soon as any panel is live; DEMO otherwise. Counts are never computed across both modes. */
   defaultMode(): DataMode {
     return this.registry.all().some((s) => s.dataMode === 'live') ? 'live' : 'demo';
@@ -187,7 +253,7 @@ export class AudienceService {
   /**
    * The memberships of one family audience: parents with an active permission for a teen of 13 to 17, or those teens,
    * narrowed to the teens' ages. Null for adults, who need no list. Ages come from the encrypted birth dates, so they
-   * are worked out here and not in SQL.
+   * are worked out here and not in SQL. Students are found by their own answer about employment.
    */
   async family(
     mode: DataMode,
@@ -196,6 +262,8 @@ export class AudienceService {
     now = new Date(),
   ): Promise<string[] | null> {
     if (!audience || audience === 'adults') return null;
+    if (audience === 'students')
+      return (await studentMembers(this.database, this.mongo, mode, this.codes())).map((s) => s.membershipId);
     const { rows } = await this.database.db.execute<{ parent: string; teen: string; dob: string | null }>(sql`
       select g.panel_membership_id as parent, gt.teen_membership_id as teen, si.date_of_birth_enc as dob
       from guardian_teen gt join guardian g on g.id = gt.guardian_id
@@ -282,7 +350,7 @@ export class AudienceService {
     caller?: CountsCaller,
   ): Promise<CountsResponse> {
     const db = this.database.db;
-    const family = await this.family(mode, f.audience, f.teenAges);
+    const family = await this.family(mode, f.students ? 'students' : f.audience, f.teenAges);
     const attr = await this.resolveAttributes(mode, f.attributes ?? [], caller, f.purpose);
     const ids = attr?.personIds ?? null;
     if (f.audience === 'teens' && attr?.resolved.some((r) => r.sensitivity === 'special_category'))
@@ -372,7 +440,8 @@ export class AudienceService {
     if (attr?.resolved.some((r) => r.sensitivity === 'special_category'))
       minimumCellSize = Math.max(minimumCellSize, this.env.SENSITIVE_MIN_CELL_SIZE);
     const hide = (v: number) => v > 0 && v < minimumCellSize;
-    return { ids: attr?.personIds ?? null, resolved: attr?.resolved ?? [], minimumCellSize, hide };
+    const memberships = await this.family(mode, f.students ? 'students' : undefined);
+    return { ids: attr?.personIds ?? null, memberships, resolved: attr?.resolved ?? [], minimumCellSize, hide };
   }
 
   /** Country, then state or province, then city. Unique people per place, split by panel, small cells hidden. */
@@ -386,7 +455,7 @@ export class AudienceService {
     const level = f.state ? 'city' : f.country ? 'state' : 'country';
     const place = (c: string) => sql.raw(`coalesce(nullif(mp.${c}, ''), 'unknown')`);
     const col = place(level);
-    const narrow = [this.where(mode, { ...f, countries: f.country ? [f.country] : undefined }, s.ids)];
+    const narrow = [this.where(mode, { ...f, countries: f.country ? [f.country] : undefined }, s.ids, s.memberships)];
     if (f.state) narrow.push(sql`coalesce(nullif(mp.state, ''), 'unknown') = ${f.state}`);
     const base = sql`from panel_membership pm join master_person mp on mp.id = pm.master_person_id
       join source_identity si on si.id = pm.source_identity_id where ${sql.join(narrow, sql` and `)}`;
@@ -437,7 +506,7 @@ export class AudienceService {
   ): Promise<OverlapResponse & { attributeFilters: unknown[] }> {
     const db = this.database.db;
     const s = await this.scope(f, mode, this.env.MIN_CELL_SIZE, caller);
-    const w = this.where(mode, f, s.ids);
+    const w = this.where(mode, f, s.ids, s.memberships);
     const base = sql`from panel_membership pm join master_person mp on mp.id = pm.master_person_id join source_identity si on si.id = pm.source_identity_id where ${w}`;
     const combos = (
       await db.execute<{ key: string; n: string }>(sql`

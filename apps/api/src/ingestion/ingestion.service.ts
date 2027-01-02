@@ -10,7 +10,7 @@ import type {
   SourceQuestionnaire,
   SourceRespondent,
 } from '@madp/contracts';
-import { normaliseCountry, normaliseTimezone } from '@madp/contracts';
+import { STUDENT_ANSWER_NAMES, normaliseCountry, normaliseTimezone } from '@madp/contracts';
 import { ConnectorError, type PanelConnector } from '@madp/connectors';
 import { ConnectorRegistry } from '../connectors/connector-registry.js';
 import { Database, type Db } from '../db/database.js';
@@ -274,7 +274,7 @@ export class IngestionService {
       let cursor: string | null = opts.dryRun ? null : (checkpoint?.cursor ?? null);
       counts.resumedFromCursor = cursor;
       // Direct identifiers are never kept as answers (see DIRECT_IDENTIFIER_QUESTIONS).
-      const questionIds = questions.map((q) => q.sourceQuestionId).filter(isAskedAsAnswer);
+      const questionIds = this.askedOf(panel, questions.map((q) => q.sourceQuestionId));
       do {
         const raw = await connector.listRespondents(cursor, PAGE_SIZE);
         const page = { ...raw, items: raw.items.filter((r) => !r.isStaff) };
@@ -689,7 +689,7 @@ export class IngestionService {
         eq(deadLetters.errorKind, MEMBER_NOT_SYNCED),
       ),
     });
-    const questionIds = [...versions.keys()].filter(isAskedAsAnswer);
+    const questionIds = this.askedOf(panel, [...versions.keys()]);
     let resolved = 0;
     for (const entry of open) {
       const persons = await this.personsFor(panel, dataMode, entry.sourceMemberIds);
@@ -905,7 +905,7 @@ export class IngestionService {
       ])
       .toArray();
     const versions = new Map(latest.map((v) => [v._id, v.version]));
-    const questionIds = [...versions.keys()].filter(isAskedAsAnswer);
+    const questionIds = this.askedOf(panel, [...versions.keys()]);
     let resolved = 0;
     let stillOpen = 0;
     let answersChanged = 0;
@@ -1286,6 +1286,12 @@ export class IngestionService {
     // Person-level location and demographics: chosen from all of the person's identities by source precedence.
     await recomputePerson(tx, personId);
     return personId;
+  }
+
+  /** The answers to ask for: the panel's questions, and the student questions, which are not in its question bank. */
+  private askedOf(panel: PanelCode, questions: string[]): string[] {
+    const students = this.registry.contract(panel).capabilities.includes('admin.students');
+    return [...new Set([...questions, ...(students ? STUDENT_ANSWER_NAMES : [])])].filter(isAskedAsAnswer);
   }
 
   /** Alternate and work e-mail, alternate phone and postcode: encrypted next to the other contact details. */

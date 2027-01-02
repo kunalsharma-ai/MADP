@@ -621,6 +621,10 @@ export const PANEL_ADMIN_ROUTES = {
   socialRewards: adm('socialRewards'),
   socialReward: (id: string) => adm('socialReward', { id }),
   socialRewardStatus: (id: string) => adm('socialRewardStatus', { id }),
+  // student questions (contract 1.28.0, admin.students)
+  students: adm('students'),
+  studentsTyped: adm('studentsTyped'),
+  studentsList: adm('studentsList'),
   // special-event themes (contract 1.19.0, admin.event_themes)
   eventThemes: adm('eventThemes'),
   // Connect in the member dashboards (contract 1.20.0, admin.connect)

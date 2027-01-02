@@ -21,6 +21,9 @@ import {
   type ServiceClientDelivery,
   type ServiceCountsRequest,
   type SuppressionReason,
+  isAdultAudience,
+  STUDENT_ATTRIBUTES,
+  SURVEY_AUDIENCES,
   type SurveyAudience,
 } from '@madp/contracts';
 import { API_ENV } from '../common/tokens.js';
@@ -231,8 +234,11 @@ export class Supply360Service {
     const rows = await this.db.query.attributeDefinitions.findMany({ orderBy: (a, { asc }) => [asc(a.key)] });
     const health = svc.scopes.includes('health.aggregate');
     const options = await this.attributeOptions(svc, health);
+    const studies = await this.audience.studentOptions(svc.dataMode, svc.panels, MAX_ATTRIBUTE_OPTIONS);
     return {
       categories: this.segments.keys(),
+      /** Who a survey can be for; missing from a MADP that knows adults only. */
+      audiences: SURVEY_AUDIENCES,
       attributes: rows
         .filter((a) => health || a.sensitivity !== 'special_category')
         .map((a) => {
@@ -249,7 +255,20 @@ export class Supply360Service {
               ? { values: list.map((x) => x.value), options: list }
               : {}),
           };
-        }),
+        })
+        // Answers of students: the same questions and values on every panel, so nothing has to be mapped.
+        .concat(
+          STUDENT_ATTRIBUTES.map((a) => {
+            const list = studies.get(a.key) ?? [];
+            return {
+              key: a.key,
+              label: a.label,
+              sensitivity: 'standard' as const,
+              approvedMappings: svc.panels.length,
+              ...(list.length ? { values: list.map((x) => x.value), options: list } : {}),
+            };
+          }),
+        ),
     };
   }
 
@@ -636,7 +655,7 @@ export class Supply360Service {
       const r = byM.get(k.membership)!;
       const consent = (r.consent ?? 'unknown') as string;
       const eligible =
-        audience === 'adults'
+        isAdultAudience(audience)
           ? r.status === 'active' && !r.minor && !r.opted_out && consent === 'granted'
           : surveyGate(r, audience, { maxPerWeek: Infinity, maxPerMonth: Infinity }, (dob) => ageFrom(this.crypto.decrypt(dob), now)) === null;
       return { ref, panel: k.panel, consent, eligible };

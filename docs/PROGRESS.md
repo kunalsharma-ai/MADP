@@ -1,5 +1,23 @@
 # Progress
 
+## Students: questions, segment and Supply360 audience (2027-01-02)
+
+Asked for by Kunal on 2 Jan 2027, prototype approved the same day. Contract 1.28.0 (`admin.students`), migration 0076 (rights
+of the new section only). Needs turn2opinion#165, MFR#280, MHO#164. Not deployed, not tried live. Off on every panel until an
+admin switches it on.
+
+- A member whose employment status is **Student** gets 44 study, study life and career questions inside the Education profile
+  and is no longer asked about work or personal income. Every other profile stays as it was.
+- **Students** page: list with filters and download, **Questions** (switch per panel, each question on/off, its wording) and
+  **Answers under Other** (add, merge, remove). An added answer joins only the list it was typed for, such as one country's.
+- Students on the dashboard, on Audience > Segments and as "Students only" in Count people.
+- Supply360: audience `students` and `student.*` attributes. They match only people who are students now. Adults' consent rules.
+- Student answers are ordinary answers, also on MHO. Nobody is made a student automatically.
+
+### Not done
+- The first names of each country's list are well-known ones, not an official ranking, and the lists are not complete.
+- Teens, B2B members and healthcare professionals are not asked these questions.
+
 ## What a member was sent: mail and survey preview (2027-01-02)
 
 Asked for by Kunal on 2 Jan 2027. Contract 1.27.0 (`admin.members.outbox`), migration 0075. Not deployed, not tried live.

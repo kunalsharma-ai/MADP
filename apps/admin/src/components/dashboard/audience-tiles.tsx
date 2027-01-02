@@ -22,7 +22,7 @@ export function AudienceTiles({ tiles }: { tiles: AudienceTile[] }) {
     <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3 p-4">
       {tiles.map((t, i) => {
         const Icon = segmentIcon(t.key);
-        const tint = t.key === 'parents' ? '#db2777' : TINTS[i % TINTS.length]!;
+        const tint = t.key === 'parents' ? '#db2777' : t.key === 'students' ? '#0ea5e9' : TINTS[i % TINTS.length]!;
         return (
           <Link
             key={t.key}

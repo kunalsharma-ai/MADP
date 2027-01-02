@@ -209,6 +209,10 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.28.0** (2027-01-02): additive. `admin.students`: `GET`/`PUT /students`, `GET`/`POST /students/typed` and
+  `GET /students/list` run the student questions. An adult member whose employment status is Student gets study, study life,
+  career and higher studies questions inside the Education profile, and no work or personal income questions. Off until MADP
+  turns it on. The answers arrive with the other answers, under the same names (`student-*`) and values on every panel.
 - **1.27.0** (2027-01-02): additive. `admin.members.outbox`: `GET /members/{id}/mails` and `GET /members/{id}/mails/{mailId}`
   show what the panel itself e-mailed to a member or, with `who=parent`, to a teen's parent. The panel saves each e-mail
   without links, scripts, codes and tokens, finds it by a hash of the address, and drops the content after 180 days.

@@ -882,6 +882,29 @@ const ADMIN: Record<string, ResourceSpec> = {
     },
     query: ['page', 'limit'],
   },
+  // student questions inside the Education profile (since 1.28.0)
+  students: {
+    path: `${A}/students`,
+    capability: 'admin.students',
+    methods: {
+      GET: 'The student questions of this panel: {enabled, students (members whose employment status is Student), changedAt, changedBy, questions [{name, page, emoji, label, defaultLabel, type, required, on, other (offers Other), max, needs (the question above it, or null), perCountry, options}], added [{question, scope, label, at, by}], hiddenWork (how many work questions students are not asked)}',
+      PUT: 'Body {enabled?, off?: [question names], labels?: {question: wording}}; `off` and `labels` replace the saved ones. Answers the same as GET. While `enabled` is false every member is asked exactly as before',
+    },
+  },
+  studentsTyped: {
+    path: `${A}/students/typed`,
+    capability: 'admin.students',
+    methods: {
+      GET: 'What members typed under Other and nobody decided on yet: {total, items [{question, label, scope (the country, level, field, branch ... whose list it would join, or ""), text, members, countries {code: number}}]}, most members first. Never who wrote it',
+      POST: 'Body {question, scope, text, action: add|merge|remove|drop, label?, to?}: add puts the text (or the corrected `label`) into that list and gives it to the members who typed it; merge gives them the listed answer `to`; remove keeps it out of list and queue; drop takes back an earlier add. Answers {members, answer}',
+    },
+  },
+  studentsList: {
+    path: `${A}/students/list`,
+    capability: 'admin.students',
+    methods: { GET: 'The answers of one list that a typed text can be merged into: {total, items [text]}, at most 50' },
+    query: ['question', 'scope', 'q'],
+  },
   // data requests
   dataRequests: {
     path: `${A}/data-requests`,

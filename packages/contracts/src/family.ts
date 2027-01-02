@@ -7,15 +7,20 @@ import { PanelCode } from './panels.js';
  *   a yes of their own, asked by MADP (the permission for the teen is not that yes);
  * - a teen gets a survey only on their own dashboard, after an admin approved that survey as fit for teens and free of
  *   health questions; the mail about it goes to the parent.
+ * Students are adults whose employment status is Student: every rule for adults holds for them too.
  */
-export const SURVEY_AUDIENCES = ['adults', 'parents', 'teens'] as const;
+export const SURVEY_AUDIENCES = ['adults', 'parents', 'teens', 'students'] as const;
 export const SurveyAudience = z.enum(SURVEY_AUDIENCES);
 export type SurveyAudience = z.infer<typeof SurveyAudience>;
 export const SURVEY_AUDIENCE_LABELS: Record<SurveyAudience, string> = {
   adults: 'Adults',
   parents: 'Parents',
   teens: 'Teens',
+  students: 'Students',
 };
+
+/** Adult members with an account of their own: adults, and students among them. */
+export const isAdultAudience = (a: SurveyAudience) => a === 'adults' || a === 'students';
 
 export const TEEN_AGE_MIN = 13;
 export const TEEN_AGE_MAX = 17;

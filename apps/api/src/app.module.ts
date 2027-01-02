@@ -57,6 +57,8 @@ import { ParticipationController } from './loyalty/participation.controller.js';
 import { ParticipationService } from './loyalty/participation.service.js';
 import { ConnectParentInvites } from './connect/connect-parents.service.js';
 import { FamilyService } from './family/family.service.js';
+import { StudentsService } from './students/students.service.js';
+import { StudentsController } from './students/students.controller.js';
 import { FamilyController, ParentSurveysController } from './family/family.controller.js';
 import { SurveyCards } from './supply360/survey-cards.js';
 import { SurveyInvites } from './supply360/survey-invites.js';
@@ -234,6 +236,7 @@ export class AppModule {
         SentMailsController,
         UnsubscribeController,
         FamilyController,
+        StudentsController,
         ParentSurveysController,
         GuardianRemindersController,
         GuardianStopController,
@@ -337,6 +340,7 @@ export class AppModule {
         SurveyCards,
         SentMails,
         FamilyService,
+        StudentsService,
         ConnectParentInvites,
         SurveyInvites,
         SurveyQuestions,

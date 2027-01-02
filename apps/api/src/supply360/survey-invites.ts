@@ -12,6 +12,7 @@ import {
   type Supply360MembersPage,
   type Supply360MembersQuery,
   type Supply360Project,
+  isAdultAudience,
   SURVEY_AUDIENCES,
   type SurveyAudience,
   type SurveyDeliveryKind,
@@ -292,7 +293,7 @@ export class SurveyInvites {
         if (!held) brand.room--;
         // A parent's or teen's mails have their own stop link; it leaves the member account's other mails alone.
         const unsubscribeUrl =
-          inv.audience === 'adults' ? this.mail.unsubscribeUrl(person.m) : familyUrl(this.mail.origin(), this.env.PII_HASH_KEY, teen ? 'teen' : 'parent', person.m);
+          isAdultAudience(inv.audience) ? this.mail.unsubscribeUrl(person.m) : familyUrl(this.mail.origin(), this.env.PII_HASH_KEY, teen ? 'teen' : 'parent', person.m);
         const mail = renderSurveyMail(brand.look, {
           kind: d.kind,
           audience: inv.audience,
