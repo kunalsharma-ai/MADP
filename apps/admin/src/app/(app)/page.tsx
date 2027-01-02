@@ -2,9 +2,11 @@ import { panelName, panelShort } from '@/lib/panel-names';
 import { getPanels } from '@/lib/panels';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { type AudienceCategory, type PanelCode, type SessionUser } from '@madp/contracts';
+import { type AudienceCategory, type OverlapResponse, type PanelCode, type SessionUser } from '@madp/contracts';
 import { getSegments } from '@/lib/segments';
 import { api } from '@/lib/api';
+import { parentsSummary } from '@/lib/parents';
+import { AudienceTiles, type AudienceTile } from '@/components/dashboard/audience-tiles';
 import type { DashboardSummary } from '@/lib/types';
 import {
   ArrowRight,
@@ -59,8 +61,42 @@ export default async function Dashboard() {
       </>
     );
   }
-  const d = await api<DashboardSummary>('/dashboard/summary');
+  const [d, parents, both] = await Promise.all([
+    api<DashboardSummary>('/dashboard/summary'),
+    parentsSummary('all'),
+    // How many of each segment are teens; without the right to read it the tiles leave that line out.
+    api<OverlapResponse>('/audience/overlap', { method: 'POST', json: {} }).catch(() => null),
+  ]);
   const c = d.counts;
+  const minors = segmentList.filter((s) => s.minors).map((s) => s.key);
+  const tiles: AudienceTile[] = [
+    ...(parents
+      ? [
+          {
+            key: 'parents',
+            label: 'Parents',
+            value: parents.parents,
+            note: `${fmt(parents.counts.yes)} said yes to surveys`,
+            href: '/parents',
+          },
+        ]
+      : []),
+    ...[...segmentList]
+      .sort((a, b) => Number(b.minors) - Number(a.minors))
+      .map((s) => {
+        const cell = c.byCategory.find((x) => x.key === s.key);
+        const teens = minors.includes(s.key)
+          ? 0
+          : (both?.categoryMatrix.find((m) => m.a === s.key && m.b === minors[0])?.people ?? 0);
+        return {
+          key: s.key,
+          label: s.label,
+          value: cell?.suppressed ? null : (cell?.value ?? 0),
+          note: s.minors ? 'Members under 18' : teens ? `${fmt(teens)} of them are teens` : '',
+          href: `/audience?category=${encodeURIComponent(s.key)}`,
+        };
+      }),
+  ];
   const overlap = c.panelMemberships - c.uniquePeople;
   const empty = c.uniquePeople === 0;
   const verifiedPct = c.uniquePeople ? Math.round((d.kpis.verifiedPeople / c.uniquePeople) * 100) : 0;
@@ -203,6 +239,14 @@ export default async function Dashboard() {
           bar={verifiedPct / 100}
         />
       </div>
+
+      <Card className="mt-4">
+        <CardHeader
+          title="Who is on your panels"
+          hint="All panels together. Click one to open it. A person can be in two groups; parents are not members, so they are counted apart."
+        />
+        <AudienceTiles tiles={tiles} />
+      </Card>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">

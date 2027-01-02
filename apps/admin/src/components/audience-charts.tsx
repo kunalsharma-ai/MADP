@@ -192,7 +192,8 @@ export function Sparkline({
     (v, i) => [(i / Math.max(1, values.length - 1)) * w, height - 3 - (v / max) * (height - 6)] as const,
   );
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-  const id = `spark-${color.replace('#', '')}`;
+  // Only letters and digits: a colour like var(--v1) would break url(#…) and the area turns black.
+  const id = `spark-${color.replace(/[^a-z0-9]/gi, '')}`;
   return (
     <svg
       viewBox={`0 0 ${w} ${height}`}

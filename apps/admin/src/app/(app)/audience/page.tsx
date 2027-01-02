@@ -3,6 +3,7 @@ import type { CountsResponse, PanelCode, SavedAudienceInfo, SessionUser } from '
 import { getPanels } from '@/lib/panels';
 import { getSegments } from '@/lib/segments';
 import { AudienceTabs } from '@/components/audience-tabs';
+import { ParentsStrip } from '@/components/parents-strip';
 import { api } from '@/lib/api';
 import type { Attribute } from '@/lib/types';
 import { DataModeBadge, DemoBanner, PageHeader } from '@/components/ui';
@@ -46,6 +47,7 @@ export default async function AudiencePage({
         actions={<DataModeBadge mode={initial.counts.dataMode} />}
       />
       <AudienceTabs current="people" />
+      <ParentsStrip brand="all" />
       <DemoBanner mode={initial.counts.dataMode} />
       <AudienceExplorer
         initialFilters={filters}

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getPanels } from '@/lib/panels';
 import { getSegments } from '@/lib/segments';
+import { ParentsStrip } from '@/components/parents-strip';
 import { DataModeBadge, DemoBanner, PageHeader } from '@/components/ui';
 import { loadPanellists, loadSummary } from './actions';
 import { readDirFilters } from './filters';
@@ -29,6 +30,7 @@ export default async function PanellistsPage({
         actions={<DataModeBadge mode={page.dataMode} />}
       />
       <DemoBanner mode={page.dataMode} />
+      <ParentsStrip brand="all" />
       <PanellistBoard
         panels={panelList}
         segments={segmentList

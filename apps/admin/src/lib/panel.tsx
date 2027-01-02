@@ -12,14 +12,19 @@ import { getPanels } from '@/lib/panels';
  */
 export async function withPanel(
   render: (brand: 't2o' | 'mfr' | 'mho') => Promise<ReactNode>,
+  /** A screen that can also show every panel together gives the address of that view. */
+  { allHref }: { allHref?: string } = {},
 ): Promise<ReactNode> {
   const brand = await currentBrand();
   if (!brand || brand === 'all')
     return (
       <Card>
         <EmptyState title="Which brand do you want to work on?">
-          This screen works on one brand at a time. Pick one below (you can switch any time at the top).
+          {allHref
+            ? 'Pick one panel to work in, or see all of them together (you can switch any time at the top).'
+            : 'This screen works on one brand at a time. Pick one below (you can switch any time at the top).'}
           <BrandPicker
+            allHref={allHref}
             panels={(await getPanels()).map(({ code, name, shortName }) => ({ code, name, shortName }))}
           />
         </EmptyState>

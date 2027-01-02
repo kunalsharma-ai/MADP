@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import type {
   AudienceSegmentInfo,
+  ParentsSummary,
   PanelInfo,
   SegmentInsight,
   SegmentInsightsResponse,
@@ -16,26 +17,16 @@ import {
   AlertTriangle,
   Archive,
   ArrowRight,
-  Briefcase,
   ChevronDown,
   Code2,
-  Gamepad2,
-  GraduationCap,
-  HandHeart,
-  HeartPulse,
   History,
-  Laptop,
   Mail,
   MoreHorizontal,
   Pencil,
   Plus,
   RotateCcw,
   Search,
-  ShoppingBag,
   Sparkles,
-  Sprout,
-  Stethoscope,
-  Store,
   Telescope,
   Trash2,
   TrendingUp,
@@ -59,24 +50,10 @@ import {
   updateSegmentAction,
 } from './actions';
 import { mixIn } from '@/lib/look';
+import { segmentIcon } from '@/lib/segment-icons';
 
 export type SegmentRow = AudienceSegmentInfo & { hasMembers: boolean };
 
-const ICONS: Record<string, LucideIcon> = {
-  consumer: ShoppingBag,
-  business_professional: Briefcase,
-  healthcare_professional: Stethoscope,
-  patient: HeartPulse,
-  caregiver: HandHeart,
-  teen: Sprout,
-  student: GraduationCap,
-  students: GraduationCap,
-  gamer: Gamepad2,
-  gamers: Gamepad2,
-  it_decision_maker: Laptop,
-  small_business: Store,
-};
-const iconFor = (key: string) => ICONS[key] ?? Users;
 const tintFor = (i: number) => TINTS[i % TINTS.length]!;
 
 /** Ready-made segments: the name, key and description are filled in, the admin checks them and adds rules. */
@@ -120,12 +97,15 @@ export function SegmentBoard({
   segments,
   rules,
   insights,
+  parents,
   panels,
   canEdit,
 }: {
   segments: SegmentRow[];
   rules: SegmentRuleInfo[];
   insights: SegmentInsightsResponse | null;
+  /** Null when this admin may not open Parents. */
+  parents: ParentsSummary | null;
   panels: PanelInfo[];
   canEdit: boolean;
 }) {
@@ -165,6 +145,10 @@ export function SegmentBoard({
         rules.some((r) => r.segment === s.key && r.panel === panel) ||
         (ins[s.key]?.byPanel.find((b) => b.key === panel)?.value ?? 0) > 0),
   );
+  const showParents =
+    !!parents &&
+    (!term || 'parents'.includes(term)) &&
+    (panel === 'all' || parents.byPanel.some((b) => b.panel === panel));
   const memberships = activeSegments.reduce((a, s) => a + (ins[s.key]?.people ?? 0), 0);
   const joined = activeSegments.reduce((a, s) => a + (ins[s.key]?.joinedLast30Days ?? 0), 0);
   const issues = unmatched.length + empty.length + noRule.filter((s) => !empty.includes(s)).length;
@@ -318,7 +302,7 @@ export function SegmentBoard({
       </div>
 
       {/* ---- segment cards ---- */}
-      {shown.length ? (
+      {shown.length || showParents ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((s) => (
             <SegmentCard
@@ -331,6 +315,7 @@ export function SegmentBoard({
               onOpen={() => setDetail(s.key)}
             />
           ))}
+          {parents && showParents ? <ParentsCard parents={parents} panels={panels} /> : null}
         </div>
       ) : (
         <p className="rounded-2xl border border-dashed border-border p-8 text-center text-[13px] text-fg-3">
@@ -453,7 +438,7 @@ function SegmentCard({
   panels: PanelInfo[];
   onOpen: () => void;
 }) {
-  const Icon = iconFor(s.key);
+  const Icon = segmentIcon(s.key);
   const tint = tintFor(i);
   const live = rules.filter((r) => r.status === 'active');
   return (
@@ -559,6 +544,85 @@ function SegmentCard({
         </button>
         <Link href={`/audience?category=${encodeURIComponent(s.key)}`} className={btn.ghost}>
           <Telescope className="size-4" aria-hidden /> Explorer
+        </Link>
+      </div>
+    </TiltCard>
+  );
+}
+
+/** Parents are not members of a segment, so they have a card of their own that opens the Parents list. */
+function ParentsCard({ parents, panels }: { parents: ParentsSummary; panels: PanelInfo[] }) {
+  const Icon = segmentIcon('parents');
+  const tint = '#db2777';
+  return (
+    <TiltCard className="rise flex flex-col rounded-2xl border border-border/80 bg-surface p-4 shadow-soft">
+      <Link href="/parents" className="flex items-start gap-3 text-left" aria-label="Open Parents">
+        <span
+          className="pop grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-lift"
+          style={{ backgroundImage: `linear-gradient(135deg, ${tint}, ${mixIn(tint, 60)})` }}
+        >
+          <Icon className="size-6" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="text-[15px] font-semibold text-fg">Parents</span>
+          <span className="mt-0.5 block text-[12px] text-fg-3">
+            Parents and guardians of teens of 13 to 17. They are not members, so they are not in the numbers above.
+          </span>
+        </span>
+      </Link>
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <div>
+          <p className="text-[28px] font-bold leading-none text-fg">
+            <CountUp value={parents.parents} />
+          </p>
+          <p className="mt-1 text-[11.5px] text-fg-3">parents</p>
+        </div>
+        <div className="w-36 text-right">
+          <Sparkline values={parents.weekly} color={tint} />
+          <p
+            className={cn('text-[11.5px] font-semibold', parents.joinedLast30Days ? 'text-teal' : 'text-fg-3')}
+          >
+            {parents.joinedLast30Days ? `+${fmt(parents.joinedLast30Days)} this month` : 'None new this month'}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+        {parents.byPanel.map((b) => (
+          <span
+            key={b.panel}
+            className="grow-x h-full"
+            style={{
+              width: `${(b.parents / Math.max(1, parents.parents)) * 100}%`,
+              background: PANEL_TONES[b.panel]?.[1] ?? 'var(--v1)',
+            }}
+          />
+        ))}
+      </div>
+      <div className="mt-3 text-[12px] text-fg-2">
+        <p className="mb-1 font-medium text-fg-3">Comes from</p>
+        <div className="flex flex-wrap gap-1">
+          {parents.byPanel.length
+            ? parents.byPanel.map((b) => (
+                <span
+                  key={b.panel}
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2/60 px-2 py-0.5"
+                >
+                  <span
+                    className="size-1.5 rounded-full"
+                    style={{ background: PANEL_TONES[b.panel]?.[1] ?? 'var(--v1)' }}
+                  />
+                  {panelShort(b.panel, panels)} {fmt(b.parents)}
+                </span>
+              ))
+            : 'No panel list read yet. Open Parents and press Refresh now.'}
+        </div>
+        <p className="mt-2">
+          <b>{fmt(parents.counts.yes)}</b> said yes to surveys of their own
+        </p>
+      </div>
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+        <Link href="/parents" className={btn.secondary}>
+          Open list
         </Link>
       </div>
     </TiltCard>
@@ -895,7 +959,7 @@ function DetailPanel({
   const [menu, setMenu] = useState(false);
   const [edit, setEdit] = useState(false);
   const [ask, setAsk] = useState<null | 'archive' | 'restore' | 'delete'>(null);
-  const Icon = iconFor(s.key);
+  const Icon = segmentIcon(s.key);
   const tint = tintFor(i);
   const explore = (extra = '') => router.push(`/audience?category=${encodeURIComponent(s.key)}${extra}`);
   const mine = overlap.filter((o) => o.a === s.key && o.b !== s.key && (o.people ?? 0) > 0);
@@ -1615,7 +1679,7 @@ function NewSegmentPanel({ onClose, onAddRule }: { onClose: () => void; onAddRul
             <p className="mb-1.5 font-semibold text-fg">Start from a template</p>
             <div className="flex flex-wrap gap-1.5">
               {TEMPLATES.map((t) => {
-                const Icon = iconFor(t.key);
+                const Icon = segmentIcon(t.key);
                 return (
                   <button
                     key={t.key}
