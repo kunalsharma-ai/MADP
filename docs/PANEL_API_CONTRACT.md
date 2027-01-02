@@ -209,6 +209,10 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.27.0** (2027-01-02): additive. `admin.members.outbox`: `GET /members/{id}/mails` and `GET /members/{id}/mails/{mailId}`
+  show what the panel itself e-mailed to a member or, with `who=parent`, to a teen's parent. The panel saves each e-mail
+  without links, scripts, codes and tokens, finds it by a hash of the address, and drops the content after 180 days.
+  MADP reads it only when an admin opens it and keeps no copy.
 - **1.26.0** (2027-01-02): additive. `admin.connect.guardian_asks`: `POST /connect/guardian-mails` asks the parents of
   given teens about SampConnect from MADP, at most three times and a week apart; the panel sends the e-mail and keeps the
   link, MADP only learns what became of each. The page behind it also offers the parents SampConnect of their own, a

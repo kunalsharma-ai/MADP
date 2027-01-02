@@ -54,3 +54,4 @@ export * from './benefits.js';
 export * from './coin-rules.js';
 export * from './rank-art.js';
 export * from './rank-settings.js';
+export * from './sent-mails.js';

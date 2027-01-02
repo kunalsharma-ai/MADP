@@ -21,6 +21,7 @@ import {
   fmt,
   fmtDate,
 } from '@/components/ui';
+import { SentPreview } from '@/components/sent-preview';
 import { FamilyStatus } from '../../parents/family-bits';
 import { projectLabel } from '../../supply360/status';
 import { ReviewSurvey } from './review';
@@ -187,6 +188,7 @@ export default async function TeenSurveysPage({
               'Opened',
               'Completed',
               'Last survey',
+              'Mails & surveys',
             ]}
           >
             {list.rows.map((x) => (
@@ -221,6 +223,9 @@ export default async function TeenSurveysPage({
                 <td className="num px-5 py-3">{fmt(x.opened)}</td>
                 <td className="num px-5 py-3">{fmt(x.completed)}</td>
                 <td className="px-5 py-3 text-[12px] text-fg-2">{fmtDate(x.lastSentAt)}</td>
+                <td className="px-5 py-3">
+                  <SentPreview target={{ member: x.membershipId }} name={x.name ?? 'this teen'} />
+                </td>
               </tr>
             ))}
           </Table>

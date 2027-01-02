@@ -3,6 +3,7 @@ import { api, ApiError, currentBrand } from '@/lib/api';
 import { withPanel } from '@/lib/panel';
 import { madpQualityNumbers } from '@/lib/quality-thresholds';
 import { Badge, Card, CardHeader, EmptyState, PageHeader, Table, fmt, fmtDate } from '@/components/ui';
+import { SentPreview } from '@/components/sent-preview';
 import { STATUS_TONE, marketingLabel, type MemberRow } from '../shared';
 import { MemberAccess } from './member-access';
 import { MemberActions } from './member-actions';
@@ -92,7 +93,7 @@ export default async function MemberPage({
   const { id } = await params;
   const sp = await searchParams;
   const tab = sp.tab === 'engagement' ? 'engagement' : 'overview';
-  return withPanel(async () => {
+  return withPanel(async (brand) => {
     // Everything at once: one after the other, a slow panel made this page wait longer than the proxy allows (504).
     // The API shares one panel read of the member between the card and the ledger's check.
     let ledgerSlow = false;
@@ -148,6 +149,13 @@ export default async function MemberPage({
           eyebrow="Panel · Members"
           title={m.fullName || m.name}
           description={`Member ${m.memberId ?? m.id}. E-mail and phone stay masked; Show and Copy ask for a reason, and the audit log keeps it.`}
+          actions={
+            <SentPreview
+              target={{ member: m.id, panel: brand }}
+              name={m.fullName || m.name}
+              label="Mails & surveys sent"
+            />
+          }
         />
         {m.staleSince ? (
           <div className="mb-4 rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 text-[13px] text-fg-2">

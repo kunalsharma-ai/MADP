@@ -1,5 +1,20 @@
 # Progress
 
+## What a member was sent: mail and survey preview (2027-01-02)
+
+Asked for by Kunal on 2 Jan 2027. Contract 1.27.0 (`admin.members.outbox`), migration 0075. Not deployed, not tried live.
+
+- **Preview** on Members, the member and panellist pages, Parents, Teens, Teens & surveys, Supply360 project members, and
+  Queue and log. It lists every mail MADP sent and every mail the panel sent itself, and opens one at a time.
+- For Supply360 surveys: the card in the panel's style, whether and when it reached the Surveys page, where it stands, its mails.
+- Links, codes and addresses are taken out and nothing runs, so a look never acts for the member. Every look is audited. MHO
+  mails need health access to open; teens and parents need teen access.
+- Nothing is read until the button is pressed. Measured locally with 300,000 mails: the list 0.07 s, one mail 0.01 s.
+
+### Not done
+- Mails a panel sent before its update can't be shown, and a panel keeps the content of its mails for 180 days.
+- The card is drawn by MADP, not a photo of the member's screen; whether the member opened the page is not known.
+
 ## SampConnect: terms and privacy (2027-01-01)
 
 Asked for by Kunal on 1 Jan 2027. Needs the SampConnect build with the same change (its guide: `docs/legal-texts.md` there).

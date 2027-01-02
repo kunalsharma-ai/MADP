@@ -48,6 +48,8 @@ import { AutomationService } from './engagement/automation.service.js';
 import { AutomationController } from './engagement/automation.controller.js';
 import { MailSender } from './engagement/mail-sender.js';
 import { MailWorker } from './engagement/mail-worker.js';
+import { SentMailsController } from './engagement/sent-mails.controller.js';
+import { SentMails } from './engagement/sent-mails.service.js';
 import { MailController, UnsubscribeController } from './engagement/mail.controller.js';
 import { LoyaltyService } from './loyalty/loyalty.service.js';
 import { LoyaltyController } from './loyalty/loyalty.controller.js';
@@ -229,6 +231,7 @@ export class AppModule {
         EngagementController,
         AutomationController,
         MailController,
+        SentMailsController,
         UnsubscribeController,
         FamilyController,
         ParentSurveysController,
@@ -332,6 +335,7 @@ export class AppModule {
         LoyaltyService,
         ParticipationService,
         SurveyCards,
+        SentMails,
         FamilyService,
         ConnectParentInvites,
         SurveyInvites,

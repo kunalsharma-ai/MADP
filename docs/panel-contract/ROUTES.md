@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.26.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.27.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -217,6 +217,15 @@ What the member sees, survey history, alert channels and payout method.
 | GET | `/api/v1/admin/members/{id}/responses` | either |  | yes | Survey participation of a member |
 | PUT | `/api/v1/admin/members/{id}/alerts` | either | yes | yes | Alert channels of a member |
 | POST | `/api/v1/admin/members/{id}/payout/clear` | either | yes | yes | Clear the saved payout method |
+
+## `admin.members.outbox` Show the e-mails the panel sent to a member
+
+An admin opens what one member, or a teen’s parent, got from the panel itself: confirmations, consent requests, ticket answers. The panel keeps each e-mail without its links and codes, for 180 days; after that only the line with subject and time stays.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/members/{id}/mails` | either |  | yes | E-mails the panel sent to this member or, with who=parent, to the parent whose permission for the teen is active, newest first: {items [{id, subject, ok (the mail service took it), at}], total, page, pageSize, to (masked address, null without one)}. Only e-mails sent since the panel runs 1.27.0 |
+| GET | `/api/v1/admin/members/{id}/mails/{mailId}` | either |  | yes | One of them: {id, subject, ok, at, to (masked), html}. The panel takes links, scripts, codes and tokens out before it saves an e-mail. html is null once the content is older than 180 days |
 
 ## `admin.messages` Portal messages
 

@@ -27,6 +27,7 @@ import {
   fmtDate,
   pill,
 } from '@/components/ui';
+import { SentPreview } from '@/components/sent-preview';
 import { getPanels } from '@/lib/panels';
 import { everyCountry, named } from './country-list';
 import { FamilyStatus, StopParent } from './family-bits';
@@ -210,6 +211,7 @@ export default async function ParentsPage({
                 'Opened',
                 'Completed',
                 'Last survey',
+                'Mails & surveys',
                 '',
               ]}
             >
@@ -256,6 +258,16 @@ export default async function ParentsPage({
                   <td className="num px-5 py-3">{fmt(x.opened)}</td>
                   <td className="num px-5 py-3">{fmt(x.completed)}</td>
                   <td className="px-5 py-3 text-[12px] text-fg-2">{fmtDate(x.lastSentAt)}</td>
+                  <td className="px-5 py-3">
+                    <SentPreview
+                      target={
+                        x.teens[0]
+                          ? { member: x.teens[0].membershipId, who: 'parent' }
+                          : { person: x.personId, panel: x.panel }
+                      }
+                      name={x.name ?? 'this parent'}
+                    />
+                  </td>
                   <td className="px-5 py-3">
                     {x.answer !== 'no' && me?.permissions.includes('teen.review') ? (
                       <StopParent id={x.id} />

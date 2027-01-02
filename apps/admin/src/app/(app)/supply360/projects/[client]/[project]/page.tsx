@@ -25,6 +25,7 @@ import {
   fmtDate,
   pill,
 } from '@/components/ui';
+import { SentPreview } from '@/components/sent-preview';
 import {
   AudienceBadges,
   CARD,
@@ -293,6 +294,7 @@ export default async function ProjectMembersPage({
               'Mail sent',
               'Opened survey',
               'Last change',
+              'Survey & mail',
             ]}
           >
             {data.items.map((m) => (
@@ -338,6 +340,13 @@ export default async function ProjectMembersPage({
                 <td className="px-5 py-3 text-[12px] text-fg-2">{fmtDate(m.sentAt)}</td>
                 <td className="px-5 py-3 text-[12px] text-fg-2">{fmtDate(m.clickedAt)}</td>
                 <td className="px-5 py-3 text-[12px] text-fg-3">{fmtDate(m.updatedAt)}</td>
+                <td className="px-5 py-3">
+                  <SentPreview
+                    target={{ member: m.memberId }}
+                    name={m.name}
+                    project={{ client: data.project.clientId, project }}
+                  />
+                </td>
               </tr>
             ))}
           </Table>
