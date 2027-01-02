@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.24.0",
+    "version": "1.25.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -17205,7 +17205,7 @@
     "/api/v1/admin/teens/parents": {
       "get": {
         "operationId": "admin.teenParents.get",
-        "summary": "One row per teen of 13 to 17 with an active permission: {total, page, pageSize, items [{teenId, relation (mother|father|guardian|other or null), firstName, lastName, email (in full), memberId (the parent’s own member account, or null), country, timezone, permissionAt}]}. Nobody who declined, withdrew or never answered",
+        "summary": "One row per teen of 13 to 17 with an active permission: {total, page, pageSize, items [{teenId, relation (mother|father|guardian|other or null), firstName, lastName, email (in full), memberId (the parent’s own member account, or null), country, timezone, permissionAt, surveys (since 1.25.0: the parent’s own answer on the consent page about surveys for themselves, {answer yes|no, at}, or null when they left it open)}]}. Nobody who declined, withdrew or never answered",
         "tags": [
           "admin.teens.parents"
         ],

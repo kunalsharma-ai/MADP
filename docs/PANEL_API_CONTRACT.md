@@ -209,6 +209,10 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.25.0** (2027-01-02): additive, in `admin.teens.parents`. Each row also carries `surveys` (`{answer: yes|no, at}` or
+  null): what the parent chose on the consent page when asked whether they want surveys of their own. It is a separate,
+  optional question with nothing chosen beforehand, and the teen's permission never depends on it. MADP keeps the newest
+  answer and mails its own question only to parents who never answered.
 - **1.24.0** (2027-01-02): additive. `admin.teens.parents`: `GET /teens/parents` lists the parent of every teen of 13 to
   17 whose permission is active, one row per teen, and nobody else; MADP still asks each parent for a yes of their own
   before any survey. `admin.partner_surveys.teens`: a card for a member under 18 carries `teen: true` and is refused

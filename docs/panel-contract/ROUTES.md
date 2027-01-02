@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.24.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.25.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -498,7 +498,7 @@ One row per teen of 13 to 17 whose parent or guardian has an active permission: 
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| GET | `/api/v1/admin/teens/parents` | either |  | yes | One row per teen of 13 to 17 with an active permission: {total, page, pageSize, items [{teenId, relation (mother|father|guardian|other or null), firstName, lastName, email (in full), memberId (the parent’s own member account, or null), country, timezone, permissionAt}]}. Nobody who declined, withdrew or never answered |
+| GET | `/api/v1/admin/teens/parents` | either |  | yes | One row per teen of 13 to 17 with an active permission: {total, page, pageSize, items [{teenId, relation (mother|father|guardian|other or null), firstName, lastName, email (in full), memberId (the parent’s own member account, or null), country, timezone, permissionAt, surveys (since 1.25.0: the parent’s own answer on the consent page about surveys for themselves, {answer yes|no, at}, or null when they left it open)}]}. Nobody who declined, withdrew or never answered |
 
 ## `admin.tickets` Support tickets
 

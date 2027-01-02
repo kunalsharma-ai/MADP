@@ -92,7 +92,7 @@ export function AskParents({ canSend }: { canSend: boolean }) {
     <Card>
       <CardHeader
         title="Ask parents if they want surveys too"
-        hint={`A parent gets surveys only after their own yes. Each parent is asked at most ${PARENT_MAX_ASKS} times, ${PARENT_ASK_GAP_DAYS} days apart.`}
+        hint={`New parents answer this on the consent page for their teen. This mail is only for those who have not answered yet. Each parent is asked at most ${PARENT_MAX_ASKS} times, ${PARENT_ASK_GAP_DAYS} days apart.`}
       />
       <div className="grid gap-3 px-5 py-4">
         <div className="flex flex-wrap gap-2">
