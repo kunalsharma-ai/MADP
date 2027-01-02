@@ -274,5 +274,7 @@ export interface ConnectParentPage {
     /** Null when the panel does not say yet when it asked. */
     askedAt: string | null;
     answeredAt: string | null;
+    /** When the parent chose SampConnect for themselves. */
+    joinAt: string | null;
   }[];
 }

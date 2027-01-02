@@ -1050,10 +1050,18 @@ const ADMIN: Record<string, ResourceSpec> = {
     path: `${A}/connect/members`,
     capability: 'admin.connect',
     methods: {
-      GET: 'Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, askedAt (since 1.23.0: when a teen last had their parent asked), guardianConsentAt, guardianDeclinedAt, changedAt}]}. since gives those changed at or after that moment. No names or contact details',
+      GET: 'Members who answered about Connect, oldest change first: {total, page, pageSize, items [{id, noticeAt, optedOutAt, askedAt (since 1.23.0: when a teen last had their parent asked), guardianConsentAt, guardianDeclinedAt, parentJoinAt (since 1.26.0: when the parent chose SampConnect for themselves on the same page), changedAt}]}. since gives those changed at or after that moment. No names or contact details',
     },
     query: ['since', 'page', 'limit'],
     answer: 'adminList',
+  },
+  // the team asks the parents of teens about SampConnect, without waiting for the teen's button (since 1.26.0)
+  connectGuardianMails: {
+    path: `${A}/connect/guardian-mails`,
+    capability: 'admin.connect.guardian_asks',
+    methods: {
+      POST: 'Ask the parents of these teens: body {members (1 to 50 member ids), dryRun, reason (needed to send)}. The panel sends its own e-mail, one per teen, to the parent whose permission for the teen is active: never the address or the link to MADP. Answers {dryRun, items [{id, result}], sample {subject, html} (dryRun only: the e-mail with made-up names and no link)}. result: ready (dryRun), sent, failed (the mail service refused; not counted), yes or no (the parent answered; never asked again), wait (asked in the last 7 days, by the teen or the team), limit (3 e-mails from the team), no_parent, no_permission (no active permission for the panel), closed (SampConnect is not open to this teen, or settings.guardianMails is off), unknown (no teen of this panel)',
+    },
   },
   // members' team chat from the panel's Messages page (since 1.13.0)
   chatSummary: {

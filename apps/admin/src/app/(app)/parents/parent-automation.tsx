@@ -1,5 +1,7 @@
 'use client';
 
+import { FEATURE_HELP } from '@/lib/feature-help';
+import type { TopicHelp } from '@/components/screen-info';
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -27,18 +29,24 @@ export function ParentAutomation({
   names,
   countries,
   canFlip,
+  title = 'Automation: invite new parents by itself',
+  hint = 'For parents who gave the permission for their teen but left the question about surveys open. Checked every hour. Turning it on never mails parents from before that moment: invite those by hand.',
+  info = FEATURE_HELP.parentAuto,
+  save = setParentAuto,
 }: {
   auto: ParentAutoState[];
   names: Record<string, string>;
   countries: CountryOption[];
   canFlip: boolean;
+  title?: string;
+  hint?: string;
+  info?: { title: string; help: TopicHelp };
+  /** The server action behind the switch. */
+  save?: typeof setParentAuto;
 }) {
   return (
     <Card>
-      <CardHeader
-        title="Automation: invite new parents by itself"
-        hint="For parents who gave the permission for their teen but left the question about surveys open. Checked every hour. Turning it on never mails parents from before that moment: invite those by hand."
-      />
+      <CardHeader title={title} hint={hint} info={info} />
       <ul className="grid items-start gap-3 px-5 py-4 lg:grid-cols-3">
         {auto.map((a) => (
           <Panel
@@ -47,6 +55,7 @@ export function ParentAutomation({
             name={names[a.panel] ?? a.panel.toUpperCase()}
             countries={countries}
             canFlip={canFlip}
+            save={save}
           />
         ))}
       </ul>
@@ -59,11 +68,13 @@ function Panel({
   name,
   countries,
   canFlip,
+  save,
 }: {
   a: ParentAutoState;
   name: string;
   countries: CountryOption[];
   canFlip: boolean;
+  save: typeof setParentAuto;
 }) {
   const [on, setOn] = useState(a.live);
   const [o, setO] = useState<ParentAutoOptions>(a.options);
@@ -181,7 +192,7 @@ function Panel({
               disabled={pending || reason.trim().length < 5}
               onClick={() =>
                 start(async () => {
-                  const r = await setParentAuto({
+                  const r = await save({
                     panel: a.panel,
                     live: on,
                     options: o,

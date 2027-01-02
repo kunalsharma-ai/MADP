@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleD
 import type { ApiEnv } from '@madp/config';
 import { API_ENV } from '../common/tokens.js';
 import { SupportStore } from '../support/support-store.js';
+import { ConnectParentInvites } from '../connect/connect-parents.service.js';
 import { FamilyService } from '../family/family.service.js';
 import { GuardianReminders } from '../panel-admin/guardian-reminders.js';
 import { SurveyCards } from '../supply360/survey-cards.js';
@@ -42,6 +43,7 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly cards: SurveyCards,
     private readonly questions: SurveyQuestions,
     private readonly family: FamilyService,
+    private readonly connectParents: ConnectParentInvites,
   ) {}
 
   onApplicationBootstrap() {
@@ -128,6 +130,12 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
       queued += await this.family.askNewParents();
     } catch (e) {
       this.log.warn(`Question to new parents: ${(e as Error).message}`);
+    }
+    // The same for SampConnect: the panels send these mails themselves.
+    try {
+      queued += await this.connectParents.askNew();
+    } catch (e) {
+      this.log.warn(`SampConnect question to new parents: ${(e as Error).message}`);
     }
     return { automations: ids.length, queued };
   }

@@ -1482,6 +1482,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
                   askedAt: date(x.askedAt ?? null),
                   guardianConsentAt: date(x.guardianConsentAt),
                   guardianDeclinedAt: date(x.guardianDeclinedAt),
+                  parentJoinAt: date(x.parentJoinAt ?? null),
                   changedAt: new Date(x.changedAt),
                 })),
               )
@@ -1493,6 +1494,7 @@ export class Connect implements OnApplicationBootstrap, OnModuleDestroy {
                   askedAt: sql`excluded.asked_at`,
                   guardianConsentAt: sql`excluded.guardian_consent_at`,
                   guardianDeclinedAt: sql`excluded.guardian_declined_at`,
+                  parentJoinAt: sql`excluded.parent_join_at`,
                   changedAt: sql`excluded.changed_at`,
                 },
               });

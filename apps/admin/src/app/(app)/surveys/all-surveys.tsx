@@ -1,3 +1,4 @@
+import { FEATURE_HELP } from '@/lib/feature-help';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { api } from '@/lib/api';
@@ -49,7 +50,11 @@ export async function AllSurveys() {
         </Link>
       </p>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Live surveys" value={fmt(rows.filter((r) => r.status === 'active').length)} tone="teal" />
+        <Stat
+          label="Live surveys"
+          value={fmt(rows.filter((r) => r.status === 'active').length)}
+          tone="teal"
+        />
         <Stat label="Members invited" value={fmt(invited)} hint="On the surveys listed below" />
         <Stat label="Completes" value={fmt(complete)} tone="accent" />
         <Stat
@@ -71,6 +76,7 @@ export async function AllSurveys() {
       <Supply360Surveys />
       <Card>
         <CardHeader
+          info={FEATURE_HELP.allSurveys}
           title={`Panel surveys · ${fmt(rows.length)}`}
           hint="The panels' own surveys, newest first. Opening one switches the brand at the top to its panel."
           action={

@@ -618,6 +618,8 @@ export const PanelConnectMembers = z.object({
       askedAt: z.iso.datetime().nullish(),
       guardianConsentAt: z.iso.datetime().nullable(),
       guardianDeclinedAt: z.iso.datetime().nullable(),
+      /** When the parent chose SampConnect for themselves. A panel before 1.26.0 does not send it. */
+      parentJoinAt: z.iso.datetime().nullish(),
       changedAt: z.iso.datetime(),
     }),
   ),

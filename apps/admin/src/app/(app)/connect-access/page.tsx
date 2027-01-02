@@ -1,3 +1,4 @@
+import { FEATURE_HELP } from '@/lib/feature-help';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CONNECT_COUNTRIES, CONNECT_PARENT_DAYS, CONNECT_PARENT_STATES } from '@madp/contracts';
@@ -29,6 +30,7 @@ import {
   pill,
 } from '@/components/ui';
 import { AccessEditor } from './editor';
+import { InviteParents } from './invite-parents';
 import { AddMembers, EndMembers } from './members';
 import { changes, type Names } from './words';
 
@@ -45,7 +47,7 @@ const TABS = [
 export default async function AccessPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; q?: string; page?: string; before?: string; state?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
   const tab = TABS.find(([k]) => k === sp.tab)?.[0] ?? 'settings';
@@ -134,7 +136,10 @@ export default async function AccessPage({
         ) : tab === 'members' ? (
           <Members q={(sp.q ?? '').trim().slice(0, 128)} page={page} manage={manage} />
         ) : tab === 'teens' ? (
-          <Teens state={CONNECT_PARENT_STATES.find((s) => s === sp.state)} page={page} open={teens.open} />
+          <>
+            <InviteParents sp={sp} me={me} open={teens.open} />
+            <Teens state={CONNECT_PARENT_STATES.find((s) => s === sp.state)} page={page} open={teens.open} />
+          </>
         ) : tab === 'checks' ? (
           <Checks page={page} />
         ) : (
@@ -264,8 +269,9 @@ async function Teens({ state, page, open }: { state?: keyof typeof PARENT; page:
   return (
     <Card>
       <CardHeader
-        title="Teens & parents"
-        hint={`The teen presses “Ask my parent”, the panel sends the parent one e-mail, and the parent reads the SampConnect Terms and says yes. Then SampConnect opens for that teen. The link takes a yes for ${CONNECT_PARENT_DAYS} days, and a no at any time.${open ? '' : ' SampConnect is off for teens now, so nobody can ask.'}`}
+        title="What the parents said"
+        info={FEATURE_HELP.connectAnswers}
+        hint={`The parent gets one e-mail, from the teen’s button “Ask my parent” or from you above, or finds the same page right after the panel’s consent form. They read the SampConnect Terms and say yes or no for the teen, and choose on their own whether to join too. A link takes a yes for ${CONNECT_PARENT_DAYS} days, and a no at any time.${open ? '' : ' SampConnect is off for teens now, so nobody can be asked.'}`}
       />
       <nav className="flex flex-wrap gap-2 px-5 py-4" aria-label="What the parent said">
         <Link href="/connect-access?tab=teens" className={pill(!state)} aria-current={!state || undefined}>
@@ -286,7 +292,7 @@ async function Teens({ state, page, open }: { state?: keyof typeof PARENT; page:
         <Table
           name="access teens"
           total={r.total}
-          head={['Teen', 'Panel account', 'Status', 'E-mail sent', 'Answered']}
+          head={['Teen', 'Panel account', 'For the teen', 'Asked', 'Answered', 'Parent joins too']}
         >
           {r.items.map((x) => (
             <tr key={`${x.panel}:${x.memberId}`}>
@@ -299,12 +305,15 @@ async function Teens({ state, page, open }: { state?: keyof typeof PARENT; page:
               </td>
               <td className="px-5 py-2.5 text-[12.5px]">{x.askedAt ? fmtDate(x.askedAt) : '—'}</td>
               <td className="px-5 py-2.5 text-[12.5px]">{x.answeredAt ? fmtDate(x.answeredAt) : '—'}</td>
+              <td className="px-5 py-2.5 text-[12.5px]">
+                {x.joinAt ? <Badge tone="teal">Chose it {fmtDate(x.joinAt)}</Badge> : '—'}
+              </td>
             </tr>
           ))}
         </Table>
       ) : (
         <p className="px-5 py-8 text-center text-sm text-fg-3">
-          {state ? 'Nobody here.' : 'No teen has asked a parent yet.'}
+          {state ? 'Nobody here.' : 'No parent was asked yet.'}
         </p>
       )}
       <Pager

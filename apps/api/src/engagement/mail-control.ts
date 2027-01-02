@@ -8,6 +8,8 @@ export const GLOBAL_SCOPE = 'global';
 export const SUPPLY360_SCOPE = 'source:supply360';
 /** Per panel: MADP asks new parents by itself whether they want surveys too. */
 export const parentAutoScope = (panel: string) => `parents:${panel}`;
+/** Per panel: MADP has the panel ask the parents of new teens about SampConnect. */
+export const connectAutoScope = (panel: string) => `connect-parents:${panel}`;
 export const DEFAULT_DAILY_LIMIT = 500;
 
 export type MailControlRow = typeof mailControls.$inferSelect;
@@ -32,6 +34,7 @@ export async function readMailControl(database: Database) {
     panel: (code: string) => by.get(code) ?? off(code),
     supply360: by.get(SUPPLY360_SCOPE) ?? off(SUPPLY360_SCOPE),
     parentAuto: (code: string) => by.get(parentAutoScope(code)) ?? off(parentAutoScope(code)),
+    connectAuto: (code: string) => by.get(connectAutoScope(code)) ?? off(connectAutoScope(code)),
     /** Master switch and the brand's switch both on. */
     isLive: (code: string) => global.live && (by.get(code)?.live ?? false),
   };

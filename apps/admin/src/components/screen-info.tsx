@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { usePathname } from 'next/navigation';
-import { Info, Lightbulb, ListChecks, MapPin, X } from 'lucide-react';
+import { HelpCircle, Info, Lightbulb, ListChecks, MapPin, X } from 'lucide-react';
 import { NAV, locate } from './nav';
 import { helpFor } from '@/lib/screen-help';
 
-/** The "i" button beside every page title: why the screen exists, where its data lives, and how to use it. */
-export function ScreenInfo() {
+/** The "i" button beside every page title: what the screen is, why it exists, how to use it and where its data lives. */
+export function ScreenInfo({ what }: { what?: ReactNode }) {
   const path = usePathname();
   const found = helpFor(path);
   const [open, setOpen] = useState(false);
@@ -27,6 +27,7 @@ export function ScreenInfo() {
       title={`About ${tab ?? menu?.label ?? 'this screen'}`}
       label="About this screen"
       help={help}
+      what={what}
       where={
         menu ? (
           <>
@@ -50,13 +51,15 @@ export function ScreenInfo() {
 }
 
 export interface TopicHelp {
+  /** One sentence on what it is. Leave it out where the title says it all. */
+  what?: string;
   why: string;
   where: string;
   how: string[];
 }
 
 /**
- * A small "i" for one feature or setting inside a screen, with the same Why / Where / How card as the page's own
+ * A small "i" for one feature or setting inside a screen, with the same What / Why / How / Where card as the page's own
  * button. `align="right"` opens the card leftwards, for buttons near the right edge.
  */
 export function TopicInfo({
@@ -89,10 +92,14 @@ export function TopicInfo({
   );
 }
 
+/** Widest the card gets, in px (w-[35rem]). */
+const WIDE = 560;
+
 function InfoPopover({
   title,
   label,
   help,
+  what = help.what,
   where,
   open,
   setOpen,
@@ -105,6 +112,7 @@ function InfoPopover({
   title: string;
   label: string;
   help: TopicHelp;
+  what?: ReactNode;
   where?: ReactNode;
   open: boolean;
   setOpen: (f: (o: boolean) => boolean) => void;
@@ -121,7 +129,7 @@ function InfoPopover({
     const b = boxRef.current?.getBoundingClientRect();
     if (!b) return;
     const W = window.innerWidth;
-    const w = Math.min(416, W - 32);
+    const w = Math.min(WIDE, W - 32);
     const left = align === 'right' ? b.right - w : b.left;
     setShift(Math.max(16, Math.min(left, W - 16 - w)) - b.left);
   }, [open, align, boxRef]);
@@ -144,7 +152,7 @@ function InfoPopover({
         aria-label={label}
         aria-expanded={open}
         aria-controls={id}
-        title="Why, where and how"
+        title="What, why, how and where"
         onClick={() => setOpen((o) => !o)}
         className={
           small
@@ -167,41 +175,64 @@ function InfoPopover({
           role="dialog"
           aria-label={label}
           style={{ left: shift }}
-          className={`rise absolute ${up ? 'bottom-7' : small ? 'top-7' : 'top-9'} z-40 w-[min(26rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface text-left text-[13px] font-normal normal-case tracking-normal text-fg shadow-lift`}
+          className={`rise absolute ${up ? 'bottom-7' : small ? 'top-7' : 'top-9'} z-40 flex max-h-[min(36rem,75vh)] w-[min(35rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[22px] border border-border bg-surface text-left text-[13px] font-normal normal-case tracking-normal text-fg shadow-lift`}
         >
-          <div className="flex items-center gap-2.5 bg-gradient-to-r from-[var(--v1)] via-[var(--v2)] to-[var(--v3)] px-4 py-3 text-white">
-            <Info className="size-4" aria-hidden />
-            <p className="text-sm font-semibold">{title}</p>
+          <div className="relative flex shrink-0 items-center gap-3 overflow-hidden bg-gradient-to-r from-[var(--v1)] via-[var(--v2)] to-[var(--v3)] px-4 py-3.5 text-white">
+            <span
+              className="pointer-events-none absolute -right-6 -top-10 size-28 rounded-full bg-white/15"
+              aria-hidden
+            />
+            <span
+              className="relative grid size-9 shrink-0 place-items-center rounded-2xl bg-white/20 ring-1 ring-white/40"
+              aria-hidden
+            >
+              <Info className="size-5" />
+            </span>
+            <p className="relative min-w-0 text-[15px] font-semibold break-words">{title}</p>
             <button
               type="button"
               aria-label="Close"
               onClick={() => setOpen(() => false)}
-              className="ml-auto rounded-full p-1 text-white/80 hover:bg-white/20 hover:text-white"
+              className="relative ml-auto shrink-0 rounded-full p-2 text-white/90 hover:bg-white/20 hover:text-white"
             >
-              <X className="size-3.5" aria-hidden />
+              <X className="size-4" aria-hidden />
             </button>
           </div>
-          <div className="space-y-3 p-4">
-            <Section icon={<Lightbulb className="size-4" aria-hidden />} tint="#f59e0b" title="Why">
-              <p>{help.why}</p>
+          <div className="grid gap-3 overflow-y-auto overscroll-contain p-4 sm:grid-cols-2">
+            {what ? (
+              <Section icon={<HelpCircle className="size-4" aria-hidden />} tint="#8b5cf6" title="What">
+                {what}
+              </Section>
+            ) : null}
+            <Section
+              icon={<Lightbulb className="size-4" aria-hidden />}
+              tint="#f59e0b"
+              title="Why"
+              wide={!what}
+            >
+              {help.why}
             </Section>
-            <Section icon={<MapPin className="size-4" aria-hidden />} tint="#0ea5e9" title="Where">
-              <p>
-                {where}
-                {help.where}
-              </p>
-            </Section>
-            <Section icon={<ListChecks className="size-4" aria-hidden />} tint="#10b981" title="How">
-              <ol className="space-y-1">
+            <Section icon={<ListChecks className="size-4" aria-hidden />} tint="#10b981" title="How" wide>
+              <ol>
                 {help.how.map((h, n) => (
-                  <li key={h} className="flex gap-2">
-                    <span className="mt-px grid size-4 shrink-0 place-items-center rounded-full bg-[#10b981]/15 text-[10px] font-bold text-[#059669]">
+                  <li key={h} className="relative flex gap-2.5 pb-2 last:pb-0">
+                    {n < help.how.length - 1 ? (
+                      <span
+                        className="absolute bottom-0 left-[9px] top-5 w-0.5 rounded bg-[#10b981]/25"
+                        aria-hidden
+                      />
+                    ) : null}
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#047857] text-[10.5px] font-bold text-white">
                       {n + 1}
                     </span>
-                    <span>{h}</span>
+                    <span className="min-w-0">{h}</span>
                   </li>
                 ))}
               </ol>
+            </Section>
+            <Section icon={<MapPin className="size-4" aria-hidden />} tint="#0ea5e9" title="Where" wide>
+              {where}
+              {help.where}
             </Section>
           </div>
         </div>
@@ -214,27 +245,33 @@ function Section({
   icon,
   tint,
   title,
+  wide,
   children,
 }: {
   icon: ReactNode;
   tint: string;
   title: string;
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="flex gap-3">
-      <span
-        className="grid size-8 shrink-0 place-items-center rounded-xl"
-        style={{ background: `color-mix(in oklab, ${tint} 15%, transparent)`, color: tint }}
-      >
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: tint }}>
-          {title}
-        </p>
-        <div className="mt-0.5 text-fg-2">{children}</div>
-      </div>
-    </div>
+    <section
+      className={`min-w-0 rounded-2xl border p-3.5 ${wide ? 'sm:col-span-2' : ''}`}
+      style={{
+        background: `color-mix(in oklab, ${tint} 7%, var(--surface))`,
+        borderColor: `color-mix(in oklab, ${tint} 28%, transparent)`,
+      }}
+    >
+      <p className="mb-2 flex items-center gap-2 text-[13px] font-bold text-fg">
+        <span
+          className="grid size-7 shrink-0 place-items-center rounded-xl"
+          style={{ background: `color-mix(in oklab, ${tint} 20%, transparent)`, color: tint }}
+        >
+          {icon}
+        </span>
+        {title}
+      </p>
+      <div className="leading-relaxed text-fg-2">{children}</div>
+    </section>
   );
 }

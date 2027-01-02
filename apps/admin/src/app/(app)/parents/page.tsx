@@ -1,3 +1,4 @@
+import { FEATURE_HELP } from '@/lib/feature-help';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
@@ -118,6 +119,7 @@ export default async function ParentsPage({
           <Card>
             <CardHeader
               title={`Parents · ${fmt(items.length)}`}
+              info={FEATURE_HELP.parentList}
               hint={
                 data.namesShown
                   ? 'Click a teen to open their page.'

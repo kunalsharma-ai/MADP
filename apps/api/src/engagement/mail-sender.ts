@@ -46,7 +46,8 @@ import { SupportStore } from '../support/support-store.js';
 import { renderSupportMail, type SupportMailKind } from '../support/support-mail-template.js';
 import { EngagementService } from './engagement.service.js';
 import { contactColumns, gate } from './gate.js';
-import { GLOBAL_SCOPE, parentAutoScope, parentAutoSince, SUPPLY360_SCOPE, readMailControl, readUnsubscribeToken, unsubscribeToken } from './mail-control.js';
+import { GLOBAL_SCOPE, connectAutoScope,
+  parentAutoScope, parentAutoSince, SUPPLY360_SCOPE, readMailControl, readUnsubscribeToken, unsubscribeToken } from './mail-control.js';
 import { mailStatusReason, safeMailError, type MailReasonContext } from './mail-reasons.js';
 import { nextSendTime } from './schedule.js';
 
@@ -203,18 +204,31 @@ export class MailSender {
     return { live };
   }
 
-  /** The automatic question to new parents: its switch and options. Options alone keep the day it was turned on. */
-  async setParentAuto(panel: PanelCode, b: { live: boolean; options: ParentAutoOptions }, reason: string, actor: MailActor) {
+  /**
+   * The automatic question to new parents, about surveys or about SampConnect: its switch and options. Options alone keep
+   * the day it was turned on.
+   */
+  async setParentAuto(
+    panel: PanelCode,
+    b: { live: boolean; options: ParentAutoOptions },
+    reason: string,
+    actor: MailActor,
+    about: 'surveys' | 'connect' = 'surveys',
+  ) {
     if (!this.panels.get(panel)) throw new NotFoundException('Unknown panel');
-    const old = (await this.control()).parentAuto(panel);
+    const ctl = await this.control();
+    const [scope, old] =
+      about === 'connect'
+        ? [connectAutoScope(panel), ctl.connectAuto(panel)]
+        : [parentAutoScope(panel), ctl.parentAuto(panel)];
     const since = b.live ? (old.live ? parentAutoSince(old) : this.clock()) : null;
     await this.upsert(
-      parentAutoScope(panel),
+      scope,
       { live: b.live, settings: { ...b.options, since: since?.toISOString() ?? null }, reason },
       actor,
     );
     const what = old.live === b.live ? 'options' : b.live ? 'on' : 'off';
-    await this.log(actor, `mail.parent_auto_${what}`, 'mail_control', parentAutoScope(panel), { ...b.options, reason }, panel);
+    await this.log(actor, `mail.${about === 'connect' ? 'connect_parent' : 'parent'}_auto_${what}`, 'mail_control', scope, { ...b.options, reason }, panel);
     return { panel, live: b.live };
   }
 

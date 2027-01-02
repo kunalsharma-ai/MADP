@@ -8,7 +8,7 @@ import {
 } from '@madp/contracts';
 import { Sparkles } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { ScreenInfo } from './screen-info';
+import { ScreenInfo, TopicInfo, type TopicHelp } from './screen-info';
 import { PageHero, ScreenIcon, ShortDescription } from './page-header-parts';
 import { CountUp, TiltCard } from './dashboard/fx';
 import { mixIn } from '@/lib/look';
@@ -31,10 +31,13 @@ export function Card({ className, children, id }: { className?: string; children
 export function CardHeader({
   title,
   hint,
+  info,
   action,
 }: {
   title: ReactNode;
   hint?: ReactNode;
+  /** An "i" beside the title: what, why, how and where. */
+  info?: { title: string; help: TopicHelp };
   action?: ReactNode;
 }) {
   return (
@@ -43,6 +46,7 @@ export function CardHeader({
         <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight text-fg">
           <span className="bead size-2.5 shrink-0 rounded-full" aria-hidden />
           <span className="min-w-0">{title}</span>
+          {info ? <TopicInfo title={info.title} help={info.help} /> : null}
         </h2>
         {hint ? <p className="mt-0.5 pl-[18px] text-xs text-fg-3">{hint}</p> : null}
       </div>
@@ -76,7 +80,7 @@ export function PageHeader({
             ) : null}
             <h1 className="mt-1.5 flex items-center text-[26px] font-bold tracking-tight text-fg sm:text-[28px]">
               <span className="min-w-0 break-words">{title}</span>
-              <ScreenInfo />
+              <ScreenInfo what={description} />
             </h1>
             {description ? <ShortDescription>{description}</ShortDescription> : null}
           </div>

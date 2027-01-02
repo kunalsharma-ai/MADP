@@ -624,6 +624,7 @@ export const PANEL_ADMIN_ROUTES = {
   // Connect in the member dashboards (contract 1.20.0, admin.connect)
   connectSettings: adm('connectSettings'),
   connectMembers: adm('connectMembers'),
+  connectGuardianMails: adm('connectGuardianMails'),
   dataRequests: adm('dataRequests'),
   dataRequest: (id: string) => adm('dataRequest', { id }),
   dataRequestDecision: (id: string) => adm('dataRequestDecision', { id }),

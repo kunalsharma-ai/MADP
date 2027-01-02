@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import type { Transporter } from 'nodemailer';
 import { FieldCrypto } from '../src/crypto/field-crypto.js';
+import { ConnectParentInvites } from '../src/connect/connect-parents.service.js';
 import { Database } from '../src/db/database.js';
 import { MailSender } from '../src/engagement/mail-sender.js';
 import { FamilyService } from '../src/family/family.service.js';
@@ -481,7 +482,9 @@ describe('picking parents and asking new ones by itself', () => {
     expect(sum).toBe(total);
     expect((await asked({ countries: codes })).asked).toBe(total);
     expect((await asked({ countries: ['zz'] })).asked).toBe(0);
-    await api('post', '/family/parents/ask').send({ countries: ['India'] }).expect(400);
+    await api('post', '/family/parents/ask')
+      .send({ countries: ['India'] })
+      .expect(400);
 
     const ids = PANELS.map((p) => items.find((x) => x.panel === p)!.id);
     expect(await asked({ ids, dryRun: false, ...REASON })).toMatchObject({ asked: 3, skipped: {} });
@@ -492,7 +495,11 @@ describe('picking parents and asking new ones by itself', () => {
     expect((await asked({ answer: 'waiting', dryRun: false, ...REASON })).asked).toBe(3);
     at(16);
     expect((await asked({ ids, dryRun: false, ...REASON })).asked).toBe(3);
-    const subjects = (await q<{ subject: string }>(sql`select subject from mail_outbox where source = 'guardian' and status = 'queued'`)).map((x) => x.subject);
+    const subjects = (
+      await q<{ subject: string }>(
+        sql`select subject from mail_outbox where source = 'guardian' and status = 'queued'`,
+      )
+    ).map((x) => x.subject);
     expect(subjects.filter((x) => x.startsWith('Parents have a say'))).toHaveLength(3);
     expect(subjects.filter((x) => x.startsWith('Last question'))).toHaveLength(3);
     at(24);
@@ -502,7 +509,9 @@ describe('picking parents and asking new ones by itself', () => {
 
   it('asks new parents by itself only on a panel whose switch is on, and never the older ones', async () => {
     await auto('mfr', true, 'teen_safeguarding').expect(403);
-    await api('put', '/family/parents/auto', 'super_admin', 'mfr').send({ panel: 't2o', live: true, ...REASON }).expect(404);
+    await api('put', '/family/parents/auto', 'super_admin', 'mfr')
+      .send({ panel: 't2o', live: true, ...REASON })
+      .expect(404);
     await q(sql`update guardian set asked_count = 0, last_asked_at = null`);
     await q(sql`update mail_outbox set status = 'cancelled' where status = 'queued'`);
     at(40);
@@ -515,26 +524,41 @@ describe('picking parents and asking new ones by itself', () => {
     expect(await family.askNewParents()).toBe(0);
     const ids: string[] = [];
     for (const p of PANELS) {
-      const [g] = await q<{ id: string }>(sql`select g.id from guardian g join guardian_teen gt on gt.guardian_id = g.id and gt.active
+      const [g] = await q<{
+        id: string;
+      }>(sql`select g.id from guardian g join guardian_teen gt on gt.guardian_id = g.id and gt.active
         where g.panel = ${p} and g.active group by g.id having count(*) = 1 order by g.id limit 1`);
       ids.push(g!.id);
-      await q(sql`update guardian_teen set permission_at = now() + interval '43 days' where guardian_id = ${g!.id}`);
+      await q(
+        sql`update guardian_teen set permission_at = now() + interval '43 days' where guardian_id = ${g!.id}`,
+      );
     }
     expect(await family.askNewParents()).toBe(0);
     at(47);
     expect(await family.askNewParents()).toBe(2);
     expect(await family.askNewParents()).toBe(0);
-    expect((await q<{ panel: string }>(sql`select panel from guardian where asked_count = 1 order by panel`)).map((x) => x.panel)).toEqual(['mho', 't2o']);
+    expect(
+      (await q<{ panel: string }>(sql`select panel from guardian where asked_count = 1 order by panel`)).map(
+        (x) => x.panel,
+      ),
+    ).toEqual(['mho', 't2o']);
     at(55);
     // The options: fewer times and longer gaps, only some countries; changing them keeps the day it was turned on.
     const options = { afterDays: 2, times: 2, gapDays: 10, countries: ['zz'] };
     const set = (o: object) =>
-      api('put', '/family/parents/auto').send({ panel: 't2o', live: true, options: { ...options, ...o }, ...REASON });
+      api('put', '/family/parents/auto').send({
+        panel: 't2o',
+        live: true,
+        options: { ...options, ...o },
+        ...REASON,
+      });
     await set({ gapDays: 3 }).expect(400);
     await set({ times: 4 }).expect(400);
     await set({}).expect(200);
     const due = async () =>
-      (await api('get', '/family/parents').expect(200)).body.auto.find((x: { panel: string }) => x.panel === 't2o');
+      (await api('get', '/family/parents').expect(200)).body.auto.find(
+        (x: { panel: string }) => x.panel === 't2o',
+      );
     expect(await due()).toMatchObject({ live: true, due: 0, asked: 1, options });
     await set({ countries: [] }).expect(200);
     expect((await due()).due).toBe(0);
@@ -548,13 +572,130 @@ describe('picking parents and asking new ones by itself', () => {
     at(63);
     expect(await family.askNewParents()).toBe(1);
     const state = (await api('get', '/family/parents').expect(200)).body.auto;
-    expect(Object.fromEntries(state.map((x: { panel: string; live: boolean }) => [x.panel, x.live]))).toMatchObject({ t2o: false, mfr: false, mho: true });
+    expect(
+      Object.fromEntries(state.map((x: { panel: string; live: boolean }) => [x.panel, x.live])),
+    ).toMatchObject({ t2o: false, mfr: false, mho: true });
     await auto('mho', false).expect(200);
     at(0);
     await q(sql`update mail_outbox set status = 'cancelled' where status = 'queued'`);
     await q(sql`update guardian_teen set permission_at = now() - interval '5 days'`);
     await q(sql`insert into consent_record select * from family_keep`);
     await q(sql`drop table family_keep`);
+  });
+});
+
+describe('asking parents about SampConnect', () => {
+  it('on every panel: picks, sends through the panel, keeps the limits, and asks new ones by itself only when switched on', async () => {
+    const invites = t.app.get(ConnectParentInvites);
+    const path = '/connect/access/invites';
+    const post = (b: object, who = 'super_admin') => api('post', path, who).send(b);
+    // DEMO parents are never mailed, not even by a panel.
+    await live(false);
+    const demo = await post({}).expect(200);
+    expect(demo.body).toMatchObject({ dryRun: true, asked: 0 });
+    expect(Object.keys(demo.body.skipped)).toEqual(['demo']);
+    await post({ dryRun: false }).expect(400);
+    await post({}, 'analyst').expect(403);
+
+    await live();
+    await q(sql`update source_identity set timezone = 'UTC'`);
+    at(0);
+    const panel = t.app.get(PanelAdminService);
+    const spies = [
+      vi.spyOn(invites as unknown as { dataMode: () => string }, 'dataMode').mockReturnValue('live'),
+      vi.spyOn(invites as unknown as { mode: (p: string) => string }, 'mode').mockReturnValue('live'),
+      vi.spyOn(panel, 'offers').mockReturnValue(true),
+    ];
+    const calls: { panel: string; members: string[]; dryRun: boolean }[] = [];
+    let result = (_id: string): string => 'sent';
+    spies.push(
+      vi.spyOn(panel, 'call').mockImplementation((async (...a: unknown[]) => {
+        expect(a[3]).toBe('/api/v1/admin/connect/guardian-mails');
+        const b = a[5] as { members: string[]; dryRun: boolean };
+        calls.push({ panel: a[0] as string, ...b });
+        return {
+          items: b.members.map((id) => ({ id, result: b.dryRun ? 'ready' : result(id) })),
+          ...(b.dryRun ? { sample: { subject: 'Sample', html: '<p>Sample</p>' } } : {}),
+        };
+      }) as never) as never,
+    );
+    const list = async () => (await api('get', path).expect(200)).body;
+    const first = await list();
+    expect(new Set(first.items.map((x: { panel: string }) => x.panel))).toEqual(new Set(PANELS));
+    expect(first.auto.map((x: { live: boolean }) => x.live)).toEqual([false, false, false]);
+
+    const check = await post({}).expect(200);
+    expect(check.body.asked).toBe(first.items.length);
+    expect(check.body.samples.map((x: { panel: string }) => x.panel).sort()).toEqual([...PANELS].sort());
+    expect(calls.every((c) => c.dryRun && c.members.length <= 50)).toBe(true);
+
+    // Three ticked parents, one per panel.
+    calls.length = 0;
+    const ids = PANELS.map((p) => first.items.find((x: { panel: string }) => x.panel === p).id);
+    const go = await post({ ids, dryRun: false, ...REASON }).expect(200);
+    expect(go.body).toMatchObject({ asked: 3, left: 0, skipped: {} });
+    expect(calls.map((c) => [c.panel, c.members.length])).toEqual(PANELS.map((p) => [p, 1]));
+    expect(
+      await q(sql`select 1 from mail_outbox where status = 'panel_sent' and subject like 'SampConnect%'`),
+    ).toHaveLength(3);
+    const again = await post({ ids }).expect(200);
+    expect(again.body).toMatchObject({ asked: 0, skipped: { too_soon: 3 } });
+    expect((await list()).items.filter((x: { state: string }) => x.state === 'waiting')).toHaveLength(3);
+
+    // What the panel refuses is counted by its reason and not as an ask; three mails are the most.
+    at(8);
+    result = () => 'failed';
+    expect((await post({ ids, dryRun: false, ...REASON }).expect(200)).body).toMatchObject({
+      asked: 0,
+      skipped: { failed: 3 },
+    });
+    result = () => 'sent';
+    await post({ ids, dryRun: false, ...REASON }).expect(200);
+    at(16);
+    await post({ ids, dryRun: false, ...REASON }).expect(200);
+    at(24);
+    expect((await post({ ids }).expect(200)).body).toMatchObject({ asked: 0, skipped: { limit: 3 } });
+
+    // Who answered leaves the list, whatever they said.
+    const [m] = await q<{ member: string }>(sql`select si.source_member_id as member from panel_membership pm
+      join source_identity si on si.id = pm.source_identity_id where pm.id = ${ids[0]}`);
+    await q(sql`insert into connect_answer (data_mode, panel, member_id, asked_at, guardian_consent_at, parent_join_at, changed_at)
+      values ('live', 't2o', ${m!.member}, now(), now(), now(), now())`);
+    expect((await list()).items.map((x: { id: string }) => x.id)).not.toContain(ids[0]);
+
+    // By itself: only on a panel whose switch is on, and only for permissions that came later.
+    at(30);
+    await q(sql`update guardian_teen set permission_at = now()`);
+    expect(await invites.askNew()).toBe(0);
+    const auto = (on: boolean) => api('put', `${path}/auto`).send({ panel: 'mfr', live: on, ...REASON });
+    await api('put', `${path}/auto`, 'analyst')
+      .send({ panel: 'mfr', live: true, ...REASON })
+      .expect(403);
+    await auto(true).expect(200);
+    at(40);
+    expect(await invites.askNew()).toBe(0);
+    const other = first.items.find(
+      (x: { id: string; panel: string }) => x.panel === 'mfr' && !ids.includes(x.id),
+    ).id;
+    const fresh = first.items.find(
+      (x: { id: string; panel: string }) => x.panel === 'mho' && !ids.includes(x.id),
+    ).id;
+    await q(
+      sql`update guardian_teen set permission_at = now() + interval '35 days' where teen_membership_id in (${other}, ${fresh})`,
+    );
+    expect(await invites.askNew()).toBe(1);
+    expect(await invites.askNew()).toBe(0);
+    // The parents' survey question has a switch of its own.
+    expect(
+      (await api('get', '/family/parents').expect(200)).body.auto.some((x: { live: boolean }) => x.live),
+    ).toBe(false);
+    await auto(false).expect(200);
+    for (const s of spies) s.mockRestore();
+    await q(
+      sql`update guardian_teen set permission_at = now() - interval '5 days', connect_asks = 0, connect_asked_at = null`,
+    );
+    await q(sql`delete from connect_answer`);
+    at(0);
   });
 });
 

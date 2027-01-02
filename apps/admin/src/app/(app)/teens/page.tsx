@@ -1,3 +1,4 @@
+import { FEATURE_HELP } from '@/lib/feature-help';
 import type { Metadata } from 'next';
 import { api } from '@/lib/api';
 import { ParentsStrip } from '@/components/parents-strip';
@@ -138,6 +139,7 @@ export default async function TeensPage({
                 <Card>
                   <CardHeader
                     title="Move to adult terms"
+                    info={FEATURE_HELP.adultTerms}
                     hint="Where each teen on this list is in the move."
                   />
                   <div className="px-5 py-4">
