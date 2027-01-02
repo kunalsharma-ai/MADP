@@ -21,6 +21,7 @@ import {
   type ServiceClientDelivery,
   type ServiceCountsRequest,
   type SuppressionReason,
+  type SurveyAudience,
 } from '@madp/contracts';
 import { API_ENV } from '../common/tokens.js';
 import { Database } from '../db/database.js';
@@ -33,13 +34,14 @@ import {
   serviceReferences,
   sourceQuestionMappings,
   surveyInvitations,
+  teenSurveyReviews,
 } from '../db/schema.js';
 import { Mongo } from '../mongo/mongo.js';
 import { FieldCrypto } from '../crypto/field-crypto.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AudienceService } from '../audience/audience.service.js';
 import { EngagementService } from '../engagement/engagement.service.js';
-import { contactColumns, gate, type GateRow } from '../engagement/gate.js';
+import { ageFrom, contactColumns, surveyConsent, surveyGate, type GateRow } from '../engagement/gate.js';
 import { SurveyCards } from './survey-cards.js';
 import { SurveyInvites } from './survey-invites.js';
 import type { ServicePrincipal } from './service-auth.guard.js';
@@ -48,7 +50,7 @@ const MAX_RESERVATION_DAYS = 14;
 /** Longer lists are not sent: nobody can pick from them, and the reply would grow without limit. */
 const MAX_ATTRIBUTE_OPTIONS = 200;
 type Reason = SuppressionReason | 'same_person';
-type Row = GateRow & Record<string, unknown> & { membership: string; person: string; panel: PanelCode; country: string | null; categories: string[] | null };
+type Row = GateRow & Record<string, unknown> & { listed?: boolean; dob_enc?: string | null; membership: string; person: string; panel: PanelCode; country: string | null; categories: string[] | null };
 
 const newRef = () => `ref_${randomBytes(16).toString('base64url')}`;
 const arr = (xs: string[]) => `{${xs.map((x) => `"${x.replace(/["\\]/g, '')}"`).join(',')}}`;
@@ -305,8 +307,9 @@ export class Supply360Service {
     const caller = { permissions: health ? ['health.sensitive.read'] : [] };
     const res = await this.audience.counts({ ...body, panels }, svc.dataMode, undefined, caller);
     const sensitive = res.attributeFilters?.some((a) => a.sensitivity === 'special_category') ?? false;
-    await this.log(svc, 'service.counts', { panels, uniquePeople: res.uniquePeople, sensitive, purpose: body.purpose ?? null });
-    return res;
+    await this.log(svc, 'service.counts', { panels, uniquePeople: res.uniquePeople, sensitive, purpose: body.purpose ?? null, audience: body.audience ?? 'adults' });
+    // Repeated so that Supply360 knows this MADP understood it.
+    return { ...res, ...(body.audience ? { audience: body.audience } : {}) };
   }
 
   // --- match --------------------------------------------------------------------------------------------------
@@ -320,9 +323,12 @@ export class Supply360Service {
    */
   async match(svc: ServicePrincipal, body: MatchRequest) {
     const panels = this.panelsFor(svc, body.panels);
+    const audience = body.audience ?? 'adults';
     const attr = await this.audience.resolveAttributes(svc.dataMode, body.attributes ?? [], { permissions: [] });
-    const rows = await this.eligibilityRows(svc, sql`${this.audience.where(svc.dataMode, { ...body, panels }, attr?.personIds ?? null)}`, body.projectRef);
-    const { eligible: passed, reasons } = await this.split(rows);
+    const family = await this.audience.family(svc.dataMode, audience, body.teenAges);
+    const where = this.audience.where(svc.dataMode, { ...body, panels }, attr?.personIds ?? null, family);
+    const rows = await this.eligibilityRows(sql`${where}`, body.projectRef, audience);
+    const { eligible: passed, reasons } = await this.split(rows, audience);
     let eligible = passed;
     if (body.onePerPerson) {
       eligible = this.onePerPerson(passed, await this.engaged(svc, body.projectRef));
@@ -335,6 +341,7 @@ export class Supply360Service {
     const out = {
       dataMode: svc.dataMode,
       projectRef: body.projectRef,
+      ...(body.audience ? { audience } : {}),
       ...(body.onePerPerson ? { onePerPerson: true } : {}),
       eligible: enough ? eligible.length : null,
       suppressed: !enough,
@@ -348,7 +355,7 @@ export class Supply360Service {
         country: r.country,
       })),
     };
-    await this.log(svc, 'service.match', { projectRef: body.projectRef, panels, eligible: out.eligible, returned: out.returned });
+    await this.log(svc, 'service.match', { projectRef: body.projectRef, panels, audience, eligible: out.eligible, returned: out.returned });
     return out;
   }
 
@@ -378,10 +385,10 @@ export class Supply360Service {
   }
 
   /** Members with everything the contact gate needs, in a stable per-project order. */
-  private async eligibilityRows(svc: ServicePrincipal, where: ReturnType<typeof sql>, projectRef: string, now = new Date()) {
+  private async eligibilityRows(where: ReturnType<typeof sql>, projectRef: string, audience: SurveyAudience, now = new Date()) {
     return (
       await this.db.execute<Row>(sql`
-      select pm.id as membership, pm.master_person_id as person, pm.panel, mp.country, ${contactColumns('terms', now)},
+      select pm.id as membership, pm.master_person_id as person, pm.panel, mp.country, ${contactColumns(surveyConsent(audience), now, audience)},
         (select array_agg(distinct cm.category::text) from category_membership cm
           where cm.master_person_id = pm.master_person_id and cm.panel = pm.panel) as categories
       from panel_membership pm
@@ -392,13 +399,18 @@ export class Supply360Service {
     ).rows;
   }
 
-  private async split(rows: Row[]) {
+  /** The contact gate for survey invitations to this audience. */
+  private check(r: Row, audience: SurveyAudience, policy: { maxPerWeek: number; maxPerMonth: number }) {
+    return surveyGate(r, audience, policy, (dob) => ageFrom(this.crypto.decrypt(dob), new Date()));
+  }
+
+  private async split(rows: Row[], audience: SurveyAudience) {
     const policies = new Map<PanelCode, { maxPerWeek: number; maxPerMonth: number }>();
     const eligible: Row[] = [];
     const reasons: Partial<Record<Reason, number>> = {};
     for (const r of rows) {
       if (!policies.has(r.panel)) policies.set(r.panel, await this.engagement.policy(r.panel));
-      const reason: Reason | null = gate(r, 'onboarding', 'terms', policies.get(r.panel)!);
+      const reason: Reason | null = this.check(r, audience, policies.get(r.panel)!);
       if (reason) reasons[reason] = (reasons[reason] ?? 0) + 1;
       else eligible.push(r);
     }
@@ -438,6 +450,7 @@ export class Supply360Service {
     const expiresAt = new Date(body.expiresAt);
     if (expiresAt.getTime() <= Date.now() || expiresAt.getTime() > Date.now() + MAX_RESERVATION_DAYS * 86_400_000)
       throw new BadRequestException(`expiresAt must be in the future and at most ${MAX_RESERVATION_DAYS} days ahead`);
+    const audience = body.audience ?? 'adults';
     const { known, unknown } = await this.resolve(svc, [...new Set(body.refs)]);
     // Holds of other projects do not matter: a member can be in several surveys at once.
     let free = [...known.entries()];
@@ -451,15 +464,22 @@ export class Supply360Service {
     const res = await this.db.transaction(async (tx) => {
       const [r] = await tx
         .insert(audienceReservations)
-        .values({ dataMode: svc.dataMode, clientId: svc.id, projectRef: body.projectRef, expiresAt })
+        .values({ dataMode: svc.dataMode, clientId: svc.id, projectRef: body.projectRef, audience, expiresAt })
         .returning();
       if (free.length)
         await tx.insert(reservationMembers).values(free.map(([ref, k]) => ({ reservationId: r!.id, panelMembershipId: k.membership, ref })));
+      // A survey for teens waits for an admin's yes (Teens → Surveys to approve); MADP sends nothing before.
+      if (audience === 'teens')
+        await tx
+          .insert(teenSurveyReviews)
+          .values({ dataMode: svc.dataMode, clientId: svc.id, projectRef: body.projectRef })
+          .onConflictDoNothing();
       return r!;
     });
     const out = {
       reservationId: res.id,
       projectRef: body.projectRef,
+      ...(body.audience ? { audience } : {}),
       ...(body.onePerPerson ? { onePerPerson: true } : {}),
       expiresAt: res.expiresAt.toISOString(),
       held: free.length,
@@ -468,7 +488,7 @@ export class Supply360Service {
         ...samePerson.map((ref) => ({ ref, reason: 'same_person' })),
       ],
     };
-    await this.log(svc, 'service.reservation_created', { projectRef: body.projectRef, held: out.held, refused: out.refused.length }, res.id);
+    await this.log(svc, 'service.reservation_created', { projectRef: body.projectRef, audience, held: out.held, refused: out.refused.length }, res.id);
     return out;
   }
 
@@ -511,14 +531,14 @@ export class Supply360Service {
       select ref, panel_membership_id as m from reservation_member where reservation_id = ${r.id} and ref = any(${arr(refs)}::text[])`);
     const inRes = new Map(members.rows.map((x) => [x.m, x.ref]));
     const rows = inRes.size
-      ? await this.eligibilityRows(svc, sql`pm.id = any(${arr([...inRes.keys()])}::uuid[])`, r.projectRef)
+      ? await this.eligibilityRows(sql`pm.id = any(${arr([...inRes.keys()])}::uuid[])`, r.projectRef, r.audience as SurveyAudience)
       : [];
     const refused: { ref: string; reason: string }[] = refs.filter((x) => ![...inRes.values()].includes(x)).map((ref) => ({ ref, reason: 'not_in_reservation' }));
     const ok: Row[] = [];
     const policies = new Map<PanelCode, { maxPerWeek: number; maxPerMonth: number }>();
     for (const row of rows) {
       if (!policies.has(row.panel)) policies.set(row.panel, await this.engagement.policy(row.panel));
-      const reason = gate(row, 'onboarding', 'terms', policies.get(row.panel)!);
+      const reason = this.check(row, r.audience as SurveyAudience, policies.get(row.panel)!);
       if (reason) refused.push({ ref: inRes.get(row.membership)!, reason });
       else ok.push(row);
     }
@@ -598,12 +618,15 @@ export class Supply360Service {
 
   async consentCheck(svc: ServicePrincipal, body: ConsentCheck) {
     const { known, unknown } = await this.resolve(svc, [...new Set(body.refs)]);
-    const purpose = body.purpose === 'survey_invitation' ? 'terms' : 'email_marketing';
+    const now = new Date();
+    // Reminders and reinvites ask this first: parents and teens are checked by their own rules, as at sending.
+    const audience: SurveyAudience = body.purpose === 'survey_invitation' ? (body.audience ?? 'adults') : 'adults';
+    const purpose = body.purpose === 'survey_invitation' ? surveyConsent(audience) : 'email_marketing';
     const ids = [...known.values()].map((k) => k.membership);
     const rows = ids.length
       ? (
-          await this.db.execute<{ m: string; status: string; minor: boolean; consent: string | null; opted_out: boolean }>(sql`
-          select pm.id as m, pm.status, ${contactColumns(purpose, new Date())}
+          await this.db.execute<GateRow & { m: string; listed?: boolean; dob_enc?: string | null } & Record<string, unknown>>(sql`
+          select pm.id as m, pm.status, ${contactColumns(purpose, now, audience)}
           from panel_membership pm join source_identity si on si.id = pm.source_identity_id
           where pm.id = any(${arr(ids)}::uuid[])`)
         ).rows
@@ -612,10 +635,13 @@ export class Supply360Service {
     const results = [...known.entries()].map(([ref, k]) => {
       const r = byM.get(k.membership)!;
       const consent = (r.consent ?? 'unknown') as string;
-      const eligible = r.status === 'active' && !r.minor && !r.opted_out && consent === 'granted';
+      const eligible =
+        audience === 'adults'
+          ? r.status === 'active' && !r.minor && !r.opted_out && consent === 'granted'
+          : surveyGate(r, audience, { maxPerWeek: Infinity, maxPerMonth: Infinity }, (dob) => ageFrom(this.crypto.decrypt(dob), now)) === null;
       return { ref, panel: k.panel, consent, eligible };
     });
     await this.log(svc, 'service.consent_checked', { purpose: body.purpose, refs: body.refs.length });
-    return { purpose: body.purpose, results, unknownRefs: unknown };
+    return { purpose: body.purpose, ...(body.audience ? { audience: body.audience } : {}), results, unknownRefs: unknown };
   }
 }

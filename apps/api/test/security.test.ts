@@ -32,6 +32,9 @@ const PUBLIC_ALLOWED = new Set([
   // The guardian's "Stop these reminders" link: a signed token names brand + keyed e-mail hash; 404 for any other
   'GET /mail/guardian-stop',
   'POST /mail/guardian-stop',
+  // The yes/no page in the mail that asks a parent about surveys: same kind of signed token, 404 otherwise
+  'GET /mail/parent-surveys',
+  'POST /mail/parent-surveys',
 ]);
 const PUBLIC_PREFIXES_WITH_OWN_AUTH = ['/supply360/', '/webhooks/', '/support/intake/'];
 /** Any signed-in admin may use these, with no extra permission (their own session). */

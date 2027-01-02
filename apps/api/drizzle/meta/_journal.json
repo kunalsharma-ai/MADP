@@ -505,6 +505,13 @@
       "when": 1798700096874,
       "tag": "0071_language_universe",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798868783232,
+      "tag": "0072_family_and_devices",
+      "breakpoints": true
     }
   ]
 }

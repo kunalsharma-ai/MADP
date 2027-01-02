@@ -63,7 +63,7 @@ export class DailySummaryController {
       const signedUp = localDay(sql`coalesce(si.source_created_at, pm.created_at)`);
       const members = sql`
         from panel_membership pm join source_identity si on si.id = pm.source_identity_id
-        where pm.data_mode = ${mode} and pm.panel = ${panel} and pm.status <> 'deleted'${noTeens}`;
+        where pm.data_mode = ${mode} and pm.panel = ${panel} and pm.status not in ('deleted', 'guardian')${noTeens}`;
       const ended = localDay(sql`sp.ended_at`);
       const completes = sql`
         from survey_participation sp join panel_membership pm on pm.id = sp.panel_membership_id
@@ -78,7 +78,7 @@ export class DailySummaryController {
           select cm.category as segment, count(distinct pm.id) as n ${sql`
             from panel_membership pm join source_identity si on si.id = pm.source_identity_id
             join category_membership cm on cm.master_person_id = pm.master_person_id and cm.panel = pm.panel
-            where pm.data_mode = ${mode} and pm.panel = ${panel} and pm.status <> 'deleted'${noTeens}`}
+            where pm.data_mode = ${mode} and pm.panel = ${panel} and pm.status not in ('deleted', 'guardian')${noTeens}`}
             and ${signedUp} = ${day}::date
           group by 1 order by 2 desc`),
         db.execute<{ country: string; n: string }>(sql`

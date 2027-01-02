@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { AttributeFilter, HealthAccessPurpose } from './audience.js';
+import { DeviceKind, DeviceOs } from './devices.js';
+import { SurveyAudience, TeenAge, type TeenSurveyStatus } from './family.js';
 import { AudienceCategory, PanelCode } from './panels.js';
 
 /**
@@ -42,6 +44,16 @@ const criteria = {
   countries: z.array(z.string().length(2)).optional(),
   verifiedEmailOnly: z.boolean().optional(),
   attributes: z.array(AttributeFilter).max(10).optional(),
+  /** The device members last used, and its operating system. A member whose device is not known yet matches neither. */
+  devices: z.array(DeviceKind).max(4).optional(),
+  operatingSystems: z.array(DeviceOs).max(7).optional(),
+  /**
+   * Who the survey is for (2 Jan 2027); adults when left out. MADP repeats it in the answer: without it the MADP is too
+   * old and answered for adults.
+   */
+  audience: SurveyAudience.optional(),
+  /** Parents: of a teen of one of these ages. Teens: of one of these ages. */
+  teenAges: z.array(TeenAge).max(5).optional(),
 };
 
 export const ServiceCountsRequest = z.object({ ...criteria, purpose: HealthAccessPurpose.optional() });
@@ -70,6 +82,8 @@ export const ReservationCreate = z.object({
   expiresAt: z.string().datetime(),
   /** Refuses a ref (`same_person`) when its person is already held or invited for this project through another ref. */
   onePerPerson: z.boolean().optional(),
+  /** The audience these refs were matched for. Teens: an admin of MADP approves the project before anything is sent. */
+  audience: SurveyAudience.optional(),
 });
 export type ReservationCreate = z.infer<typeof ReservationCreate>;
 
@@ -247,6 +261,10 @@ export interface Supply360Project {
   state: ProjectState;
   dataMode: 'demo' | 'live';
   panels: string[];
+  /** Who it went to: adults, parents, teens. */
+  audiences: SurveyAudience[];
+  /** Teens in this project: whether an admin approved it for them. */
+  teenApproval: TeenSurveyStatus | null;
   members: number;
   counts: Record<SurveyMemberStatus, number>;
   lastActivityAt: string;
@@ -275,6 +293,7 @@ export interface Supply360Member {
   memberId: string;
   personId: string;
   panel: string;
+  audience: SurveyAudience;
   /** The code Supply360 shows for this member (T2O-3FA9-C21B), from the client's reference; null without one. */
   code: string | null;
   /** Null without panellists.pii.read. */
@@ -334,6 +353,8 @@ export type ParticipationEvents = z.infer<typeof ParticipationEvents>;
 export const ConsentCheck = z.object({
   refs: z.array(ref).min(1).max(5000),
   purpose: z.enum(['survey_invitation', 'email_marketing']),
+  /** Who the refs were invited as; adults when left out. The answer repeats it, so an older MADP is noticed. */
+  audience: SurveyAudience.optional(),
 });
 export type ConsentCheck = z.infer<typeof ConsentCheck>;
 

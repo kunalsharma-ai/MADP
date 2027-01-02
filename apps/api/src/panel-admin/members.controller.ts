@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
@@ -171,6 +172,12 @@ export class MembersController {
     const brand = b as PanelCode;
     const teens = hasOn(p, brand, ['teen.read']);
     if (q.segment === 'teen' && !teens) await this.deny(req, brand, 'search', ['teen.read']);
+    // An older panel build ignores these filters and would answer with everyone.
+    const devices = this.panel.offers(brand, 'admin.members.device');
+    if ((q.device || q.os) && !devices)
+      throw new ConflictException(
+        `${brand.toUpperCase()} can't tell devices yet. Its panel needs its new version first, then Check contract on Panel connections.`,
+      );
     const types = await this.visibleTypeRules(p, brand);
     const keys = [...new Set(types.shown.flatMap((r) => r.questions))];
     // Age sorts by date of birth the other way round (youngest first = latest birth date first).
@@ -216,6 +223,7 @@ export class MembersController {
       ...data,
       teensHidden: !teens,
       typesHidden: types.hidden,
+      devices,
       canUnmask: hasOn(p, brand, ['pii.view']),
     };
   }

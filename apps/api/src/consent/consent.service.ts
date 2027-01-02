@@ -40,7 +40,7 @@ export class ConsentService {
           select pm.id, pm.panel, pm.master_person_id, pm.status,
             coalesce(si.email_enc is not null and si.email_verification <> 'rejected', false) as usable_email
           from panel_membership pm join source_identity si on si.id = pm.source_identity_id
-          where pm.data_mode = ${mode} and pm.panel::text = any(${list})
+          where pm.data_mode = ${mode} and pm.panel::text = any(${list}) and pm.status <> 'guardian'
         ),
         minors as (select distinct master_person_id, panel from category_membership where is_minor),
         terms as (select master_person_id, panel from consent_record
@@ -158,7 +158,7 @@ export class ConsentService {
     const [m] = (
       await this.db.execute<{ id: string }>(sql`
       select id from panel_membership where master_person_id = ${personId} and panel = ${body.panel} and data_mode = ${mode}
-        and status <> 'deleted' order by created_at limit 1`)
+        and status not in ('deleted', 'guardian') order by created_at limit 1`)
     ).rows;
     if (!m) throw new NotFoundException(`This person has no ${body.panel} membership`);
     const [last] = (

@@ -92,6 +92,8 @@ export const MemberRecord = z.looseObject({
   isStaff: z.boolean().optional(),
   createdAt: date,
   updatedAt: date,
+  /** The device the member last used (since 1.24.0): mobile, tablet, laptop or desktop, and its system. */
+  device: z.looseObject({ kind: z.string(), os: z.string().optional(), at: date }).nullish(),
   consent: z
     .looseObject({
       canShareVideo: z.boolean().optional(),

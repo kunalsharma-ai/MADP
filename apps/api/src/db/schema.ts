@@ -245,6 +245,10 @@ export const sourceIdentities = pgTable(
     birthYear: smallint('birth_year'),
     /** IANA time zone the member gave the panel; used for quiet hours. */
     timezone: text('timezone'),
+    /** The device the member last used, as the panel reported it: two words and a date, no browser string. */
+    deviceKind: text('device_kind'),
+    deviceOs: text('device_os'),
+    deviceSeenAt: timestamp('device_seen_at', { withTimezone: true }),
     sourceActive: boolean('source_active').notNull().default(true),
     sourceCreatedAt: timestamp('source_created_at', { withTimezone: true }),
     sourceUpdatedAt: timestamp('source_updated_at', { withTimezone: true }),
@@ -1236,6 +1240,8 @@ export const audienceReservations = pgTable(
       .notNull()
       .references(() => serviceClients.id),
     projectRef: text('project_ref').notNull(),
+    /** adults, parents or teens; its invitations follow it. */
+    audience: text('audience').notNull().default('adults'),
     /** active | released | expired */
     status: text('status').notNull().default('active'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -3113,4 +3119,85 @@ export const surveyQuestions = pgTable(
     uniqueIndex('survey_question_ticket_key').on(t.ticketId),
     index('survey_question_report_idx').on(t.clientId, t.reportedAt, t.nextReportAt),
   ],
+);
+
+/**
+ * The parent or guardian of one or more teens of a panel (2 Jan 2027). MADP asks them whether they want surveys of their
+ * own; the answer is a consent_record with purpose `parent_surveys`. `panelMembershipId` is the parent's own member
+ * account where they have one (MHO), else a membership with status `guardian`, which no member list, campaign or count
+ * takes. Their name and e-mail live on its source identity and are wiped once no teen links them any more.
+ */
+export const guardians = pgTable(
+  'guardian',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    panel: text('panel')
+      .notNull()
+      .references(() => panels.code),
+    emailHash: text('email_hash').notNull(),
+    panelMembershipId: uuid('panel_membership_id')
+      .notNull()
+      .references(() => panelMemberships.id),
+    ownAccount: boolean('own_account').notNull().default(false),
+    /** At least one teen of 13 to 17 has this parent's active permission. */
+    active: boolean('active').notNull().default(true),
+    askedCount: smallint('asked_count').notNull().default(0),
+    lastAskedAt: timestamp('last_asked_at', { withTimezone: true }),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [
+    uniqueIndex('guardian_email_key').on(t.dataMode, t.panel, t.emailHash),
+    index('guardian_membership_idx').on(t.panelMembershipId),
+  ],
+);
+
+export const guardianTeens = pgTable(
+  'guardian_teen',
+  {
+    dataMode: dataMode('data_mode').notNull(),
+    guardianId: uuid('guardian_id')
+      .notNull()
+      .references(() => guardians.id),
+    teenMembershipId: uuid('teen_membership_id')
+      .notNull()
+      .references(() => panelMemberships.id),
+    relation: text('relation'),
+    permissionAt: timestamp('permission_at', { withTimezone: true }),
+    active: boolean('active').notNull().default(true),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [
+    uniqueIndex('guardian_teen_key').on(t.guardianId, t.teenMembershipId),
+    // one parent per teen at a time: the one whose permission counts
+    uniqueIndex('guardian_teen_active_key')
+      .on(t.teenMembershipId)
+      .where(sql`active`),
+  ],
+);
+
+/** An admin's approval of one Supply360 project for teens: nothing reaches a teen before it. */
+export const teenSurveyReviews = pgTable(
+  'teen_survey_review',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    dataMode: dataMode('data_mode').notNull(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => serviceClients.id),
+    projectRef: text('project_ref').notNull(),
+    /** As Supply360 last sent them. */
+    name: text('name'),
+    minutes: integer('minutes'),
+    /** pending, approved or rejected. */
+    status: text('status').notNull().default('pending'),
+    reason: text('reason'),
+    decidedBy: uuid('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [uniqueIndex('teen_survey_review_key').on(t.clientId, t.projectRef)],
 );

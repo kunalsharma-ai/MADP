@@ -75,6 +75,8 @@ export const EXPORT_SCREENS = {
   survey: { title: 'Survey', pii: true, needs: null },
   switches: { title: 'Feature switches', pii: false, needs: 'switches.read' },
   teens: { title: 'Teens', pii: true, needs: 'teen.read' },
+  parents: { title: 'Parents', pii: true, needs: 'teen.read' },
+  teen_surveys: { title: 'Teens and their surveys', pii: true, needs: 'teen.read' },
   teen_registrations: { title: 'Teen registrations', pii: true, needs: 'teen.read' },
   tickets: { title: 'Ticket desk', pii: true, needs: 'support.read' },
   translations: { title: 'Translations', pii: false, needs: 'qb.read' },

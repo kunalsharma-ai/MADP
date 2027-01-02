@@ -209,6 +209,11 @@ each one into a zod schema in `records.ts` is planned 1.x work (additive).
 
 ### Changes
 
+- **1.24.0** (2027-01-02): additive. `admin.teens.parents`: `GET /teens/parents` lists the parent of every teen of 13 to
+  17 whose permission is active, one row per teen, and nobody else; MADP still asks each parent for a yes of their own
+  before any survey. `admin.partner_surveys.teens`: a card for a member under 18 carries `teen: true` and is refused
+  without an active permission. `admin.members.device`: `device {kind, os, at}` in the member list and the changes feed,
+  with the filters `device` and `os` and sorting by both. A panel stores the two words and the date only.
 - **1.23.0** (2026-12-30): additive, in `admin.connect`. `GET /connect/members` also answers `askedAt`: when the panel last
   sent a teen's parent the e-mail, so MADP can show who still waits for an answer. The page behind that e-mail shows the
   SampConnect Terms and takes a yes only with the box ticked; the panel hands the parent's agreement to SampConnect with

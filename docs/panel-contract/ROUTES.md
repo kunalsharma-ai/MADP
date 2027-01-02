@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.23.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.24.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -240,7 +240,7 @@ MADP sends one card per member for a partner's survey (Supply360): the name, min
 
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
-| POST | `/api/v1/admin/partner-surveys` | either | yes | yes | Create, change, withdraw or end up to 200 cards of one project: body {project, items [{key, memberId, name, link (https), minutes, points, closesAt (or null), status (open|started|review|complete|terminate|overquota|rejected|withdrawn)}]}. `key` is MADP's id of the card; the same list can be sent again safely. Answers {results [{key, ok, status?, reason?}]} |
+| POST | `/api/v1/admin/partner-surveys` | either | yes | yes | Create, change, withdraw or end up to 200 cards of one project: body {project, items [{key, memberId, name, link (https), minutes, points, closesAt (or null), status (open|started|review|complete|terminate|overquota|rejected|withdrawn)}]}. `key` is MADP's id of the card; the same list can be sent again safely. Since 1.24.0 an item for a member under 18 carries `teen: true` and needs the parent’s active permission, else `teen_not_allowed`; `teen` on an adult answers `not_a_teen`. Answers {results [{key, ok, status?, reason?}]} |
 
 ## `admin.points` Points
 
@@ -491,6 +491,14 @@ When a teen typed the parent's or guardian's e-mail wrong, an admin changes it f
 | Method | Path | Auth | Writes | Personal | What it does |
 |---|---|---|---|---|---|
 | PUT | `/api/v1/admin/teens/registrations/{id}/guardian-email` | either | yes | yes | Change the guardian's e-mail while the registration waits for the guardian's first answer: body {email, reason, ticket_no?}; answers {id, reference, status, before {email}, after {email} (masked), linkSent, linkReason} |
+
+## `admin.teens.parents` The parents of teens who may take surveys
+
+One row per teen of 13 to 17 whose parent or guardian has an active permission: who the parent is and which teen is theirs. A parent who declined, withdrew or never answered is never listed. Being listed is not a yes to surveys of their own: MADP asks the parent for that first.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/teens/parents` | either |  | yes | One row per teen of 13 to 17 with an active permission: {total, page, pageSize, items [{teenId, relation (mother|father|guardian|other or null), firstName, lastName, email (in full), memberId (the parent’s own member account, or null), country, timezone, permissionAt}]}. Nobody who declined, withdrew or never answered |
 
 ## `admin.tickets` Support tickets
 

@@ -1149,6 +1149,14 @@ export class IngestionService {
       gender: r.gender ?? null,
       birthYear: r.dateOfBirth ? Number.parseInt(r.dateOfBirth.slice(0, 4), 10) || null : null,
       timezone: r.timezone ? normaliseTimezone(r.timezone) : null,
+      // A panel that does not send the device leaves the last known one.
+      ...(r.device
+        ? {
+            deviceKind: r.device.kind,
+            deviceOs: r.device.os,
+            deviceSeenAt: r.device.at ? new Date(r.device.at) : null,
+          }
+        : {}),
       sourceActive: r.isActive,
       sourceCreatedAt: r.sourceCreatedAt ? new Date(r.sourceCreatedAt) : null,
       sourceUpdatedAt: r.sourceUpdatedAt ? new Date(r.sourceUpdatedAt) : null,

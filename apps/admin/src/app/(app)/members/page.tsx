@@ -24,7 +24,16 @@ import { SavedViews } from './saved-views';
 import { TypeColumns } from './type-columns';
 import { BulkBar } from './bulk-bar';
 import { HealthBadge } from './health-badge';
-import { MemberViewParams, type MemberTypeRule, type MemberView, type SessionUser } from '@madp/contracts';
+import { DeviceName } from '@/components/device';
+import {
+  DEVICE_KINDS,
+  DEVICE_LABELS,
+  DEVICE_SYSTEMS,
+  MemberViewParams,
+  type MemberTypeRule,
+  type MemberView,
+  type SessionUser,
+} from '@madp/contracts';
 import {
   GENDER_TONE,
   STATUS_TONE,
@@ -55,6 +64,8 @@ const FILTERS = [
   'gender',
   'ageMin',
   'ageMax',
+  'device',
+  'os',
   'tag',
   'sort',
   'dir',
@@ -110,6 +121,8 @@ export default async function MembersPage({
             typesHidden?: number;
             /** The admin may open masked values (pii.view), one at a time with a reason. */
             canUnmask?: boolean;
+            /** The panel reports the members' devices (build 1.24.0 and later). */
+            devices?: boolean;
             /** Present when the panel sorted the whole list (panel build with column sorting). */
             sort?: { by: string; dir: SortDir };
           }>(`/panel/members?${qs}`),
@@ -224,6 +237,7 @@ export default async function MembersPage({
                         how: [
                           'Click a column name to sort by it. Click again to flip the order (the arrow shows which way).',
                           'Press the small filter sign beside a name to filter by that column, or the calendar for the sign-up date. Filters work together.',
+                          'Device and Operating system show what the member last used. They fill in when the member next opens their dashboard. A laptop that is plugged in and full may show as Desktop.',
                           'Clear all removes the filters.',
                         ],
                       }}
@@ -310,6 +324,36 @@ export default async function MembersPage({
                     },
                     13: { sort: 'signedUp', desc: true, filter: { kind: 'date', from: 'from', to: 'to' } },
                     14: { sort: 'lastActivity', desc: true },
+                    ...(data.devices
+                      ? ({
+                          15: {
+                            filter: {
+                              kind: 'choice' as const,
+                              param: 'device',
+                              options: [...DEVICE_KINDS, 'unknown' as const].map((value) => ({
+                                value,
+                                label: DEVICE_LABELS[value],
+                              })),
+                            },
+                          },
+                          16: {
+                            filter: {
+                              kind: 'choice' as const,
+                              param: 'os',
+                              options: DEVICE_SYSTEMS.map((value) => ({ value, label: value })),
+                            },
+                          },
+                        } as Record<
+                          number,
+                          {
+                            filter: {
+                              kind: 'choice';
+                              param: string;
+                              options: { value: string; label: string }[];
+                            };
+                          }
+                        >)
+                      : {}),
                   },
                 }}
                 head={[
@@ -334,6 +378,8 @@ export default async function MembersPage({
                   'Marketing',
                   'Signed up',
                   'Last activity',
+                  'Device',
+                  'Operating system',
                 ]}
               >
                 {items.map((m) => (
@@ -451,6 +497,12 @@ export default async function MembersPage({
                     </td>
                     <td className="px-5 py-2.5">{day(m.signedUpAt)}</td>
                     <td className="px-5 py-2.5">{day(m.lastActivityAt)}</td>
+                    <td className="whitespace-nowrap px-5 py-2.5">
+                      <DeviceName kind={m.device?.kind} seenAt={m.device?.at} />
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-2.5">
+                      {m.device?.os ?? <span className="text-fg-3">—</span>}
+                    </td>
                   </tr>
                 ))}
               </Table>

@@ -806,6 +806,27 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'Move a member now or close an account, with a reason.',
     ],
   },
+  '/parents': {
+    why: 'See every parent next to their teen, and which surveys the parent got. Ask parents whether they want surveys too.',
+    where:
+      'T2O, MFR and MHO tell MADP which parent stands behind each active permission, with every sync. Survey counts come from Supply360.',
+    how: [
+      'Press Check who can be asked, then Send. Parents answer yes or no with the button in the mail.',
+      'In Supply360 pick the audience Parents: only those who said yes are matched. Reminders work as for adults.',
+      'Mark as no when a parent tells the team they want none. Only the parent can say yes.',
+      'When the permission ends or the teen turns 18, the parent leaves this list.',
+    ],
+  },
+  '/teens/surveys': {
+    why: 'Nothing reaches a teen before you read and approve the survey.',
+    where:
+      'Teens of 13 to 17 with an active permission on T2O, MFR and MHO, and the surveys Supply360 picked them for.',
+    how: [
+      'Open the survey in Supply360, check it, then press Approve and tick that it asks nothing about health.',
+      'The survey shows on the teen’s own Surveys page, and the parent gets the mail. Reminders go to the parent too.',
+      'Stop it takes an approved survey back at any time. A parent can stop surveys for their teen with the link in the mail.',
+    ],
+  },
   '/teens/registrations': {
     why: 'Follow every Teen Panel registration and unblock stuck ones.',
     where: 'The panel’s registration pipeline. Only the transitions the panel allows are offered.',

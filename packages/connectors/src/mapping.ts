@@ -10,7 +10,7 @@ import type {
   SourceConsent,
   SourceDeletion,
 } from '@madp/contracts';
-import { normaliseCountry, normaliseTimezone } from '@madp/contracts';
+import { DeviceKind, DeviceOs, normaliseCountry, normaliseTimezone } from '@madp/contracts';
 
 /** Shapes returned by the shared Express/Mongoose panel backend (`{status, message, data}` envelope). */
 export interface RawQuestion {
@@ -62,6 +62,8 @@ export interface RawUser {
   isStaff?: boolean;
   createdAt?: string;
   updatedAt?: string;
+  /** The device the member last used (contract 1.24.0). */
+  device?: { kind?: string; os?: string; at?: string | null } | null;
   consent?: { canShareVideo?: boolean; canShareGPS?: boolean; canAcceptPushNotification?: boolean };
   terms?: string[];
   /**
@@ -280,6 +282,14 @@ export function photoPath(v: string | null | undefined): string | null {
   }
 }
 
+/** Kind and system as MADP knows them; left out for a panel that does not send them, so nothing is cleared. */
+function device(d: RawUser['device']): Pick<SourceRespondent, 'device'> | null {
+  const kind = DeviceKind.safeParse(d?.kind);
+  if (!kind.success) return null;
+  const os = DeviceOs.safeParse(d?.os);
+  return { device: { kind: kind.data, os: os.success ? os.data : 'Other', at: iso(d?.at ?? undefined) } };
+}
+
 export function mapUser(panel: PanelCode, u: RawUser): SourceRespondent {
   const addr = u.address?.[0] ?? {};
   return {
@@ -304,6 +314,7 @@ export function mapUser(panel: PanelCode, u: RawUser): SourceRespondent {
     isActive: u.isActive !== false && u.isDeleted !== true,
     ...(u.isDeleted === undefined ? {} : { isDeleted: u.isDeleted === true }),
     ...(u.isStaff ? { isStaff: true } : {}),
+    ...(device(u.device) ?? {}),
     sourceCreatedAt: iso(u.createdAt),
     sourceUpdatedAt: iso(u.updatedAt),
     consents: mapConsents(u),

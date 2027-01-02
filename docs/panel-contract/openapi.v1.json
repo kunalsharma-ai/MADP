@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MADP Panel API Contract",
-    "version": "1.23.0",
+    "version": "1.24.0",
     "x-contract": "madp-panel-api",
     "description": "The routes any panel serves to work with MADP. Based on the T2O backend API: routes under /api/v1, the {status, message, data} envelope, a bearer token for read and sync routes and signed x-madp-* headers for /api/v1/admin. A panel declares its capabilities at GET /api/v1/contract and MADP calls only those. See docs/PANEL_API_CONTRACT.md."
   },
@@ -232,6 +232,18 @@
     {
       "name": "admin.teens.guardian_address",
       "description": "Change a teen's guardian e-mail. When a teen typed the parent's or guardian's e-mail wrong, an admin changes it from MADP with a reason, while the registration still waits for the guardian's first answer. The old link stops working and a fresh invitation goes to the new address while the panel's console e-mail switch is on."
+    },
+    {
+      "name": "admin.teens.parents",
+      "description": "The parents of teens who may take surveys. One row per teen of 13 to 17 whose parent or guardian has an active permission: who the parent is and which teen is theirs. A parent who declined, withdrew or never answered is never listed. Being listed is not a yes to surveys of their own: MADP asks the parent for that first."
+    },
+    {
+      "name": "admin.partner_surveys.teens",
+      "description": "Partner surveys for teens. A card for a member under 18 is taken only when it is marked as a teen survey and the parent's permission is active, and it can't be opened any more once the permission ends."
+    },
+    {
+      "name": "admin.members.device",
+      "description": "The device members use. Phone, tablet, laptop or desktop, and the operating system, as the member area last saw them, with filters in the member list. Two words and a date only, never the browser string or a device id."
     },
     {
       "name": "admin.partner_surveys",
@@ -611,6 +623,26 @@
           "updatedAt": {
             "nullable": true,
             "type": "string"
+          },
+          "device": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "os": {
+                "type": "string"
+              },
+              "at": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": {}
           },
           "consent": {
             "type": "object",
@@ -1951,6 +1983,22 @@
           },
           {
             "name": "bornTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "os",
             "in": "query",
             "required": false,
             "schema": {
@@ -17154,6 +17202,105 @@
         }
       }
     },
+    "/api/v1/admin/teens/parents": {
+      "get": {
+        "operationId": "admin.teenParents.get",
+        "summary": "One row per teen of 13 to 17 with an active permission: {total, page, pageSize, items [{teenId, relation (mother|father|guardian|other or null), firstName, lastName, email (in full), memberId (the parent’s own member account, or null), country, timezone, permissionAt}]}. Nobody who declined, withdrew or never answered",
+        "tags": [
+          "admin.teens.parents"
+        ],
+        "x-madp-capability": "admin.teens.parents",
+        "x-madp-writes": false,
+        "x-madp-personal-data": true,
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "madpSigned": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "data"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "success"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "As served by the reference implementation (shared panel backend)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credentials missing, wrong, stale or replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or the capability is not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/data-requests": {
       "get": {
         "operationId": "admin.dataRequests.get",
@@ -18855,7 +19002,7 @@
     "/api/v1/admin/partner-surveys": {
       "post": {
         "operationId": "admin.partnerSurveys.post",
-        "summary": "Create, change, withdraw or end up to 200 cards of one project: body {project, items [{key, memberId, name, link (https), minutes, points, closesAt (or null), status (open|started|review|complete|terminate|overquota|rejected|withdrawn)}]}. `key` is MADP's id of the card; the same list can be sent again safely. Answers {results [{key, ok, status?, reason?}]}",
+        "summary": "Create, change, withdraw or end up to 200 cards of one project: body {project, items [{key, memberId, name, link (https), minutes, points, closesAt (or null), status (open|started|review|complete|terminate|overquota|rejected|withdrawn)}]}. `key` is MADP's id of the card; the same list can be sent again safely. Since 1.24.0 an item for a member under 18 carries `teen: true` and needs the parent’s active permission, else `teen_not_allowed`; `teen` on an adult answers `not_a_teen`. Answers {results [{key, ok, status?, reason?}]}",
         "tags": [
           "admin.partner_surveys"
         ],

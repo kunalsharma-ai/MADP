@@ -498,8 +498,8 @@ export class MailSender {
     notBefore: Date;
     reason: string;
     actor: MailActor;
-  }): Promise<string> {
-    const [row] = await this.db
+  }, db: Pick<Database['db'], 'insert'> = this.db): Promise<string> {
+    const [row] = await db
       .insert(mailOutbox)
       .values({
         dataMode: input.dataMode,
@@ -673,7 +673,7 @@ export class MailSender {
       await this.db.execute<{ person: string; membership: string; email_enc: string | null; first_name_enc: string | null; timezone: string | null }>(sql`
         select pm.master_person_id as person, pm.id as membership, si.email_enc, si.first_name_enc, si.timezone
         from panel_membership pm join source_identity si on si.id = pm.source_identity_id
-        where pm.data_mode = ${mode} and pm.panel = ${panel} and (
+        where pm.data_mode = ${mode} and pm.panel = ${panel} and pm.status <> 'guardian' and (
           ${hash ? sql`si.email_hash = ${hash}` : uuid ? sql`pm.master_person_id = ${m}::uuid` : sql`si.source_member_id = ${m}`})
         limit 2`)
     ).rows;

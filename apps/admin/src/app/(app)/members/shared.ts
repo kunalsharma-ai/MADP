@@ -16,6 +16,8 @@ export interface MemberRow {
   typeValues?: { label: string; values: string[] }[];
   /** MADP's own admin tags on this member. */
   tags?: string[];
+  /** The device last used (panel build 1.24.0 and later); null until the member's next visit. */
+  device?: { kind: string; os: string; at: string | null } | null;
   qualityScore: number;
   emailVerified: string;
   phoneVerified?: string;

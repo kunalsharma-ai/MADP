@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEVICE_KINDS, DeviceOs } from './devices.js';
 import { PanelCode } from './panels.js';
 
 /** Marks a panel's new sign-ups as seen for the signed-in admin. Without `panel`, every panel they may see. */
@@ -72,6 +73,8 @@ export const MemberViewParams = z
     bornFrom: z.coerce.number().int().min(1900).max(2100).optional(),
     bornTo: z.coerce.number().int().min(1900).max(2100).optional(),
     gender: z.enum(['Male', 'Female', 'Other']).optional(),
+    device: z.enum([...DEVICE_KINDS, 'unknown']).optional(),
+    os: DeviceOs.optional(),
     ageMin: z.coerce.number().int().min(0).max(120).optional(),
     ageMax: z.coerce.number().int().min(0).max(120).optional(),
     tag: z

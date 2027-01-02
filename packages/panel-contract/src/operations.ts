@@ -137,6 +137,9 @@ const ADMIN: Record<string, ResourceSpec> = {
       'type',
       'bornFrom',
       'bornTo',
+      // mobile, tablet, laptop, desktop or unknown, and the operating system (since 1.24.0, admin.members.device)
+      'device',
+      'os',
       'sort',
       'order',
       'limit',
@@ -853,6 +856,15 @@ const ADMIN: Record<string, ResourceSpec> = {
       PUT: "Change the guardian's e-mail while the registration waits for the guardian's first answer: body {email, reason, ticket_no?}; answers {id, reference, status, before {email}, after {email} (masked), linkSent, linkReason}",
     },
   },
+  // the parents of teens with an active permission (since 1.24.0)
+  teenParents: {
+    path: `${A}/teens/parents`,
+    capability: 'admin.teens.parents',
+    methods: {
+      GET: 'One row per teen of 13 to 17 with an active permission: {total, page, pageSize, items [{teenId, relation (mother|father|guardian|other or null), firstName, lastName, email (in full), memberId (the parent’s own member account, or null), country, timezone, permissionAt}]}. Nobody who declined, withdrew or never answered',
+    },
+    query: ['page', 'limit'],
+  },
   // data requests
   dataRequests: {
     path: `${A}/data-requests`,
@@ -972,7 +984,7 @@ const ADMIN: Record<string, ResourceSpec> = {
     path: `${A}/partner-surveys`,
     capability: 'admin.partner_surveys',
     methods: {
-      POST: "Create, change, withdraw or end up to 200 cards of one project: body {project, items [{key, memberId, name, link (https), minutes, points, closesAt (or null), status (open|started|review|complete|terminate|overquota|rejected|withdrawn)}]}. `key` is MADP's id of the card; the same list can be sent again safely. Answers {results [{key, ok, status?, reason?}]}",
+      POST: "Create, change, withdraw or end up to 200 cards of one project: body {project, items [{key, memberId, name, link (https), minutes, points, closesAt (or null), status (open|started|review|complete|terminate|overquota|rejected|withdrawn)}]}. `key` is MADP's id of the card; the same list can be sent again safely. Since 1.24.0 an item for a member under 18 carries `teen: true` and needs the parent’s active permission, else `teen_not_allowed`; `teen` on an adult answers `not_a_teen`. Answers {results [{key, ok, status?, reason?}]}",
     },
   },
   // "please complete your profile" pop-up in the member area (since 1.16.0)

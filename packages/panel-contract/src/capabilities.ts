@@ -334,6 +334,26 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  // ---- parents, teen surveys and the member's device (since 1.24.0) -----------------------------------------------
+  'admin.teens.parents': {
+    title: 'The parents of teens who may take surveys',
+    purpose:
+      'One row per teen of 13 to 17 whose parent or guardian has an active permission: who the parent is and which teen is theirs. A parent who declined, withdrew or never answered is never listed. Being listed is not a yes to surveys of their own: MADP asks the parent for that first.',
+    surface: 'admin',
+    personal: true,
+  },
+  'admin.partner_surveys.teens': {
+    title: 'Partner surveys for teens',
+    purpose:
+      "A card for a member under 18 is taken only when it is marked as a teen survey and the parent's permission is active, and it can't be opened any more once the permission ends.",
+    surface: 'admin',
+  },
+  'admin.members.device': {
+    title: 'The device members use',
+    purpose:
+      'Phone, tablet, laptop or desktop, and the operating system, as the member area last saw them, with filters in the member list. Two words and a date only, never the browser string or a device id.',
+    surface: 'admin',
+  },
   // ---- partner surveys with a personal link per member (since 1.15.0) --------------------------------------------
   'admin.partner_surveys': {
     title: "Partner surveys on the member's Surveys page",
@@ -421,6 +441,9 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.social_rewards',
   'admin.event_themes',
   'admin.connect',
+  'admin.teens.parents',
+  'admin.partner_surveys.teens',
+  'admin.members.device',
 ]);
 
 export const SHARED_BACKEND_CAPABILITIES: Capability[] = CAPABILITY_IDS.filter(

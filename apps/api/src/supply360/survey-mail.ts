@@ -1,4 +1,4 @@
-import type { SurveyDeliveryKind } from '@madp/contracts';
+import type { SurveyAudience, SurveyDeliveryKind } from '@madp/contracts';
 import { memberFirst, mailDate } from '../panel-admin/account-mail.js';
 import { assertFilled, supportMailTheme, type SupportMailBrand } from '../support/support-mail-template.js';
 
@@ -9,7 +9,12 @@ import { assertFilled, supportMailTheme, type SupportMailBrand } from '../suppor
  */
 export interface SurveyMailInput {
   kind: SurveyDeliveryKind;
+  /** Parents get their own survey; for teens the mail goes to the parent and the survey waits on the teen's page. */
+  audience?: SurveyAudience;
   firstName?: string | null;
+  /** The teen's first name, in the mail to their parent. */
+  teenName?: string | null;
+  /** The button. For teens the panel's site, never the survey itself. */
   link: string;
   minutes: number | null;
   closesAt: Date | null;
@@ -26,7 +31,88 @@ const FONT = `Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
 const HEAD = `Manrope,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
 const esc = (x: string) => x.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function words(kind: SurveyDeliveryKind, name: string) {
+interface MailWords {
+  subject: string;
+  eyebrow: string;
+  heading: string[];
+  intro: string;
+  button: string;
+}
+interface MailShell {
+  words: MailWords;
+  greeting: string;
+  facts: [string, string][];
+  link: string;
+  note: string;
+  why: string;
+  stop: { label: string; url: string };
+}
+
+const PARENT_WHY = (name: string) => `You get this e-mail because you are the parent or guardian of a ${name} member and said yes to surveys of your own.`;
+
+/** The mail to a parent about a survey that waits on their teen's own Surveys page. */
+function teenWords(kind: SurveyDeliveryKind, name: string, teen: string | null): MailWords {
+  const who = teen ?? 'your teen';
+  const Who = teen ?? 'Your teen';
+  const open = `It is on ${who}'s own Surveys page after signing in to ${name}. Our team checked it: it suits ages 13 to 17 and asks nothing about health.`;
+  switch (kind) {
+    case 'invitation':
+      return {
+        subject: `A new ${name} survey for ${who}`,
+        eyebrow: 'New survey for your teen',
+        heading: ['A new survey is ', `ready for ${who}`],
+        intro: `You gave permission for ${who} to take part in ${name}, so we are telling you first. There is a new survey for ${who}. ${open}`,
+        button: `Open ${name}`,
+      };
+    case 'reminder':
+      return {
+        subject: `Reminder: a ${name} survey is waiting for ${who}`,
+        eyebrow: 'Friendly reminder',
+        heading: [`${Who} still has `, 'a survey open'],
+        intro: `A little while ago we told you about a ${name} survey for ${who}. It is still open. ${open}`,
+        button: `Open ${name}`,
+      };
+    case 'reinvite':
+      return {
+        subject: `${Who} can still finish a ${name} survey`,
+        eyebrow: 'Almost there',
+        heading: [`${Who} can still `, 'finish the survey'],
+        intro: `${Who} opened a ${name} survey but did not get to the end. There is still time to finish it. ${open}`,
+        button: `Open ${name}`,
+      };
+  }
+}
+
+function parentWords(kind: SurveyDeliveryKind, name: string): MailWords {
+  switch (kind) {
+    case 'invitation':
+      return {
+        subject: `A new survey for parents at ${name}`,
+        eyebrow: 'Survey for parents',
+        heading: ['A new survey is ', 'ready for you'],
+        intro: `You told us that you would like surveys too. We have one for parents and guardians, and we would love to hear what you think.`,
+        button: 'Start the survey',
+      };
+    case 'reminder':
+      return {
+        subject: `Reminder: your ${name} parent survey is still open`,
+        eyebrow: 'Friendly reminder',
+        heading: ['Your survey is ', 'still open'],
+        intro: `A little while ago we invited you to a ${name} survey for parents and guardians. It is still open, and your opinion would really help.`,
+        button: 'Take the survey',
+      };
+    case 'reinvite':
+      return {
+        subject: `You can still finish your ${name} parent survey`,
+        eyebrow: 'Almost there',
+        heading: ['You can still ', 'finish your survey'],
+        intro: `You opened a ${name} survey for parents and guardians but did not get to the end. There is still time to finish it.`,
+        button: 'Continue the survey',
+      };
+  }
+}
+
+function words(kind: SurveyDeliveryKind, name: string): MailWords {
   switch (kind) {
     case 'invitation':
       return {
@@ -56,16 +142,55 @@ function words(kind: SurveyDeliveryKind, name: string) {
 }
 
 export function renderSurveyMail(brand: SupportMailBrand, m: SurveyMailInput) {
-  const th = supportMailTheme(brand.code);
-  const w = words(m.kind, brand.name);
+  const audience = m.audience ?? 'adults';
   const first = memberFirst(m.firstName);
-  const greeting = first ? `Hi ${first},` : 'Hello,';
-  const facts: [string, string][] = [
-    ...(m.minutes ? ([['Time needed', `About ${Math.max(1, Math.round(m.minutes))} minutes`]] as [string, string][]) : []),
-    ...(m.closesAt ? ([['Open until', mailDate(m.closesAt)]] as [string, string][]) : []),
-  ];
-  const note = 'This link is personal to you, so please do not forward it. Surveys can close early once enough people have answered.';
-  const why = `You get this e-mail because you are a member of ${brand.name}.`;
+  const teen = memberFirst(m.teenName) || null;
+  const personal = 'This link is personal to you, so please do not forward it. Surveys can close early once enough people have answered.';
+  return shell(brand, {
+    words: audience === 'teens' ? teenWords(m.kind, brand.name, teen) : audience === 'parents' ? parentWords(m.kind, brand.name) : words(m.kind, brand.name),
+    greeting: first ? `Hi ${first},` : 'Hello,',
+    facts: [
+      ...(m.minutes ? ([['Time needed', `About ${Math.max(1, Math.round(m.minutes))} minutes`]] as [string, string][]) : []),
+      ...(m.closesAt ? ([['Open until', mailDate(m.closesAt)]] as [string, string][]) : []),
+    ],
+    link: m.link,
+    note: audience === 'teens' ? 'Taking part is always up to your teen and to you. Surveys can close early once enough people have answered.' : personal,
+    why:
+      audience === 'teens'
+        ? `You get this e-mail because you gave permission for your teen's ${brand.name} account.`
+        : audience === 'parents'
+          ? PARENT_WHY(brand.name)
+          : `You get this e-mail because you are a member of ${brand.name}.`,
+    stop: {
+      label: audience === 'teens' ? "Stop surveys for my teen" : audience === 'parents' ? 'Stop surveys for me' : 'Unsubscribe',
+      url: m.unsubscribeUrl,
+    },
+  });
+}
+
+/** Asks a parent, once their teen has permission, whether they would like surveys of their own. Nothing is sent without a yes. */
+export function renderParentAskMail(brand: SupportMailBrand, m: { firstName?: string | null; answerUrl: string }) {
+  const first = memberFirst(m.firstName);
+  return shell(brand, {
+    words: {
+      subject: `Would you like ${brand.name} surveys too?`,
+      eyebrow: 'A question for parents',
+      heading: ['Would you like ', 'surveys too'],
+      intro: `You gave permission for your teen to take part in ${brand.name}. Sometimes we also have surveys for parents and guardians. We only send them to you if you say yes, and you can stop at any time.`,
+      button: 'Choose yes or no',
+    },
+    greeting: first ? `Hi ${first},` : 'Hello,',
+    facts: [],
+    link: m.answerUrl,
+    note: "Nothing changes for your teen, whatever you choose. If you don't answer, we send you no surveys.",
+    why: `You get this e-mail because you gave permission for your teen's ${brand.name} account.`,
+    stop: { label: 'No, thank you', url: m.answerUrl },
+  });
+}
+
+function shell(brand: SupportMailBrand, m: MailShell) {
+  const th = supportMailTheme(brand.code);
+  const { words: w, greeting, facts, note, why } = m;
 
   const text = [
     greeting,
@@ -76,7 +201,7 @@ export function renderSurveyMail(brand: SupportMailBrand, m: SurveyMailInput) {
     `Thank you,\n${brand.signature}`,
     '--',
     why,
-    `Unsubscribe: ${m.unsubscribeUrl}`,
+    `${m.stop.label}: ${m.stop.url}`,
     brand.legalFooter ?? '',
     brand.privacyUrl ? `Privacy policy: ${brand.privacyUrl}` : '',
   ]
@@ -134,7 +259,7 @@ ${
     brand.supportEmail ? `<br>Questions? <a href="mailto:${esc(brand.supportEmail)}" style="color:${th.accent}">${esc(brand.supportEmail)}</a>` : ''
   }${brand.legalFooter ? `<br>${esc(brand.legalFooter)}` : ''}<br>${
     brand.privacyUrl ? `<a href="${esc(brand.privacyUrl)}" style="color:${th.muted}">Privacy policy</a> &middot; ` : ''
-  }<a href="${esc(m.unsubscribeUrl)}" style="color:${th.muted}">Unsubscribe</a></td></tr>
+  }<a href="${esc(m.stop.url)}" style="color:${th.muted}">${esc(m.stop.label)}</a></td></tr>
 </table></td></tr></table></body></html>`;
   // The link is Supply360's and is checked separately; everything else must be filled in.
   assertFilled(w.subject, text.replace(m.link, ''));

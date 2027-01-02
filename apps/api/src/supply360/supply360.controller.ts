@@ -28,6 +28,9 @@ import { SurveyInvites } from './survey-invites.js';
 import { SurveyQuestions } from './survey-questions.js';
 import { Supply360Service } from './supply360.service.js';
 
+/** Reasons that pass: the same call is worth repeating later. */
+const ASK_AGAIN = ['sending_off', 'teen_survey_waiting', 'panel_update_needed'];
+
 /**
  * The service API Supply360 calls (spec §12). Not an admin route: the admin session guard is skipped and every
  * request is checked by ServiceAuthGuard (signature, nonce, scope, rate limit) instead.
@@ -109,7 +112,7 @@ export class Supply360Controller {
   ) {
     // An answer that says "off for now" is not kept: Supply360 repeats the same call once sending is on.
     return this.s360.idempotent(svc, key, 'invitations.send', b, () => this.invites.send(svc, b), (r) =>
-      !r.paused && !r.results.some((x) => x.reason === 'sending_off'),
+      !r.paused && !r.results.some((x) => x.reason && ASK_AGAIN.includes(x.reason)),
     );
   }
 

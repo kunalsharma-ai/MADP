@@ -12,7 +12,10 @@ import {
   type Supply360MembersPage,
   type Supply360MembersQuery,
   type Supply360Project,
+  SURVEY_AUDIENCES,
+  type SurveyAudience,
   type SurveyDeliveryKind,
+  type TeenSurveyStatus,
   type SurveyMemberStatus,
 } from '@madp/contracts';
 import { API_ENV } from '../common/tokens.js';
@@ -21,7 +24,8 @@ import { communicationEvents, mailOutbox, serviceClients, surveyDeliveries } fro
 import { FieldCrypto, maskEmail } from '../crypto/field-crypto.js';
 import { AuditService } from '../audit/audit.service.js';
 import { EngagementService } from '../engagement/engagement.service.js';
-import { contactColumns, gate, type GateRow } from '../engagement/gate.js';
+import { ageFrom, contactColumns, parentOf, surveyConsent, surveyGate, type GateRow } from '../engagement/gate.js';
+import { familyUrl } from '../family/family-link.js';
 import { MailSender } from '../engagement/mail-sender.js';
 import { safeMailError } from '../engagement/mail-reasons.js';
 import { nextSendTime } from '../engagement/schedule.js';
@@ -68,6 +72,7 @@ type InvitationRow = {
   project_ref: string;
   m: string;
   holding: boolean;
+  audience: SurveyAudience;
 };
 type PersonRow = GateRow & Record<string, unknown> & {
   m: string;
@@ -77,6 +82,9 @@ type PersonRow = GateRow & Record<string, unknown> & {
   email_enc: string | null;
   first_name_enc: string | null;
   timezone: string | null;
+  teen_first_enc: string | null;
+  listed?: boolean;
+  dob_enc?: string | null;
 };
 type MemberRow = {
   client_id: string;
@@ -84,6 +92,7 @@ type MemberRow = {
   project_ref: string;
   data_mode: 'demo' | 'live';
   m: string;
+  family: SurveyAudience;
   panel: PanelCode;
   person: string;
   status: SurveyMemberStatus;
@@ -97,8 +106,9 @@ type MemberRow = {
 /**
  * Survey invitations Supply360 hands over (24 Dec 2026): MADP checks each member again, writes the mail in their
  * panel's look, queues it in Sending control, reports what became of it to Supply360, and shows admins who got it.
- * Nothing is taken while the master switch, the brand's switch or the Supply360 switch is off, and never for a teen or
- * a DEMO member. The mail promises no reward; points are SurveyCards' part.
+ * Nothing is taken while the master switch, the brand's switch or the Supply360 switch is off, and never for a DEMO
+ * member. Parents need their own yes. A teen's survey needs an admin's approval first, shows only on the teen's own
+ * Surveys page, and its mail goes to the parent (2 Jan 2027). The mail promises no reward; points are SurveyCards' part.
  */
 @Injectable()
 export class SurveyInvites {
@@ -152,7 +162,7 @@ export class SurveyInvites {
         (
           await tx.execute<InvitationRow>(sql`
             select si.id, si.status, si.clicked_at is not null as clicked, si.project_ref, si.panel_membership_id as m,
-              (ar.status = 'active' and ar.expires_at > ${now}) as holding
+              (ar.status = 'active' and ar.expires_at > ${now}) as holding, ar.audience
             from survey_invitation si join audience_reservation ar on ar.id = si.reservation_id
             where si.client_id = ${svc.id} and si.id = any(${arr(ids)}::uuid[]) order by si.id for update of si`)
         ).rows.map((r) => [r.id, r]),
@@ -167,17 +177,25 @@ export class SurveyInvites {
               where d.invitation_id = any(${arr(known)}::uuid[]) order by d.created_at`)
           ).rows
         : [];
-      const people = new Map(
-        known.length
-          ? (
-              await tx.execute<PersonRow>(sql`
-                select pm.id as m, pm.master_person_id as person, pm.panel, pm.data_mode, si.email_enc, si.first_name_enc,
-                  si.timezone, ${contactColumns('terms', now)}
-                from panel_membership pm join source_identity si on si.id = pm.source_identity_id
-                where pm.id = any(${arr([...invitations.values()].map((i) => i.m))}::uuid[])`)
-            ).rows.map((r) => [r.m, r])
-          : [],
-      );
+      const people = new Map<string, PersonRow>();
+      for (const audience of SURVEY_AUDIENCES) {
+        const of = [...invitations.values()].filter((i) => i.audience === audience).map((i) => i.m);
+        if (!of.length) continue;
+        const teens = audience === 'teens';
+        // For a teen the address, greeting and quiet hours are the parent's.
+        const { rows } = await tx.execute<PersonRow>(sql`
+          select pm.id as m, pm.master_person_id as person, pm.panel, pm.data_mode,
+            ${teens ? parentOf('email_enc') : sql`si.email_enc`} as email_enc,
+            ${teens ? parentOf('first_name_enc') : sql`si.first_name_enc`} as first_name_enc,
+            ${teens ? sql`coalesce(${parentOf('timezone')}, si.timezone)` : sql`si.timezone`} as timezone,
+            ${teens ? sql`si.first_name_enc` : sql`null::text`} as teen_first_enc,
+            ${contactColumns(surveyConsent(audience), now, audience)}
+          from panel_membership pm join source_identity si on si.id = pm.source_identity_id
+          where pm.id = any(${arr(of)}::uuid[])`);
+        for (const x of rows) people.set(`${audience}|${x.m}`, x);
+      }
+      const hasTeens = [...invitations.values()].some((i) => i.audience === 'teens');
+      const review = hasTeens ? await this.teenReview(tx, svc, body) : null;
 
       const out: InvitationSendAnswer['results'] = [];
       const rows: (typeof surveyDeliveries.$inferInsert)[] = [];
@@ -193,7 +211,7 @@ export class SurveyInvites {
             ...(x.reason ? { reason: x.reason } : {}),
           });
         const inv = invitations.get(d.invitationId.toLowerCase());
-        const person = inv ? people.get(inv.m) : undefined;
+        const person = inv ? people.get(`${inv.audience}|${inv.m}`) : undefined;
         if (!inv || !person || inv.project_ref !== body.projectRef) {
           answer('refused', { reason: 'unknown_invitation' });
           continue;
@@ -226,7 +244,12 @@ export class SurveyInvites {
           refuse('unknown_invitation');
           continue;
         }
-        const no = gate(person, 'onboarding', 'terms', brand.policy);
+        const teen = inv.audience === 'teens';
+        if (teen && review === 'rejected') {
+          refuse('teen_survey_rejected');
+          continue;
+        }
+        const no = surveyGate(person, inv.audience, brand.policy, (dob) => ageFrom(this.crypto.decrypt(dob), now));
         const to = this.crypto.decrypt(person.email_enc);
         if (no || !to) {
           refuse(no ?? 'no_email');
@@ -241,17 +264,35 @@ export class SurveyInvites {
           refuse('points_over_limit');
           continue;
         }
+        // A teen sees the survey only on their own Surveys page, and a card needs points.
+        if (teen && !d.points) {
+          refuse('points_needed');
+          continue;
+        }
+        // Not kept as a refusal: Supply360 asks again with its next follow-up.
+        if (teen && review !== 'approved') {
+          answer('refused', { reason: 'teen_survey_waiting' });
+          continue;
+        }
+        if (teen && !this.cards.takesTeens(person.panel)) {
+          answer('refused', { reason: 'panel_update_needed' });
+          continue;
+        }
         const held = d.points === undefined && onHold(inv.m);
         if (!brand.open || (!held && brand.room <= 0)) {
           answer('refused', { reason: 'sending_off' });
           continue;
         }
         if (!held) brand.room--;
-        const unsubscribeUrl = this.mail.unsubscribeUrl(person.m);
+        // A parent's or teen's mails have their own stop link; it leaves the member account's other mails alone.
+        const unsubscribeUrl =
+          inv.audience === 'adults' ? this.mail.unsubscribeUrl(person.m) : familyUrl(this.mail.origin(), this.env.PII_HASH_KEY, teen ? 'teen' : 'parent', person.m);
         const mail = renderSurveyMail(brand.look, {
           kind: d.kind,
+          audience: inv.audience,
           firstName: this.crypto.decrypt(person.first_name_enc),
-          link: d.link,
+          teenName: this.crypto.decrypt(person.teen_first_enc),
+          link: teen ? (brand.look.siteUrl ?? this.mail.origin()) : d.link,
           minutes: body.survey.loiMinutes ?? null,
           closesAt: body.survey.closesAt ? new Date(body.survey.closesAt) : null,
           unsubscribeUrl,
@@ -277,7 +318,8 @@ export class SurveyInvites {
         });
         rows.push({ id, dataMode: 'live', clientId: svc.id, invitationId: inv.id, kind: d.kind, channel: d.channel, status: 'queued', mailId, eventId, notBefore, statusAt: now });
         answer('queued', { messageId: id, notBefore });
-        links.push({ membership: inv.m, panel: person.panel, invitationId: inv.id, link: d.link, points: d.points });
+        // A parent without an account has no Surveys page; the mail is their only way in.
+        if (person.status !== 'guardian') links.push({ membership: inv.m, panel: person.panel, invitationId: inv.id, link: d.link, points: d.points });
       }
       for (let i = 0; i < mails.length; i += 100) {
         await tx.insert(communicationEvents).values(events.slice(i, i + 100));
@@ -301,6 +343,20 @@ export class SurveyInvites {
       metadata: { projectRef: body.projectRef, asked: results.length, queued: results.filter((r) => r.status === 'queued').length, reasons },
     });
     return { paused: false, results };
+  }
+
+  /** The admin's answer on this project for teens. Keeps the name and length Supply360 sends, for the approval screen. */
+  private async teenReview(tx: Parameters<Parameters<Database['db']['transaction']>[0]>[0], svc: ServicePrincipal, body: InvitationSend) {
+    const minutes = body.survey.loiMinutes ? Math.ceil(body.survey.loiMinutes) : null;
+    const [r] = (
+      await tx.execute<{ status: TeenSurveyStatus }>(sql`
+        insert into teen_survey_review (data_mode, client_id, project_ref, name, minutes)
+        values (${svc.dataMode}, ${svc.id}, ${body.projectRef}, ${body.survey.name ?? null}, ${minutes})
+        on conflict (client_id, project_ref) do update set name = coalesce(excluded.name, teen_survey_review.name),
+          minutes = coalesce(excluded.minutes, teen_survey_review.minutes), updated_at = now()
+        returning status`)
+    ).rows;
+    return r!.status;
   }
 
   private async brandState(panel: PanelCode) {
@@ -464,7 +520,7 @@ export class SurveyInvites {
    */
   private memberRows(where: SQL) {
     return sql`
-      select b.client_id, sc.name as client_name, b.project_ref, b.data_mode, b.m, pm.panel, pm.master_person_id as person,
+      select b.client_id, sc.name as client_name, b.project_ref, b.data_mode, b.m, b.family, pm.panel, pm.master_person_id as person,
         b.clicked_at, s.sent_at, s.reminders,
         greatest(b.held_at, b.inv_at, b.refused_at, b.clicked_at, d.status_at) as updated_at,
         case
@@ -485,7 +541,7 @@ export class SurveyInvites {
           when d.status is null then b.refused_reason end as reason
       from (
         select distinct on (ar.client_id, ar.project_ref, rm.panel_membership_id)
-          ar.client_id, ar.project_ref, ar.data_mode, rm.panel_membership_id as m, ar.created_at as held_at,
+          ar.client_id, ar.project_ref, ar.data_mode, ar.audience as family, rm.panel_membership_id as m, ar.created_at as held_at,
           rm.refused_reason, rm.refused_at,
           si.id as inv, si.status as inv_status, si.clicked_at, si.updated_at as inv_at
         from reservation_member rm
@@ -523,16 +579,19 @@ export class SurveyInvites {
       last: string;
       name: string | null;
       state: ProjectState;
+      audiences: SurveyAudience[];
+      teen_approval: TeenSurveyStatus | null;
     }>(sql`
       with g as (
-        select client_id, client_name, project_ref, data_mode, panel, status, count(*) as n, max(updated_at) as last
-        from (${this.memberRows(where)}) r where r.status is not null and ${panel ? sql`r.panel = ${panel}` : sql`true`} group by 1, 2, 3, 4, 5, 6),
+        select client_id, client_name, project_ref, data_mode, panel, status, family, count(*) as n, max(updated_at) as last
+        from (${this.memberRows(where)}) r where r.status is not null and ${panel ? sql`r.panel = ${panel}` : sql`true`} group by 1, 2, 3, 4, 5, 6, 7),
       st as (select client_id, project_ref, status, sum(n) as n from g group by 1, 2, 3)
-      select g.client_id, g.client_name, g.project_ref, g.data_mode, array_agg(distinct g.panel) as panels,
+      select g.client_id, g.client_name, g.project_ref, g.data_mode, array_agg(distinct g.panel) as panels, array_agg(distinct g.family) as audiences,
         sum(g.n) as members, max(g.last) as last,
         (select jsonb_object_agg(st.status, st.n) from st where st.client_id = g.client_id and st.project_ref = g.project_ref) as counts,
         (select sp.name from survey_project sp where sp.client_id = g.client_id and sp.project_ref = g.project_ref) as name,
-        coalesce((select t.state from survey_project_state t where t.client_id = g.client_id and t.project_ref = g.project_ref), 'open') as state
+        coalesce((select t.state from survey_project_state t where t.client_id = g.client_id and t.project_ref = g.project_ref), 'open') as state,
+        (select t.status from teen_survey_review t where t.client_id = g.client_id and t.project_ref = g.project_ref) as teen_approval
       from g group by 1, 2, 3, 4 order by max(g.last) desc limit 500`);
     return rows.map((r) => ({
       clientId: r.client_id,
@@ -542,6 +601,8 @@ export class SurveyInvites {
       state: r.state,
       dataMode: r.data_mode,
       panels: r.panels,
+      audiences: SURVEY_AUDIENCES.filter((a) => r.audiences.includes(a)),
+      teenApproval: r.teen_approval,
       members: Number(r.members),
       counts: Object.fromEntries(SURVEY_MEMBER_STATUSES.map((s) => [s, Number(r.counts[s] ?? 0)])) as Supply360Project['counts'],
       lastActivityAt: new Date(r.last).toISOString(),
@@ -583,6 +644,7 @@ export class SurveyInvites {
       memberId: r.m,
       personId: r.person,
       panel: r.panel,
+      audience: r.family,
       code: r.ref ? memberCode(r.panel, r.ref) : null,
       name: admin.pii
         ? [this.crypto.decrypt(r.first_name_enc), this.crypto.decrypt(r.last_name_enc)].filter(Boolean).join(' ') || null

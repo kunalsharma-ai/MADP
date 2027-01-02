@@ -1,0 +1,650 @@
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { sql } from 'drizzle-orm';
+import type { Transporter } from 'nodemailer';
+import { FieldCrypto } from '../src/crypto/field-crypto.js';
+import { Database } from '../src/db/database.js';
+import { MailSender } from '../src/engagement/mail-sender.js';
+import { FamilyService } from '../src/family/family.service.js';
+import { PanelAdminService } from '../src/panel-admin/panel-admin.service.js';
+import { SurveyCards } from '../src/supply360/survey-cards.js';
+import { signServiceRequest } from '../src/supply360/signature.js';
+import { startTestApp } from './helpers.js';
+
+/**
+ * Parents and teens as audiences of their own (2 Jan 2027), on T2O, MFR and MHO: who is listed, the parent's own yes,
+ * counts, match and holds for Supply360, the admin's approval of a teen survey, invitation, reminder and reinvite for
+ * both, the parent's links, device filters, and that a parent is never counted as a member.
+ */
+let t: Awaited<ReturnType<typeof startTestApp>>;
+let mail: MailSender;
+let family: FamilyService;
+let crypto: FieldCrypto;
+const tok: Record<string, string> = {};
+const PANELS = ['t2o', 'mfr', 'mho'] as const;
+const REASON = { reason: 'Testing parents and teens' };
+const CALLBACK = 'https://s360.example.invalid/api/v1/delivery-events';
+const q = async <R extends Record<string, unknown>>(query: ReturnType<typeof sql>) =>
+  (await t.app.get(Database).db.execute<R>(query)).rows;
+const api = (method: 'get' | 'post' | 'put', path: string, who = 'super_admin', brand = 'all') =>
+  request(t.server)
+    [method](`/api/v1${path}`)
+    .set({ authorization: `Bearer ${tok[who]}`, 'x-madp-brand': brand });
+const sent: { to: string; subject: string; html: string; text: string; headers?: Record<string, string> }[] =
+  [];
+let client: { id: string; clientId: string; secret: string };
+
+function call(path: string, body: unknown, key?: string) {
+  const full = `/api/v1/supply360${path}`;
+  const raw = JSON.stringify(body);
+  const ts = String(Math.floor(Date.now() / 1000));
+  const nonce = randomBytes(12).toString('hex');
+  let r = request(t.server)
+    .post(full)
+    .set('x-madp-client', client.clientId)
+    .set('x-madp-timestamp', ts)
+    .set('x-madp-nonce', nonce)
+    .set('x-madp-signature', signServiceRequest(client.secret, ts, nonce, 'POST', full, raw))
+    .set('content-type', 'application/json');
+  if (key) r = r.set('idempotency-key', key);
+  return r.send(raw);
+}
+const link = (id: string) => `https://s360.example.invalid/i/${id}`;
+const sendBody = (
+  projectRef: string,
+  ids: string[],
+  kind = 'invitation',
+  points: number | undefined = 50,
+) => ({
+  projectRef,
+  survey: { loiMinutes: 8, name: 'After-school habits' },
+  deliveries: ids.map((invitationId) => ({
+    invitationId,
+    kind,
+    channel: 'email',
+    link: link(invitationId),
+    ...(points === undefined ? {} : { points }),
+  })),
+});
+const reasons = (r: { body: { results: { reason?: string }[] } }) => [
+  ...new Set(r.body.results.map((x) => x.reason ?? 'queued')),
+];
+async function hold(projectRef: string, audience: string, more: object = {}) {
+  const m = await call('/match', { projectRef, audience, limit: 500, ...more }).expect(200);
+  const refs = m.body.members.map((x: { ref: string }) => x.ref) as string[];
+  const r = await call('/reservations', {
+    projectRef,
+    audience,
+    refs,
+    expiresAt: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+  }).expect(201);
+  const a = await call('/invitations/authorize', { reservationId: r.body.reservationId, refs }).expect(200);
+  return {
+    match: m.body,
+    reserve: r.body,
+    refs,
+    refused: a.body.refused as { reason: string }[],
+    ids: a.body.authorized.map((x: { invitationId: string }) => x.invitationId) as string[],
+  };
+}
+const tokenOf = (html: string) => decodeURIComponent(/parent-surveys\?t=([^"&<\s]+)/.exec(html)![1]!);
+let base = 0;
+const at = (days: number) => void (mail.clock = () => new Date(base + days * 86_400_000));
+const live = (on = true) =>
+  Promise.all(
+    ['panel_membership', 'guardian', 'consent_record', 'teen_survey_review'].map((table) =>
+      q(sql`update ${sql.raw(table)} set data_mode = ${on ? 'live' : 'demo'}`),
+    ),
+  ).then(() => q(sql`update service_client set data_mode = ${on ? 'live' : 'demo'}`));
+
+beforeAll(async () => {
+  t = await startTestApp({ DEMO_POPULATION_SIZE: '400' });
+  for (const role of ['super_admin', 'platform_admin', 'analyst', 'teen_safeguarding'] as const)
+    tok[role] = (await t.adminToken(role)).token;
+  for (const panel of PANELS)
+    await api('post', `/connectors/${panel}/import`).send({ dryRun: false }).expect(200);
+  // The DEMO population has teens on T2O only; the other two panels get theirs here.
+  crypto = t.app.get(FieldCrypto);
+  for (const panel of ['mfr', 'mho']) {
+    const some = await q<{ person: string; identity: string }>(sql`
+      select pm.master_person_id as person, pm.source_identity_id as identity from panel_membership pm where pm.panel = ${panel} and pm.status = 'active'
+        and (select count(*) from panel_membership x where x.master_person_id = pm.master_person_id) = 1 order by pm.id limit 20`);
+    for (const [i, x] of some.entries()) {
+      await q(
+        sql`update category_membership set is_minor = true, category = 'teen' where master_person_id = ${x.person} and id = (select id from category_membership where master_person_id = ${x.person} limit 1)`,
+      );
+      await q(
+        sql`update source_identity set date_of_birth_enc = ${crypto.encrypt(`${new Date().getUTCFullYear() - 14 - (i % 4)}-01-01`)} where id = ${x.identity}`,
+      );
+      await q(
+        sql`insert into consent_record (data_mode, master_person_id, panel, purpose, status, evidence) values ('demo', ${x.person}, ${panel}, 'guardian_consent', 'granted', '{}')`,
+      );
+    }
+  }
+  mail = t.app.get(MailSender);
+  family = t.app.get(FamilyService);
+  mail.transportOverride = {
+    sendMail: async (m: (typeof sent)[number]) => (sent.push(m), { messageId: 'x' }),
+  } as unknown as Transporter;
+  await q(sql`update brand_setting set support_email = 'support@' || panel || '.example.invalid'`);
+  await q(sql`update source_identity set timezone = 'UTC'`);
+  base = new Date(`${new Date().toISOString().slice(0, 10)}T12:00:00Z`).getTime();
+  if (base < Date.now()) base += 86_400_000;
+  at(0);
+  const c = await api('post', '/service-clients', 'platform_admin')
+    .send({
+      name: 'Supply360 family test',
+      scopes: [
+        'audience.counts',
+        'audience.match',
+        'reservations.write',
+        'invitations.authorize',
+        'consent.check',
+        'participation.write',
+      ],
+      panels: PANELS,
+    })
+    .expect(201);
+  client = { id: c.body.id, clientId: c.body.clientId, secret: c.body.secret };
+  await api('put', `/service-clients/${client.id}/delivery`, 'platform_admin')
+    .send({ send: true, callbackUrl: CALLBACK })
+    .expect(200);
+}, 180_000);
+afterAll(async () => t?.stop());
+
+describe('the lists', () => {
+  it('lists one labelled DEMO parent per permission on every panel, and no parent as a member', async () => {
+    const before = await api('get', '/panellists/summary').expect(200);
+    const counts = await api('post', '/audience/counts').send({}).expect(200);
+    const r = await api('post', '/family/refresh').send({}).expect(200);
+    expect(r.body.panels.map((p: { panel: string; error: string | null }) => [p.panel, p.error])).toEqual(
+      expect.arrayContaining(PANELS.map((p) => [p, null])),
+    );
+    const v = await api('get', '/family/parents').expect(200);
+    expect(v.body.dataMode).toBe('demo');
+    for (const p of PANELS)
+      expect(v.body.items.filter((x: { panel: string }) => x.panel === p).length).toBeGreaterThan(0);
+    for (const x of v.body.items) {
+      expect(x).toMatchObject({ answer: 'not_asked', ownAccount: false, sent: 0, opened: 0, completed: 0 });
+      expect(x.email).toMatch(/^demo-parent-.*@example\.invalid$/);
+      expect(x.teens.length).toBeGreaterThan(0);
+      for (const c of x.teens)
+        (expect(c.age).toBeGreaterThanOrEqual(13), expect(c.age).toBeLessThanOrEqual(17));
+    }
+    const teens = await api('get', '/family/teens').expect(200);
+    expect(teens.body.items.length).toBe(v.body.items.flatMap((x: { teens: unknown[] }) => x.teens).length);
+    expect(teens.body.items[0]).toMatchObject({ stopped: false, sent: 0 });
+
+    expect((await api('get', '/panellists/summary').expect(200)).body).toEqual(before.body);
+    const after = await api('post', '/audience/counts').send({}).expect(200);
+    expect(after.body).toMatchObject({
+      uniquePeople: counts.body.uniquePeople,
+      panelMemberships: counts.body.panelMemberships,
+    });
+  });
+
+  it('is the same after a second refresh, and hides names without the right to see them', async () => {
+    const one = await q(sql`select id, panel_membership_id from guardian order by id`);
+    await family.sync('t2o');
+    await family.sync('mho');
+    expect(await q(sql`select id, panel_membership_id from guardian order by id`)).toEqual(one);
+    await api('get', '/family/parents', 'analyst').expect(403);
+    const v = await api('get', '/family/parents', 'teen_safeguarding', 'mfr').expect(200);
+    expect(new Set(v.body.items.map((x: { panel: string }) => x.panel))).toEqual(new Set(['mfr']));
+    if (!v.body.namesShown) expect(v.body.items[0]).toMatchObject({ name: null, email: null });
+  });
+
+  it('reads the real list page by page, keeps what it had when a page fails, and forgets a parent whose permission ended', async () => {
+    const teen = await q<{
+      member: string;
+      m: string;
+    }>(sql`select si.source_member_id as member, pm.id as m from guardian_teen gt join panel_membership pm on pm.id = gt.teen_membership_id
+        join source_identity si on si.id = pm.source_identity_id where pm.panel = 'mho' and gt.active limit 2`);
+    const adult = (
+      await q<{
+        member: string;
+        m: string;
+      }>(sql`select si.source_member_id as member, pm.id as m from panel_membership pm join source_identity si on si.id = pm.source_identity_id
+        where pm.panel = 'mho' and pm.status = 'active' and not exists (select 1 from category_membership c where c.master_person_id = pm.master_person_id and c.is_minor) limit 1`)
+    )[0]!;
+    const saved = await q(
+      sql`select id, active, panel_membership_id from guardian where panel = 'mho' order by id`,
+    );
+    const panel = t.app.get(PanelAdminService);
+    const offers = vi.spyOn(panel, 'offers').mockReturnValue(true);
+    const mode = vi
+      .spyOn(family as unknown as { mode: (p: string) => string }, 'mode')
+      .mockReturnValue('live');
+    await live();
+    await q(sql`update source_identity set data_mode = 'live'`);
+    const row = (teenId: string, email: string, memberId: string | null) => ({
+      teenId,
+      email,
+      memberId,
+      relation: 'mother',
+      firstName: 'Nina',
+      lastName: 'Kaur',
+      country: 'India',
+      timezone: 'Asia/Kolkata',
+      permissionAt: null,
+    });
+    const call1 = vi.spyOn(panel, 'call').mockRejectedValue(new Error('down'));
+    await expect(family.sync('mho')).rejects.toThrow();
+    expect(
+      await q(sql`select id, active, panel_membership_id from guardian where panel = 'mho' order by id`),
+    ).toEqual(saved);
+
+    call1.mockResolvedValue({
+      total: 2,
+      items: [
+        row(teen[0]!.member, 'nina@example.invalid', adult.member),
+        row(teen[1]!.member, 'other@example.invalid', null),
+      ],
+    });
+    const res = await family.sync('mho');
+    expect(res).toMatchObject({ parents: 2, teens: 2 });
+    const now = await q<{ panel_membership_id: string; own_account: boolean; country: string }>(sql`
+      select g.panel_membership_id, g.own_account, si.country from guardian g join panel_membership pm on pm.id = g.panel_membership_id
+      join source_identity si on si.id = pm.source_identity_id where g.panel = 'mho' and g.active order by g.own_account desc`);
+    expect(now[0]).toMatchObject({ panel_membership_id: adult.m, own_account: true });
+    expect(now[1]).toMatchObject({ own_account: false, country: 'in' });
+    // Nobody who left the list keeps a name or an address.
+    expect(
+      await q(sql`select 1 from guardian g join panel_membership pm on pm.id = g.panel_membership_id join source_identity si on si.id = pm.source_identity_id
+        where g.panel = 'mho' and not g.active and not g.own_account and (si.email_enc is not null or si.first_name_enc is not null)`),
+    ).toHaveLength(0);
+    offers.mockRestore();
+    mode.mockRestore();
+    call1.mockRestore();
+    await live(false);
+    await q(sql`update source_identity set data_mode = 'demo'`);
+    await family.sync('mho');
+  });
+});
+
+describe('the question to parents', () => {
+  it('asks nobody on DEMO or while mails are off, and needs a reason', async () => {
+    const dry = await api('post', '/family/parents/ask').send({}).expect(200);
+    expect(dry.body).toMatchObject({ dryRun: true, asked: 0 });
+    expect(Object.keys(dry.body.skipped)).toEqual(['demo']);
+    await api('post', '/family/parents/ask').send({ dryRun: false }).expect(400);
+    await api('post', '/family/parents/ask', 'teen_safeguarding').send({}).expect(403);
+    const p = await api('get', '/family/parents/mail-preview', 'super_admin', 'mho').expect(200);
+    expect(p.body.subject).toContain('surveys too');
+  });
+
+  it('mails once, waits a week, stops after three, and the link records yes or no', async () => {
+    vi.spyOn(family, 'dataMode').mockReturnValue('live');
+    vi.spyOn(family as unknown as { mode: (p: string) => string }, 'mode').mockReturnValue('live');
+    await live();
+    const off = await api('post', '/family/parents/ask')
+      .send({ dryRun: false, ...REASON })
+      .expect(200);
+    expect(off.body.asked).toBe(0);
+    expect(Object.keys(off.body.skipped)).toEqual(['sending_off']);
+    await api('put', '/communications/sending/live')
+      .send({ live: true, ...REASON })
+      .expect(200);
+    await api('put', '/communications/sending/supply360')
+      .send({ live: true, ...REASON })
+      .expect(200);
+    for (const p of PANELS)
+      await api('put', `/communications/sending/panels/${p}`)
+        .send({ live: true, ...REASON })
+        .expect(200);
+    const all = (await q(sql`select id from guardian where active`)).length;
+    expect((await api('post', '/family/parents/ask').send({}).expect(200)).body.asked).toBe(all);
+    expect(
+      (
+        await api('post', '/family/parents/ask')
+          .send({ dryRun: false, ...REASON })
+          .expect(200)
+      ).body,
+    ).toMatchObject({ asked: all, skipped: {} });
+    expect(
+      (
+        await api('post', '/family/parents/ask')
+          .send({ dryRun: false, ...REASON })
+          .expect(200)
+      ).body,
+    ).toMatchObject({ asked: 0, skipped: { too_soon: all } });
+    for (let i = 0; i < 20 && (await mail.sendDue()).sent; i++);
+    expect(sent.length).toBe(all);
+    expect(sent[0]!.subject).toMatch(/Would you like .+ surveys too\?/);
+    expect(sent[0]!.headers!['List-Unsubscribe']).toContain('/mail/parent-surveys?t=');
+
+    const path = (html: string) => `/api/v1/mail/parent-surveys?t=${encodeURIComponent(tokenOf(html))}`;
+    const open = await request(t.server).get(path(sent[0]!.html)).expect(200);
+    expect(open.text).toContain('Would you like surveys too?');
+    expect(await q(sql`select 1 from consent_record where purpose = 'parent_surveys'`)).toHaveLength(0);
+    for (const [i, m] of sent.entries()) {
+      // One in seven says no; one answers with the mail app's one-click button, which always means no.
+      if (i === 1)
+        await request(t.server)
+          .post(path(m.html))
+          .type('form')
+          .send({ 'List-Unsubscribe': 'One-Click' })
+          .expect(200);
+      else
+        await request(t.server)
+          .post(path(m.html))
+          .type('form')
+          .send({ a: i % 7 === 2 ? 'no' : 'yes' })
+          .expect(200);
+    }
+    await request(t.server)
+      .post('/api/v1/mail/parent-surveys?t=p.00000000-0000-4000-8000-000000000000.abcdefghijklmnopqrstuvwxyz')
+      .type('form')
+      .send({ a: 'yes' })
+      .expect(404);
+    at(8);
+    expect((await api('post', '/family/parents/ask').send({}).expect(200)).body).toMatchObject({
+      asked: 0,
+      skipped: { answered: all },
+    });
+    at(0);
+    const v = await api('get', '/family/parents').expect(200);
+    expect(v.body.counts.yes + v.body.counts.no).toBe(all);
+    expect(v.body.counts.no).toBeGreaterThan(0);
+    sent.length = 0;
+  });
+});
+
+describe('surveys for parents', () => {
+  it('counts, matches and holds parents who said yes, and repeats the audience', async () => {
+    const c = await call('/counts', { audience: 'parents' }).expect(200);
+    const listed = (await q(sql`select id from guardian where active`)).length;
+    expect(c.body).toMatchObject({ audience: 'parents', uniquePeople: listed });
+    const one = await call('/counts', { audience: 'parents', teenAges: [13] }).expect(200);
+    expect(one.body.uniquePeople).toBeLessThan(listed);
+    const adults = await call('/counts', {}).expect(200);
+    expect(adults.body).not.toHaveProperty('audience');
+  });
+
+  it('sends invitation, reminder and reinvite, and counts them per parent', async () => {
+    const yes = (
+      await q(sql`select 1 from consent_record where purpose = 'parent_surveys' and status = 'granted'`)
+    ).length;
+    const h = await hold('s360:parents', 'parents');
+    expect(h.match).toMatchObject({ audience: 'parents', eligible: yes });
+    expect(h.match.excluded.no_consent).toBeGreaterThan(0);
+    expect(h.reserve.audience).toBe('parents');
+    expect(h.ids).toHaveLength(yes);
+    expect(reasons(await call('/invitations/send', sendBody('s360:parents', h.ids)).expect(200))).toEqual([
+      'queued',
+    ]);
+    // A parent without an account has no Surveys page: no card.
+    expect(await q(sql`select 1 from survey_card where project_ref = 's360:parents'`)).toHaveLength(0);
+    for (let i = 0; i < 20 && (await mail.sendDue()).sent; i++);
+    expect(sent).toHaveLength(yes);
+    expect(sent[0]!.html).toContain('for parents');
+    expect(sent[0]!.html).toContain(link(''));
+    expect(sent[0]!.html).toContain('/mail/parent-surveys?t=p.');
+    at(2);
+    expect(
+      reasons(
+        await call('/invitations/send', sendBody('s360:parents', h.ids.slice(0, 3), 'reminder')).expect(200),
+      ),
+    ).toEqual(['queued']);
+    // What Supply360 asks before its reminders and reinvites: parents by their own yes, never as adults.
+    const check = { refs: h.match.members.map((x: { ref: string }) => x.ref), purpose: 'survey_invitation' };
+    const may = (await call('/consent/check', { ...check, audience: 'parents' }).expect(200)).body;
+    expect(may.audience).toBe('parents');
+    expect(may.results.every((x: { eligible: boolean }) => x.eligible)).toBe(true);
+    await call('/participation/events', {
+      events: [
+        {
+          eventId: 'evt-p-0001',
+          invitationId: h.ids[3],
+          event: 'start',
+          occurredAt: new Date().toISOString(),
+        },
+        {
+          eventId: 'evt-p-0002',
+          invitationId: h.ids[4],
+          event: 'complete',
+          occurredAt: new Date().toISOString(),
+        },
+      ],
+    }).expect(200);
+    expect(
+      reasons(await call('/invitations/send', sendBody('s360:parents', [h.ids[3]!], 'reinvite')).expect(200)),
+    ).toEqual(['queued']);
+    expect(
+      reasons(await call('/invitations/send', sendBody('s360:parents', [h.ids[4]!], 'reinvite')).expect(200)),
+    ).toEqual(['final_outcome']);
+    at(0);
+    const v = await api('get', '/family/parents').expect(200);
+    const sum = (k: string) => v.body.items.reduce((s: number, x: Record<string, number>) => s + x[k]!, 0);
+    expect([sum('sent'), sum('opened'), sum('completed')]).toEqual([yes, 2, 1]);
+    const p = (await api('get', '/supply360-projects').expect(200)).body.items?.find(
+      (x: { projectRef: string }) => x.projectRef === 's360:parents',
+    );
+    if (p) expect(p).toMatchObject({ audiences: ['parents'], teenApproval: null, members: yes });
+    sent.length = 0;
+  });
+
+  it('stops at once when the parent says no later, and only the parent can say yes again', async () => {
+    const [x] = (await api('get', '/family/parents').expect(200)).body.items.filter(
+      (i: { answer: string }) => i.answer === 'yes',
+    );
+    await api('post', `/family/parents/${x.id}/stop`).send({ reason: 'Called the support line' }).expect(200);
+    const again = (await api('get', '/family/parents').expect(200)).body.items.find(
+      (i: { id: string }) => i.id === x.id,
+    );
+    expect(again.answer).toBe('no');
+    const [m] = await q<{ m: string }>(sql`select panel_membership_id as m from guardian where id = ${x.id}`);
+    const r = await call('/match', { projectRef: 's360:parents2', audience: 'parents', limit: 500 }).expect(
+      200,
+    );
+    const refs = r.body.members.map((i: { ref: string }) => i.ref);
+    expect(
+      await q(
+        sql`select 1 from service_reference where panel_membership_id = ${m!.m} and ref = any(${`{${refs.join(',')}}`}::text[])`,
+      ),
+    ).toHaveLength(0);
+  });
+});
+
+describe('surveys for teens', () => {
+  let h: Awaited<ReturnType<typeof hold>>;
+
+  it('never reaches a teen through an adults project', async () => {
+    const adults = await call('/match', { projectRef: 's360:adults', limit: 5000 }).expect(200);
+    expect(adults.body.excluded.minor_excluded).toBeGreaterThan(0);
+  });
+
+  it('waits for an admin, and the same call goes through after the yes', async () => {
+    h = await hold('s360:teens', 'teens');
+    expect(h.ids.length).toBeGreaterThan(0);
+    expect(h.refused).toEqual([]);
+    const b = sendBody('s360:teens', h.ids);
+    vi.spyOn(t.app.get(SurveyCards), 'takesTeens').mockReturnValue(true);
+    expect(reasons(await call('/invitations/send', b, 'teen-key-0001').expect(200))).toEqual([
+      'teen_survey_waiting',
+    ]);
+    expect(
+      await q(
+        sql`select 1 from survey_delivery d join survey_invitation i on i.id = d.invitation_id where i.project_ref = 's360:teens'`,
+      ),
+    ).toHaveLength(0);
+    const list = (await api('get', '/family/teen-surveys').expect(200)).body.items;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      projectRef: 's360:teens',
+      name: 'After-school habits',
+      minutes: 8,
+      status: 'pending',
+      teens: h.ids.length,
+    });
+    const url = `/family/teen-surveys/${list[0].id}/decision`;
+    await api('post', url)
+      .send({ decision: 'approve', ...REASON })
+      .expect(400);
+    await api('post', url, 'analyst')
+      .send({ decision: 'approve', checked: true, ...REASON })
+      .expect(403);
+    await api('post', url)
+      .send({ decision: 'approve', checked: true, ...REASON })
+      .expect(200);
+    expect(
+      reasons(
+        await call('/invitations/send', {
+          ...b,
+          deliveries: b.deliveries.map(({ points: _p, ...d }) => d),
+        }).expect(200),
+      ),
+    ).toEqual(['points_needed']);
+    expect(reasons(await call('/invitations/send', b, 'teen-key-0001').expect(200))).toEqual(['queued']);
+  });
+
+  it('mails the parent, never the teen and never the survey link, and puts the card on the teen', async () => {
+    for (let i = 0; i < 20 && (await mail.sendDue()).sent; i++);
+    expect(sent).toHaveLength(h.ids.length);
+    for (const m of sent) {
+      expect(m.to).toMatch(/^demo-parent-/);
+      expect(m.html).not.toContain('s360.example.invalid');
+      expect(m.html).toContain('/mail/parent-surveys?t=t.');
+      expect(m.html).toContain('nothing about health');
+    }
+    expect(await q(sql`select 1 from survey_card where project_ref = 's360:teens'`)).toHaveLength(
+      h.ids.length,
+    );
+    const panel = t.app.get(PanelAdminService);
+    const items: { teen?: boolean; key: string; status: string }[] = [];
+    vi.spyOn(panel, 'offers').mockReturnValue(true);
+    vi.spyOn(panel, 'call').mockImplementation((async (...a: unknown[]) => {
+      const list = (a[5] as { items: (typeof items)[number][] }).items;
+      items.push(...list);
+      return { results: list.map((i) => ({ key: i.key, ok: true, status: i.status })) };
+    }) as never);
+    at(1);
+    await t.app.get(SurveyCards).push();
+    expect(items).toHaveLength(h.ids.length);
+    expect(items.every((i) => i.teen === true && i.status === 'open')).toBe(true);
+  });
+
+  it('reminds and reinvites through the parent, counts per teen, and a parent can stop it', async () => {
+    sent.length = 0;
+    at(3);
+    const check = { refs: h.match.members.map((x: { ref: string }) => x.ref), purpose: 'survey_invitation' };
+    const eligible = async (body: object) =>
+      (await call('/consent/check', body).expect(200)).body.results.filter(
+        (x: { eligible: boolean }) => x.eligible,
+      ).length;
+    expect(await eligible({ ...check, audience: 'teens' })).toBe(check.refs.length);
+    expect(await eligible(check)).toBe(0);
+    expect(
+      reasons(await call('/invitations/send', sendBody('s360:teens', h.ids, 'reminder')).expect(200)),
+    ).toEqual(['queued']);
+    for (let i = 0; i < 20 && (await mail.sendDue()).sent; i++);
+    // Reminders to parents from the earlier project leave in the same run.
+    const toTeens = sent.filter((m) => m.html.includes('parent-surveys?t=t.'));
+    expect(toTeens).toHaveLength(h.ids.length);
+    expect(toTeens[0]!.subject).toMatch(/^Reminder/);
+    await call('/participation/events', {
+      events: [
+        {
+          eventId: 'evt-t-0001',
+          invitationId: h.ids[0],
+          event: 'start',
+          occurredAt: new Date().toISOString(),
+        },
+      ],
+    }).expect(200);
+    // The weekly limit holds for teens like for adults: the third mail waits for room.
+    at(5);
+    expect(
+      reasons(await call('/invitations/send', sendBody('s360:teens', [h.ids[0]!], 'reinvite')).expect(200)),
+    ).toEqual(['frequency_cap_week']);
+    at(8);
+    expect(
+      reasons(await call('/invitations/send', sendBody('s360:teens', [h.ids[0]!], 'reinvite')).expect(200)),
+    ).toEqual(['queued']);
+    const v = await api('get', '/family/teens').expect(200);
+    expect(v.body.items.reduce((s: number, x: { sent: number }) => s + x.sent, 0)).toBe(h.ids.length);
+    expect(v.body.items.reduce((s: number, x: { opened: number }) => s + x.opened, 0)).toBe(1);
+
+    const t1 = tokenOf(toTeens[0]!.html);
+    expect(
+      (
+        await request(t.server)
+          .get(`/api/v1/mail/parent-surveys?t=${encodeURIComponent(t1)}`)
+          .expect(200)
+      ).text,
+    ).toContain('Stop surveys for');
+    await request(t.server)
+      .post(`/api/v1/mail/parent-surveys?t=${encodeURIComponent(t1)}`)
+      .type('form')
+      .send({ 'List-Unsubscribe': 'One-Click' })
+      .expect(200);
+    const stopped = (await api('get', '/family/teens').expect(200)).body.items.filter(
+      (x: { stopped: boolean }) => x.stopped,
+    );
+    expect(stopped).toHaveLength(1);
+    const m = await call('/match', { projectRef: 's360:teens2', audience: 'teens', limit: 500 }).expect(200);
+    expect(m.body.excluded.opted_out).toBe(1);
+  });
+
+  it('a rejected survey stops: nothing more is sent and the cards come off', async () => {
+    const [row] = (await api('get', '/family/teen-surveys').expect(200)).body.items;
+    await api('post', `/family/teen-surveys/${row.id}/decision`)
+      .send({ decision: 'reject', reason: 'Asks about medicine' })
+      .expect(200);
+    at(9);
+    expect(
+      reasons(
+        await call('/invitations/send', sendBody('s360:teens', h.ids.slice(1), 'reminder')).expect(200),
+      ),
+    ).toEqual(['teen_survey_rejected']);
+    const gone: string[] = [];
+    vi.spyOn(t.app.get(PanelAdminService), 'call').mockImplementation((async (...a: unknown[]) => {
+      const list = (a[5] as { items: { key: string; status: string }[] }).items;
+      gone.push(...list.map((i) => i.status));
+      return { results: list.map((i) => ({ key: i.key, ok: true, status: i.status })) };
+    }) as never);
+    await t.app.get(SurveyCards).push();
+    expect(new Set(gone)).toEqual(new Set(['withdrawn']));
+  });
+
+  it('refuses a teen who turned 18 or lost the permission', async () => {
+    at(0);
+    const x = await hold('s360:teens3', 'teens');
+    const [a, b] = await q<{ id: string; m: string }>(
+      sql`select id, panel_membership_id as m from survey_invitation where project_ref = 's360:teens3' order by id limit 2`,
+    );
+    await q(
+      sql`update source_identity set date_of_birth_enc = ${crypto.encrypt('1990-01-01')} where id = (select source_identity_id from panel_membership where id = ${a!.m})`,
+    );
+    await q(sql`update guardian_teen set active = false where teen_membership_id = ${b!.m}`);
+    const r = await call('/invitations/send', sendBody('s360:teens3', x.ids)).expect(200);
+    const why = new Map(
+      r.body.results.map((i: { invitationId: string; reason?: string }) => [i.invitationId, i.reason]),
+    );
+    expect(why.get(a!.id)).toBe('teen_age');
+    expect(why.get(b!.id)).toBe('teen_permission_missing');
+  });
+});
+
+describe('device filters', () => {
+  it('counts and matches by device and operating system', async () => {
+    await q(
+      sql`update source_identity set device_kind = 'mobile', device_os = 'Android' where panel = 't2o' and source_category <> 'guardian'`,
+    );
+    await q(
+      sql`update source_identity set device_kind = 'laptop', device_os = 'Windows' where panel = 'mfr' and source_category <> 'guardian'`,
+    );
+    const all = await call('/counts', {}).expect(200);
+    expect(all.body.byDevice.map((c: { key: string }) => c.key)).toEqual(['mobile', 'laptop', 'unknown']);
+    const m = await call('/match', {
+      projectRef: 's360:device',
+      devices: ['mobile'],
+      operatingSystems: ['Android'],
+      limit: 5000,
+    }).expect(200);
+    expect(new Set(m.body.members.map((x: { panel: string }) => x.panel))).toEqual(new Set(['t2o']));
+    const none = await call('/counts', { devices: ['mobile'], operatingSystems: ['Windows'] }).expect(200);
+    expect(none.body.uniquePeople).toBe(0);
+  });
+});
