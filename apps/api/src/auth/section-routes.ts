@@ -122,6 +122,7 @@ export const SECTION_ROUTES: Record<string, RouteRule> = {
   'GET /family/parents': 'parents:view',
   'GET /family/parents/mail-preview': 'parents:view',
   'POST /family/parents/ask': 'parents:manage',
+  'PUT /family/parents/auto': 'parents:manage',
   'POST /family/parents/:id/stop': 'parents:manage',
   'GET /family/teens': 'teen_surveys:view',
   'GET /family/summary': 'parents:view',

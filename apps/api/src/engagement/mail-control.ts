@@ -1,10 +1,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { PARENT_AUTO_DEFAULT, ParentAutoOptions } from '@madp/contracts';
 import type { Database } from '../db/database.js';
 import { mailControls } from '../db/schema.js';
 
 export const GLOBAL_SCOPE = 'global';
 /** The switch for Supply360 survey invitations. The colon keeps it apart from any panel code. */
 export const SUPPLY360_SCOPE = 'source:supply360';
+/** Per panel: MADP asks new parents by itself whether they want surveys too. */
+export const parentAutoScope = (panel: string) => `parents:${panel}`;
 export const DEFAULT_DAILY_LIMIT = 500;
 
 export type MailControlRow = typeof mailControls.$inferSelect;
@@ -17,6 +20,7 @@ export async function readMailControl(database: Database) {
     live: false,
     dailyLimit: DEFAULT_DAILY_LIMIT,
     testAddresses: [],
+    settings: null,
     reason: null,
     updatedBy: null,
     updatedAt: null,
@@ -27,6 +31,7 @@ export async function readMailControl(database: Database) {
     global,
     panel: (code: string) => by.get(code) ?? off(code),
     supply360: by.get(SUPPLY360_SCOPE) ?? off(SUPPLY360_SCOPE),
+    parentAuto: (code: string) => by.get(parentAutoScope(code)) ?? off(parentAutoScope(code)),
     /** Master switch and the brand's switch both on. */
     isLive: (code: string) => global.live && (by.get(code)?.live ?? false),
   };
@@ -50,4 +55,20 @@ export function readUnsubscribeToken(hashKey: string, token: string): string | n
 
 function sign(key: string, membershipId: string) {
   return createHmac('sha256', key).update(`unsubscribe:${membershipId}`).digest('base64url').slice(0, 32);
+}
+
+/** When the automation was turned on, and its options (the usual ones while nothing was set). */
+export function parentAutoSince(row: MailControlRow): Date | null {
+  const at = new Date((row.settings as { since?: string } | null)?.since ?? NaN);
+  return row.live && !Number.isNaN(at.getTime()) ? at : null;
+}
+export function parentAutoOptions(row: MailControlRow): ParentAutoOptions {
+  const s = row.settings as Record<string, unknown> | null;
+  const r = ParentAutoOptions.safeParse({
+    afterDays: s?.afterDays,
+    times: s?.times,
+    gapDays: s?.gapDays,
+    countries: s?.countries,
+  });
+  return r.success ? r.data : PARENT_AUTO_DEFAULT;
 }

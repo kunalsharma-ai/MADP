@@ -512,6 +512,13 @@
       "when": 1798868783232,
       "tag": "0072_family_and_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798879698499,
+      "tag": "0073_parent_automation",
+      "breakpoints": true
     }
   ]
 }

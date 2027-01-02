@@ -26,6 +26,8 @@ import { AuditService } from '../audit/audit.service.js';
 import { EngagementService } from '../engagement/engagement.service.js';
 import { ageFrom, contactColumns, parentOf, surveyConsent, surveyGate, type GateRow } from '../engagement/gate.js';
 import { familyUrl } from '../family/family-link.js';
+import { isMember, signUpUrl } from '../family/parent-join.js';
+import { PanelDirectory } from '../panels/panel-directory.js';
 import { MailSender } from '../engagement/mail-sender.js';
 import { safeMailError } from '../engagement/mail-reasons.js';
 import { nextSendTime } from '../engagement/schedule.js';
@@ -83,6 +85,8 @@ type PersonRow = GateRow & Record<string, unknown> & {
   first_name_enc: string | null;
   timezone: string | null;
   teen_first_enc: string | null;
+  /** A parent without an account on this panel. */
+  may_join: boolean;
   listed?: boolean;
   dob_enc?: string | null;
 };
@@ -125,6 +129,7 @@ export class SurveyInvites {
     private readonly mail: MailSender,
     private readonly mailer: SupportMailer,
     private readonly cards: SurveyCards,
+    private readonly names: PanelDirectory,
   ) {}
 
   private get db() {
@@ -189,6 +194,7 @@ export class SurveyInvites {
             ${teens ? parentOf('first_name_enc') : sql`si.first_name_enc`} as first_name_enc,
             ${teens ? sql`coalesce(${parentOf('timezone')}, si.timezone)` : sql`si.timezone`} as timezone,
             ${teens ? sql`si.first_name_enc` : sql`null::text`} as teen_first_enc,
+            ${audience === 'parents' ? sql`coalesce((select not ${isMember} from guardian g where g.panel_membership_id = pm.id and g.active limit 1), false)` : sql`false`} as may_join,
             ${contactColumns(surveyConsent(audience), now, audience)}
           from panel_membership pm join source_identity si on si.id = pm.source_identity_id
           where pm.id = any(${arr(of)}::uuid[])`);
@@ -296,6 +302,7 @@ export class SurveyInvites {
           minutes: body.survey.loiMinutes ?? null,
           closesAt: body.survey.closesAt ? new Date(body.survey.closesAt) : null,
           unsubscribeUrl,
+          signUpUrl: person.may_join ? signUpUrl(person.panel, this.names.get(person.panel)?.siteUrl) : null,
         });
         const [id, mailId, eventId] = [randomUUID(), randomUUID(), randomUUID()];
         events.push({ id: eventId, dataMode: 'live', masterPersonId: person.person, panel: person.panel, channel: 'email', state: 'queued', dryRun: false, plannedFor: notBefore, occurredAt: now });

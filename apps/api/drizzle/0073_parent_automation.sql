@@ -1,0 +1,1 @@
+ALTER TABLE "mail_control" ADD COLUMN "settings" jsonb;

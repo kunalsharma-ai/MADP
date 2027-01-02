@@ -415,8 +415,12 @@ describe('the question to parents', () => {
     const path = (html: string) => `/api/v1/mail/parent-surveys?t=${encodeURIComponent(tokenOf(html))}`;
     const open = await request(t.server).get(path(sent[0]!.html)).expect(200);
     expect(open.text).toContain('Would you like surveys too?');
+    // No invitation to become a member before the parent's own yes.
+    expect(open.text).not.toContain('Create your free account');
+    expect(sent[0]!.html).not.toMatch(/Create your free account|points/i);
     expect(await q(sql`select 1 from consent_record where purpose = 'parent_surveys'`)).toHaveLength(0);
     for (const [i, m] of sent.entries()) {
+      const yes = i !== 1 && i % 7 !== 2;
       // One in seven says no; one answers with the mail app's one-click button, which always means no.
       if (i === 1)
         await request(t.server)
@@ -424,12 +428,14 @@ describe('the question to parents', () => {
           .type('form')
           .send({ 'List-Unsubscribe': 'One-Click' })
           .expect(200);
-      else
-        await request(t.server)
+      else {
+        const done = await request(t.server)
           .post(path(m.html))
           .type('form')
-          .send({ a: i % 7 === 2 ? 'no' : 'yes' })
+          .send({ a: yes ? 'yes' : 'no' })
           .expect(200);
+        expect(done.text.includes('Create your free account')).toBe(yes);
+      }
     }
     await request(t.server)
       .post('/api/v1/mail/parent-surveys?t=p.00000000-0000-4000-8000-000000000000.abcdefghijklmnopqrstuvwxyz')
@@ -446,6 +452,109 @@ describe('the question to parents', () => {
     expect(v.body.counts.yes + v.body.counts.no).toBe(all);
     expect(v.body.counts.no).toBeGreaterThan(0);
     sent.length = 0;
+  });
+});
+
+describe('picking parents and asking new ones by itself', () => {
+  const asked = async (body: object, brand = 'all') =>
+    (await api('post', '/family/parents/ask', 'super_admin', brand).send(body).expect(200)).body;
+  const auto = (panel: string, live: boolean, who = 'super_admin') =>
+    api('put', '/family/parents/auto', who).send({ panel, live, ...REASON });
+
+  it('asks only the ticked parents, or those of a panel, country or answer', async () => {
+    await q(sql`create table family_keep as select * from consent_record where purpose = 'parent_surveys'`);
+    await q(sql`delete from consent_record where purpose = 'parent_surveys'`);
+    await q(sql`update guardian set asked_count = 0, last_asked_at = null`);
+    const items = (await api('get', '/family/parents').expect(200)).body.items as {
+      id: string;
+      panel: string;
+      country: string | null;
+      member: boolean;
+    }[];
+    const total = (await asked({})).asked;
+    expect(total).toBe(items.length);
+    for (const p of PANELS)
+      expect((await asked({ panel: p })).asked).toBe(items.filter((x) => x.panel === p).length);
+    const codes = [...new Set(items.map((x) => x.country?.toLowerCase() ?? 'none'))];
+    let sum = 0;
+    for (const c of codes) sum += (await asked({ countries: [c] })).asked;
+    expect(sum).toBe(total);
+    expect((await asked({ countries: codes })).asked).toBe(total);
+    expect((await asked({ countries: ['zz'] })).asked).toBe(0);
+    await api('post', '/family/parents/ask').send({ countries: ['India'] }).expect(400);
+
+    const ids = PANELS.map((p) => items.find((x) => x.panel === p)!.id);
+    expect(await asked({ ids, dryRun: false, ...REASON })).toMatchObject({ asked: 3, skipped: {} });
+    expect((await asked({ answer: 'not_asked' })).asked).toBe(total - 3);
+    expect(await asked({ answer: 'waiting' })).toMatchObject({ asked: 0, skipped: { too_soon: 3 } });
+    // The second and the third mail have words of their own.
+    at(8);
+    expect((await asked({ answer: 'waiting', dryRun: false, ...REASON })).asked).toBe(3);
+    at(16);
+    expect((await asked({ ids, dryRun: false, ...REASON })).asked).toBe(3);
+    const subjects = (await q<{ subject: string }>(sql`select subject from mail_outbox where source = 'guardian' and status = 'queued'`)).map((x) => x.subject);
+    expect(subjects.filter((x) => x.startsWith('Parents have a say'))).toHaveLength(3);
+    expect(subjects.filter((x) => x.startsWith('Last question'))).toHaveLength(3);
+    at(24);
+    expect(await asked({ ids })).toMatchObject({ asked: 0, skipped: { limit: 3 } });
+    at(0);
+  });
+
+  it('asks new parents by itself only on a panel whose switch is on, and never the older ones', async () => {
+    await auto('mfr', true, 'teen_safeguarding').expect(403);
+    await api('put', '/family/parents/auto', 'super_admin', 'mfr').send({ panel: 't2o', live: true, ...REASON }).expect(404);
+    await q(sql`update guardian set asked_count = 0, last_asked_at = null`);
+    await q(sql`update mail_outbox set status = 'cancelled' where status = 'queued'`);
+    at(40);
+    await q(sql`update guardian_teen set permission_at = now() - interval '5 days'`);
+    expect(await family.askNewParents()).toBe(0);
+    await auto('t2o', true).expect(200);
+    await auto('mho', true).expect(200);
+    at(45);
+    // Everyone gave the permission before the switch went on.
+    expect(await family.askNewParents()).toBe(0);
+    const ids: string[] = [];
+    for (const p of PANELS) {
+      const [g] = await q<{ id: string }>(sql`select g.id from guardian g join guardian_teen gt on gt.guardian_id = g.id and gt.active
+        where g.panel = ${p} and g.active group by g.id having count(*) = 1 order by g.id limit 1`);
+      ids.push(g!.id);
+      await q(sql`update guardian_teen set permission_at = now() + interval '43 days' where guardian_id = ${g!.id}`);
+    }
+    expect(await family.askNewParents()).toBe(0);
+    at(47);
+    expect(await family.askNewParents()).toBe(2);
+    expect(await family.askNewParents()).toBe(0);
+    expect((await q<{ panel: string }>(sql`select panel from guardian where asked_count = 1 order by panel`)).map((x) => x.panel)).toEqual(['mho', 't2o']);
+    at(55);
+    // The options: fewer times and longer gaps, only some countries; changing them keeps the day it was turned on.
+    const options = { afterDays: 2, times: 2, gapDays: 10, countries: ['zz'] };
+    const set = (o: object) =>
+      api('put', '/family/parents/auto').send({ panel: 't2o', live: true, options: { ...options, ...o }, ...REASON });
+    await set({ gapDays: 3 }).expect(400);
+    await set({ times: 4 }).expect(400);
+    await set({}).expect(200);
+    const due = async () =>
+      (await api('get', '/family/parents').expect(200)).body.auto.find((x: { panel: string }) => x.panel === 't2o');
+    expect(await due()).toMatchObject({ live: true, due: 0, asked: 1, options });
+    await set({ countries: [] }).expect(200);
+    expect((await due()).due).toBe(0);
+    await set({ countries: [], gapDays: 7 }).expect(200);
+    expect((await due()).due).toBe(1);
+    expect(await family.askNewParents()).toBe(2);
+    at(70);
+    expect((await due()).due).toBe(0);
+    at(55);
+    await auto('t2o', false).expect(200);
+    at(63);
+    expect(await family.askNewParents()).toBe(1);
+    const state = (await api('get', '/family/parents').expect(200)).body.auto;
+    expect(Object.fromEntries(state.map((x: { panel: string; live: boolean }) => [x.panel, x.live]))).toMatchObject({ t2o: false, mfr: false, mho: true });
+    await auto('mho', false).expect(200);
+    at(0);
+    await q(sql`update mail_outbox set status = 'cancelled' where status = 'queued'`);
+    await q(sql`update guardian_teen set permission_at = now() - interval '5 days'`);
+    await q(sql`insert into consent_record select * from family_keep`);
+    await q(sql`drop table family_keep`);
   });
 });
 
@@ -477,6 +586,9 @@ describe('surveys for parents', () => {
     for (let i = 0; i < 20 && (await mail.sendDue()).sent; i++);
     expect(sent).toHaveLength(yes);
     expect(sent[0]!.html).toContain('for parents');
+    // They said yes and have no account here: the mail also shows where to open one.
+    expect(sent[0]!.html).toContain('Create your free account');
+    expect(sent[0]!.html).toMatch(/turn2opinion\.com\/join\/|rewards\.com\/sign-up|opinions\.com\/sign-up/);
     expect(sent[0]!.html).toContain(link(''));
     expect(sent[0]!.html).toContain('/mail/parent-surveys?t=p.');
     at(2);
