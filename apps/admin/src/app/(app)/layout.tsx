@@ -1,7 +1,9 @@
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { SessionUser } from '@madp/contracts';
 import { api, ApiError, currentBrand } from '@/lib/api';
 import { Shell } from '@/components/shell';
+import { MENU_COOKIE, readMenu } from '@/lib/menu-layout';
 import { getPanels } from '@/lib/panels';
 import { signOut } from '../actions';
 
@@ -28,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       allowAll={allowAll}
       panels={panels}
       build={process.env.MADP_BUILD || 'dev'}
+      menu={readMenu((await cookies()).get(MENU_COOKIE)?.value)}
     >
       {children}
     </Shell>
