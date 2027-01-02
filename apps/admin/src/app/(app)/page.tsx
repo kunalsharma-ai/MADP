@@ -11,6 +11,7 @@ import {
 import { getSegments } from '@/lib/segments';
 import { api } from '@/lib/api';
 import { parentsSummary } from '@/lib/parents';
+import { studentsSummary } from '@/lib/students';
 import { AudienceTiles, type AudienceTile } from '@/components/dashboard/audience-tiles';
 import type { DashboardSummary } from '@/lib/types';
 import {
@@ -66,9 +67,10 @@ export default async function Dashboard() {
       </>
     );
   }
-  const [d, parents, both] = await Promise.all([
+  const [d, parents, students, both] = await Promise.all([
     api<DashboardSummary>('/dashboard/summary'),
     parentsSummary('all'),
+    studentsSummary('all'),
     // How many of each segment are teens; without the right to read it the tiles leave that line out.
     api<OverlapResponse>('/audience/overlap', { method: 'POST', json: {} }).catch(() => null),
   ]);
@@ -83,6 +85,17 @@ export default async function Dashboard() {
             value: parents.parents,
             note: `${fmt(parents.counts.yes)} said yes to surveys`,
             href: '/parents',
+          },
+        ]
+      : []),
+    ...(students
+      ? [
+          {
+            key: 'students',
+            label: 'Students',
+            value: students.students,
+            note: 'Also counted in their own group',
+            href: '/students',
           },
         ]
       : []),

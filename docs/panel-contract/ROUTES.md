@@ -1,6 +1,6 @@
 # MADP Panel API Contract: every route
 
-Generated from `packages/panel-contract/src/operations.ts` (contract 1.27.0). Do not edit by hand:
+Generated from `packages/panel-contract/src/operations.ts` (contract 1.28.0). Do not edit by hand:
 run `pnpm --filter @madp/panel-contract build && pnpm --filter @madp/panel-contract openapi`.
 
 Auth: `bearer` = sync token, `signed` = x-madp-* signature, `either` = one of them. Personal = returns member data.
@@ -436,6 +436,18 @@ Members send the link or a screenshot of a post, reel, video, story, follow or s
 | GET | `/api/v1/admin/social-rewards` | either |  | yes | Submissions, newest first, one page at a time: {total, page, pageSize, counts (per status), items [{id, member {id, name, email (masked), segment}, activity, platform, url, linkKey, handle, handleKey, comment, hasScreenshot, shotHash, status (submitted|under_verification|approved|reward_processing|credited|rejected|resubmit), points, finalPoints, transactionId, submittedAt, keepUntil, dueAt, decidedAt, decidedBy, reason, creditedAt, log}]}. status is all, waiting (submitted and under_verification) or a comma-separated list; due=1 gives those whose waiting days are over, oldest first |
 | GET | `/api/v1/admin/social-rewards/{id}` | either |  | yes | One submission: the list item plus {memberCounts (the member's other submissions per status), screenshot: {contentType, data (base64)} or null} |
 | POST | `/api/v1/admin/social-rewards/{id}/status` | either | yes | yes | Move one submission: body {action, reason, points?, transactionId?}. check (submitted to under_verification, no reason needed), approve (needs points and transactionId), reject, resubmit (the member corrects it; both reasons are shown to the member), recheck (approved back to under_verification) and credit (points and transactionId as approved; only once dueAt has passed; adds the points once per transactionId, and is safe to send again). Answers {id, member, before {status}, after {status}, points, transactionId, credited} |
+
+## `admin.students` Student questions, run from MADP
+
+An adult member whose employment status is Student is asked about studies and career plans inside the Education profile, and not about work or personal income. MADP turns this on and off, switches single questions, changes their wording, and decides what members typed under Other: it joins the list, is merged with a listed answer, or stays out. Off until MADP turns it on. MADP sees typed texts with a count, never who wrote them.
+
+| Method | Path | Auth | Writes | Personal | What it does |
+|---|---|---|---|---|---|
+| GET | `/api/v1/admin/students` | either |  |  | The student questions of this panel: {enabled, students (members whose employment status is Student), changedAt, changedBy, questions [{name, page, emoji, label, defaultLabel, type, required, on, other (offers Other), max, needs (the question above it, or null), perCountry, options}], added [{question, scope, label, at, by}], hiddenWork (how many work questions students are not asked)} |
+| PUT | `/api/v1/admin/students` | either | yes |  | Body {enabled?, off?: [question names], labels?: {question: wording}}; `off` and `labels` replace the saved ones. Answers the same as GET. While `enabled` is false every member is asked exactly as before |
+| GET | `/api/v1/admin/students/typed` | either |  |  | What members typed under Other and nobody decided on yet: {total, items [{question, label, scope (the country, level, field, branch ... whose list it would join, or ""), text, members, countries {code: number}}]}, most members first. Never who wrote it |
+| POST | `/api/v1/admin/students/typed` | either | yes |  | Body {question, scope, text, action: add|merge|remove|drop, label?, to?}: add puts the text (or the corrected `label`) into that list and gives it to the members who typed it; merge gives them the listed answer `to`; remove keeps it out of list and queue; drop takes back an earlier add. Answers {members, answer} |
+| GET | `/api/v1/admin/students/list` | either |  |  | The answers of one list that a typed text can be merged into: {total, items [text]}, at most 50 |
 
 ## `admin.support.actions` Support auto-fixes
 

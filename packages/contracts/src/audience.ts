@@ -37,6 +37,8 @@ export const CountsRequest = z.object({
   operatingSystems: z.array(DeviceOs).max(7).optional(),
   /** AND across filters, OR within one filter's values. Special-category attributes need health.sensitive.read. */
   attributes: z.array(AttributeFilter).max(10).optional(),
+  /** Only adults whose employment status is Student (2 Jan 2027). */
+  students: z.boolean().optional(),
   /** Required when any attribute filter is special-category. */
   purpose: z.lazy(() => HealthAccessPurpose).optional(),
 });

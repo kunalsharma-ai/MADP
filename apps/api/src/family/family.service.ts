@@ -91,14 +91,14 @@ function ownAnswer(s: PanelParent['surveys'], now: Date): { yes: boolean; at: Da
   return { yes: s.answer === 'yes', at: at > now ? now : at };
 }
 
-/** Surveys of one audience: mails that left (or wait), opened, completed. Sees `pm` (the person's membership). */
-const surveysOf = (audience: SurveyAudience) => sql`left join lateral (
+/** Surveys sent to them as one of these audiences: mails that left (or wait), opened, completed. Sees `pm` (the person's membership). */
+export const surveysOf = (...audiences: SurveyAudience[]) => sql`left join lateral (
     select count(*) filter (where s.sent_at is not null)::int as sent, count(*) filter (where s.clicked)::int as opened,
       count(*) filter (where s.done)::int as completed, max(s.sent_at) as last_sent
     from (
       select i.project_ref, i.client_id, bool_or(i.clicked_at is not null) as clicked, bool_or(i.status = 'complete') as done,
         min((select min(mo.sent_at) from survey_delivery d join mail_outbox mo on mo.id = d.mail_id where d.invitation_id = i.id)) as sent_at
-      from survey_invitation i join audience_reservation ar on ar.id = i.reservation_id and ar.audience = ${audience}
+      from survey_invitation i join audience_reservation ar on ar.id = i.reservation_id and ar.audience = any(${arr(audiences)}::text[])
       where i.panel_membership_id = pm.id group by 1, 2) s) sv on true`;
 
 /**

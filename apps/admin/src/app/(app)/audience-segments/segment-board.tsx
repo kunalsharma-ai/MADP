@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import type {
   AudienceSegmentInfo,
   ParentsSummary,
+  StudentsSummary,
   PanelInfo,
   SegmentInsight,
   SegmentInsightsResponse,
@@ -58,7 +59,6 @@ const tintFor = (i: number) => TINTS[i % TINTS.length]!;
 
 /** Ready-made segments: the name, key and description are filled in, the admin checks them and adds rules. */
 const TEMPLATES: { key: string; label: string; description: string; minors: boolean }[] = [
-  { key: 'student', label: 'Students', description: 'Adults in college or university.', minors: false },
   {
     key: 'it_decision_maker',
     label: 'IT decision makers',
@@ -98,6 +98,7 @@ export function SegmentBoard({
   rules,
   insights,
   parents,
+  students,
   panels,
   canEdit,
 }: {
@@ -106,6 +107,8 @@ export function SegmentBoard({
   insights: SegmentInsightsResponse | null;
   /** Null when this admin may not open Parents. */
   parents: ParentsSummary | null;
+  /** Null when this admin may not open Students. */
+  students: StudentsSummary | null;
   panels: PanelInfo[];
   canEdit: boolean;
 }) {
@@ -149,6 +152,10 @@ export function SegmentBoard({
     !!parents &&
     (!term || 'parents'.includes(term)) &&
     (panel === 'all' || parents.byPanel.some((b) => b.panel === panel));
+  const showStudents =
+    !!students &&
+    (!term || 'students'.includes(term)) &&
+    (panel === 'all' || students.byPanel.some((b) => b.panel === panel));
   const memberships = activeSegments.reduce((a, s) => a + (ins[s.key]?.people ?? 0), 0);
   const joined = activeSegments.reduce((a, s) => a + (ins[s.key]?.joinedLast30Days ?? 0), 0);
   const issues = unmatched.length + empty.length + noRule.filter((s) => !empty.includes(s)).length;
@@ -302,7 +309,7 @@ export function SegmentBoard({
       </div>
 
       {/* ---- segment cards ---- */}
-      {shown.length || showParents ? (
+      {shown.length || showParents || showStudents ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((s) => (
             <SegmentCard
@@ -316,6 +323,7 @@ export function SegmentBoard({
             />
           ))}
           {parents && showParents ? <ParentsCard parents={parents} panels={panels} /> : null}
+          {students && showStudents ? <StudentsCard students={students} panels={panels} /> : null}
         </div>
       ) : (
         <p className="rounded-2xl border border-dashed border-border p-8 text-center text-[13px] text-fg-3">
@@ -552,11 +560,78 @@ function SegmentCard({
 
 /** Parents are not members of a segment, so they have a card of their own that opens the Parents list. */
 function ParentsCard({ parents, panels }: { parents: ParentsSummary; panels: PanelInfo[] }) {
-  const Icon = segmentIcon('parents');
-  const tint = '#db2777';
+  return (
+    <ListCard
+      icon="parents"
+      title="Parents"
+      href="/parents"
+      tint="#db2777"
+      about="Parents and guardians of teens of 13 to 17. They are not members, so they are not in the numbers above."
+      people={parents.parents}
+      weekly={parents.weekly}
+      recent={parents.joinedLast30Days}
+      byPanel={parents.byPanel.map((b) => ({ panel: b.panel, n: b.parents }))}
+      panels={panels}
+      none="No panel list read yet. Open Parents and press Refresh now."
+    >
+      <b>{fmt(parents.counts.yes)}</b> said yes to surveys of their own
+    </ListCard>
+  );
+}
+
+/** Students come from the members' own answer about employment, not from a panel category, so no rule fills them. */
+function StudentsCard({ students, panels }: { students: StudentsSummary; panels: PanelInfo[] }) {
+  return (
+    <ListCard
+      icon="students"
+      title="Students"
+      href="/students"
+      tint="#0ea5e9"
+      about="Adults whose employment status is Student. They stay in their own segment too, so they are also in the numbers above."
+      people={students.students}
+      weekly={students.weekly}
+      recent={students.last30Days}
+      byPanel={students.byPanel.map((b) => ({ panel: b.panel, n: b.students }))}
+      panels={panels}
+      none="Nobody chose Student yet. Open Students to switch the questions on."
+    >
+      <b>{fmt(students.done)}</b> answered all study questions
+    </ListCard>
+  );
+}
+
+/** A group with a list of its own instead of rules. */
+function ListCard({
+  icon,
+  title,
+  href,
+  tint,
+  about,
+  people,
+  weekly,
+  recent,
+  byPanel,
+  panels,
+  none,
+  children,
+}: {
+  icon: string;
+  title: string;
+  href: string;
+  tint: string;
+  about: string;
+  people: number;
+  weekly: number[];
+  recent: number;
+  byPanel: { panel: string; n: number }[];
+  panels: PanelInfo[];
+  none: string;
+  children: ReactNode;
+}) {
+  const Icon = segmentIcon(icon);
   return (
     <TiltCard className="rise flex flex-col rounded-2xl border border-border/80 bg-surface p-4 shadow-soft">
-      <Link href="/parents" className="flex items-start gap-3 text-left" aria-label="Open Parents">
+      <Link href={href} className="flex items-start gap-3 text-left" aria-label={`Open ${title}`}>
         <span
           className="pop grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-lift"
           style={{ backgroundImage: `linear-gradient(135deg, ${tint}, ${mixIn(tint, 60)})` }}
@@ -564,35 +639,31 @@ function ParentsCard({ parents, panels }: { parents: ParentsSummary; panels: Pan
           <Icon className="size-6" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="text-[15px] font-semibold text-fg">Parents</span>
-          <span className="mt-0.5 block text-[12px] text-fg-3">
-            Parents and guardians of teens of 13 to 17. They are not members, so they are not in the numbers above.
-          </span>
+          <span className="text-[15px] font-semibold text-fg">{title}</span>
+          <span className="mt-0.5 block text-[12px] text-fg-3">{about}</span>
         </span>
       </Link>
       <div className="mt-3 flex items-end justify-between gap-3">
         <div>
           <p className="text-[28px] font-bold leading-none text-fg">
-            <CountUp value={parents.parents} />
+            <CountUp value={people} />
           </p>
-          <p className="mt-1 text-[11.5px] text-fg-3">parents</p>
+          <p className="mt-1 text-[11.5px] text-fg-3">{title.toLowerCase()}</p>
         </div>
         <div className="w-36 text-right">
-          <Sparkline values={parents.weekly} color={tint} />
-          <p
-            className={cn('text-[11.5px] font-semibold', parents.joinedLast30Days ? 'text-teal' : 'text-fg-3')}
-          >
-            {parents.joinedLast30Days ? `+${fmt(parents.joinedLast30Days)} this month` : 'None new this month'}
+          <Sparkline values={weekly} color={tint} />
+          <p className={cn('text-[11.5px] font-semibold', recent ? 'text-teal' : 'text-fg-3')}>
+            {recent ? `+${fmt(recent)} this month` : 'None new this month'}
           </p>
         </div>
       </div>
       <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden>
-        {parents.byPanel.map((b) => (
+        {byPanel.map((b) => (
           <span
             key={b.panel}
             className="grow-x h-full"
             style={{
-              width: `${(b.parents / Math.max(1, parents.parents)) * 100}%`,
+              width: `${(b.n / Math.max(1, people)) * 100}%`,
               background: PANEL_TONES[b.panel]?.[1] ?? 'var(--v1)',
             }}
           />
@@ -601,8 +672,8 @@ function ParentsCard({ parents, panels }: { parents: ParentsSummary; panels: Pan
       <div className="mt-3 text-[12px] text-fg-2">
         <p className="mb-1 font-medium text-fg-3">Comes from</p>
         <div className="flex flex-wrap gap-1">
-          {parents.byPanel.length
-            ? parents.byPanel.map((b) => (
+          {byPanel.length
+            ? byPanel.map((b) => (
                 <span
                   key={b.panel}
                   className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2/60 px-2 py-0.5"
@@ -611,17 +682,15 @@ function ParentsCard({ parents, panels }: { parents: ParentsSummary; panels: Pan
                     className="size-1.5 rounded-full"
                     style={{ background: PANEL_TONES[b.panel]?.[1] ?? 'var(--v1)' }}
                   />
-                  {panelShort(b.panel, panels)} {fmt(b.parents)}
+                  {panelShort(b.panel, panels)} {fmt(b.n)}
                 </span>
               ))
-            : 'No panel list read yet. Open Parents and press Refresh now.'}
+            : none}
         </div>
-        <p className="mt-2">
-          <b>{fmt(parents.counts.yes)}</b> said yes to surveys of their own
-        </p>
+        <p className="mt-2">{children}</p>
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-        <Link href="/parents" className={btn.secondary}>
+        <Link href={href} className={btn.secondary}>
           Open list
         </Link>
       </div>

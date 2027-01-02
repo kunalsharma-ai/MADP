@@ -209,6 +209,13 @@ export const NAV: NavGroup[] = [
         brandScoped: true,
       },
       {
+        href: '/students',
+        label: 'Students',
+        icon: 'GraduationCap',
+        permission: 'members.read',
+        brandScoped: true,
+      },
+      {
         href: '/teens/surveys',
         label: 'Teens & surveys',
         icon: 'ClipboardCheck',

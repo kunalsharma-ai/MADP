@@ -824,6 +824,17 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       'When the permission ends or the teen turns 18, the parent leaves this list.',
     ],
   },
+  '/students': {
+    why: 'See who studies what and which career they want, and run the questions students are asked.',
+    where:
+      'Adult members of T2O, MFR and MHO who chose Student as employment status. The switch, the questions and the lists live on the panels.',
+    how: [
+      'Questions: switch the student questions on per panel. Until then nobody is asked anything new.',
+      'Student list: filter by level, field, career, country and progress, and open a member.',
+      'Answers under Other: add what members wrote to the list, merge it, or leave it out.',
+      'In Supply360 pick the audience Students and filter by the same answers.',
+    ],
+  },
   '/teens/surveys': {
     why: 'Nothing reaches a teen before you read and approve the survey.',
     where:

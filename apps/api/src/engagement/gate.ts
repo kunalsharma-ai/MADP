@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { TEEN_AGE_MAX, TEEN_AGE_MIN, type SuppressionReason, type SurveyAudience } from '@madp/contracts';
+import { isAdultAudience, TEEN_AGE_MAX, TEEN_AGE_MIN, type SuppressionReason, type SurveyAudience } from '@madp/contracts';
 
 /** What the contact gate needs to know about one member of one panel. */
 export interface GateRow {
@@ -113,7 +113,7 @@ export function ageFrom(dob: string | null | undefined, now: Date): number | nul
 }
 
 /**
- * The gate for survey invitations. Adults: as always, never a minor. Parents: listed while a teen has their
+ * The gate for survey invitations. Adults, and students among them: as always, never a minor. Parents: listed while a teen has their
  * permission, and only after their own yes. Teens: 13 to 17 with an active permission; the mail is their parent's.
  */
 export function surveyGate(
@@ -123,7 +123,7 @@ export function surveyGate(
   age: (dobEnc: string | null | undefined) => number | null,
 ): SuppressionReason | null {
   const consent = surveyConsent(audience);
-  if (audience === 'adults') return gate(r, 'onboarding', consent, policy);
+  if (isAdultAudience(audience)) return gate(r, 'onboarding', consent, policy);
   if (audience === 'parents') {
     if (r.status === 'deleted') return 'membership_not_active';
     if (!r.listed) return 'parent_not_listed';

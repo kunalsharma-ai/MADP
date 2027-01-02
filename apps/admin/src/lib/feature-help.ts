@@ -15,6 +15,45 @@ export const FEATURE_HELP = {
     where:
       'MADP’s mails come from its Queue and log. The panel’s own mails (confirm e-mail, password, consent) come from the panel, from its update on; their content stays 180 days. Every look is in the audit log.',
   }),
+  studentList: help('The list of students', {
+    what: 'Every active adult member of T2O, MFR and MHO whose employment status is Student, with their studies and the career they want.',
+    why: 'You see who can answer a survey for students before Supply360 counts them.',
+    how: [
+      'Filter by level, study field, career field, country, panel and progress. Search and sort work on the whole list.',
+      'Click a name for the member’s page. Preview shows the mails and surveys they got.',
+      'In Supply360 pick the audience Students; the same answers are its filters.',
+    ],
+    where: 'From the members’ own answers, with every sync. Teens are in the Teen Panel, never here. Nobody is made a student by MADP.',
+  }),
+  studentSwitch: help('The switch for student questions', {
+    what: 'Turns “Student” and the study and career questions on, one panel at a time.',
+    why: 'You start when you are ready, and can go back at any time. No answer is ever deleted.',
+    how: [
+      'Press the switch, write why, and confirm.',
+      'Members who choose Student get the questions inside their Education profile. Their other profiles open as for everybody, without work and personal income questions.',
+    ],
+    where: 'On the panel itself, for adults only. “Update needed” means the panel still runs an older build.',
+  }),
+  studentQuestions: help('The questions students get', {
+    what: 'All study, study life, career and higher studies questions, in the order members see them.',
+    why: 'You can leave out a question or say it in other words without a developer.',
+    how: [
+      'Use the small switch to leave a question out. What follows from it is left out too.',
+      'Use the pencil for the wording. “Use it again” brings back the first wording.',
+      'Tick the panels the change is for.',
+    ],
+    where: 'Lists follow the answers before them and the member’s country. Questions without a switch on a panel are not in its build yet.',
+  }),
+  studentTyped: help('Answers written under Other', {
+    what: 'What students wrote when their school, degree, branch or another answer was not in the list.',
+    why: 'The lists grow with real answers, and wrong or rude words never get in.',
+    how: [
+      'Add puts it in that one list, for example the universities of India. You can correct the spelling first.',
+      'Merge gives these members an answer that is already there.',
+      'Remove leaves it out. Those members keep Other.',
+    ],
+    where: 'Straight from the panels. Texts and numbers only, never who wrote them.',
+  }),
   connectInvite: help('Invite parents to SampConnect', {
     what: 'A mail to parents of teens. Its page asks two separate things: may my teen use SampConnect, and do I want to join it myself.',
     why: 'Parents who gave their permission earlier were never asked about SampConnect, so their teens cannot open it.',

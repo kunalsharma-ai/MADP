@@ -1,5 +1,5 @@
 import type { AudienceCategory, PanelCode } from '@madp/contracts';
-import { SOURCE_CATEGORY_PROPOSALS } from '@madp/contracts';
+import { isStudentQuestion, SOURCE_CATEGORY_PROPOSALS } from '@madp/contracts';
 
 export interface ActiveSegmentRule {
   panel: PanelCode;
@@ -432,6 +432,8 @@ export function sensitivityFor(
   sourceQuestionId: string,
   categories: string[],
 ): 'standard' | 'special_category' {
+  // Studies and career plans (contract 1.28.0): the same questions on every panel, none about health.
+  if (isStudentQuestion(sourceQuestionId)) return 'standard';
   if (panel !== 'mho')
     return ['ethnicity', 'religion'].includes(sourceQuestionId) ? 'special_category' : 'standard';
   if (MHO_STANDARD.has(sourceQuestionId)) return 'standard';

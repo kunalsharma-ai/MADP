@@ -413,6 +413,12 @@ export const CAPABILITIES = {
     surface: 'admin',
     personal: true,
   },
+  'admin.students': {
+    title: 'Student questions, run from MADP',
+    purpose:
+      'An adult member whose employment status is Student is asked about studies and career plans inside the Education profile, and not about work or personal income. MADP turns this on and off, switches single questions, changes their wording, and decides what members typed under Other: it joins the list, is merged with a listed answer, or stays out. Off until MADP turns it on. MADP sees typed texts with a count, never who wrote them.',
+    surface: 'admin',
+  },
   'admin.question_bank.option': {
     title: 'Add, change or retire one answer',
     purpose:
@@ -457,6 +463,7 @@ const NOT_ON_SHARED_BACKEND = new Set<Capability>([
   'admin.connect',
   'admin.connect.guardian_asks',
   'admin.members.outbox',
+  'admin.students',
   'admin.teens.parents',
   'admin.partner_surveys.teens',
   'admin.members.device',

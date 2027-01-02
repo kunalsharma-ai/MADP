@@ -46,6 +46,7 @@ export function readFilters(sp: SP, panelCodes: string[], segmentKeys: string[])
       (DEVICE_SYSTEMS as readonly string[]).includes(o),
     ),
     verifiedEmailOnly: sp.verified === '1',
+    students: sp.students === '1',
     attributes: attrKey && values.length ? [{ key: attrKey, values }] : [],
     purpose,
   });
@@ -62,6 +63,7 @@ export function clean(f: CountsRequest): CountsRequest {
   if (f.devices?.length) out.devices = f.devices;
   if (f.operatingSystems?.length) out.operatingSystems = f.operatingSystems;
   if (f.verifiedEmailOnly) out.verifiedEmailOnly = true;
+  if (f.students) out.students = true;
   if (f.attributes?.length) out.attributes = f.attributes;
   if (f.purpose && f.attributes?.length) out.purpose = f.purpose;
   return out;
@@ -77,6 +79,7 @@ export function toQuery(f: CountsRequest): string {
   for (const d of f.devices ?? []) q.append('device', d);
   for (const o of f.operatingSystems ?? []) q.append('os', o);
   if (f.verifiedEmailOnly) q.set('verified', '1');
+  if (f.students) q.set('students', '1');
   const a = f.attributes?.[0];
   if (a) {
     q.set('attr', a.key);

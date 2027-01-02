@@ -4,6 +4,7 @@ import { AudienceTabs } from '@/components/audience-tabs';
 import { api } from '@/lib/api';
 import { getPanels } from '@/lib/panels';
 import { parentsSummary } from '@/lib/parents';
+import { studentsSummary } from '@/lib/students';
 import { DataModeBadge, DemoBanner, PageHeader } from '@/components/ui';
 import { DownloadMenu } from '@/components/files';
 import { SegmentBoard, type SegmentRow } from './segment-board';
@@ -18,7 +19,7 @@ export default async function AudienceSegmentsPage() {
   ]);
   // Counts, trend, overlap and gaps need audience and connector access; without them the cards show no numbers.
   const insights = await api<SegmentInsightsResponse>('/audience-segments/insights').catch(() => null);
-  const parents = await parentsSummary('all');
+  const [parents, students] = await Promise.all([parentsSummary('all'), studentsSummary('all')]);
   const canEdit = me.grants.some((g) => g.role === 'super_admin' && g.brands === null);
   const label = Object.fromEntries(segments.map((s) => [s.key, s.label]));
   const panelName = Object.fromEntries(panels.map((p) => [p.code, p.shortName]));
@@ -83,7 +84,8 @@ export default async function AudienceSegmentsPage() {
       />
       <AudienceTabs current="segments" />
       {insights ? <DemoBanner mode={insights.dataMode} /> : null}
-      <SegmentBoard segments={segments} rules={rules} insights={insights} parents={parents} panels={panels} canEdit={canEdit} />
+      <SegmentBoard segments={segments} rules={rules} insights={insights} parents={parents}
+        students={students} panels={panels} canEdit={canEdit} />
     </>
   );
 }

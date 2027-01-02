@@ -19,6 +19,7 @@ import {
   HealthAccessPurpose,
   PanelCode,
   countryAliases,
+  studentQuestion,
   normaliseCountry,
   ContactReveal,
   type RevealedValue,
@@ -429,7 +430,7 @@ export class PanellistsController {
       answers: answers.filter(showAnswer).map((a) => ({
         panel: a.panel,
         sourceQuestionId: a.sourceQuestionId,
-        label: labels.get(`${a.panel}|${a.sourceQuestionId}|${a.questionVersion}`) ?? null,
+        label: labels.get(`${a.panel}|${a.sourceQuestionId}|${a.questionVersion}`) ?? studentQuestion(a.sourceQuestionId)?.label ?? null,
         questionVersion: a.questionVersion,
         values: a.values.map((v) => maskContactAnswer(a.sourceQuestionId, v)),
         sensitivity: a.sensitivity,
